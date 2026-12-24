@@ -5,7 +5,7 @@
 | Surface | Interface and platform responsibilities |
 | --- | --- |
 | Browser | A React DOM app owns screens, components, navigation and hooks. Browser adapters provide platform services. |
-| Windows | The desktop shell loads the same React DOM app and supplies Windows-specific integrations through adapters. |
+| Windows | Electron loads the same React DOM app and player. Shell adapters handle Windows integrations. |
 | Android phone | The Expo app owns the touch interface and Android adapters. |
 | Android Auto | The phone APK provides the car integration and uses the same listening rules. The car controls and browsing entry points belong to the Android integration. |
 | Android TV | A separate build profile in the Expo project uses shared native controls where they suit remote input. TV owns its screens, focus and navigation. |
@@ -13,6 +13,14 @@
 Browser and Windows builds, including their shared packages and build tooling, are free of Expo, React Native, React Native Web and Uniwind dependencies. Both sides can depend on plain TypeScript for domain types, design tokens and behavior such as Queue transitions, library sorting, playlist selection and cover color calculations. Shared code has no React, DOM or native dependencies. Apps implement platform services and connect them to the shared rules. If two clients implement the same rule, move it to shared code when changing it.
 
 Use an Expo SDK and `react-native-tvos` version pair from the first Android scaffold. Before choosing the scaffold versions, verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
+
+## Browser and Windows playback
+
+Browser and Windows use the same React DOM player and web playback engine. Electron supplies Windows integration, including the app identity shown in the system media controls and volume mixer. [Electron decision](adr/0006-electron-and-shared-web-playback.md)
+
+- **Music.** Use Media Source Extensions (MSE) for gapless FLAC on supported desktop playback paths. When the MSE path is unavailable, use two preloaded audio elements and allow audible gaps. MP3 transitions are best effort across browsers and Windows. [Gapless playback prototype](https://github.com/Jcanotorr06/soundfold/issues/24#issuecomment-8047873708)
+- **ReplayGain.** Apply the gain for the Track actually playing. Check that a pause and resume, seek, or buffering stall near a Track boundary keeps the gain correct on both sides of the join. [Pause and resume result](https://github.com/Jcanotorr06/soundfold/issues/24#issuecomment-8047594183)
+- **Books and Episodes.** Use HTML media playback for spoken audio. On verified desktop playback paths, Book chapter jumps and resume must land within one second of the requested audio. Verify the decoded audio against a reference, including a long variable-bitrate MP3, because the reported playback time can match while the audio is off. Keep the Book playable and show when seeking is limited on an affected path. [Book seek measurements](https://github.com/Jcanotorr06/soundfold/issues/24#issuecomment-8047594183)
 
 ## UI and styling
 
