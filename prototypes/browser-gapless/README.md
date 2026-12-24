@@ -10,7 +10,7 @@ Use Node.js and put FFmpeg and FFprobe on PATH, or set `FFMPEG_BIN` and `FFPROBE
 node prepare.mjs /path/to/continuous-album-excerpt.wav 0 /path/to/book-chapter-1.mp3 /path/to/book-chapter-2.mp3
 ```
 
-Open `index.html` and choose the generated `fixtures` folder. To test HTTP range requests for Book seeks, serve the directory and open the localhost URL printed by the server.
+Open `index.html` and choose the generated `fixtures` folder for direct-output listening. For the join meter, ReplayGain, and HTTP range requests for Book seeks, serve the directory and open the localhost URL printed by the server.
 
 ```sh
 npx --yes http-server . -a 127.0.0.1 -p 48196 -c-1

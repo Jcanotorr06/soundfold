@@ -446,7 +446,9 @@ document.addEventListener('visibilitychange', () => {
     narrow(run.elements[run.trackIndex % run.elements.length].currentTime) + ' s');
 });
 log(navigator.userAgent);
-if (location.protocol === 'file:') get('fixture').textContent = 'Choose the prepared fixtures folder.';
+if (!isSecureContext || location.protocol === 'file:') get('native').checked = true;
+if (location.protocol === 'file:') get('fixture').textContent =
+  'Choose the prepared fixtures folder. Open over localhost to use the meter and ReplayGain.';
 else asset('manifest.json').then(value => value.text()).then(JSON.parse).then(useFixtures)
   .catch(error => { get('fixture').textContent = error.message + ' · Choose the prepared fixtures folder.'; });
 </script>
