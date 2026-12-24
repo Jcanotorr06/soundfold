@@ -1,0 +1,12 @@
+@property --veil{syntax:'<color>';inherits:true;initial-value:#fff}@property --ink{syntax:'<color>';inherits:true;initial-value:#111}
+*{box-sizing:border-box;margin:0;min-width:0}body{background:#8b8d91;min-height:100dvh;font:14px/1.4 system-ui;overflow-x:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}ul,ol{list-style:none;padding:0}img{display:block}input{font:inherit;color:inherit;background:none;border:0;outline:0;width:100%}
+#stage{display:flex;gap:28px;padding:20px 20px 150px;justify-content:safe center;overflow-x:auto}.wrap{flex:none}.wrap>p{text-align:center;color:#fff;font-weight:600;padding-bottom:8px;text-shadow:0 1px 3px #0006}
+.frame{position:relative;overflow:hidden;zoom:var(--z,1);isolation:isolate;transition:--veil 1.1s,--ink 1.1s}.phone{width:390px;height:844px;border-radius:44px}.desktop{width:1280px;height:800px;border-radius:12px}
+.view{position:absolute;inset:0}.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}.scroll,.row{scrollbar-width:none}.row{overflow-x:auto}.scroll::-webkit-scrollbar,.row::-webkit-scrollbar{display:none}
+button:focus-visible,.fld:focus-within{outline:3px solid currentColor;outline-offset:2px}
+#bar{position:fixed;left:50%;bottom:12px;translate:-50%;background:#000;color:#fff;border-radius:16px;padding:7px 10px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;align-items:center;z-index:9;font:13px/1 system-ui;box-shadow:0 0 0 2px #fff,0 8px 30px #0008;width:max-content;max-width:calc(100vw - 16px)}
+#bar span{display:flex;gap:2px;align-items:center}#bar button{padding:9px;border-radius:9px;color:#c4c4c4}#bar button[aria-pressed=true]{background:#fff;color:#000}#bar .nm{min-width:112px;text-align:center;font-weight:600;color:#fff}#bar small{color:#bbb;font-size:12px;line-height:1.35;flex-basis:100%;text-align:center}
+body.min #bar>:not(:first-child){display:none}
+body.real #stage{padding:0}body.real .phone{border-radius:0}body.real{background:none;overflow:hidden}body.real .wrap>p{display:none}body.real #bar{bottom:auto;top:4px;padding:2px 6px;opacity:.9}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
