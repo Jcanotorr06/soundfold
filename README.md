@@ -39,12 +39,13 @@ It has no backend of its own. Your servers remain the source of truth, and anyth
 
 ## Built with
 
-TypeScript and React in a monorepo, with React Native and Expo.
+TypeScript and React in a monorepo. Browser and Windows share a React DOM interface. Android uses React Native and Expo.
 
 ## Project docs
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses, and what they mean
 - [Branches and releases](docs/branching-and-releases.md): how a change becomes a release
+- [Client architecture and parity](docs/client-architecture.md): what the apps share and how changes reach each surface
 - [AGENTS.md](AGENTS.md): instructions for coding agents
 
 ## Licence
