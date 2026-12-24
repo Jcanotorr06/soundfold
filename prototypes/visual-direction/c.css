@@ -36,3 +36,5 @@
 .vC.cv-whole .tall .art{width:282px;height:auto}.vC.cv-whole .sq .art{width:326px;height:auto}.vC.cv-whole.phone .c-player{padding-top:44px}
 .vC.desktop.cv-whole .c-bleed,.vC.tv.cv-whole .c-bleed{position:absolute!important;margin:0;top:50%;translate:-50% -50%}.vC.desktop.cv-whole .c-bleed{left:330px}.vC.tv.cv-whole .c-bleed{left:500px}.vC.desktop.cv-whole .tall .art{width:420px;height:630px}.vC.desktop.cv-whole .sq .art{width:500px;height:500px}.vC.tv.cv-whole .tall .art{width:560px;height:840px}.vC.tv.cv-whole .sq .art{width:720px;height:720px}
 .vC .art{box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent)}.vC.cv-fade .c-player .art{box-shadow:none}
+/* decided: no background drift on TV */
+.vC.tv .amb{animation:none!important}

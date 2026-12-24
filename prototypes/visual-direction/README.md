@@ -14,7 +14,7 @@ Throwaway. Three visual directions for the [Visual direction](https://github.com
 
 Controls: the bar at the bottom, `1` `2` `3` or the arrow keys for the direction. On TV the arrow keys move the focus instead. The view is kept in the URL: `variant`, `device`, `theme`, `screen`, `lib`, `play`, and for C `cover`, `type`, `density`.
 
-**Chosen: C, Fluid.** It opens first. Three switches in the bar settle its open points: covers whole or fading in the player, regular or light type, and an airy or compact library. Its library repeats the sample covers to show a realistic amount.
+**Decided: C, Fluid,** with whole covers, regular type, an airy library with compact as a setting, and no background drift on TV. It opens that way; the other options stay in the bar. The library repeats the sample covers to show a realistic amount.
 
 Colours are read live from the cover images. The bar shows what was found and the lowest text contrast it produced.
 
