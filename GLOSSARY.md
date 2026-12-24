@@ -10,9 +10,25 @@ Soundfold is a single place to listen to music, audiobooks and podcasts held on 
 One of the three kinds of listening: music, audiobook or podcast.
 _Avoid_: Mode, content type, media type
 
+**Place**:
+Where a **Medium** was left: for audiobooks and podcasts, the **Book** or **Episode** last played and the position in it; for music, the whole **Queue**, its current **Track** and the position in that.
+_Avoid_: State, progress, bookmark
+
 **Park**:
-To set a **Medium** aside with its place intact while another **Medium** plays.
+To set a **Medium** aside with its **Place** intact while another **Medium** plays.
 _Avoid_: Pause, stop, suspend
+
+**Queue**:
+The ordered **Tracks** that music is playing through. Only music has one.
+_Avoid_: Playlist, now playing, play queue
+
+**Recent Queue**:
+A **Queue** that another one replaced, kept with its **Place** so it can be brought back on the same device.
+_Avoid_: History, previous queue
+
+**Up Next**:
+The **Episodes** a listener has lined up by hand to play next, from any **Show**.
+_Avoid_: Queue, episode queue, playlist
 
 ### Library
 
