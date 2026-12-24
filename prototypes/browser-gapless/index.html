@@ -1,0 +1,454 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soundfold browser playback prototype</title>
+<style>
+  :root { font: 1rem/1.55 system-ui, sans-serif; color-scheme: light dark; }
+  body { max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { line-height: 1.15; }
+  fieldset { margin: 1.5rem 0; padding: 1rem; }
+  label { display: inline-block; margin: .3rem .8rem .3rem 0; }
+  button, select, input { font: inherit; }
+  button { margin: .25rem .3rem .25rem 0; }
+  audio { display: block; width: min(100%, 26rem); margin: .75rem 0; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: Canvas; border: 1px solid; padding: .8rem; }
+  output { display: block; }
+</style>
+</head>
+<body>
+<h1>Browser playback prototype</h1>
+<p>Listen to the same recording as an uncut reference, as Tracks played by two alternating audio elements, and as Tracks joined in one Media Source Extensions (MSE) buffer. Compare at the 12- and 24-second joins.</p>
+<label>Fixture folder <input id="files" type="file" webkitdirectory></label>
+<output id="fixture">Looking for prepared fixtures…</output>
+<fieldset>
+  <legend>Track joins</legend>
+  <label>Format
+    <select id="format">
+      <option value="flac">FLAC · 16-bit / 48 kHz</option>
+      <option value="mp3">MP3 · VBR</option>
+      <option value="flac-96">FLAC · 24-bit / 96 kHz</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="gain"> ReplayGain test (0, +6, −6 dB)</label>
+  <label><input type="checkbox" id="native"> Use direct audio output for screen-off test</label>
+  <div>
+    <button data-mode="reference">Play uncut reference</button>
+    <button data-mode="swap">Play two elements</button>
+    <button data-mode="mse">Play MSE</button>
+    <button id="stop">Stop</button>
+  </div>
+  <output id="capabilities"></output>
+</fieldset>
+<fieldset>
+  <legend>Book chapter seeks and speech speed</legend>
+  <label>Speed <select id="speed"><option>1</option><option>1.5</option><option>2</option><option>3</option></select>×</label>
+  <label><input type="checkbox" id="pitch" checked> Preserve pitch</label>
+  <audio id="book" preload="metadata" controls></audio>
+  <div id="chapters">Prepare a Book fixture to enable chapter seeks.</div>
+</fieldset>
+<p>For Android, play each approach with direct output and lock the phone before the first join. Listen through both joins before unlocking. Copy the log and note the browser, format and what you heard.</p>
+<button id="clear">Clear log</button>
+<pre id="log" aria-label="Playback measurements"></pre>
+<script>
+const get = id => document.getElementById(id);
+const log = message => { get('log').textContent += message + '\n'; };
+const events = ['playing', 'waiting', 'stalled', 'pause', 'ended', 'error'];
+const levels = [0, 6, -6].map(db => 10 ** (db / 20));
+const narrow = value => value.toFixed(3);
+const mseSupported = type => Boolean(window.MediaSource?.isTypeSupported(type));
+
+let manifest, files, run;
+let bookUrl;
+
+const waitFor = (target, success, failure = 'error') => new Promise((resolve, reject) => {
+  function finish(event) {
+    target.removeEventListener(success, finish);
+    target.removeEventListener(failure, finish);
+    if (event.type === success) resolve();
+    else reject(new Error(target.error?.message || failure));
+  }
+  target.addEventListener(success, finish);
+  target.addEventListener(failure, finish);
+});
+
+async function asset(name) {
+  if (files) {
+    const file = files.get(name);
+    if (!file) throw new Error('Missing fixture ' + name);
+    return file;
+  }
+  const response = await fetch('fixtures/' + name);
+  if (!response.ok) throw new Error('Could not load ' + name + ' (HTTP ' + response.status + ')');
+  return response.blob();
+}
+
+function mediaUrl(name) {
+  if (!files) return 'fixtures/' + name;
+  const file = files.get(name);
+  if (!file) throw new Error('Missing fixture ' + name);
+  return URL.createObjectURL(file);
+}
+
+function showCapabilities() {
+  const format = manifest?.formats[get('format').value];
+  get('capabilities').textContent = format
+    ? 'Reported MSE support · ' + format.types.map(type => type + ' ' + (mseSupported(type) ? 'yes' : 'no')).join(' · ')
+    : '';
+}
+
+function useFixtures(data) {
+  manifest = data;
+  get('fixture').textContent = 'Three 12-second Tracks and an uncut reference loaded.';
+  showCapabilities();
+  if (bookUrl?.startsWith('blob:')) URL.revokeObjectURL(bookUrl);
+  get('book').removeAttribute('src');
+  get('book').load();
+  get('chapters').textContent = 'No Book fixture in this folder.';
+  if (!data.book) return;
+  bookUrl = mediaUrl(data.book.file);
+  get('book').src = bookUrl;
+  get('chapters').replaceChildren(...data.book.cues.map(cue => {
+    const button = document.createElement('button');
+    button.textContent = 'Seek to ' + cue.time.toFixed(2) + ' s';
+    button.onclick = () => checkSeek(cue).catch(error => log('Book seek · ' + error.message));
+    return button;
+  }));
+}
+
+const worklet = `
+  class Meter extends AudioWorkletProcessor {
+    constructor() { super(); this.blocks = []; }
+    process(inputs, outputs) {
+      const [dry, wet] = inputs;
+      const [out] = outputs;
+      let drySum = 0, wetSum = 0;
+      for (let channel = 0; channel < out.length; channel++) {
+        const before = dry[channel];
+        const after = wet[channel];
+        if (after) out[channel].set(after);
+        for (let sample = 0; sample < out[channel].length; sample++) {
+          drySum += (before?.[sample] || 0) ** 2;
+          wetSum += (after?.[sample] || 0) ** 2;
+        }
+      }
+      const size = out[0].length;
+      this.blocks.push([currentTime, Math.sqrt(drySum / (size * out.length)),
+        Math.sqrt(wetSum / (size * out.length))]);
+      if (this.blocks.length >= 12) {
+        this.port.postMessage(this.blocks);
+        this.blocks = [];
+      }
+      return true;
+    }
+  }
+  registerProcessor('join-meter', Meter);
+`;
+
+async function addMeter(session, elements) {
+  const ctx = new AudioContext();
+  session.ctx = ctx;
+  await ctx.resume();
+  if (!ctx.audioWorklet) throw new Error('The meter requires a secure context. Use direct output on a LAN URL.');
+  const moduleUrl = URL.createObjectURL(new Blob([worklet], {type: 'text/javascript'}));
+  session.urls.push(moduleUrl);
+  await ctx.audioWorklet.addModule(moduleUrl);
+  const meter = new AudioWorkletNode(ctx, 'join-meter', {
+    numberOfInputs: 2, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit'
+  });
+  meter.connect(ctx.destination);
+  meter.port.onmessage = ({ data }) => session.blocks.push(...data);
+  return elements.map(element => {
+    const source = ctx.createMediaElementSource(element);
+    const gain = ctx.createGain();
+    source.connect(meter, 0, 0);
+    source.connect(gain).connect(meter, 0, 1);
+    return gain.gain;
+  });
+}
+
+function stop() {
+  if (!run) return;
+  const previous = run;
+  run = undefined;
+  previous.elements.forEach(element => {
+    element.pause();
+    element.removeAttribute('src');
+    element.load();
+  });
+  previous.ctx?.close();
+  previous.urls.forEach(url => URL.revokeObjectURL(url));
+}
+
+function report(session) {
+  if (!session.ctx) return;
+  const blockSeconds = 128 / session.ctx.sampleRate;
+  for (const [index, expected] of session.joins.entries()) {
+    const window = session.blocks.filter(([time]) => Math.abs(time - expected) < 0.3);
+    if (!window.some(([, dry]) => dry > 0.003)) {
+      log('Join ' + (index + 1) + ' · no measurable signal in range');
+      continue;
+    }
+    let longest = 0, streak = 0;
+    for (const [, dry] of window) {
+      streak = dry < 0.00018 ? streak + 1 : 0;
+      longest = Math.max(streak, longest);
+    }
+    const before = window.filter(([time]) => time < expected - 0.025);
+    const after = window.filter(([time]) => time > expected + 0.025);
+    const gainDb = blocks => {
+      const active = blocks.filter(([, dry]) => dry > 0.003);
+      if (!active.length) return 'no signal';
+      return (active.reduce((sum, [, dry, wet]) => sum + 20 * Math.log10(wet / dry), 0) / active.length)
+        .toFixed(1) + ' dB';
+    };
+    const gainEdge = session.gain && window.find(([, dry, wet]) => dry > 0.003 &&
+      Math.abs(wet / dry - levels[index + 1]) < 0.05);
+    log('Join ' + (index + 1) + ' · longest near-silent span ' + (longest * blockSeconds * 1000).toFixed(1)
+      + ' ms · gain ' + gainDb(before) + ' → ' + gainDb(after)
+      + (gainEdge ? ' · new gain observed ' + ((gainEdge[0] - expected) * 1000).toFixed(1) + ' ms from estimated join' : ''));
+  }
+}
+
+function averageSamples(samples, stride) {
+  return Float32Array.from({ length: Math.floor(samples.length / stride) }, (_, index) => {
+    let total = 0;
+    for (let i = 0; i < stride; i++) total += samples[index * stride + i];
+    return total / stride;
+  });
+}
+
+function matchWaveform(captured, reference, stride) {
+  const clip = averageSamples(captured, stride);
+  const search = averageSamples(reference, stride);
+  const energy = clip.reduce((sum, sample) => sum + sample * sample, 0);
+  if (energy / clip.length < 0.000001) return undefined;
+  let best = { score: 0, offset: 0 };
+  for (let offset = 0; offset <= search.length - clip.length; offset++) {
+    let product = 0, referenceEnergy = 0;
+    for (let i = 0; i < clip.length; i++) {
+      const value = search[offset + i];
+      product += clip[i] * value;
+      referenceEnergy += value * value;
+    }
+    const score = product / Math.sqrt(energy * referenceEnergy);
+    if (score > best.score) best = { score, offset: offset * stride };
+  }
+  return best.score >= 0.8 ? best : undefined;
+}
+
+async function compareSeek(cue, ctx) {
+  const probe = new Audio();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 16384;
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  ctx.createMediaElementSource(probe).connect(analyser).connect(mute).connect(ctx.destination);
+  try {
+    const loaded = waitFor(probe, 'loadedmetadata');
+    probe.src = book.currentSrc;
+    const reference = (await Promise.all([asset(cue.reference), loaded]))[0];
+    const referencePcm = await ctx.decodeAudioData(await reference.arrayBuffer());
+    const seeked = waitFor(probe, 'seeked');
+    probe.currentTime = cue.time;
+    await seeked;
+    await probe.play();
+    const captured = new Float32Array(analyser.fftSize);
+    const stride = Math.max(1, Math.round(ctx.sampleRate / 4000));
+    const observations = [];
+    for (const delay of [450, 300, 300]) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      const position = probe.currentTime;
+      analyser.getFloatTimeDomainData(captured);
+      const match = matchWaveform(captured, referencePcm.getChannelData(0), stride);
+      if (!match) continue;
+      const matchedPosition = cue.start + (match.offset + captured.length) / ctx.sampleRate;
+      observations.push({ offset: matchedPosition - position, score: match.score });
+    }
+    const [first, second] = observations.sort((a, b) => b.score - a.score);
+    if (second && Math.abs(first.offset - second.offset) < 0.05) {
+      log('Book waveform · estimated offset ' + Math.round(first.offset * 1000)
+        + ' ms · similarity ' + first.score.toFixed(2));
+    } else {
+      log('Book waveform · no repeatable match within the reference window. Listen to the reference.');
+    }
+  } finally {
+    probe.pause();
+    probe.removeAttribute('src');
+    probe.load();
+  }
+}
+
+async function fillMse(element, format, session) {
+  const type = format.types.find(mseSupported);
+  if (!type) throw new Error('The browser reports no MSE support for this format.');
+  log('MSE type ' + type);
+  const media = new MediaSource();
+  const opened = waitFor(media, 'sourceopen', 'sourceclose');
+  const url = URL.createObjectURL(media);
+  session.urls.push(url);
+  element.src = url;
+  const segments = Promise.all(format.tracks.map(async track => ({
+    ...track,
+    bytes: await (await asset(type === 'audio/mpeg' ? track.direct : track.fragmented)).arrayBuffer()
+  })));
+  const tracks = (await Promise.all([opened, segments]))[1];
+  if (run !== session) return;
+  const buffer = media.addSourceBuffer(type);
+  log('SourceBuffer mode ' + buffer.mode);
+  let start = 0;
+  for (const track of tracks) {
+    buffer.appendWindowEnd = start + track.seconds;
+    buffer.appendWindowStart = start;
+    buffer.timestampOffset = start - track.delay;
+    const updated = waitFor(buffer, 'updateend');
+    buffer.appendBuffer(track.bytes);
+    await updated;
+    const ranges = Array.from({ length: buffer.buffered.length }, (_, i) =>
+      narrow(buffer.buffered.start(i)) + '–' + narrow(buffer.buffered.end(i)));
+    log('MSE buffered · ' + (ranges.join(', ') || 'empty') + ' s');
+    start += track.seconds;
+  }
+  media.endOfStream();
+}
+
+async function play(mode) {
+  if (!manifest) throw new Error('Load the fixture folder first.');
+  stop();
+  get('book').pause();
+  const format = manifest.formats[get('format').value];
+  const isSwap = mode === 'swap';
+  const nativeOutput = get('native').checked;
+  const useGain = get('gain').checked && mode !== 'reference';
+  if (nativeOutput && useGain) throw new Error('Turn off ReplayGain for the direct output test.');
+  const session = {
+    elements: isSwap ? [new Audio(), new Audio()] : [new Audio()],
+    urls: [], blocks: [], joins: [], gain: useGain, trackIndex: 0
+  };
+  run = session;
+  const [first, second] = session.elements;
+  log('\n' + mode + ' · ' + get('format').value + ' · ' + (nativeOutput ? 'direct output' : 'metered output'));
+  const gain = nativeOutput ? [] : await addMeter(session, session.elements);
+  for (const [index, element] of session.elements.entries()) {
+    element.preload = 'auto';
+    for (const event of events) element.addEventListener(event, () => {
+      if (run === session) {
+        log(event + ' · element ' + (index + 1) + ' at ' + narrow(element.currentTime) + ' s'
+          + (element.error ? ' · ' + element.error.message : ''));
+      }
+    });
+  }
+  function load(element, name) {
+    const url = mediaUrl(name);
+    if (url.startsWith('blob:')) session.urls.push(url);
+    element.src = url;
+  }
+  function finish() {
+    if (run !== session) return;
+    setTimeout(() => {
+      if (run !== session) return;
+      report(session);
+      log('Run complete.');
+    }, 150);
+  }
+  if (isSwap) {
+    load(first, format.tracks[0].direct);
+    load(second, format.tracks[1].direct);
+    if (useGain) gain[1].value = levels[1];
+    // Set gain on the preloaded element before its first sample.
+    session.elements.forEach((element, index) => element.addEventListener('ended', async () => {
+      if (run !== session) return;
+      session.trackIndex++;
+      const nextTrack = format.tracks[session.trackIndex];
+      if (!nextTrack) return finish();
+      if (session.ctx) session.joins.push(session.ctx.currentTime);
+      const other = session.elements[1 - index];
+      try {
+        await other.play();
+        const upcoming = format.tracks[session.trackIndex + 1];
+        if (upcoming) {
+          load(element, upcoming.direct);
+          if (useGain) gain[index].value = levels[session.trackIndex + 1];
+        }
+      } catch (error) { log('Swap failed · ' + error.message); }
+    }));
+  } else {
+    if (mode === 'mse') await fillMse(first, format, session);
+    else load(first, 'reference.flac');
+    if (session.ctx) first.addEventListener('playing', () => {
+      if (session.joins.length) return;
+      const estimatedStart = session.ctx.currentTime - first.currentTime;
+      session.joins = [12, 24].map(seconds => estimatedStart + seconds);
+      if (useGain) {
+        for (const [index, time] of session.joins.entries()) gain[0].setValueAtTime(levels[index + 1], time);
+        log('MSE gain scheduled once from the first playing event. Later stalls can move the media join.');
+      }
+    });
+    first.addEventListener('ended', finish, { once: true });
+  }
+  if (run === session) await first.play();
+}
+
+const book = get('book');
+get('speed').onchange = () => { book.playbackRate = Number(get('speed').value); };
+get('pitch').onchange = () => { book.preservesPitch = get('pitch').checked; };
+async function checkSeek(cue) {
+  stop();
+  const context = window.AudioContext ? new AudioContext() : undefined;
+  // Resume during the chapter button gesture, before media loads or seeks.
+  const ready = context?.resume();
+  try {
+    book.pause();
+    book.playbackRate = 1;
+    get('speed').value = '1';
+    if (book.readyState < 1) await waitFor(book, 'loadedmetadata');
+    const changed = waitFor(book, 'seeked');
+    const start = performance.now();
+    book.currentTime = cue.time;
+    await changed;
+    log('Book seek · requested ' + narrow(cue.time) + ' s · reported ' + narrow(book.currentTime)
+      + ' s · seeked in ' + Math.round(performance.now() - start) + ' ms');
+    const previous = document.querySelector('#chapters audio');
+    if (previous?.src.startsWith('blob:')) URL.revokeObjectURL(previous.src);
+    previous?.remove();
+    const reference = new Audio(mediaUrl(cue.reference));
+    reference.controls = true;
+    reference.setAttribute('aria-label', 'Independently decoded reference for this seek');
+    reference.addEventListener('loadedmetadata', () => { reference.currentTime = cue.time - cue.start; });
+    get('chapters').append(reference);
+    log('Play the Book and the reference control separately to compare the actual words at the seek.');
+    if (context) {
+      await ready;
+      await compareSeek(cue, context);
+    }
+  } finally {
+    await context?.close();
+  }
+}
+document.querySelectorAll('[data-mode]').forEach(button => {
+  button.onclick = () => play(button.dataset.mode).catch(error => {
+    log('Playback failed · ' + error.message);
+    stop();
+  });
+});
+get('stop').onclick = stop;
+get('clear').onclick = () => { get('log').textContent = ''; };
+get('format').onchange = showCapabilities;
+get('files').onchange = async () => {
+  stop();
+  files = new Map(Array.from(get('files').files, file => [file.name, file]));
+  try { useFixtures(JSON.parse(await files.get('manifest.json').text())); }
+  catch (error) { get('fixture').textContent = 'Choose the prepared fixtures folder · ' + error.message; }
+};
+document.addEventListener('visibilitychange', () => {
+  if (run) log('Page ' + document.visibilityState + ' · position ' +
+    narrow(run.elements[run.trackIndex % run.elements.length].currentTime) + ' s');
+});
+log(navigator.userAgent);
+if (location.protocol === 'file:') get('fixture').textContent = 'Choose the prepared fixtures folder.';
+else asset('manifest.json').then(value => value.text()).then(JSON.parse).then(useFixtures)
+  .catch(error => { get('fixture').textContent = error.message + ' · Choose the prepared fixtures folder.'; });
+</script>
+</body>
+</html>
