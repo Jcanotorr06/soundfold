@@ -24,9 +24,9 @@ const M={
     S.ended=id;S.playing=false;S.notice=null},
   jump(){const id=cur();if(!id||S.ended)return;const v=view(id),f=v.i.ch||v.i.tr,to=Math.min(v.len-30,v.pos+358);S.playing=false;S.notice={ty:'jump',t:`Moved on to ${mmss(to)} from your laptop`,b:`Back to ${mmss(v.pos)}`,pos:v.pos,id};if(f)f[3]=to;else v.i.pos=to},
   sleep(){S.playing=false;S.notice=null},
-  empty(){Object.assign(S,{medium:null,playing:false,place:{},parked:[],upNext:[],recent:[],ended:null,notice:null,look:null,sheet:null})},
+  empty(){Object.assign(S,{side:false,medium:null,playing:false,place:{},parked:[],upNext:[],recent:[],ended:null,notice:null,look:null,sheet:null})},
   reset(){for(const k in start)Object.assign(LIB[k],structuredClone(start[k]));Object.keys(TR).forEach(id=>setTrack(id,1));setTrack('bridge',3,134);Object.assign(S,fresh(),{look:null,sheet:null})}};
-function answer(){const n=S.notice;S.notice=null;if(n?.ty==='undo'){const gone=S.place.album;play(n.old,S.recent.find(r=>r.id===n.old)?.n);LIB[n.old].tr[3]=n.pos;S.notice=null;S.recent=S.recent.filter(r=>r.id!==n.old&&r.id!==gone)}if(n?.ty==='jump'){const i=LIB[n.id],f=i.ch||i.tr;if(f)f[3]=n.pos;else i.pos=n.pos}}
+function answer(){const n=S.notice;S.notice=null;if(n?.ty==='undo'){const gone=S.place.album;play(n.old,S.recent.find(r=>r.id===n.old)?.n);LIB[n.old].tr[3]=n.pos;S.notice=null;S.recent=S.recent.filter(r=>r.id!==n.old&&r.id!==gone)}if(n?.ty==='jump'){const i=LIB[n.id],f=i.ch||i.tr;if(n.ch)i.ch=n.ch;else if(f)f[3]=n.pos;else i.pos=n.pos}}
 
 const mmss=s=>{s=Math.max(0,Math.round(s));const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const hm=h=>{const H=Math.floor(h),x=Math.round((h-H)*60);return H?`${H} h ${x} min`:`${x} min`};
