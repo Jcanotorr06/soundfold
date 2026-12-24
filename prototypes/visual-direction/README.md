@@ -12,7 +12,9 @@ Throwaway. Three visual directions for the [Visual direction](https://github.com
 | Progress | Thin rule | The tile fills up | One line, arched per Chapter |
 | Type | Libre Caslon Condensed, Schibsted Grotesk | Parkinsans | Mona Sans, light and wide |
 
-Controls: the bar at the bottom, `1` `2` `3` or the arrow keys for the direction. On TV the arrow keys move the focus instead. The view is kept in the URL: `variant`, `device`, `theme`, `screen`, `lib`, `play`.
+Controls: the bar at the bottom, `1` `2` `3` or the arrow keys for the direction. On TV the arrow keys move the focus instead. The view is kept in the URL: `variant`, `device`, `theme`, `screen`, `lib`, `play`, and for C `cover`, `type`, `density`.
+
+**Chosen: C, Fluid.** It opens first. Three switches in the bar settle its open points: covers whole or fading in the player, regular or light type, and an airy or compact library. Its library repeats the sample covers to show a realistic amount.
 
 Colours are read live from the cover images. The bar shows what was found and the lowest text contrast it produced.
 

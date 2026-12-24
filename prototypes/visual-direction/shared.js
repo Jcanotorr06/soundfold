@@ -18,7 +18,7 @@ const LIB = {
 };
 const LISTS=[{t:'Sunday, slowly',n:42,c:['fruit','bridge','white']},{t:'Kitchen, loud',n:118,c:['halogen','bridge','mono']}];
 const SHOWS=['baker','worms','pirate'], BOOKS=['moby','hound','time','middle','garden','frank'], ALBUMS=['bridge','halogen','fruit','mono','white'], EPS=['worms','pirate','nurse'];
-const S={variant:'A',device:'phone',theme:'light',screen:'home',lib:'book',medium:'book',playing:true,place:{book:'moby',album:'bridge',episode:'baker'},focus:null};
+const S={cover:'whole',type:'regular',density:'airy',variant:'C',device:'phone',theme:'light',screen:'home',lib:'book',medium:'book',playing:true,place:{book:'moby',album:'bridge',episode:'baker'},focus:null};
 
 const art=id=>LIB[id]?.a||id, src=id=>ART[art(id)];
 const cur=()=>S.place[S.medium], parked=()=>['book','album','episode'].filter(m=>m!==S.medium).map(m=>S.place[m]);
@@ -72,9 +72,12 @@ function extract(id,img){const N=40,c=document.createElement('canvas');c.width=c
   const acc=[...cl].filter(k=>dh(k.h,key.h)>.7&&k.C>.05).sort((a,b)=>b.C*b.n**.35-a.C*a.n**.35)[0]||key;
   const grey=px.filter(p=>Math.hypot(p[1],p[2])>.03).length/px.length<.08;
   // Direction C lights the screen with a tiny copy of the cover. Hue is kept, lightness is squeezed into a band text can sit on.
+  // Blurred once into a small bitmap, so nothing is blurred while the app runs.
+  const soft=(t,pad)=>{const o=document.createElement('canvas');o.width=o.height=128;const z=o.getContext('2d');z.imageSmoothingQuality='high';z.filter='blur(9px)';const m=pad?pad:-14;z.drawImage(t,m,m,128-2*m,128-2*m);return o.toDataURL()};
+  const raw=document.createElement('canvas');raw.width=raw.height=10;const rx=raw.getContext('2d');rx.imageSmoothingQuality='high';rx.drawImage(c,0,0,10,10);
   const wash=(lo,hi,cap)=>{const t=document.createElement('canvas');t.width=t.height=10;const y=t.getContext('2d',{willReadFrequently:true});y.imageSmoothingQuality='high';y.drawImage(c,0,0,10,10);const im=y.getImageData(0,0,10,10),e=im.data,all=[];
-    for(let i=0;i<e.length;i+=4){const[L,a,b]=rgb2lab(e[i],e[i+1],e[i+2]),C=Math.hypot(a,b),x=hex(lo+(hi-lo)*L,grey?C*.6:Math.min(cap,C*1.7),Math.atan2(b,a));all.push(x);[e[i],e[i+1],e[i+2]]=un(x)}y.putImageData(im,0,0);all.sort((a,b)=>lum(a)-lum(b));return{img:t.toDataURL(),dark:all[0],lite:all[99]}};
-  RAW[id]={key:grey?{...key,C:Math.min(key.C,.012)}:key,acc:grey?{...key,C:.012}:acc,grey,cl:cl.sort((a,b)=>b.n-a.n),light:wash(.74,.98,.12),night:wash(.16,.46,.13)}}
+    for(let i=0;i<e.length;i+=4){const[L,a,b]=rgb2lab(e[i],e[i+1],e[i+2]),C=Math.hypot(a,b),x=hex(lo+(hi-lo)*L,grey?C*.6:Math.min(cap,C*1.7),Math.atan2(b,a));all.push(x);[e[i],e[i+1],e[i+2]]=un(x)}y.putImageData(im,0,0);all.sort((a,b)=>lum(a)-lum(b));return{img:soft(t,0),dark:all[0],lite:all[99]}};
+  RAW[id]={key:grey?{...key,C:Math.min(key.C,.012)}:key,acc:grey?{...key,C:.012}:acc,grey,cl:cl.sort((a,b)=>b.n-a.n),glow:soft(raw,20),light:wash(.74,.98,.12),night:wash(.16,.46,.13)}}
 const PAL={
   // A: the whole sheet takes one colour, printed with one ink and one spot colour.
   A(id,dark){const{key:k0,acc:a,grey:g}=RAW[art(id)],k={...k0,C:g?k0.C:Math.max(.045,k0.C*1.3)},paper=dark?hex(.24,Math.min(k.C*.7,.055),k.h):hex(.865,Math.min(k.C*.85,.066),k.h),deep=dark?hex(.31,Math.min(k.C*.8,.065),k.h):hex(.8,Math.min(k.C,.082),k.h);
