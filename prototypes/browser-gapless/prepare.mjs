@@ -69,12 +69,15 @@ if (books.length) {
   const list = output('book-inputs.txt');
   writeFileSync(list, bookParts.map(file => "file '" + file.replaceAll("'", "'\\''") + "'").join('\n'));
   ffmpeg('-f', 'concat', '-safe', '0', '-i', list, '-c:a', 'libmp3lame', '-q:a', '4', output('book.mp3'));
-  const points = [Math.min(90, offset / 4), ...chapters.slice(1), Math.max(0, offset - 10)];
+  const points = [...new Set([
+    Math.min(25, offset / 4), Math.min(90, offset / 2),
+    ...chapters.slice(1), Math.max(0, offset - 10),
+  ])].sort((a, b) => a - b);
   const cues = points.map((time, index) => {
     const reference = 'book-cue-' + (index + 1) + '.wav';
-    const start = Math.max(0, time - 3);
+    const start = Math.max(0, time - 10);
     // Decode from the beginning so the comparison is independent of browser seeking.
-    ffmpeg('-i', output('book.mp3'), '-af', 'atrim=start=' + start + ':duration=6',
+    ffmpeg('-i', output('book.mp3'), '-af', 'atrim=start=' + start + ':duration=22',
       '-c:a', 'pcm_s16le', output(reference));
     return { time, reference, start };
   });

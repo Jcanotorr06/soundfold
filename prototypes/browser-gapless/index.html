@@ -223,7 +223,7 @@ function matchWaveform(captured, reference, stride) {
   const clip = averageSamples(captured, stride);
   const search = averageSamples(reference, stride);
   const energy = clip.reduce((sum, sample) => sum + sample * sample, 0);
-  if (energy / clip.length < 0.000001) return undefined;
+  if (energy / clip.length < 1e-11) return undefined;
   let best = { score: 0, offset: 0 };
   for (let offset = 0; offset <= search.length - clip.length; offset++) {
     let product = 0, referenceEnergy = 0;
@@ -235,13 +235,13 @@ function matchWaveform(captured, reference, stride) {
     const score = product / Math.sqrt(energy * referenceEnergy);
     if (score > best.score) best = { score, offset: offset * stride };
   }
-  return best.score >= 0.8 ? best : undefined;
+  return best.score >= 0.9 ? best : undefined;
 }
 
 async function compareSeek(cue, ctx) {
   const probe = new Audio();
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = 16384;
+  analyser.fftSize = 8192;
   const mute = ctx.createGain();
   mute.gain.value = 0;
   ctx.createMediaElementSource(probe).connect(analyser).connect(mute).connect(ctx.destination);
@@ -257,22 +257,23 @@ async function compareSeek(cue, ctx) {
     const captured = new Float32Array(analyser.fftSize);
     const stride = Math.max(1, Math.round(ctx.sampleRate / 4000));
     const observations = [];
-    for (const delay of [450, 300, 300]) {
-      await new Promise(resolve => setTimeout(resolve, delay));
+    for (let observation = 0; observation < 6; observation++) {
+      await new Promise(resolve => setTimeout(resolve, 350));
       const position = probe.currentTime;
       analyser.getFloatTimeDomainData(captured);
       const match = matchWaveform(captured, referencePcm.getChannelData(0), stride);
       if (!match) continue;
       const matchedPosition = cue.start + (match.offset + captured.length) / ctx.sampleRate;
-      observations.push({ offset: matchedPosition - position, score: match.score });
+      const offset = matchedPosition - position;
+      const prior = observations.find(prior => Math.abs(prior.offset - offset) < 0.05);
+      if (prior) {
+        log('Book waveform · estimated offset ' + Math.round(offset * 1000)
+          + ' ms · similarity ' + match.score.toFixed(2));
+        return;
+      }
+      observations.push({ offset, score: match.score });
     }
-    const [first, second] = observations.sort((a, b) => b.score - a.score);
-    if (second && Math.abs(first.offset - second.offset) < 0.05) {
-      log('Book waveform · estimated offset ' + Math.round(first.offset * 1000)
-        + ' ms · similarity ' + first.score.toFixed(2));
-    } else {
-      log('Book waveform · no repeatable match within the reference window. Listen to the reference.');
-    }
+    log('Book waveform · no repeatable match within the reference window. Listen to the reference.');
   } finally {
     probe.pause();
     probe.removeAttribute('src');
