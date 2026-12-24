@@ -44,4 +44,5 @@ TypeScript and React in a monorepo, with React Native and Expo.
 ## Project docs
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses, and what they mean
+- [Branches and releases](docs/branching-and-releases.md): how a change becomes a release
 - [AGENTS.md](AGENTS.md): instructions for coding agents

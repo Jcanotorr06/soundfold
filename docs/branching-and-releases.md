@@ -1,0 +1,75 @@
+# Branches and releases
+
+How a change gets from an idea to an installed release.
+
+## Branches
+
+| Branch | Holds | Starts from | Merges into |
+|---|---|---|---|
+| `develop` | Finished work for the next release | | |
+| `main` | Released code; the default branch on GitHub | | |
+| `<type>/<short-name>` | One ticket's work, such as `feat/sleep-timer` | `develop` | `develop` |
+| `release/<version>` | A release being prepared | `develop` | `main` |
+| `hotfix/<version>` | An urgent fix to the released version | `main` | `main` |
+| `research/<name>` | Findings linked from a ticket | `develop` | Never merged |
+
+`<type>` is a Conventional Commits type. Branch names that T3 creates (`t3/...`) are fine as they are.
+
+### Until 0.1.0
+
+`main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, so when `AGENTS.md` or this file changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
+
+## From ticket to `develop`
+
+1. One ticket gets one branch, one worktree and one PR. If it needs another ticket's unmerged work, mark it as blocked by that ticket and wait.
+2. Every commit follows [Conventional Commits](https://www.conventionalcommits.org/). Merges keep every commit, so before opening the PR, squash false starts and rebase onto `origin/develop`. Rewrite only your own work branch, never a shared one: `develop`, `main`, `release/...` or `hotfix/...`.
+3. Open the PR with `--base develop`, because GitHub otherwise aims it at `main`. Give it a Conventional Commits title, which becomes the merge commit's title, and write `Refs #<ticket>` in the body.
+4. The owner merges, once the checks pass and the branch is up to date with `develop`. An agent merges only when the owner says so for that PR.
+5. After the merge, close the ticket by hand. GitHub acts on `Closes #<ticket>` only when it reaches `main`, which can be weeks later. A closed ticket means done and on `develop`; `CHANGELOG.md` says what is released.
+
+Every change goes through a PR, docs included, and always as a merge commit. `git log --first-parent develop` shows one line per PR.
+
+## Versions
+
+All the apps share one version number, so a version means the same code everywhere.
+
+- `0.1.0` is the first release. The middle number goes up for new features, and the last for a release with only fixes.
+- Each release stage brings at least one new middle number: Android phone and browser, then Android Auto, then Windows, then Android TV.
+- `1.0.0` is the release where all four stages are done.
+
+## Releasing
+
+The owner decides when; there is no schedule.
+
+1. Create `release/<version>` from `develop`. Set the version and add its entry to `CHANGELOG.md`: a few lines for listeners, saying what they will notice.
+2. Open the PR into `main`. The branch now takes only fixes, while features continue on `develop`.
+3. Release candidates are built from the branch as `<version>-rc.1`, `-rc.2` and so on. They are published as pre-releases, and a released app never offers them as updates. The owner tries one before approving.
+4. The owner merges the PR. **That merge is the approval to publish.** Automation then tags the merge commit `v<version>`, builds every app that has reached its release stage, and publishes them together with the changelog entry as the GitHub Release. If any build fails, nothing is published.
+5. Open a PR from `main` into `develop`, so that fixes made on the release branch aren't lost. If it conflicts, resolve it on a branch from `develop` with `main` merged into it, and open the PR from there.
+
+### Urgent fixes
+
+Create `hotfix/<version>` from `main`, raising only the last number, then follow the release steps from the changelog entry onwards. If a release branch is open, merge `main` into that too.
+
+Only the newest version gets fixes. Someone on an older one updates.
+
+### Builds from `develop`
+
+Made only when the owner asks. They install as a separate app, "Soundfold Dev", so they can't disturb the released one. PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
+
+## Protection
+
+GitHub can't protect branches in a private repo on the free plan. Until the repo is public, a hook blocks pushes to `develop` and `main`. Turn it on once per clone. It then covers every worktree whose branch contains `.githooks`:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+When the repo goes public, replace the hook with GitHub's branch protection: PRs and passing checks required on `develop` and `main`. Leave "Automatically delete head branches" off until then, because a merged PR from `main` into `develop` could delete `main`.
+
+## Not built yet
+
+These come with the tooling decisions and the app itself:
+
+- Checking the commit and PR title format
+- Release candidates, publishing and "Soundfold Dev" builds
