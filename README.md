@@ -46,3 +46,15 @@ TypeScript and React in a monorepo, with React Native and Expo.
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses, and what they mean
 - [Branches and releases](docs/branching-and-releases.md): how a change becomes a release
 - [AGENTS.md](AGENTS.md): instructions for coding agents
+
+## Licence
+
+Copyright © 2026 the Soundfold contributors.
+
+Soundfold is free software under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. You may use, change, share and sell it, but if you give anyone a changed version, you must offer them its source under the same terms. It comes without any warranty.
+
+**App Store exception.** As an additional permission under section 7 of the GNU General Public License version 3, you may convey Soundfold in non-source form through the Apple App Store, even though the store's terms add restrictions that the licence would otherwise forbid, provided that you meet the licence's requirements in every other respect, including offering the source. This does not cover files marked as borrowed under a copyleft licence.
+
+**Contributing.** By contributing, you agree to license your work under these terms, including the App Store exception. You keep your copyright, and there is nothing to sign.
+
+**Name and icon.** The licence covers the code. The Soundfold name and icon identify the official builds, so please publish a fork under a different name and icon.
