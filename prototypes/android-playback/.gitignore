@@ -1,0 +1,7 @@
+node_modules/
+android/
+android-tv/
+media/
+.expo/
+recordings/
+probe/build/

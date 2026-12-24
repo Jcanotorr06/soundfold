@@ -1,0 +1,287 @@
+diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
+index df1095a..0d09713 100644
+--- a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaFactory.kt
++++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
+@@ -107,6 +107,7 @@ class MediaFactory(
+     val baseFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpFactory)
+ 
+     val track = TrackFactory.fromMedia3(mediaItem)
++    soundfoldBookSource(mediaItem, track, this)?.let { return it }
+     val transformingFactory =
+       TransformingDataSource.Factory(baseFactory) { url -> getRequestConfig(url, track) }
+ 
+diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
+index 0892c00..2f477f2 100644
+--- a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
++++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
+@@ -102,6 +102,7 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+     )
+   private var currentRemoteButtonLayout: RemoteButtonLayout? = null
+   private var currentFavorited: Boolean? = null
++  private var extraButtons: List<CommandButton> = emptyList()
+   private var currentLive: Boolean = false
+   private var currentSearchAvailable: Boolean = searchAvailable
+   private var currentForwardJumpIntervalSeconds: Double =
+@@ -223,6 +224,21 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+     }
+   }
+ 
++  /** Soundfold: replaces the buttons shown after the library's own. */
++  fun updateExtraButtons(mediaSession: MediaSession, buttons: List<CommandButton>) {
++    if (buttons.map { it.displayName to it.icon } == extraButtons.map { it.displayName to it.icon })
++      return
++    extraButtons = buttons
++    sessionCommands = buildSessionCommands(currentCapabilities, currentSearchAvailable)
++    buttonPreferences =
++      buildButtonPreferences(
++        deriveButtonSlots(currentCapabilities, currentRemoteButtonLayout),
++        currentFavorited,
++      )
++    publishAvailableCommands(mediaSession)
++    publishButtonPreferences(mediaSession)
++  }
++
+   /** Call when the current track changes or its favorite state is toggled. */
+   fun updateFavoriteState(mediaSession: MediaSession, favorited: Boolean?) {
+     Timber.Forest.d(
+@@ -266,6 +282,8 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+         player.forwardingPlayer.seekForward()
+         true
+       }
++      in extraButtons.map { it.sessionCommand?.customAction } ->
++        emitSoundfoldButton(player.context, command.customAction)
+       else -> {
+         Timber.Forest.w("Received unexpected custom command: ${command.customAction}")
+         false
+@@ -318,6 +336,8 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+       .mapNotNull { customCommandFor(it) }
+       .forEach { sessionCommandsBuilder.add(it) }
+ 
++    extraButtons.forEach { b -> b.sessionCommand?.let { sessionCommandsBuilder.add(it) } }
++
+     return sessionCommandsBuilder.build()
+   }
+ 
+@@ -382,5 +402,5 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+       .filterNot { it.isDrawnBySurface(automotive) }
+       .map { (button, slot) ->
+         buttonFor(button, favorited).setSlots(*media3SlotsFor(slot)).build()
+-      }
++      } + extraButtons
+ }
+diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/Player.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
+index 264147e..2f05712 100644
+--- a/C:/sf/orig/src/main/java/com/audiobrowser/player/Player.kt
++++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
+@@ -1292,6 +1292,7 @@ internal constructor(
+   internal fun updateFavoriteButtonState(favorited: Boolean?) {
+     if (!::mediaSession.isInitialized) return
+     mediaSessionCallback.commandManager.updateFavoriteState(mediaSession, favorited)
++    mediaSessionCallback.commandManager.updateExtraButtons(mediaSession, soundfoldButtons(currentTrack))
+   }
+ 
+   internal fun updateLiveState(live: Boolean) {
+diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
+index 9e31c61..a865d7d 100644
+--- a/C:/sf/orig/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
++++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
+@@ -54,7 +54,7 @@ internal fun buildPlayerEngine(
+   isCurrent: (MediaItem) -> Boolean,
+   resolveMediaConfig: (url: String, track: Track) -> MediaRequestConfig?,
+ ): PlayerEngine {
+-  val renderer = DefaultRenderersFactory(context)
++  val renderer = SoundfoldRenderersFactory(context)
+   renderer.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+ 
+   val bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
+@@ -97,6 +97,7 @@ internal fun buildPlayerEngine(
+     throw e
+   }
+ 
++  exoPlayer.addAnalyticsListener(SoundfoldAudioLog)
+   return PlayerEngine(loadControl, mediaFactory, exoPlayer)
+ }
+ 
+diff --git a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Soundfold.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Soundfold.kt
+new file mode 100644
+index 0000000..693fb31
+--- /dev/null
++++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Soundfold.kt
+@@ -0,0 +1,177 @@
++package com.audiobrowser.player
++
++import android.content.Context
++import android.os.Bundle
++import android.util.Log
++import androidx.annotation.OptIn
++import androidx.media3.common.C
++import androidx.media3.common.MediaItem
++import androidx.media3.common.Timeline
++import androidx.media3.common.audio.AudioProcessor
++import androidx.media3.common.audio.BaseAudioProcessor
++import androidx.media3.common.util.UnstableApi
++import androidx.media3.exoplayer.DefaultRenderersFactory
++import androidx.media3.exoplayer.analytics.AnalyticsListener
++import androidx.media3.exoplayer.audio.AudioSink
++import androidx.media3.exoplayer.audio.DefaultAudioSink
++import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
++import androidx.media3.exoplayer.source.MediaSource
++import androidx.media3.session.CommandButton
++import androidx.media3.session.SessionCommand
++import com.audiobrowser.util.TrackFactory
++import com.facebook.react.ReactApplication
++import com.margelo.nitro.audiobrowser.Track
++import java.io.File
++import java.io.FileOutputStream
++import java.nio.ByteBuffer
++import org.json.JSONArray
++
++// PROTOTYPE. JavaScript passes the extra values in `track.request.headers`, which the library
++// carries to native without using. A real patch would add typed fields to Track instead.
++private const val TAG = "SFPROTO"
++
++private fun Track.extra(name: String) = request?.headers?.get(name)
++
++// ---- ReplayGain ----
++
++@OptIn(UnstableApi::class)
++class ReplayGainProcessor : BaseAudioProcessor() {
++  private var gain = 1f
++
++  override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) =
++    if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat
++    else throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
++
++  // Media3 drains the previous item's audio first, so this lands exactly on the boundary.
++  override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
++    val item = streamMetadata.mediaItem() ?: return
++    val db = TrackFactory.fromMedia3(item).extra("x-sf-gain-db")?.toFloatOrNull() ?: 0f
++    gain = Math.pow(10.0, db / 20.0).toFloat()
++    Log.i(TAG, "gain ${item.mediaId} ${db}dB")
++  }
++
++  override fun queueInput(inputBuffer: ByteBuffer) {
++    val out = replaceOutputBuffer(inputBuffer.remaining())
++    while (inputBuffer.hasRemaining()) {
++      val v = Math.round(inputBuffer.short * gain)
++      out.putShort(v.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
++    }
++    out.flip()
++  }
++}
++
++@OptIn(UnstableApi::class)
++private fun AudioProcessor.StreamMetadata.mediaItem(): MediaItem? {
++  val uid = periodUid ?: return null
++  if (timeline.isEmpty) return null
++  val window = timeline.getPeriodByUid(uid, Timeline.Period()).windowIndex
++  return timeline.getWindow(window, Timeline.Window()).mediaItem
++}
++
++// ---- Measurement only: record the samples and log anything audible ----
++
++@OptIn(UnstableApi::class)
++class RecordingProcessor(private val file: File) : BaseAudioProcessor() {
++  private var out: FileOutputStream? = null
++  private var frames = 0L
++
++  override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) = inputAudioFormat
++
++  override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
++    Log.i(
++      TAG,
++      "rec flush frame=$frames rate=${inputAudioFormat.sampleRate} " +
++        "at=${streamMetadata.positionOffsetUs} item=${streamMetadata.mediaItem()?.mediaId}",
++    )
++  }
++
++  override fun queueInput(inputBuffer: ByteBuffer) {
++    val bytes = ByteArray(inputBuffer.remaining())
++    inputBuffer.get(bytes)
++    if (frames < 48_000L * 300) (out ?: FileOutputStream(file).also { out = it }).write(bytes)
++    frames += bytes.size / inputAudioFormat.bytesPerFrame
++    replaceOutputBuffer(bytes.size).put(bytes).flip()
++  }
++}
++
++@OptIn(UnstableApi::class)
++object SoundfoldAudioLog : AnalyticsListener {
++  override fun onAudioTrackInitialized(
++    eventTime: AnalyticsListener.EventTime,
++    audioTrackConfig: AudioSink.AudioTrackConfig,
++  ) {
++    Log.i(TAG, "audiotrack opened rate=${audioTrackConfig.sampleRate}")
++  }
++
++  override fun onAudioUnderrun(
++    eventTime: AnalyticsListener.EventTime,
++    bufferSize: Int,
++    bufferSizeMs: Long,
++    elapsedSinceLastFeedMs: Long,
++  ) {
++    Log.i(TAG, "audiotrack UNDERRUN buffer=${bufferSizeMs}ms since=$elapsedSinceLastFeedMs")
++  }
++}
++
++@OptIn(UnstableApi::class)
++class SoundfoldRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
++  override fun buildAudioSink(
++    context: Context,
++    enableFloatOutput: Boolean,
++    enableAudioOutputPlaybackParams: Boolean,
++  ): AudioSink =
++    DefaultAudioSink.Builder(context)
++      .setEnableFloatOutput(enableFloatOutput)
++      .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
++      .setAudioProcessors(
++        arrayOf(
++          ReplayGainProcessor(),
++          RecordingProcessor(
++            File(context.getExternalFilesDir(null), "rec-${System.currentTimeMillis()}.pcm")
++          ),
++        )
++      )
++      .build()
++}
++
++// ---- A Book as one timeline ----
++
++@OptIn(UnstableApi::class)
++internal fun soundfoldBookSource(
++  item: MediaItem,
++  track: Track,
++  factory: MediaSource.Factory,
++): MediaSource? {
++  val parts = JSONArray(track.extra("x-sf-parts") ?: return null)
++  val builder = ConcatenatingMediaSource2.Builder().setMediaItem(item)
++  for (i in 0 until parts.length()) {
++    val part = parts.getJSONObject(i)
++    val partItem = TrackFactory.toMedia3(track.copy(src = part.getString("src"), request = null))
++    builder.add(factory.createMediaSource(partItem), part.getLong("ms"))
++  }
++  return builder.build()
++}
++
++// ---- Extra buttons ----
++
++@OptIn(UnstableApi::class)
++internal fun soundfoldButtons(track: Track?): List<CommandButton> =
++  track?.extra("x-sf-buttons")?.split(",").orEmpty().map { id ->
++    val icon =
++      when (id) {
++        "speed" -> CommandButton.ICON_PLAYBACK_SPEED
++        "bookmark" -> CommandButton.ICON_BOOKMARK_UNFILLED
++        else -> CommandButton.ICON_UNDEFINED
++      }
++    CommandButton.Builder(icon)
++      .setDisplayName(id)
++      .setSessionCommand(SessionCommand("sf:$id", Bundle()))
++      .setSlots(CommandButton.SLOT_OVERFLOW)
++      .build()
++  }
++
++internal fun emitSoundfoldButton(context: Context, action: String): Boolean {
++  val react = (context.applicationContext as ReactApplication).reactHost?.currentReactContext
++  react?.emitDeviceEvent("soundfoldButton", action)
++  return react != null
++}

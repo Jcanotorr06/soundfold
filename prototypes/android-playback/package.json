@@ -1,0 +1,32 @@
+{
+  "name": "soundfold-prototype-android-playback",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.2-0",
+    "react-native-audio-browser": "1.1.0",
+    "react-native-nitro-modules": "0.37.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "@react-native-tvos/config-tv": "0.1.7",
+    "ffmpeg-static": "5.2.0"
+  },
+  "scripts": {
+    "media": "node scripts/make-media.mjs",
+    "serve": "node scripts/serve.mjs",
+    "postinstall": "node scripts/patch-library.mjs"
+  },
+  "private": true,
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native"
+      ]
+    }
+  }
+}
