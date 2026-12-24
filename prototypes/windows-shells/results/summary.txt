@@ -1,0 +1,16 @@
+== electron: 37.4 min logged
+ playing sync late ms n=221 median=0 max=14 | 1 s tick late ms n=221 median=11 max=16
+ paused  sync late ms none | 1 s tick late ms none
+ visibility values while run: hidden=false
+ track change gap ms n=12 median=11 max=11
+ sleep timers 30 min late 4 ms
+ resumed not yet | media keys none
+ trouble none
+== tauri: 37.4 min logged
+ playing sync late ms n=221 median=-1 max=14 | 1 s tick late ms n=221 median=12 max=16
+ paused  sync late ms none | 1 s tick late ms none
+ visibility values while run: hidden=false
+ track change gap ms n=12 median=14 max=16
+ sleep timers 30 min late 4 ms
+ resumed not yet | media keys none
+ trouble none

@@ -3,7 +3,6 @@ fixtures/
 electron/dist/
 tauri/src-tauri/target/
 tauri/src-tauri/gen/
-results/soak.ndjson
 results/log.ndjson
 electron/player/
 tauri/src-tauri/icons/android/

@@ -1,15 +1,22 @@
-## open, idle 2026-12-24T20:53:07.593Z
+## open, idle 2026-12-24T21:17:36.127Z
 shell    processes workingSetPrivateMB privateBytesMB
 -----    --------- ------------------- --------------
-electron         4                  79            133
-tauri            7                78.5          149.3
-## open, playing 2026-12-24T20:53:28.271Z
+electron         4                78.5          132.4
+tauri            7                80.8          150.1
+## open, playing 2026-12-24T21:17:56.814Z
 shell    processes workingSetPrivateMB privateBytesMB
 -----    --------- ------------------- --------------
-electron         5               127.5          214.6
-tauri            8                98.9          179.7
-## hidden, playing 2026-12-24T20:53:48.942Z
+electron         5               127.8          215.6
+tauri            8               100.7          179.6
+## hidden, playing 2026-12-24T21:18:17.475Z
 shell    processes workingSetPrivateMB privateBytesMB
 -----    --------- ------------------- --------------
-electron         5               130.3          218.5
-tauri            8                98.8          179.5
+electron         5               130.4          220.4
+tauri            8                 100            179
+
+shell    processes workingSetPrivateMB privateBytesMB
+-----    --------- ------------------- --------------
+electron         5               141.3          232.4
+tauri            8               106.9          187.7
+
+
