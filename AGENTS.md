@@ -4,6 +4,17 @@ Start all work from `develop`, not the default branch: `main` holds only release
 
 Read `docs/branching-and-releases.md` before you create a branch, commit, open or merge a PR, close a ticket, or prepare a release or hotfix.
 
+## Borrowing code
+
+Soundfold is GPL-3.0-or-later. Before copying or adapting code from another project, check its licence:
+
+- **MIT, Apache 2.0, MPL 2.0 and similar:** borrow it, and keep its copyright and licence notices.
+- **GPL-3.0, or GPL-2.0-or-later:** borrow it into files of its own. Start each file with the source URL, its copyright and licence, and the line `Borrowed under a copyleft licence: not covered by the App Store exception.`
+- **AGPL-3.0:** ask the owner first, because its network clause would then apply to Soundfold.
+- **Anything else, including no licence:** learn from it, and write your own.
+
+The reasons are in `docs/adr/0003-gpl-with-app-store-exception.md`.
+
 ## Agent skills
 
 ### Issue tracker
