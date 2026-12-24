@@ -73,7 +73,7 @@ MSE lets the page feed bytes to one `<audio>` element, so consecutive tracks bec
 | Opus in MP4 or WebM | Yes | Unverified | Unverified |
 | `.flac` or `.ogg` file | No | No | No |
 
-The Chrome and Edge column was run with `MediaSource.isTypeSupported()` in headless Edge 159 on Windows. Chrome shares the engine and its [parser list](https://github.com/chromium/chromium/blob/main/media/filters/stream_parser_factory.cc) agrees, but Chrome itself was not run. The Firefox and Safari gaps in this table need the same one-minute probe.
+The Chrome and Edge column was run with `MediaSource.isTypeSupported()` in headless Edge 159 on Windows. Chrome shares the engine and its [parser list](https://github.com/chromium/chromium/blob/main/media/filters/stream_parser_factory.cc) agrees, but Chrome itself was not run. Firefox's AAC in MP4 entry follows its [accepted type list](https://github.com/mozilla-firefox/firefox/blob/main/dom/media/mediasource/MediaSource.cpp) and depends on the operating system's AAC decoder. Safari's is general knowledge, not checked here. The unverified cells need the same one-minute probe.
 
 So FLAC, the likeliest format in a self-hosted library, must be repackaged from `.flac` into MP4 in the page. That moves bytes without re-encoding, so quality is untouched. [Mediabunny](https://github.com/Vanilagy/mediabunny) reads FLAC, MP3 and Ogg, writes MP4, and supports repackaging without transcoding.
 
