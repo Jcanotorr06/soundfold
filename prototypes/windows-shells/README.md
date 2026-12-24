@@ -26,7 +26,7 @@ The owner confirmed the names shown in both Windows panels.
 ## Limits
 
 - The long run was stopped at 37 minutes, at the owner's request. Hours of playback are untested, and so are timers and resuming after a long pause while hidden, which is where throttling would show.
-- An earlier run was clean for 20 minutes, then disturbed by second copies of the apps. Its log is not kept here.
+- An earlier run was clean for 20 minutes, then disturbed by second copies of the apps. Its log is `results/soak-interrupted.ndjson`.
 - Start-up was measured with program files already cached, not straight after a reboot.
 - Files came from a local server without sign-in. Playing downloaded files was not tested.
 - Neither app stops a second copy from opening. A real shell must.
