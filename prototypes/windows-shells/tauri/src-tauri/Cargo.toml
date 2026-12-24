@@ -1,0 +1,15 @@
+[package]
+name = "shell-test-tauri"
+version = "0.0.1"
+edition = "2021"
+description = "Shell Test Tauri"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+
+[profile.release]
+opt-level = "s"
+strip = true

@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Test</title>
+<style>
+  body { font: 15px/1.5 "Segoe UI", sans-serif; margin: 24px; background: #181820; color: #eee; }
+  button, select { font: inherit; padding: 6px 12px; margin: 0 6px 6px 0; }
+  input[type=range] { width: 100%; }
+  pre { background: #0008; padding: 12px; white-space: pre-wrap; }
+</style>
+<h1 id="name"></h1>
+<p>PROTOTYPE, throwaway. Closing the window hides it in the tray.</p>
+<div id="files"></div>
+<button id="toggle">Play / pause</button><button id="next">Next</button>
+<select id="chapters"></select>
+<input id="bar" type="range" min="0" max="1000" value="0">
+<pre id="state"></pre>
+<script>
+const SERVER = 'http://127.0.0.1:4717';
+const $ = id => document.getElementById(id);
+const native = window.bridge ?? { name: 'tauri', call: c => window.__TAURI__.core.invoke(c) };
+const shell = native.name;
+const log = (event, data = {}) => fetch(SERVER + '/log', { method: 'POST', body: JSON.stringify({ shell, event, at: Date.now(), ...data }) }).catch(() => {});
+document.title = $('name').textContent = 'Shell Test ' + (shell === 'tauri' ? 'Tauri' : 'Electron');
+
+// Start-up: the first frame after the page is ready.
+addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
+  log('painted', { fcpAt: fcp && performance.timeOrigin + fcp, ua: navigator.userAgent, origin: location.origin });
+})));
+
+const files = [
+  { file: 'track.mp3', type: 'audio/mpeg', hz: () => 400 },
+  { file: 'track.flac', type: 'audio/flac', hz: () => 500 },
+  { file: 'track.opus', type: 'audio/ogg; codecs="opus"', hz: () => 600 },
+  { file: 'book.m4b', type: 'audio/mp4; codecs="mp4a.40.2"', hz: t => 200 + 5 * Math.floor(t / 60) },
+];
+let audio = new Audio(), current = 0, changedAt = 0, chapters = [];
+fetch(SERVER + '/media/chapters.json').then(r => r.json()).then(c => {
+  chapters = c; $('chapters').append(...c.map((x, i) => new Option(x.title, i)));
+});
+
+function load(i, start = 0) {
+  current = i;
+  audio.src = SERVER + '/media/' + files[i].file;
+  if (start) audio.currentTime = start;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: files[i].file, artist: 'Soundfold prototype', album: 'Shell Test',
+    artwork: [{ src: SERVER + '/media/cover.png', sizes: '512x512', type: 'image/png' }] });
+  return audio.play().catch(e => log('play-failed', { file: files[i].file, error: String(e) }));
+}
+audio.addEventListener('ended', () => { changedAt = Date.now(); load((current + 1) % 3); });
+audio.addEventListener('playing', () => {
+  if (changedAt) log('track-change', { to: files[current].file, gap: Date.now() - changedAt });
+  changedAt = 0;
+});
+for (const e of ['pause', 'error', 'stalled', 'waiting']) audio.addEventListener(e, () => log('audio-' + e, { file: files[current].file, pos: audio.currentTime, error: audio.error?.message }));
+
+// Timers. "sync" stands for progress saving: due every 10 s. "sleep" for a sleep timer.
+let expected = Date.now() + 10000, tickLate = 0, ticks = 0, tickDue = Date.now() + 1000;
+setInterval(() => { ticks++; tickLate = Math.max(tickLate, Date.now() - tickDue); tickDue = Date.now() + 1000; }, 1000);
+setInterval(() => {
+  log('sync', { late: Date.now() - expected, ticks, tickLate, hidden: document.hidden, paused: audio.paused, file: files[current].file, pos: audio.currentTime });
+  expected = Date.now() + 10000; ticks = 0; tickLate = 0;
+}, 10000);
+const sleep = minutes => { const due = Date.now() + minutes * 60000; setTimeout(() => log('sleep-timer', { minutes, late: Date.now() - due, paused: audio.paused }), minutes * 60000); };
+
+// Formats: play, then seek and check the pitch really is the one at that point.
+const once = (el, ev, ms = 15000) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(new Error('timeout waiting for ' + ev)), ms);
+  el.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
+  el.addEventListener('error', () => { clearTimeout(t); no(new Error(el.error?.message || 'media error')); }, { once: true });
+});
+async function formats() {
+  const ctx = new AudioContext(), analyser = new AnalyserNode(ctx, { fftSize: 32768, smoothingTimeConstant: 0 });
+  await ctx.resume(); analyser.connect(ctx.destination);
+  for (const f of files) {
+    const el = new Audio(); el.crossOrigin = 'anonymous'; el.src = SERVER + '/media/' + f.file;
+    const out = { file: f.file, canPlay: el.canPlayType(f.type), seeks: [] };
+    const node = ctx.createMediaElementSource(el); node.connect(analyser);
+    try {
+      const t0 = performance.now(); el.play().catch(() => {}); await once(el, 'playing');
+      out.startMs = Math.round(performance.now() - t0); out.duration = el.duration;
+      const targets = f.file === 'book.m4b' ? [chapters[1], chapters[20], chapters[39], chapters[3]].map(c => c.start + 5) : [170, 20, 90];
+      for (const to of targets) {
+        const t = performance.now(); el.currentTime = to; await once(el, 'seeked');
+        const seekMs = Math.round(performance.now() - t);
+        await new Promise(r => setTimeout(r, 1500));
+        const bins = new Float32Array(analyser.frequencyBinCount); analyser.getFloatFrequencyData(bins);
+        const peak = bins.indexOf(Math.max(...bins)) * ctx.sampleRate / analyser.fftSize;
+        out.seeks.push({ to, seekMs, pos: +el.currentTime.toFixed(2), hz: +peak.toFixed(1), wantHz: f.hz(to), ok: Math.abs(peak - f.hz(to)) < 2.5 });
+      }
+    } catch (e) { out.error = String(e); }
+    el.pause(); node.disconnect(); el.src = '';
+    await log('format', out);
+  }
+  const probe = new Audio();
+  await log('can-play', { alac: probe.canPlayType('audio/mp4; codecs="alac"'), aac: probe.canPlayType('audio/mp4; codecs="mp4a.40.2"'), vorbis: probe.canPlayType('audio/ogg; codecs="vorbis"') });
+  ctx.close(); log('formats-done');
+}
+
+const toggle = () => audio.src ? (audio.paused ? audio.play() : audio.pause()) : load(0);
+const seekTo = t => { const s = performance.now(); audio.currentTime = t; audio.addEventListener('seeked', () => log('seek', { to: t, ms: Math.round(performance.now() - s) }), { once: true }); };
+const commands = {
+  play: c => load(c.file ?? 0, c.at), pause: () => audio.pause(), resume: () => audio.play().then(() => log('resumed', { pos: audio.currentTime })),
+  seek: c => seekTo(c.to), formats, sleep: c => sleep(c.minutes), hide: () => native.call('hide'), show: () => native.call('show'), quit: () => native.call('quit'),
+};
+new EventSource(`${SERVER}/events?shell=${shell}`).onmessage = m => {
+  const c = JSON.parse(m.data); log('command-received', { do: c.do }); commands[c.do](c); };
+
+navigator.mediaSession.setActionHandler('play', () => { log('media-key', { key: 'play' }); audio.play(); });
+navigator.mediaSession.setActionHandler('pause', () => { log('media-key', { key: 'pause' }); audio.pause(); });
+navigator.mediaSession.setActionHandler('nexttrack', () => { log('media-key', { key: 'next' }); load((current + 1) % 3); });
+navigator.mediaSession.setActionHandler('previoustrack', () => { log('media-key', { key: 'previous' }); load((current + 2) % 3); });
+
+$('files').append(...files.map((f, i) => Object.assign(document.createElement('button'), { textContent: f.file, onclick: () => load(i) })));
+$('toggle').onclick = toggle; $('next').onclick = () => load((current + 1) % 3);
+$('chapters').onchange = e => { const t = chapters[e.target.value].start; current === 3 ? seekTo(t) : load(3, t); };
+$('bar').onchange = e => seekTo(e.target.value / 1000 * audio.duration);
+setInterval(() => {
+  if (audio.duration) $('bar').value = audio.currentTime / audio.duration * 1000;
+  $('state').textContent = JSON.stringify({ file: files[current].file, paused: audio.paused, pos: audio.currentTime, duration: audio.duration, canPlay: files.map(f => f.file + ': ' + audio.canPlayType(f.type)) }, null, 2);
+}, 500);
+</script>

@@ -1,0 +1,16 @@
+{
+  "name": "shell-test-electron",
+  "productName": "Shell Test Electron",
+  "version": "0.0.1",
+  "description": "Shell Test Electron",
+  "author": "Soundfold prototype",
+  "main": "main.js",
+  "build": {
+    "appId": "dev.soundfold.shelltest.electron",
+    "electronVersion": "45.8.2",
+    "files": ["main.js", "preload.js", "player/**", "tray.png"],
+    "electronLanguages": ["en-US"],
+    "win": { "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": false }
+  }
+}

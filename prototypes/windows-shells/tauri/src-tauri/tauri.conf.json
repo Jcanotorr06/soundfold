@@ -1,0 +1,16 @@
+{
+  "productName": "Shell Test Tauri",
+  "version": "0.0.1",
+  "identifier": "dev.soundfold.shelltest.tauri",
+  "build": { "frontendDist": "../../player" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "label": "main", "title": "Shell Test Tauri", "width": 760, "height": 560, "focus": false }],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true, "targets": ["nsis"], "publisher": "Soundfold prototype",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}
