@@ -18,6 +18,10 @@ _Avoid_: State, progress, bookmark
 To set a **Medium** aside with its **Place** intact while another **Medium** plays.
 _Avoid_: Pause, stop, suspend
 
+**Dismiss**:
+To stop being offered something to resume, while keeping its **Place**.
+_Avoid_: Hide, put away, remove
+
 **Queue**:
 The ordered **Tracks** that music is playing through. Only music has one.
 _Avoid_: Playlist, now playing, play queue
@@ -35,6 +39,10 @@ _Avoid_: Queue, episode queue, playlist
 **Source**:
 A listener's connected account on a Navidrome or Audiobookshelf server.
 _Avoid_: Provider, backend
+
+**Library**:
+Everything a **Source** holds for one **Medium**, as a single collection even when the server divides it.
+_Avoid_: Catalogue, collection, folder
 
 **Track**:
 A single playable piece of music.
