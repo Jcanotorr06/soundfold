@@ -1,0 +1,8 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'dev.soundfold.lockprobe'
+version = '0.0.0'
+android { namespace 'dev.soundfold.lockprobe' }
+dependencies { implementation 'com.facebook.react:react-android' }

@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Soundfold",
+    "name": "Lock probe",
     "slug": "soundfold",
-    "scheme": "soundfold",
+    "scheme": "sfprobe",
     "platforms": ["android"],
     "android": {
-      "package": "io.github.jcanotorr06.soundfold",
+      "package": "io.github.jcanotorr06.soundfold.probe",
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -15,8 +15,16 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-build-properties", { "android": { "minSdkVersion": 29 } }],
-      "./plugins/with-windows-paths.ts"
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 29,
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "./plugins/with-native-build.ts"
     ],
     "experiments": {
       "reactCompiler": true

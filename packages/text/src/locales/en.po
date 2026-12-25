@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: apps/android/src/probe/facts.ts
+msgid "{n, plural, one {# Track} other {# Tracks}}"
+msgstr "{n, plural, one {# Track} other {# Tracks}}"
+
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"

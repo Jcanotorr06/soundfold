@@ -5,7 +5,7 @@ import {
   withProjectBuildGradle,
 } from "expo/config-plugins";
 
-// Lets the app build on Windows from any folder.
+// What the native project that Expo generates needs before it builds correctly from this repo.
 
 // The Ninja in Android's default CMake 3.22.1 can't make a path of more than 260 characters, and the
 // native code that pnpm installs goes past that. The Ninja in this version can.
@@ -37,13 +37,20 @@ if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
 }
 `;
 
-const withRelativeHermes: ConfigPlugin = (config) =>
+// Without this, Gradle keeps the old bundle when only the packages changed, their text included.
+const WATCH_PACKAGES = `
+tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
+  inputs.files(fileTree("$rootDir/../../../packages") { exclude "**/node_modules/**" })
+}
+`;
+
+const withAppBuild: ConfigPlugin = (config) =>
   withAppBuildGradle(config, (app) => {
-    app.modResults.contents += RELATIVE_HERMES;
+    app.modResults.contents += RELATIVE_HERMES + WATCH_PACKAGES;
     return app;
   });
 
-const withWindowsPaths: ConfigPlugin = (config) =>
-  withPlugins(config, [withNewerCmake, withRelativeHermes]);
+const withNativeBuild: ConfigPlugin = (config) =>
+  withPlugins(config, [withNewerCmake, withAppBuild]);
 
-export default withWindowsPaths;
+export default withNativeBuild;

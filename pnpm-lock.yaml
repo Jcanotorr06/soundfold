@@ -297,6 +297,9 @@ importers:
       '@soundfold/text':
         specifier: workspace:*
         version: link:../../packages/text
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       expo:
         specifier: 58.1.4
         version: 58.1.4(@babel/core@7.29.21(supports-color@7.2.0))(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
