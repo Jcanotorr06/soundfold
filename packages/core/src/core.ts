@@ -1,0 +1,194 @@
+import * as Data from "effect/Data";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import { createStore } from "zustand/vanilla";
+import { logOperation } from "./observability.ts";
+import {
+  Player,
+  PlayerFailure,
+  type PlaybackItem,
+  type PlaybackStart,
+  type RemoteCommand,
+} from "./player.ts";
+import {
+  BooksAndShowsSource,
+  MusicSource,
+  type AudioCapabilities,
+  type Progress,
+  type QueuePlace,
+  type SourceEffect,
+  type SourceFailure,
+  type SpokenItem,
+} from "./sources.ts";
+import type { SourceKind } from "./storage.ts";
+
+export class SourceMissing extends Data.TaggedError("SourceMissing")<{
+  readonly source: SourceKind;
+}> {}
+
+function withSource<S, A>(
+  source: Option.Option<S>,
+  kind: SourceKind,
+  use: (source: S) => SourceEffect<A>,
+): Effect.Effect<A, SourceMissing | SourceFailure> {
+  return Option.isSome(source)
+    ? use(source.value)
+    : Effect.fail(new SourceMissing({ source: kind }));
+}
+
+function mediaFailure(failure: SourceMissing | SourceFailure) {
+  if (failure instanceof SourceMissing) return new PlayerFailure({ reason: "unavailable" });
+  switch (failure.reason) {
+    case "offline":
+    case "unreachable":
+    case "untrusted-certificate":
+    case "server-error":
+      return new PlayerFailure({ reason: "connection" });
+    case "sign-in-required":
+      return new PlayerFailure({ reason: "sign-in-required" });
+    case "missing":
+      return new PlayerFailure({ reason: "media-missing" });
+    case "unsupported-version":
+    case "refused":
+    case "invalid-reply":
+      return new PlayerFailure({ reason: "unavailable" });
+  }
+}
+
+/** Start once in the app's scope. Either Source may be absent at startup. */
+export const startCore = Effect.gen(function* () {
+  const player = yield* Player;
+  const music = yield* Effect.serviceOption(MusicSource);
+  const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
+  const lock = yield* Semaphore.make(1);
+  const updates = yield* player.observe;
+  const initial = yield* player.snapshot;
+  const store = createStore(() => ({
+    player: initial,
+    playbackFailure: undefined as PlayerFailure | undefined,
+  }));
+
+  function playerAction(name: string, action: Effect.Effect<void, PlayerFailure>) {
+    return logOperation(`command.player.${name}`, lock.withPermit(action));
+  }
+
+  const commands = {
+    player: {
+      prepare: (
+        items: ReadonlyArray<PlaybackItem>,
+        start: PlaybackStart,
+        capabilities: AudioCapabilities,
+      ) =>
+        playerAction(
+          "prepare",
+          player.prepare({
+            items,
+            start,
+            resolve: (item) =>
+              Effect.mapError(
+                item.medium === "music"
+                  ? withSource(music, "music", (source) =>
+                      source.resolveTrack(item.id, capabilities),
+                    )
+                  : withSource(booksAndShows, "books-and-shows", (source) =>
+                      source.resolveSpoken(
+                        { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
+                        capabilities,
+                      ),
+                    ),
+                mediaFailure,
+              ),
+          }),
+        ),
+      play: playerAction("play", player.play),
+      pause: playerAction("pause", player.pause),
+      skip: (step: -1 | 1) =>
+        playerAction(
+          "skip",
+          Effect.flatMap(player.snapshot, ({ index }) => player.skipTo(index + step)),
+        ),
+      seek: (seconds: number) => playerAction("seek", player.seek(seconds)),
+      jump: (seconds: number) =>
+        playerAction(
+          "jump",
+          Effect.flatMap(player.snapshot, (state) =>
+            player.seek(
+              Math.min(
+                state.item?.durationSeconds ?? 0,
+                Math.max(0, state.positionSeconds + seconds),
+              ),
+            ),
+          ),
+        ),
+    },
+    music: {
+      readQueue: logOperation(
+        "command.music.read-queue",
+        withSource(music, "music", (source) => source.readQueue),
+      ),
+      saveQueue: (place: Omit<QueuePlace, "savedAt">) =>
+        logOperation(
+          "command.music.save-queue",
+          withSource(music, "music", (source) => source.saveQueue(place)),
+        ),
+    },
+    booksAndShows: {
+      readProgress: (item: SpokenItem) =>
+        logOperation(
+          "command.books-and-shows.read-progress",
+          withSource(booksAndShows, "books-and-shows", (source) => source.readProgress(item)),
+        ),
+      saveProgress: (item: SpokenItem, progress: Omit<Progress, "updatedAt">) =>
+        logOperation(
+          "command.books-and-shows.save-progress",
+          withSource(booksAndShows, "books-and-shows", (source) =>
+            source.saveProgress(item, progress),
+          ),
+        ),
+    },
+  };
+
+  function remote(command: RemoteCommand) {
+    switch (command.type) {
+      case "play":
+        return commands.player.play;
+      case "pause":
+        return commands.player.pause;
+      case "next":
+        return commands.player.skip(1);
+      case "previous":
+        return commands.player.skip(-1);
+      case "seek":
+        return commands.player.seek(command.positionSeconds);
+      case "jump":
+        return commands.player.jump(command.seconds);
+      // Bind these to listening rules when car commands ship.
+      case "change-speed":
+      case "bookmark":
+        return Effect.void;
+    }
+  }
+
+  yield* Stream.runForEach(updates, (event) => {
+    switch (event.type) {
+      case "state":
+        return Effect.sync(() =>
+          store.setState({
+            player: event.state,
+            ...(event.state.status !== "failed" ? { playbackFailure: undefined } : {}),
+          }),
+        );
+      case "failure":
+        return Effect.sync(() => store.setState({ playbackFailure: event.error }));
+      case "remote":
+        return Effect.catch(remote(event.command), (error) =>
+          Effect.sync(() => store.setState({ playbackFailure: error })),
+        );
+    }
+  }).pipe(Effect.forkScoped);
+  return { state: { getState: store.getState, subscribe: store.subscribe }, commands };
+});
+
+export type RunningCore = Effect.Success<typeof startCore>;

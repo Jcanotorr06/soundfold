@@ -7,11 +7,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { router } from "./router.tsx";
+import { developmentCore } from "./start-up.ts";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root.");
 
 loadText();
+void developmentCore;
 createRoot(root).render(
   <StrictMode>
     <I18nProvider i18n={i18n}>

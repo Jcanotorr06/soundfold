@@ -60,6 +60,10 @@ Clocks and network access are passed in too. That keeps the shared packages free
 - **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
 - **Two kinds of Source.** The two servers share little, so one common interface would be half "not supported". The two interfaces share only connecting, sign-in state and reachability, and the core works with either one missing.
 
+The Player's start and seek positions are measured in seconds from the beginning of the logical item. The browser maps that position into its MSE timeline or the current audio file. Android uses its native list and multi-file Book support. Both adapters can resolve media before preloading, and the plan carries gain and speed for each item. Item and position changes, pauses, reconnecting, limited seeking and list completion are reported through player state. Failures and remote requests are events.
+
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+
 ### Native code
 
 Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand. `apps/android/plugins` holds the changes that the generated project needs, such as those that let it build from a long path or one with a space on Windows.

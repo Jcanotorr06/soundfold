@@ -7,6 +7,14 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: apps/android/src/app/core-checks.tsx
+msgid "{name} failed."
+msgstr "{name} failed."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "{passed} of {total} interface checks passed."
+msgstr "{passed} of {total} interface checks passed."
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "{position} of {duration} seconds"
 msgstr "{position} of {duration} seconds"
@@ -14,6 +22,15 @@ msgstr "{position} of {duration} seconds"
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Core development"
+msgstr "Core development"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Core interface checks"
+msgstr "Core interface checks"
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Gapless Track {index}"
@@ -49,13 +66,22 @@ msgstr "One place to listen to everything on your own servers."
 msgid "Open playback proof"
 msgstr "Open playback proof"
 
+#: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
+#: apps/web/src/player/core-development-page.tsx
 msgid "Pause"
 msgstr "Pause"
 
+#: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
+#: apps/web/src/player/core-development-page.tsx
 msgid "Paused"
 msgstr "Paused"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Play"
+msgstr "Play"
 
 #: apps/android/src/app/playback-proof.tsx
 msgid "Play gapless AAC"
@@ -102,7 +128,9 @@ msgstr "Playback proof"
 msgid "Playback speed"
 msgstr "Playback speed"
 
+#: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
+#: apps/web/src/player/core-development-page.tsx
 msgid "Playing"
 msgstr "Playing"
 
@@ -115,14 +143,37 @@ msgstr "Podcasts"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
+#: apps/android/src/app/core-checks.tsx
+msgid "Run interface checks"
+msgstr "Run interface checks"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Running interface checks…"
+msgstr "Running interface checks…"
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Skip Track"
+msgstr "Skip Track"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "The development core could not start."
+msgstr "The development core could not start."
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "The playback command failed."
+msgstr "The playback command failed."
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx

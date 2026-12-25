@@ -7,9 +7,12 @@
   "scripts": {
     "test": "vp test run"
   },
+  "dependencies": {
+    "effect": "catalog:",
+    "zustand": "catalog:"
+  },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "effect": "catalog:",
     "vite-plus": "catalog:"
   }
 }

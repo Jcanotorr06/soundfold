@@ -1,0 +1,324 @@
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import { logOperation } from "./observability.ts";
+import type { PlaybackMedia } from "./player.ts";
+import {
+  SourceFailure,
+  type Bookmark,
+  type BooksAndShowsSourceService,
+  type Favourite,
+  type MusicSourceService,
+  type Progress,
+  type QueuePlace,
+  type SourceEffect,
+  type SourceSignIn,
+  type SpokenItem,
+} from "./sources.ts";
+
+const tracks = [
+  {
+    id: "first",
+    title: "First Track",
+    albumId: "album",
+    artistIds: ["artist"],
+    durationSeconds: 180,
+  },
+  {
+    id: "second",
+    title: "Second Track",
+    albumId: "album",
+    artistIds: ["artist"],
+    durationSeconds: 180,
+  },
+];
+const albums = [{ id: "album", title: "Fixture Album", artistIds: ["artist"] }];
+const artists = [{ id: "artist", title: "Fixture Artist" }];
+const books = [
+  {
+    id: "book",
+    title: "Fixture Book",
+    durationSeconds: 60,
+    authors: ["Fixture Author"],
+    narrators: [],
+    chapters: [
+      { title: "Chapter 1", startSeconds: 0 },
+      { title: "Chapter 2", startSeconds: 30 },
+    ],
+    updatedAt: 1,
+  },
+];
+const shows = [{ id: "show", title: "Fixture Show", updatedAt: 1 }];
+const episodes = [
+  { id: "episode", title: "Fixture Episode", showId: "show", durationSeconds: 60, publishedAt: 1 },
+];
+
+function fixtureFile(id: string, durationSeconds: number) {
+  return {
+    url: Redacted.make(`fixture://audio/${id}`),
+    durationSeconds,
+    contentType: "audio/flac",
+  };
+}
+
+const missing = Effect.fail(new SourceFailure({ reason: "missing" }));
+const spokenKey = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
+const favouriteKey = ({ kind, id }: Favourite) => `${kind}/${id}`;
+
+/** One made-up account per Source. Each client has its own sign-in and shares server data. */
+export const makePretendServer = Effect.sync(() => {
+  let online = true;
+  let queue: QueuePlace | undefined;
+  let playlistTracks = ["first"];
+  let upNext: string[] = [];
+  const favourites = new Map<string, Favourite>();
+  const lastPlayed = new Map<string, number>();
+  const nowPlaying = new Map<string, { trackId: string; device: string; startedAt: number }>();
+  const progress = new Map<string, Progress>();
+  const bookmarks = new Map<string, Map<number, Bookmark>>();
+
+  function connection(kind: "music" | "books-and-shows") {
+    let signedIn = false;
+    const offline = Effect.fail(new SourceFailure({ reason: "offline" }));
+    const rejected = Effect.fail(new SourceFailure({ reason: "sign-in-required" }));
+    const token = `fixture-session/${kind}`;
+
+    function request<A>(operation: string, action: SourceEffect<A>, needsSignIn = true) {
+      return logOperation(
+        `server.${kind}.${operation}`,
+        Effect.suspend(() => {
+          if (!online) return offline;
+          if (needsSignIn && !signedIn) return rejected;
+          return action;
+        }),
+      );
+    }
+
+    return {
+      request,
+      methods: {
+        signIn: (_address: string, credentials: SourceSignIn) =>
+          request(
+            "sign-in",
+            Effect.suspend(() => {
+              const accepted =
+                credentials.kind === "api-key"
+                  ? Redacted.value(credentials.key) === "fixture-key"
+                  : credentials.username === "fixture" &&
+                    Redacted.value(credentials.password) === "fixture-password";
+              if (!accepted) return rejected;
+              signedIn = true;
+              return Effect.succeed(Redacted.make(token));
+            }),
+            false,
+          ),
+        restore: (_address: string, session: Redacted.Redacted) =>
+          request(
+            "restore-session",
+            Effect.suspend(() => {
+              if (Redacted.value(session) !== token) return rejected;
+              signedIn = true;
+              return Effect.void;
+            }),
+            false,
+          ),
+        signInState: Effect.sync(() =>
+          signedIn ? ("signed-in" as const) : ("signed-out" as const),
+        ),
+        checkReachability: request("check-reachability", Effect.void, false),
+        disconnect: Effect.sync(() => {
+          signedIn = false;
+        }),
+      },
+    };
+  }
+
+  function music(): MusicSourceService {
+    const { request, methods } = connection("music");
+    return {
+      ...methods,
+      readLibrary: request(
+        "read-library",
+        Effect.succeed({ tracks, albums, artists, scanFinishedAt: 1 }),
+      ),
+      readScanStamp: request("read-scan-stamp", Effect.succeed(1)),
+      readPlaylists: request(
+        "read-playlists",
+        Effect.sync(() => [
+          {
+            id: "playlist",
+            title: "Fixture Playlist",
+            owner: "fixture",
+            editable: true,
+            trackIds: playlistTracks,
+          },
+        ]),
+      ),
+      addPlaylistTracks: (id, trackIds) =>
+        request(
+          "add-playlist-tracks",
+          Effect.suspend(() => {
+            if (
+              id !== "playlist" ||
+              trackIds.some((trackId) => !tracks.some((track) => track.id === trackId))
+            )
+              return missing;
+            playlistTracks = [...playlistTracks, ...trackIds];
+            return Effect.void;
+          }),
+        ),
+      readFavourites: request(
+        "read-favourites",
+        Effect.sync(() => Array.from(favourites.values())),
+      ),
+      setFavourite: (item, value) =>
+        request(
+          "set-favourite",
+          Effect.sync(() => {
+            if (value) favourites.set(favouriteKey(item), item);
+            else favourites.delete(favouriteKey(item));
+          }),
+        ),
+      readQueue: request(
+        "read-queue",
+        Effect.sync(() => queue),
+      ),
+      saveQueue: (place) =>
+        request(
+          "save-queue",
+          Effect.map(Clock.currentTimeMillis, (savedAt) => {
+            queue = { ...place, trackIds: [...place.trackIds], savedAt };
+          }),
+        ),
+      readNowPlaying: request(
+        "read-now-playing",
+        Effect.sync(() => Array.from(nowPlaying.values())),
+      ),
+      reportNowPlaying: (trackId, device) =>
+        request(
+          "report-now-playing",
+          Effect.map(Clock.currentTimeMillis, (startedAt) => {
+            nowPlaying.set(device, { trackId, device, startedAt });
+          }),
+        ),
+      reportPlay: (trackId, playedAt) =>
+        request(
+          "report-play",
+          Effect.sync(() => {
+            lastPlayed.set(trackId, playedAt);
+          }),
+        ),
+      readLastPlayedAt: (trackId) =>
+        request(
+          "read-last-played",
+          Effect.sync(() => lastPlayed.get(trackId)),
+        ),
+      resolveTrack: (trackId) =>
+        request(
+          "resolve-track",
+          Effect.suspend(() => {
+            const track = tracks.find(({ id }) => id === trackId);
+            return track
+              ? Effect.succeed<PlaybackMedia>({
+                  files: [fixtureFile(track.id, track.durationSeconds)],
+                })
+              : missing;
+          }),
+        ),
+    };
+  }
+
+  function booksAndShows(): BooksAndShowsSourceService {
+    const { request, methods } = connection("books-and-shows");
+    return {
+      ...methods,
+      readBooks: request("read-books", Effect.succeed(books)),
+      readShows: request("read-shows", Effect.succeed(shows)),
+      readEpisodes: (showId) =>
+        request(
+          "read-episodes",
+          Effect.sync(() => episodes.filter((episode) => episode.showId === showId)),
+        ),
+      readEpisodeNotes: (id) =>
+        request("read-episode-notes", id === "episode" ? Effect.succeed("Fixture notes") : missing),
+      readProgress: (item) =>
+        request(
+          "read-progress",
+          Effect.sync(() => progress.get(spokenKey(item))),
+        ),
+      saveProgress: (item, value) =>
+        request(
+          "save-progress",
+          Effect.map(Clock.currentTimeMillis, (updatedAt) => {
+            progress.set(spokenKey(item), { ...value, updatedAt });
+          }),
+        ),
+      readBookmarks: (id) =>
+        request(
+          "read-bookmarks",
+          Effect.sync(() => Array.from(bookmarks.get(id)?.values() ?? [])),
+        ),
+      saveBookmark: (id, bookmark) =>
+        request(
+          "save-bookmark",
+          Effect.sync(() => {
+            const entries = bookmarks.get(id) ?? new Map<number, Bookmark>();
+            entries.set(bookmark.positionSeconds, bookmark);
+            bookmarks.set(id, entries);
+          }),
+        ),
+      removeBookmark: (id, positionSeconds) =>
+        request(
+          "remove-bookmark",
+          Effect.sync(() => {
+            bookmarks.get(id)?.delete(positionSeconds);
+          }),
+        ),
+      readUpNext: request(
+        "read-up-next",
+        Effect.sync(() => upNext),
+      ),
+      changeUpNext: (edits) =>
+        request(
+          "change-up-next",
+          Effect.sync(() => {
+            for (const edit of edits) {
+              const exists = upNext.includes(edit.episodeId);
+              if (edit.kind === "move" && !exists) continue;
+              if (edit.kind !== "remove" && edit.beforeEpisodeId === edit.episodeId) continue;
+              const updated = upNext.filter((id) => id !== edit.episodeId);
+              if (edit.kind !== "remove") {
+                const before = updated.findIndex((id) => id === edit.beforeEpisodeId);
+                updated.splice(before < 0 ? updated.length : before, 0, edit.episodeId);
+              }
+              upNext = updated;
+            }
+          }),
+        ),
+      resolveSpoken: (item) =>
+        request(
+          "resolve-spoken",
+          Effect.suspend(() => {
+            if (item.kind === "book" && item.id === "book") {
+              return Effect.succeed<PlaybackMedia>({
+                files: [fixtureFile("book-1", 30), fixtureFile("book-2", 30)],
+              });
+            }
+            if (item.kind === "episode" && item.id === "episode") {
+              return Effect.succeed<PlaybackMedia>({ files: [fixtureFile("episode", 60)] });
+            }
+            return missing;
+          }),
+        ),
+    };
+  }
+
+  return {
+    music,
+    booksAndShows,
+    setOnline: (value: boolean) =>
+      Effect.sync(() => {
+        online = value;
+      }),
+  };
+});

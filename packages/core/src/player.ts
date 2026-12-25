@@ -1,0 +1,99 @@
+import * as Context from "effect/Context";
+import * as Data from "effect/Data";
+import type * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
+import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
+
+/** @public */
+export type Medium = "music" | "audiobook" | "podcast";
+
+export type PlaybackItem = {
+  readonly id: string;
+  readonly medium: Medium;
+  readonly title: string;
+  readonly secondLine?: string;
+  readonly cover?: Redacted.Redacted;
+  readonly durationSeconds: number;
+  readonly gainDb: number;
+  readonly speed: number;
+};
+
+export type PlaybackFile = {
+  readonly url: Redacted.Redacted;
+  readonly headers?: Redacted.Redacted<Readonly<Record<string, string>>>;
+  readonly durationSeconds: number;
+  readonly contentType?: string;
+  readonly codec?: string;
+};
+
+export type PlaybackMedia = {
+  /** Files in playback order. Even with several files, the Book is one item. */
+  readonly files: readonly [PlaybackFile, ...PlaybackFile[]];
+};
+
+export type PlaybackStart = {
+  readonly index: number;
+  /** Logical seconds from the beginning of the item, including earlier Book files. */
+  readonly positionSeconds: number;
+};
+
+export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
+  readonly reason:
+    | "unavailable"
+    | "invalid-position"
+    | "connection"
+    | "media-missing"
+    | "unsupported-media"
+    | "sign-in-required";
+}> {}
+
+export type PlaybackPlan = {
+  readonly items: ReadonlyArray<PlaybackItem>;
+  readonly start: PlaybackStart;
+  /** Resolve just before an item is loaded or preloaded. The player owns transitions. */
+  readonly resolve: (item: PlaybackItem) => Effect.Effect<PlaybackMedia, PlayerFailure>;
+};
+
+export type PlayerSnapshot = {
+  readonly status: "idle" | "paused" | "playing" | "reconnecting" | "ended" | "failed";
+  readonly index: number;
+  readonly item: PlaybackItem | undefined;
+  readonly positionSeconds: number;
+  readonly seekingLimited: boolean;
+};
+
+export type RemoteCommand =
+  | { readonly type: "play" | "pause" | "next" | "previous" | "change-speed" | "bookmark" }
+  | { readonly type: "seek"; readonly positionSeconds: number }
+  | { readonly type: "jump"; readonly seconds: number };
+
+export type PlayerEvent =
+  | { readonly type: "state"; readonly state: PlayerSnapshot }
+  | { readonly type: "failure"; readonly error: PlayerFailure }
+  | { readonly type: "remote"; readonly command: RemoteCommand };
+
+export interface PlayerService {
+  /** Replace the current list and load its starting Place, paused. */
+  readonly prepare: (plan: PlaybackPlan) => Effect.Effect<void, PlayerFailure>;
+  readonly play: Effect.Effect<void, PlayerFailure>;
+  readonly pause: Effect.Effect<void, PlayerFailure>;
+  readonly seek: (positionSeconds: number) => Effect.Effect<void, PlayerFailure>;
+  readonly skipTo: (index: number) => Effect.Effect<void, PlayerFailure>;
+  readonly setSpeed: (speed: number) => Effect.Effect<void, PlayerFailure>;
+  /** A multiplier from zero to one, separate from per-item ReplayGain. */
+  readonly setVolume: (volume: number) => Effect.Effect<void, PlayerFailure>;
+  readonly snapshot: Effect.Effect<PlayerSnapshot>;
+  /** Subscribe before issuing commands. Each subscriber gets subsequent events. */
+  readonly observe: Effect.Effect<Stream.Stream<PlayerEvent>, never, Scope.Scope>;
+}
+
+export const Player = Context.Service<PlayerService>("@soundfold/core/Player");
+
+export const idlePlayer: PlayerSnapshot = {
+  status: "idle",
+  index: -1,
+  item: undefined,
+  positionSeconds: 0,
+  seekingLimited: false,
+};

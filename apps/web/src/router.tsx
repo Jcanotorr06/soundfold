@@ -1,4 +1,9 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from "@tanstack/react-router";
 
 import { HomePage } from "./shell/home-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
@@ -11,7 +16,21 @@ const homeRoute = createRoute({
   component: HomePage,
 });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute]) });
+const developmentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/core-development",
+  component: lazyRouteComponent(() =>
+    import("./player/core-development-page.tsx").then(({ CoreDevelopmentPage }) => ({
+      default: CoreDevelopmentPage,
+    })),
+  ),
+});
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren(
+    import.meta.env.DEV ? [homeRoute, developmentRoute] : [homeRoute],
+  ),
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
