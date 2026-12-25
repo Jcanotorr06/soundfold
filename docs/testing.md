@@ -69,11 +69,11 @@ Tests use only made-up libraries and generated audio, from a script in the repo.
 
 ## Tools
 
-Vite+ runs the tests for `apps/web` and the packages, with `@effect/vitest` for code written with Effect. Point pnpm's `vite` override at the Vite+ core version that the pinned Vite+ uses. Without it, `@effect/vitest` loads a second copy of the test runner, and every test file fails with `Cannot read properties of undefined (reading 'config')`.
+Vite+ runs the tests for `apps/web`, the packages and `tools`, with `@effect/vitest` for code written with Effect. Point pnpm's `vite` override at the Vite+ core version that the pinned Vite+ uses. Without it, `@effect/vitest` loads a second copy of the test runner, and every test file fails with `Cannot read properties of undefined (reading 'config')`.
 
 ## CI
 
-Every PR runs the [checks in the code rules](code-rules.md#checks) and the core tests. The rest runs only when the PR affects it:
+Every PR runs the [checks in the code rules](code-rules.md#checks) and the core tests. The tests of any other package run when it, or one it uses, changes, and all of them run when a shared settings file or dependency changes. The rest runs only when the PR affects it:
 
 | A PR that changes | Also runs |
 | --- | --- |

@@ -12,7 +12,7 @@ An update never loses a Place, an unsent edit or a Download.
 | Windows | Windows 11 |
 | Browser | The current and previous major versions of Chrome, Edge, Firefox and Safari |
 
-These are untested. The scaffold must confirm that the tools allow them.
+These are untested. The first web and Android build tickets must confirm that the tools allow them.
 
 ## Guides for listeners
 

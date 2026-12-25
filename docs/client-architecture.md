@@ -28,6 +28,8 @@ Use an Expo SDK and `react-native-tvos` version pair from the first Android scaf
 | `packages/design` | Design tokens and the cover color calculation | Nothing |
 | `packages/text` | [Wording that every app shares](accessibility-and-text.md#text): Medium names, dates, lengths and error messages | `core`, types only |
 
+`tools` holds the repo's own lint rules and check scripts. No app or package imports it.
+
 Apps never import each other, with one exception. `apps/web` defines a short list of desktop services, such as secure credential storage and update notices. `apps/desktop` fills in that list and packages the finished build of `apps/web`. The web app uses its browser version of a service when the desktop one is absent.
 
 ### The core
@@ -67,7 +69,7 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 | Where | Vite+ does | Something else does |
 | --- | --- | --- |
 | Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
-| `apps/web` and the packages | Building the web app, and tests | |
+| `apps/web`, the packages and `tools` | Building the web app, and tests | |
 | `apps/android` | Starting its scripts | Expo bundles and builds, and Maestro [tests](testing.md#android-app) |
 | `apps/desktop` | Building the TypeScript | electron-builder makes the installer |
 

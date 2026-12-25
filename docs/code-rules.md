@@ -2,7 +2,7 @@
 
 The rules all Soundfold code meets, and what checks each one. Each package's job, and what it may import, is in the [client architecture guide](client-architecture.md#repo-layout-and-module-boundaries).
 
-A rule either fails the check or is off: there are no warnings. To make an exception, disable the rule on that one line and give the reason in the same comment. A lint rule rejects one without a reason.
+A rule either fails the check or is off: there are no warnings. To make an exception, disable the rule on that one line and give the reason in the same comment. A lint rule rejects one without a reason, or one that covers a whole file.
 
 ## Checks
 
@@ -10,13 +10,16 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
 | Push | Block direct pushes to `develop` and `main` |
-| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), and the [tests the change affects](testing.md#ci) |
+| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), the few rules only `tools/check-repo.ts` can see, and the [tests the change affects](testing.md#ci) |
 
-`pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
+`pnpm check` runs format, lint and types across the repo. It must pass before you open a PR. `pnpm fix` corrects what it can. The other PR checks are `pnpm check:unused`, `pnpm check:docs`, `pnpm check:repo` and `pnpm test`.
+
+Markdown isn't formatted, because the formatter pads every table row and one changed cell would then rewrite the whole table.
 
 - **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. It catches an Effect that is created and never run, such as a save that silently doesn't happen. Turn its rules on as `effecttsgo/*` in the lint block of the root `vite.config.ts`. Plain `vp check` then stops with an unknown plugin error instead of passing the code.
 - **Unused code fails a PR.** knip finds files, exports and dependencies that nothing uses.
-- **Rules of our own** live in a small local lint plugin. It starts with three borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code), which keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages.
+- **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, and fixed waits and retries in tests.
+- **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
 
@@ -41,7 +44,7 @@ Effect's settings have a file of their own, so that `apps/android` can use them 
 | `apps/android/tsconfig.json` | `expo/tsconfig.base.json`, then `tsconfig.effect.json` | The strict settings again, because it doesn't extend our base |
 | Every other app and package | `tsconfig.base.json` | Its own platform types |
 
-T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The scaffold tries it in `apps/android`, and drops it there only if React Native's own types make it unworkable. The packages keep it either way.
+T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The first Android build ticket tries it in `apps/android`, and drops it there only if React Native's own types make it unworkable. The packages keep it either way.
 
 ## Files and names
 
@@ -68,7 +71,7 @@ T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The scaffold 
 - **Resources.** Anything opened, such as a player, timer or connection, belongs to a scope that closes it.
 - **Server data.** `packages/sources` checks every reply with Effect's Schema. Ignore unknown fields. Skip and log a malformed item, so that one bad Track or Book can't break the library.
 - **Network.** Requests go through our own small service around `fetch`, which is passed in from outside.
-- **Unstable parts.** Anything Effect labels unstable or experimental fails the check. That includes its HTTP client and its React state library. An exception needs the owner's approval.
+- **Unstable parts.** Anything Effect labels unstable or experimental fails the check. That includes its HTTP client and its React state library. An exception needs the owner's approval. Tests may use `@effect/vitest` and `effect/testing`, which are labelled unstable.
 
 ### Logging
 
@@ -117,7 +120,7 @@ To update:
 
 - GitHub's security alerts are on, and no bot opens update PRs.
 - When the owner asks, about monthly, an agent updates everything in separate PRs: general packages, Expo and everything tied to it, Electron, and Vite+.
-- Vite+, `effect` and `@effect/tsgo` move together. The checker supports only certain Vite+ versions, listed in its README, so a Vite+ update waits for it.
+- Vite+, `effect` and `@effect/tsgo` move together. The checker's README lists the linter versions it supports, and each Vite+ version pins one, so a Vite+ update waits for it.
 - `react-native-audio-browser` and Media3 each get a PR of their own and a check on a real phone.
 
 ## Borrowing code
@@ -137,16 +140,13 @@ A script checks the docs on every PR. It fails on:
 
 - A link to a file or heading in the repo that doesn't exist.
 - A guide directly in `docs/` with no row in the table in `AGENTS.md`. [Guides for listeners](installing-and-updating.md#guides-for-listeners) in `docs/setup/` have none.
-- A guide that names a repo path that doesn't exist, once the scaffold is in place.
+- A guide that names a repo path that doesn't exist. `tools/check-docs.ts` lists the few that are planned, such as `apps/web`, and fails once one of them exists and is still listed.
 
 It doesn't open links to other websites, because they would fail PRs at random. Whether a guide still matches how the app behaves is for the author and code review.
 
 ## Not built yet
 
-The scaffold sets up these tools and rules. It must also:
-
-- Prove that a planted violation of each rule fails the check, including an Effect that is never run.
-- Make Git check out text files with LF line endings, which the formatter and hooks expect.
+Rules that apply only to an app arrive with that app: accessibility, untranslated text, "left" and "right" in styles, React, Kotlin, and which app may import what.
 
 Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
 
