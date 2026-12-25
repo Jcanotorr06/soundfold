@@ -44,7 +44,86 @@ Verify both Sources on a real TV before shipping QR pairing. Keep manual sign-in
 
 Refresh Audiobookshelf sessions silently while playable audio continues. When a Source definitively rejects credentials, keep its Place and offer **Sign in again** for that Source. Let the current audio play as long as it can. If it stops, offer **Resume** after sign-in and the usual check for a newer Place. Keep the other Source usable and keep the existing sign-in when a request fails because the server is unreachable.
 
-Signing in again to the same account on the same server keeps that Source's device data. **Disconnect** in Settings asks for confirmation before removing its credentials, cached library, local Places and Downloads from the device. Replacing a Source with a different account or server requires the same confirmation.
+Signing in again to the same account on the same server keeps that Source's device data. **Disconnect** in Settings asks for confirmation before removing its credentials, library copy, local Places, Recent Queues, speeds, unsent edits and Downloads from the device. If some edits haven't been sent, the confirmation says so. Replacing a Source with a different account or server requires the same confirmation.
+
+## Library data
+
+### What is shared and what stays separate
+
+Tracks, albums, Books, Shows and Episodes each keep their own types, fields and rules. Where Mediums mix, as in home, search and Parked covers, they share only a small summary: Medium, title, second line, cover, dates and what a tap does. Only the code that talks to a server knows that server's formats. The rules are shared TypeScript, and each app supplies storage and network access.
+
+- **One Library per Medium.** Merge a server's separate libraries of the same kind. A setting on each device can hide one of them from browsing, search and home.
+- **Ebooks.** Leave out Audiobookshelf items that have no audio.
+- **Other people's playlists.** Show Navidrome playlists that others made public, with the owner's name. They can be played but not edited, and don't appear on home.
+
+### The copy on each device
+
+Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-device.md), and search, sorting and home use it. It holds Episode titles, dates and durations. Episode notes load when the Episode is opened. The browser's copy survives a reload and is used again after signing in to the same account.
+
+On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
+
+Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address.
+
+### Keeping the copy up to date
+
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, forces a full check. The list isn't refreshed in the background, unless automatic Downloads turn out to need it.
+
+| Data | When it is read again |
+| --- | --- |
+| Progress, bookmarks, favourites, the Queue, Up Next and playlists | Every time the app is opened or returned to |
+| The music list | When Navidrome's `getScanStatus` shows that a new scan has finished |
+| The Books and Shows lists | At most once an hour, comparing each item's `updatedAt` |
+
+While the app is open, listen to Audiobookshelf's live events and ask Navidrome every few minutes. Events can be missed, so treat them only as a prompt to check. Read a Show's Episodes again only when the Show itself has changed.
+
+Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, and its order of artist roles changes between reads, so sort those before comparing.
+
+When something is gone from the server, it quietly leaves lists, Queues and home. If it was playing or Parked, a short notice says so. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
+
+### Search
+
+One ranked list for all three Mediums, ignoring capitals and accents. No Medium gets a head start.
+
+1. The exact name, then names that start with the words, then names that contain them, then near misses for small typos.
+2. Within each step, a match on the item's own name beats one on its artist, author, narrator or series.
+3. Between equals, recently played or favourited items come first. After that, artists, albums, Books and Shows come before single Tracks and Episodes.
+
+Episodes match by title only, not by their notes.
+
+### Mixed rows on home
+
+- **Pick up again.** Unfinished Books and Episodes from any device and this device's Recent Queues, latest first.
+- **New Episodes.** Episodes published in the last 30 days that haven't been started, newest first. An old Episode that was just Fetched doesn't appear.
+- **Just added.** The 20 newest albums and Books, by the date the server got them. A large import can fill the row for a while.
+
+Dismissing a Book or Episode applies on every device, because Audiobookshelf stores it. It also leaves "continue listening" in Audiobookshelf's own apps, and playing it again brings it back. Audiobookshelf's `items-in-progress` call ignores this, so filter its results. Dismissing music applies to that device only.
+
+To decide which Medium was listened to last on any device, compare the times the two servers give. Correct for a wrong server clock only where its current time can be read. A mistake here only changes which line is the big one, because nothing starts by itself.
+
+### Edits
+
+An edit shows at once and is stored on the device until the server accepts it, even if the app closes. If the server refuses it, undo it and show a short notice. Retry after a failed connection, never after a refusal.
+
+- **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).
+- **Long lists.** Navidrome takes just under 10,000 Tracks in one request. A longer playlist can be extended in parts, but a longer Queue can't be saved there.
+- **Plays.** A Track counts as played after half its length or four minutes, whichever comes first. Navidrome counts a repeated report twice, and answers "ok" even when it failed. When a reply is lost, check the Track's last-played time before sending again. If that doesn't settle it, don't resend: missing a play is better than counting it twice.
+
+### The shared Queue
+
+The [rules for who saves](adr/0001-most-recent-listening-wins.md) need each device to notice the others.
+
+- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`). The listener can change it in Settings. A notice can then say "Continued from Pixel 9".
+- When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
+- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. This is untested, so the ticket that builds it must prove on a real server that two devices of one account can tell each other apart, with an API key and with a password.
+- A Queue can read as empty while another device is saving it, so read again before believing it.
+
+### Up Next
+
+[Up Next](adr/0002-up-next-as-audiobookshelf-playlist.md) is a playlist named "Up Next" with the marker "Managed by Soundfold" in its description. Devices look for the marker, so a listener's own playlist with the same name is left alone. If two devices each made one, merge them. If it was deleted elsewhere, Up Next is empty.
+
+### Episodes the server doesn't hold
+
+For admins, a Show's page opens at once with the Episodes the server holds and the last feed that was read, then reads the feed again. Auto-play uses the stored feed for its "Skipped 2 Episodes" notice and never waits for a new one. With no stored feed there is no notice.
 
 ## Browser and Windows playback
 
