@@ -10,15 +10,15 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
 | Push | Block direct pushes to `develop` and `main` |
-| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), the few rules only `tools/check-repo.ts` can see, and the [tests the change affects](testing.md#ci) |
+| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), the [English text file](accessibility-and-text.md#text), the few rules only `tools/check-repo.ts` can see, and the [tests the change affects](testing.md#ci) |
 
-`pnpm check` runs format, lint and types across the repo. It must pass before you open a PR. `pnpm fix` corrects what it can. The other PR checks are `pnpm check:unused`, `pnpm check:docs`, `pnpm check:repo` and `pnpm test`.
+`pnpm check` runs format, lint and types across the repo. It must pass before you open a PR. `pnpm fix` corrects what it can. The other PR checks are `pnpm check:unused`, `pnpm check:docs`, `pnpm check:repo`, `pnpm check:text` and `pnpm test`.
 
 Markdown isn't formatted, because the formatter pads every table row and one changed cell would then rewrite the whole table.
 
 - **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. It catches an Effect that is created and never run, such as a save that silently doesn't happen. Turn its rules on as `effecttsgo/*` in the lint block of the root `vite.config.ts`. Plain `vp check` then stops with an unknown plugin error instead of passing the code.
 - **Unused code fails a PR.** knip finds files, exports and dependencies that nothing uses.
-- **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, and fixed waits and retries in tests.
+- **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, "left" and "right" in styles, and fixed waits and retries in tests.
 - **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
@@ -29,7 +29,7 @@ commitlint checks them against the standard Conventional Commits rules. PRs skip
 
 ## TypeScript
 
-- `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `erasableSyntaxOnly` are on.
+- `strict`, `noImplicitReturns`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `erasableSyntaxOnly` are on.
 - `any`, `!`, unsafe `as` casts and enums fail the check. Tests may use casts.
 - A `switch` over a union handles every case.
 
@@ -98,10 +98,10 @@ Log through Effect's logger, with a named span around each command and server re
 
 - **Web:** Oxlint's built-in `jsx-a11y` rules.
 - **Android:** `eslint-plugin-react-native-a11y`. It is written for ESLint 8, but its rules ran in Oxlint when we tried them.
-- **Untranslated text:** `no-unlocalized-strings` from `eslint-plugin-lingui`, in the apps and `packages/text`.
-- **Left and right:** a rule of our own that rejects "left" and "right" in styles where "start" and "end" would do. We found no ready-made one.
+- **Untranslated text:** `no-unlocalized-strings` from `eslint-plugin-lingui`, in the apps and `packages/text`. It can't tell one lowercase word from a value in code, so `jsx-no-literals` covers those on screens.
+- **Left and right:** a rule of our own that rejects "left" and "right" in styles where "start" and "end" would do. We found no ready-made one. `pnpm check:repo` does the same for CSS files, and rejects a color there that isn't a theme variable.
 
-A PR also fails when the English text file doesn't match the code.
+A PR also fails when the English text file doesn't match the code. `pnpm text` updates it.
 
 ## Dependencies
 
@@ -140,13 +140,13 @@ A script checks the docs on every PR. It fails on:
 
 - A link to a file or heading in the repo that doesn't exist.
 - A guide directly in `docs/` with no row in the table in `AGENTS.md`. [Guides for listeners](installing-and-updating.md#guides-for-listeners) in `docs/setup/` have none.
-- A guide that names a repo path that doesn't exist. `tools/check-docs.ts` lists the few that are planned, such as `apps/web`, and fails once one of them exists and is still listed.
+- A guide that names a repo path that doesn't exist. `tools/check-docs.ts` lists the few that are planned, such as `apps/android`, and fails once one of them exists and is still listed.
 
 It doesn't open links to other websites, because they would fail PRs at random. Whether a guide still matches how the app behaves is for the author and code review.
 
 ## Not built yet
 
-Rules that apply only to an app arrive with that app: accessibility, untranslated text, "left" and "right" in styles, React, Kotlin, and which app may import what.
+Rules that apply only to an app arrive with that app. The web app has its own. Still to come are Android's accessibility, React and Kotlin rules, "left" and "right" in its styles, what `apps/android` and `apps/desktop` may import, and the check on [where an app may start an Effect](#effect).
 
 Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
 
