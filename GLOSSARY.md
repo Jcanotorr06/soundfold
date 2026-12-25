@@ -53,5 +53,13 @@ A single playable instalment of a **Show**.
 _Avoid_: Item, track
 
 **Subscribe**:
-To add a **Show** to an Audiobookshelf **Source** so that it fetches the **Show**'s **Episodes**.
+To add a **Show** to an Audiobookshelf **Source** so that it **Fetches** the **Show**'s new **Episodes**.
 _Avoid_: Follow, add podcast
+
+**Fetch**:
+To have an Audiobookshelf **Source** bring in an **Episode** it doesn't hold yet.
+_Avoid_: Get, download, import
+
+**Download**:
+To keep a copy of something from a **Source** on the device, for listening offline.
+_Avoid_: Fetch, save, sync
