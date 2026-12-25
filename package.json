@@ -1,0 +1,28 @@
+{
+  "name": "soundfold",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "check": "effect-tsgo vp check",
+    "check:docs": "node tools/check-docs.ts",
+    "check:repo": "node tools/check-repo.ts",
+    "check:unused": "knip --treat-config-hints-as-errors",
+    "fix": "effect-tsgo vp check --fix",
+    "test": "pnpm --recursive run test"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
+    "@effect/tsgo": "0.79.0",
+    "@types/node": "catalog:",
+    "knip": "6.57.0",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "packageManager": "pnpm@12.30.1"
+}
