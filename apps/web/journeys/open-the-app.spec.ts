@@ -1,15 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-async function expectNoAxeViolations(page: Page) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- One page can't show both at once.
-    await page.emulateMedia({ colorScheme });
-    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations, colorScheme).toEqual([]);
-  }
-}
+import { expectNoAxeViolations } from "./axe.ts";
 
 test("opens a wrong address and gets home with only the keyboard", async ({
   browserName,

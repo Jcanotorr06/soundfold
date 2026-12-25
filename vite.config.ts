@@ -193,6 +193,8 @@ export default defineConfig({
             { allow: ["layout", "spacing", "typography", "shape", "motion"] },
           ],
           "shadcn/no-inline-styles": "error",
+          "soundfold/no-dark-variant": "error",
+          "soundfold/no-link-in-button": "error",
           "soundfold/no-left-right": "error",
         },
       },

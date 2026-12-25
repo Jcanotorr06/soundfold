@@ -30,6 +30,7 @@ The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) has one issue 
 3. Open the PR with `--base develop`, because GitHub otherwise aims it at `main`. Give it a Conventional Commits title, which becomes the merge commit's title, and write `Refs #<ticket>` in the body.
 4. The owner merges, once the checks pass and the branch is up to date with `develop`. An agent merges only when the owner says so for that PR.
 5. After the merge, close the ticket by hand. GitHub acts on `Closes #<ticket>` only when it reaches `main`, which can be weeks later. A closed ticket means done and on `develop`; `CHANGELOG.md` says what is released.
+6. Remove the branch and its worktree: `git worktree remove <folder>`, then `git branch -d <branch>`. Both refuse to drop unsaved work, but the first deletes ignored files without asking, so look for any worth keeping. Once packages are installed, it leaves part of the folder behind on Windows. Delete that too. Keep `research/` and `prototype/` branches, which are never merged and which tickets and guides link to.
 
 Every change goes through a PR, docs included, and always as a merge commit. `git log --first-parent develop` shows one line per PR.
 

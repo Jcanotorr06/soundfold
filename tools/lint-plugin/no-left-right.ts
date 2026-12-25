@@ -1,5 +1,7 @@
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
+import { classesIn, splitClass } from "./tailwind-classes.ts";
+
 // Tailwind classes that have a twin with "start" and "end". Others, such as object-left, have none.
 const PHYSICAL = [
   // The value tells pl-4 and left-4 from words such as "pl-PL" and "left-handed".
@@ -35,23 +37,10 @@ function isInStyle(node: ESTree.Node): boolean {
   return false;
 }
 
-/** Takes off the variants, such as `md:` or `data-[side=left]:`, and the signs `!` and `-`. */
-function bareClass(name: string): string {
-  let depth = 0;
-  let start = 0;
-  for (let index = 0; index < name.length; index += 1) {
-    const character = name[index];
-    if (character === "[" || character === "(") depth += 1;
-    else if (character === "]" || character === ")") depth -= 1;
-    else if (character === ":" && depth === 0) start = index + 1;
-  }
-  return name.slice(start).replace(/^[!-]+|!$/gu, "");
-}
-
 export function leftRightClasses(text: string): Array<string> {
-  return text
-    .split(/[\s;]+/u)
-    .filter((name) => PHYSICAL.some((pattern) => pattern.test(bareClass(name))));
+  return classesIn(text).filter((name) =>
+    PHYSICAL.some((pattern) => pattern.test(splitClass(name).bare)),
+  );
 }
 
 // Styles written with "start" and "end" let a right-to-left layout be added later.

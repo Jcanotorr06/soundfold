@@ -2,8 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-/** The button's classes. Put them on a `Link` that looks like a button, because `Button` is always announced as one. */
-export const buttonVariants = cva(
+const variants = cva(
   "group/button inline-flex items-center justify-center rounded-full border border-transparent bg-clip-padding text-center transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
@@ -34,6 +33,12 @@ export const buttonVariants = cva(
   },
 );
 
+/** The button's classes. Put them on a `Link` that looks like a button, because `Button` is always announced as one. */
+export function buttonVariants(props?: Parameters<typeof variants>[0]) {
+  // Without cn, a class such as border-transparent stays beside the one that overrides it.
+  return cn(variants(props));
+}
+
 export function Button({
   className,
   variant,
@@ -43,7 +48,7 @@ export function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     />
   );

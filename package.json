@@ -12,7 +12,8 @@
     "check:unused": "knip --treat-config-hints-as-errors",
     "fix": "effect-tsgo vp check --fix",
     "text": "lingui extract --clean --overwrite",
-    "test": "pnpm --recursive run test"
+    "test": "pnpm --recursive run test",
+    "verify": "node tools/verify.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

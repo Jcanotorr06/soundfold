@@ -4,11 +4,13 @@ import * as path from "node:path";
 
 import { parse } from "yaml";
 
+import { darkClasses } from "./lint-plugin/no-dark-variant.ts";
 import { leftRightClasses } from "./lint-plugin/no-left-right.ts";
 
 // Checks the rules that no other tool can: exact versions, versions shared through the catalog, one
 // public entry file, the shared TypeScript settings, lint turned off without naming a rule, and
-// "left", "right" and hardcoded colors in CSS files.
+// "left", "right", dark: classes and hardcoded colors in CSS files, and components that
+// the component sheet lacks.
 
 interface Manifest {
   readonly exports?: unknown;
@@ -93,7 +95,17 @@ for (const [file, text] of textOf("*.ts", "*.tsx", "*.js", "*.mjs")) {
 for (const [file, text] of textOf("*.css")) {
   if (LEFT_RIGHT.test(text) || leftRightClasses(text).length > 0)
     problems.push(`${file}: write "left" and "right" as start and end, as in margin-inline-start.`);
+  if (file.startsWith("apps/web/") && darkClasses(text).length > 0)
+    problems.push(`${file}: replace dark: classes with a theme variable.`);
   if (CSS_COLOR.test(text)) problems.push(`${file}: use a theme color, as in var(--primary).`);
+}
+
+const COMPONENTS = "apps/web/src/components/ui/";
+const SHEET = "apps/web/src/component-sheet.tsx";
+const sheet = readFileSync(SHEET, "utf8");
+for (const [file] of textOf(`${COMPONENTS}*.tsx`)) {
+  if (!sheet.includes(`#components/ui/${path.posix.basename(file)}`))
+    problems.push(`${file}: show it in ${SHEET}, which the journeys check.`);
 }
 
 if (problems.length > 0) {

@@ -223,6 +223,14 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `import { Button } from "#components/ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
     "shadcn(no-restyle)",
   ],
+  "apps/web/src/dark.tsx": [
+    `export const Row = () => <p className="dark:bg-muted md:not-dark:hover:bg-card group-data-[side=dark]:p-4" />;`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-dark-variant)"),
+  ],
+  "apps/web/src/link-in-button.tsx": [
+    `import { Link } from "@tanstack/react-router";\nimport { Button } from "#components/ui/button.tsx";\nexport const Home = () => <Button render={<Link to="/" />} />;\nexport const Site = () => <Button render={(props) => { return <a {...props} href="/" />; }} />;`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-link-in-button)"),
+  ],
   "apps/web/src/native.ts": [
     [
       "expo",
@@ -430,7 +438,7 @@ async function change(file: string, from: string, to: string) {
 
 beforeAll(async () => {
   copy = await mkdtemp(path.join(tmpdir(), "soundfold-"));
-  const skip = new Set([".expo", ".git", "dist", "node_modules"]);
+  const skip = new Set([".expo", ".git", "dist", "node_modules", "test-results"]);
   // Expo makes this one, and a build leaves gigabytes in it.
   const native = path.join(REPO, "apps/android/android");
   await cp(REPO, copy, {
@@ -452,6 +460,8 @@ beforeAll(async () => {
   await write("packages/text/src/no-rule.ts", `/* ${directive} */\nexport const value = 1;\n`);
   await write("apps/web/src/left.css", ".row { margin-left: 1rem; }\n");
   await write("apps/web/src/left-class.css", ".row { @apply pl-4; }\n");
+  await write("apps/web/src/dark.css", ".row { @apply dark:bg-muted; }\n");
+  await write("apps/web/src/components/ui/not-shown.tsx", "export const value = 1;\n");
   await write("apps/web/src/color.css", ".row { color: #333; }\n");
   await write(
     "apps/web/src/new-words.tsx",
@@ -524,6 +534,8 @@ it.each([
   ["repo", 'apps/web/src/left.css: write "left"'],
   ["repo", 'apps/web/src/left-class.css: write "left"'],
   ["repo", "apps/web/src/color.css: use a theme color"],
+  ["repo", "apps/web/src/dark.css: replace dark: classes"],
+  ["repo", "apps/web/src/components/ui/not-shown.tsx: show it in"],
   ["text", "out-of-sync"],
   ["message", "type may not be empty"],
   ["scope", "scope must be one of"],
