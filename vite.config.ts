@@ -56,6 +56,11 @@ const RESTRICTED_IMPORTS = [
   { name: "zustand", message: "Use zustand/vanilla, which has no React in it." },
 ];
 
+/** Finds the single lowercase words on a screen that lingui/no-unlocalized-strings lets through. */
+function noLiterals(...restrictedAttributes: Array<string>): ["error", object] {
+  return ["error", { restrictedAttributes, elementOverrides: { Trans: { allowElement: true } } }];
+}
+
 const PACKAGE_IMPORT_PATHS = [
   ...RESTRICTED_IMPORTS,
   { name: "effect/ManagedRuntime", message: "Return the Effect. Only an app starts one." },
@@ -73,7 +78,12 @@ export default defineConfig({
   lint: {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the linter that effect-tsgo starts has Effect's plugin, so Vite+'s types lack it.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "effecttsgo" as never],
-    jsPlugins: ["./tools/lint-plugin/index.ts", "@shadcn/lint", "eslint-plugin-lingui"],
+    jsPlugins: [
+      "./tools/lint-plugin/index.ts",
+      "@shadcn/lint",
+      "eslint-plugin-lingui",
+      "eslint-plugin-react-native-a11y",
+    ],
     options: {
       typeAware: true,
       typeCheck: true,
@@ -139,8 +149,7 @@ export default defineConfig({
           ],
           "eslint/no-restricted-properties": ["error", ...EFFECT_RUNNERS],
           "soundfold/no-hermes-unsupported-apis": "error",
-          // These ask for toSorted and toReversed, which Hermes lacks.
-          "unicorn/no-array-reverse": "off",
+          // Asks for toSorted, which Hermes lacks.
           "unicorn/no-array-sort": "off",
         },
       },
@@ -169,20 +178,13 @@ export default defineConfig({
           ],
           // The JSX transform imports what it needs.
           "react/react-in-jsx-scope": "off",
-          // Finds the single lowercase words that lingui/no-unlocalized-strings lets through.
-          "react/jsx-no-literals": [
-            "error",
-            {
-              restrictedAttributes: [
-                "alt",
-                "aria-description",
-                "aria-label",
-                "placeholder",
-                "title",
-              ],
-              elementOverrides: { Trans: { allowElement: true } },
-            },
-          ],
+          "react/jsx-no-literals": noLiterals(
+            "alt",
+            "aria-description",
+            "aria-label",
+            "placeholder",
+            "title",
+          ),
           "shadcn/no-restyle": ["error", { allow: ["layout"] }],
           "shadcn/no-raw-colors": "error",
           // Only for colors, such as bg-[#333], and for shadows, which hold colors too.
@@ -195,6 +197,42 @@ export default defineConfig({
         },
       },
       {
+        files: ["apps/android/**"],
+        plugins: ["react"],
+        rules: {
+          // The JSX transform imports what it needs.
+          "react/react-in-jsx-scope": "off",
+          "react/jsx-no-literals": noLiterals(
+            "accessibilityHint",
+            "accessibilityLabel",
+            "alt",
+            "aria-label",
+            "placeholder",
+            "title",
+          ),
+          // The style of Expo's StatusBar is a word, such as "auto".
+          "react/style-prop-object": ["error", { allow: ["StatusBar"] }],
+          // docs/code-rules.md#accessibility-and-text says why the plugin's other rules are off.
+          "react-native-a11y/has-valid-accessibility-actions": "error",
+          "react-native-a11y/has-valid-accessibility-descriptors": "error",
+          "react-native-a11y/no-nested-touchables": "error",
+          "soundfold/no-hermes-unsupported-apis": "error",
+          "soundfold/no-left-right": "error",
+          // Asks for toSorted, which Hermes lacks.
+          "unicorn/no-array-sort": "off",
+        },
+      },
+      {
+        // Expo Router reads a default export from each route, and Expo from each plugin.
+        files: ["apps/android/src/app/**", "apps/android/plugins/**"],
+        rules: { "import/no-default-export": "off" },
+      },
+      {
+        // These set the app up before any other code runs.
+        files: ["apps/android/src/index.ts", "apps/android/src/start-up.ts"],
+        rules: { "import/no-unassigned-import": "off" },
+      },
+      {
         files: ["apps/*/src/**", "packages/text/src/**"],
         rules: {
           "lingui/no-unlocalized-strings": [
@@ -202,7 +240,8 @@ export default defineConfig({
             {
               // One lowercase word is a value in code, such as "music" or "/".
               ignore: ["^(?![A-Z])\\S+$"],
-              ignoreNames: ["className"],
+              // Uniwind adds others, such as contentContainerClassName.
+              ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }],
               // cva holds lists of classes.
               ignoreFunctions: ["Error", "cva"],
             },

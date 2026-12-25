@@ -71,7 +71,16 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ### Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far there is one journey, which opens the app, follows a wrong address and gets home.
+
+They run against a release build, because a development build needs a bundler running beside it. You need the Android SDK, a JDK 17 or later and [Maestro](https://docs.maestro.dev/getting-started/installing-maestro):
+
+1. Run `pnpm --filter @soundfold/android prebuild` to generate the native project. Repeat it only after changing `apps/android/app.json`, a plugin or a dependency.
+2. In the `android` folder it made, run `./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64`. Leave the option out to build for real devices too.
+3. Install `app/build/outputs/apk/release/app-release.apk` with `adb install -r`.
+4. Run `pnpm --filter @soundfold/android journeys`.
+
+A journey can pass on a screen with no colors, so look at a screenshot too, in light and in dark.
 
 ### Accessibility
 

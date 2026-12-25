@@ -263,6 +263,55 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     "react(set-state-in-effect)",
   ],
 
+  // The Android app
+  "apps/android/src/no-role.tsx": [
+    `import { Pressable } from "react-native";\nexport const Play = () => <Pressable onPress={() => {}} />;`,
+    "react-native-a11y(has-valid-accessibility-descriptors)",
+  ],
+  "apps/android/src/action.tsx": [
+    `import { View } from "react-native";\nexport const Row = () => <View accessibilityActions={[{ name: "activate" }]} />;`,
+    "react-native-a11y(has-valid-accessibility-actions)",
+  ],
+  "apps/android/src/nested.tsx": [
+    `import { Pressable } from "react-native";\nexport const Row = () => <Pressable accessible accessibilityRole="button"><Pressable accessibilityRole="button" /></Pressable>;`,
+    "react-native-a11y(no-nested-touchables)",
+  ],
+  "apps/android/src/untranslated.tsx": [
+    `import { Text } from "react-native";\nexport const Empty = () => <Text>Nothing is playing</Text>;`,
+    "lingui(no-unlocalized-strings)",
+  ],
+  "apps/android/src/lowercase.tsx": [
+    `import { Text } from "react-native";\nexport const Count = ({ n }: { n: number }) => <Text accessibilityLabel="count">{n} tracks</Text>;`,
+    "react(jsx-no-literals)",
+    "react(jsx-no-literals)",
+  ],
+  "apps/android/src/left.tsx": [
+    `import { View } from "react-native";\nexport const Row = () => <View className="pl-4 pt-safe" style={{ left: 0, marginLeft: 4, borderTopRightRadius: 4 }} />;\nexport const Inset = () => <View className="pl-safe-offset-4 right-safe" />;`,
+    ...Array.from({ length: 5 }, () => "soundfold(no-left-right)"),
+  ],
+  "apps/android/src/left-sheet.ts": [
+    `import { StyleSheet } from "react-native";\nexport const styles = StyleSheet.create({ row: { right: 0, textAlign: "left" } });`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-left-right)"),
+  ],
+  "apps/android/src/hermes.ts": [
+    `export const sort = (names: ReadonlyArray<string>) => names.toSorted();\nexport const parts = () => new Intl.Segmenter("en");\nexport const hash = async (bytes: BufferSource) => crypto.subtle.digest("SHA-256", bytes);`,
+    ...Array.from({ length: 3 }, () => "soundfold(no-hermes-unsupported-apis)"),
+  ],
+  "apps/android/src/optional-undefined.ts": [
+    `export const place: { position?: number } = { position: undefined };`,
+    "typescript(TS2375)",
+  ],
+  "apps/android/src/another-app.ts": [
+    `import "@soundfold/web";`,
+    // Undeclared, and not allowed.
+    "soundfold(package-boundaries)",
+    "soundfold(package-boundaries)",
+  ],
+  "apps/android/src/hook-dependencies.tsx": [
+    `import { useEffect } from "react";\nexport function Row({ show, name }: { show: (name: string) => void; name: string }) { useEffect(() => { show(name); }, [show]); return null; }`,
+    "react-hooks(exhaustive-deps)",
+  ],
+
   // Effect
   "packages/core/src/never-run.ts": [
     `import * as Effect from "effect/Effect";\nexport function save() { Effect.log("saved"); }`,
@@ -381,8 +430,13 @@ async function change(file: string, from: string, to: string) {
 
 beforeAll(async () => {
   copy = await mkdtemp(path.join(tmpdir(), "soundfold-"));
-  const skip = new Set([".git", "dist", "node_modules"]);
-  await cp(REPO, copy, { recursive: true, filter: (source) => !skip.has(path.basename(source)) });
+  const skip = new Set([".expo", ".git", "dist", "node_modules"]);
+  // Expo makes this one, and a build leaves gigabytes in it.
+  const native = path.join(REPO, "apps/android/android");
+  await cp(REPO, copy, {
+    recursive: true,
+    filter: (source) => !skip.has(path.basename(source)) && source !== native,
+  });
   await run("git init --quiet");
   const install = await run("pnpm install --frozen-lockfile --prefer-offline --ignore-scripts");
   expect(install.output).not.toContain("ERR_");
@@ -429,7 +483,8 @@ beforeAll(async () => {
   );
 }, 120_000);
 
-afterAll(() => rm(copy, { recursive: true, force: true }));
+// React Native alone is tens of thousands of files.
+afterAll(() => rm(copy, { recursive: true, force: true }), 120_000);
 
 it("passes before anything is broken", () => {
   expect(results.clean).toMatchObject({ code: 0 });

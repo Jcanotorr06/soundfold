@@ -16,7 +16,7 @@ What has been confirmed, as of December 2026:
 
 - **Browser.** The empty web app's build passed its [keyboard journey](testing.md#web-app) in Chromium 153 and 161, Firefox 155 and 162, WebKit 26.6 and 27.2, and Edge 159. WebKit stands in for Safari, which runs only on Apple devices. On Windows it has no key that reaches a link, so there the test moves focus to the link itself. In Safari, that key is Option+Tab unless the listener changes a setting. The tools allow older versions too: [Vite](https://vite.dev/guide/build#browser-compatibility) builds for Chrome and Edge 111, Firefox 114 and Safari 16.4, and [Tailwind](https://tailwindcss.com/docs/compatibility) needs Chrome 111, Firefox 128 and Safari 16.4.
 - **Windows 11.** Electron [supports Windows 10 and later](https://github.com/electron/electron/blob/main/README.md#platform-support), on x64 and arm64. That comes from its documentation, and nothing has run in Electron yet.
-- **Android.** Untested. The first Android build ticket must confirm that the tools allow Android 10.
+- **Android.** The empty app installed, opened and passed its [journey](testing.md#android-app) on emulators with Android 10 and 17. With measuring code added, it also ran on a Pixel 9 with Android 17.
 
 ## Guides for listeners
 
