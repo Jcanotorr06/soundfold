@@ -1,6 +1,23 @@
+import { once } from "node:events";
+import { createServer } from "node:net";
+
 import { defineConfig, devices } from "@playwright/test";
 
-const BASE_URL = "http://localhost:4173";
+async function freePort(): Promise<string> {
+  const server = createServer().listen(0);
+  await once(server, "listening");
+  const address = server.address();
+  server.close();
+  await once(server, "close");
+  if (address === null || typeof address === "string") throw new Error("No free port.");
+  return String(address.port);
+}
+
+// A fixed port would let a server from another worktree answer, and the journeys would test its
+// build. Kept in the environment, because every worker reads this file again.
+process.env.JOURNEYS_PORT ??= await freePort();
+const PORT = process.env.JOURNEYS_PORT;
+const BASE_URL = `http://localhost:${PORT}`;
 
 // The journeys use the finished build, as a listener would.
 export default defineConfig({
@@ -16,5 +33,5 @@ export default defineConfig({
     { name: "firefox", use: devices["Desktop Firefox"] },
     { name: "webkit", use: devices["Desktop Safari"] },
   ],
-  webServer: { command: "vp preview --port 4173 --strictPort", url: BASE_URL },
+  webServer: { command: `vp preview --port ${PORT} --strictPort`, url: BASE_URL },
 });

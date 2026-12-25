@@ -1,8 +1,7 @@
 @import "tailwindcss";
 @import "uniwind";
 
-/* The neutral screen, with the web app's names and values. Uniwind can't read light-dark(), and a */
-/* color it can't read only prints an error while bundling. */
+/* The neutral screen, with the web app's names and values. Uniwind can't read light-dark(). */
 @layer theme {
   :root {
     @variant light {

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 
@@ -9,8 +9,8 @@ import { leftRightClasses } from "./lint-plugin/no-left-right.ts";
 
 // Checks the rules that no other tool can: exact versions, versions shared through the catalog, one
 // public entry file, the shared TypeScript settings, lint turned off without naming a rule, and
-// "left", "right", dark: classes and hardcoded colors in CSS files, and components that
-// the component sheet lacks.
+// "left", "right", dark: classes and hardcoded colors in CSS files, components that the component
+// sheet lacks, and native code that the owner hasn't approved.
 
 interface Manifest {
   readonly exports?: unknown;
@@ -32,6 +32,25 @@ const LEFT_RIGHT =
 // A color given to anything but a theme variable.
 const CSS_COLOR =
   /(?:^|[\s;{])(?!--)[a-z-]+\s*:[^;{}]*(?:#[\da-f]{3,8}\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\()[^;{}]*[;}]/iu;
+
+// Everything with native code that Expo builds into the Android app. The owner approves each addition,
+// even one that another package brings in.
+const NATIVE_CODE = new Set([
+  "@expo/dom-webview",
+  "@expo/log-box",
+  "expo",
+  "expo-asset",
+  "expo-constants",
+  "expo-file-system",
+  "expo-font",
+  "expo-keep-awake",
+  "expo-linking",
+  "expo-modules-core",
+  "expo-router",
+  "expo-status-bar",
+  "react-native-safe-area-context",
+  "react-native-screens",
+]);
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
 const folders = ["packages", "apps"].flatMap((parent) =>
@@ -107,6 +126,30 @@ for (const [file] of textOf(`${COMPONENTS}*.tsx`)) {
   if (!sheet.includes(`#components/ui/${path.posix.basename(file)}`))
     problems.push(`${file}: show it in ${SHEET}, which the journeys check.`);
 }
+
+function autolinking(command: string): unknown {
+  return JSON.parse(
+    execSync(`pnpm exec expo-modules-autolinking ${command} --platform android --json`, {
+      cwd: "apps/android",
+      encoding: "utf8",
+    }),
+  );
+}
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The output of a pinned tool, and the list below fails if its shape changes.
+const expoModules = autolinking("resolve") as { modules: Array<{ packageName: string }> };
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- As above.
+const otherModules = autolinking("react-native-config") as { dependencies: object };
+const linked = new Set([
+  ...expoModules.modules.map(({ packageName }) => packageName),
+  ...Object.keys(otherModules.dependencies),
+]);
+for (const name of linked.difference(NATIVE_CODE)) {
+  problems.push(
+    `apps/android: ${name} adds native code. Ask the owner, then list it in tools/check-repo.ts.`,
+  );
+}
+for (const name of NATIVE_CODE.difference(linked))
+  problems.push(`tools/check-repo.ts: remove ${name}, which is no longer in apps/android.`);
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));

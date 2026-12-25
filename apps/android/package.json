@@ -8,7 +8,7 @@
   "scripts": {
     "start": "expo start",
     "prebuild": "expo prebuild --platform android --no-install --clean",
-    "bundle": "expo export --platform android",
+    "bundle": "node bundle.ts",
     "journeys": "maestro test journeys"
   },
   "dependencies": {
