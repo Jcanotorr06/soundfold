@@ -49,9 +49,11 @@ v1 is in English only, but all of the app's own text goes through [Lingui](https
 - **Outside React,** as in Android Auto and notifications, use the same `t` from `@lingui/core/macro`.
 - **The core sends facts, not sentences.** It reports `SourceUnreachable`, and the app turns that into words.
 - **Shared wording lives in `packages/text`:** Medium names, dates, lengths and error messages. It uses `@lingui/core`, which has no React in it. Text for one screen stays with that screen.
-- **One translation file per language** covers every app.
+- **One translation file per language** covers every app, in `packages/text/src/locales`. After changing any text, run `pnpm text` to update the English one, and commit it.
 
 Lingui's transform must run before React Compiler. In `apps/web`, put `lingui({ macroTransform: true })` before the compiler in the Vite plugins. In `apps/android`, put `@lingui/babel-plugin-lingui-macro` first in the Babel plugins.
+
+Each app must bundle a single copy of `@lingui/core`, because the words are loaded into it. pnpm can install one copy for the app and another for `packages/text`, and the app then shows a blank page. `apps/web` prevents that with Vite's `resolve.dedupe`.
 
 ### Android
 
@@ -76,4 +78,3 @@ The [code rules](code-rules.md#accessibility-and-text) list the lint rules, and 
 ## Still to prove
 
 - **First Android build ticket:** Lingui and its plurals running on the Pixel 9, and Uniwind accepting "start" and "end" classes.
-- **First web build ticket:** Lingui's transform reaching `packages/text`, which has no build step of its own.

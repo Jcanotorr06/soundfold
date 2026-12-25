@@ -5,7 +5,7 @@ import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
 const SCOPE = "@soundfold/";
 
-// What each package may import from this repo. The table and the reasons are in
+// What each app and package may import from this repo. The table and the reasons are in
 // docs/client-architecture.md#repo-layout-and-module-boundaries.
 const ALLOWED: Record<
   string,
@@ -15,9 +15,10 @@ const ALLOWED: Record<
   sources: { packages: ["core"] },
   design: { packages: [] },
   text: { packages: ["core"], typesOnly: true },
+  web: { packages: ["core", "sources", "design", "text"] },
 };
 
-const PACKAGE_FOLDER = /^(.*[\\/]packages[\\/]([^\\/]+))[\\/]/u;
+const FOLDER = /^(.*[\\/](?:apps|packages)[\\/]([^\\/]+))[\\/]/u;
 
 const declared = new Map<string, ReadonlySet<string>>();
 
@@ -38,7 +39,7 @@ function declaredBy(root: string): ReadonlySet<string> {
 export const packageBoundaries = defineRule({
   meta: { type: "problem" },
   create(context) {
-    const [, root, name] = PACKAGE_FOLDER.exec(context.filename) ?? [];
+    const [, root, name] = FOLDER.exec(context.filename) ?? [];
     if (root === undefined || name === undefined) return {};
 
     function check(source: ESTree.Node | null, typeOnly: boolean) {
@@ -49,10 +50,12 @@ export const packageBoundaries = defineRule({
       if (specifier.startsWith(".")) {
         const target = path.resolve(path.dirname(context.filename), specifier);
         if (path.relative(root ?? "", target).startsWith("..")) {
-          report("Import another package by its name, not by a path out of this one.");
+          report("Import another package by its name, not by a path out of this folder.");
         }
         return;
       }
+      // This package's own files, by a name from "imports" in its package.json.
+      if (specifier.startsWith("#")) return;
       const dependency = specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
       if (!specifier.startsWith("node:") && !declaredBy(root ?? "").has(dependency)) {
         report(`Declare ${dependency} in this package's package.json.`);

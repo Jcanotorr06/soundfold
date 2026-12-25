@@ -1,13 +1,22 @@
 #!/bin/sh
-# Runs the core tests, and the tests of every package that changed since <base> or uses one that did.
-# Usage: sh tools/test-affected.sh origin/develop
+# Runs a script, such as test, in every app and package that has it and that changed since <base> or
+# uses one that did. With "test", the core tests always run.
+# Usage: sh tools/test-affected.sh origin/develop test
 set -eu
 base=$1
+script=$2
+
+# Without this, a renamed script would pass by running nothing.
+if ! grep -q "\"$script\":" apps/*/package.json packages/*/package.json; then
+  echo "No app or package has a script called $script." >&2
+  exit 1
+fi
 
 # pnpm sees only changes inside a package, and these files affect them all.
 if git diff --quiet "$base...HEAD" -- .github .githooks '*.config.ts' 'tsconfig*.json' package.json pnpm-lock.yaml pnpm-workspace.yaml; then
   # The docs belong to the root project, whose own test script runs every test.
-  exec pnpm --filter @soundfold/core --filter "...[$(git merge-base "$base" HEAD)]" --filter '!soundfold' \
-    --fail-if-no-match run test
+  set -- --filter "...[$(git merge-base "$base" HEAD)]" --filter '!soundfold'
+  if [ "$script" = test ]; then set -- "$@" --filter @soundfold/core --fail-if-no-match; fi
+  exec pnpm "$@" run --if-present "$script"
 fi
-exec pnpm test
+exec pnpm --recursive run --if-present "$script"

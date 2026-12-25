@@ -43,7 +43,9 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 ### Web app
 
-Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility).
+Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). So far there is one, which opens the app at a wrong address and gets home.
+
+They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
 
 ### Android app
 
@@ -54,7 +56,7 @@ An agent runs a few Maestro journeys on an emulator and puts the result in the P
 These cover the [main journeys](accessibility-and-text.md#main-journeys):
 
 - **Cover colors.** Tests in code check that text, icons and focus outlines reach their contrast across difficult covers: white, black, grey, very busy and strongly colored.
-- **Web app.** The Playwright journeys run using only the keyboard, and [axe](https://github.com/dequelabs/axe-core) checks each screen they reach. axe can't judge text over a cover, so the color tests do.
+- **Web app.** The Playwright journeys run using only the keyboard, and [axe](https://github.com/dequelabs/axe-core) checks each screen they reach, in light and dark. axe can't judge text over a cover, so the color tests do.
 - **Android app.** Maestro finds buttons by their spoken names, so a missing name fails the journey.
 
 These find missing names and poor contrast, not whether the app is pleasant to use by ear. The [owner tries that](#before-a-release).

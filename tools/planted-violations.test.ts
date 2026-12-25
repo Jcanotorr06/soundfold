@@ -25,6 +25,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `export const same = (value) => value;`,
     "typescript(TS7006)",
   ],
+  "packages/design/src/missing-return.ts": [
+    `export function icon(on: boolean) { if (on) return 1; }`,
+    "typescript(TS7030)",
+  ],
   "packages/design/src/enum.ts": [`export enum Medium { Music }`, "typescript(TS1294)"],
   "packages/design/src/any.ts": [`export const value: any = 1;`, "typescript(no-explicit-any)"],
   "packages/design/src/any-from-library.ts": [
@@ -176,6 +180,89 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     "import(no-cycle)",
   ],
 
+  // The web app
+  "apps/web/src/no-alt.tsx": [
+    `export const Cover = () => <img src="/cover.jpg" />;`,
+    "jsx-a11y(alt-text)",
+  ],
+  "apps/web/src/untranslated.tsx": [
+    `export const Empty = () => <p>Nothing is playing</p>;`,
+    "lingui(no-unlocalized-strings)",
+  ],
+  "apps/web/src/lowercase.tsx": [
+    `export const Count = ({ n }: { n: number }) => <p aria-label="count">{n} tracks</p>;`,
+    "react(jsx-no-literals)",
+    "react(jsx-no-literals)",
+  ],
+  "packages/text/src/untranslated.ts": [
+    `export const unreachable = () => "The server can't be reached";`,
+    "lingui(no-unlocalized-strings)",
+  ],
+  "apps/web/src/left.tsx": [
+    `export const Row = () => <p className="md:pl-4 data-[side=left]:text-left! [margin-left:var(--gap)] object-left" />;`,
+    ...Array.from({ length: 3 }, () => "soundfold(no-left-right)"),
+  ],
+  "apps/web/src/palette-color.tsx": [
+    `export const Row = () => <p className="bg-red-500" />;`,
+    "shadcn(no-raw-colors)",
+  ],
+  "apps/web/src/color-value.tsx": [
+    `export const Row = () => <p className="bg-[#333] shadow-[0_0_4px_#f00]" />;`,
+    "shadcn(no-arbitrary-values)",
+    "shadcn(no-arbitrary-values)",
+  ],
+  "apps/web/src/inline-color.tsx": [
+    `export const Row = () => <p style={{ color: "#333" }} />;`,
+    "shadcn(no-inline-styles)",
+  ],
+  "apps/web/src/restyled.tsx": [
+    `import { Button } from "./components/ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
+    "shadcn(no-restyle)",
+  ],
+  "apps/web/src/restyled-by-alias.tsx": [
+    `import { Button } from "#components/ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
+    "shadcn(no-restyle)",
+  ],
+  "apps/web/src/native.ts": [
+    [
+      "expo",
+      "expo-router",
+      "react-native",
+      "react-native-web",
+      "@react-native-community/x",
+      "uniwind",
+    ]
+      .map((name) => `import "${name}";`)
+      .join("\n"),
+    ...Array.from({ length: 6 }, () => "eslint(no-restricted-imports)"),
+  ],
+  "apps/web/src/another-app.ts": [
+    `import "@soundfold/android";`,
+    // Undeclared, and not allowed.
+    "soundfold(package-boundaries)",
+    "soundfold(package-boundaries)",
+  ],
+  "apps/web/src/hook-order.tsx": [
+    `import { useState } from "react";\nexport function Row({ on }: { on: boolean }) { if (!on) return null; const [name] = useState(""); return <p>{name}</p>; }`,
+    "react(hooks)",
+  ],
+  "apps/web/src/hook-dependencies.tsx": [
+    `import { useEffect } from "react";\nexport function Title({ name }: { name: string }) { useEffect(() => { document.title = name; }, []); return null; }`,
+    "react-hooks(exhaustive-deps)",
+  ],
+  "apps/web/src/impure.tsx": [
+    `export function Row() { return <p>{Math.random()}</p>; }`,
+    "react(purity)",
+  ],
+  "apps/web/src/ref.tsx": [
+    `import { useRef } from "react";\nexport function Row() { const seen = useRef(0); return <p>{seen.current}</p>; }`,
+    "react(refs)",
+  ],
+  "apps/web/src/effect-state.tsx": [
+    `import { useEffect, useState } from "react";\nexport function Row({ name }: { name: string }) { const [copy, setCopy] = useState(""); useEffect(() => { setCopy(name); }, [name]); return <p>{copy}</p>; }`,
+    "react(set-state-in-effect)",
+  ],
+
   // Effect
   "packages/core/src/never-run.ts": [
     `import * as Effect from "effect/Effect";\nexport function save() { Effect.log("saved"); }`,
@@ -294,7 +381,7 @@ async function change(file: string, from: string, to: string) {
 
 beforeAll(async () => {
   copy = await mkdtemp(path.join(tmpdir(), "soundfold-"));
-  const skip = new Set([".git", "node_modules"]);
+  const skip = new Set([".git", "dist", "node_modules"]);
   await cp(REPO, copy, { recursive: true, filter: (source) => !skip.has(path.basename(source)) });
   await run("git init --quiet");
   const install = await run("pnpm install --frozen-lockfile --prefer-offline --ignore-scripts");
@@ -309,6 +396,13 @@ beforeAll(async () => {
   // Assembled here, because check-repo reads this file too.
   const directive = "oxlint-disable";
   await write("packages/text/src/no-rule.ts", `/* ${directive} */\nexport const value = 1;\n`);
+  await write("apps/web/src/left.css", ".row { margin-left: 1rem; }\n");
+  await write("apps/web/src/left-class.css", ".row { @apply pl-4; }\n");
+  await write("apps/web/src/color.css", ".row { color: #333; }\n");
+  await write(
+    "apps/web/src/new-words.tsx",
+    `import { Trans } from "@lingui/react/macro";\nexport const Row = () => <Trans>New words</Trans>;\n`,
+  );
   await write("packages/sources/src/index.ts", "export const nobodyUsesThis = 1;\n");
   await write("message.txt", "Added a thing\n");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
@@ -320,6 +414,7 @@ beforeAll(async () => {
     unused: () => run("pnpm --silent check:unused"),
     docs: () => run("pnpm --silent check:docs"),
     repo: () => run("pnpm --silent check:repo"),
+    text: () => run("pnpm --silent check:text"),
     message: () => run("pnpm exec commitlint", "Added a thing"),
     scope: () => run("pnpm exec commitlint", "feat(player): add a thing"),
     fixup: () => run("pnpm exec commitlint", "fixup! feat: add a thing"),
@@ -349,7 +444,11 @@ describe("lint and types", () => {
     const reported = diagnostics
       .filter(({ filename }) => filename.replaceAll("\\", "/").endsWith(file))
       .map(({ code, message }) => code ?? message);
-    expect(reported).toEqual(expect.arrayContaining([...rules]));
+    // Each rule as often as it is listed.
+    for (const rule of rules) {
+      expect(reported).toContain(rule);
+      reported.splice(reported.indexOf(rule), 1);
+    }
   });
 });
 
@@ -367,6 +466,10 @@ it.each([
   ["repo", '"exports" must be only'],
   ["repo", "packages/text/tsconfig.json must be exactly"],
   ["repo", "packages/text/src/no-rule.ts: name the one lint rule"],
+  ["repo", 'apps/web/src/left.css: write "left"'],
+  ["repo", 'apps/web/src/left-class.css: write "left"'],
+  ["repo", "apps/web/src/color.css: use a theme color"],
+  ["text", "out-of-sync"],
   ["message", "type may not be empty"],
   ["scope", "scope must be one of"],
   ["fixup", "type may not be empty"],

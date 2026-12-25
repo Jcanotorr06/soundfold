@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      // The name of an editor plugin in tsconfig.effect.json. @effect/tsgo provides it.
+      "ignoreDependencies": ["@effect/language-service"],
+    },
+    "apps/web": {
+      // shadcn adds a component with all its parts, and screens may use only some.
+      "ignoreIssues": { "src/components/ui/**": ["exports"] },
+    },
+    "packages/*": { "includeEntryExports": true },
+    "packages/text": {
+      "includeEntryExports": true,
+      // TypeScript finds these beside the translation files, and no code names them.
+      "ignore": ["src/locales/*.d.po.ts"],
+    },
+  },
+}

@@ -28,9 +28,25 @@ const CLOCK_READS = [
   { object: "Temporal", property: "Now", message: "Read the time from Effect's Clock." },
 ];
 
+const NATIVE_IMPORTS = [
+  "expo",
+  "expo/**",
+  "expo-*",
+  "expo-*/**",
+  "@expo/**",
+  "react-native",
+  "react-native/**",
+  "react-native-*",
+  "react-native-*/**",
+  "@react-native-*/**",
+  "@react-native/**",
+  "uniwind",
+  "uniwind/**",
+];
+
 const PACKAGE_IMPORT_PATTERNS = [
   {
-    group: ["react", "react/*", "react-*", "@react-*/**", "expo", "expo-*", "@expo/*", "uniwind"],
+    group: ["react", "react/*", "react-*", "@react-*/**", ...NATIVE_IMPORTS],
     message: "The packages have no React, DOM or native code.",
   },
 ];
@@ -57,7 +73,7 @@ export default defineConfig({
   lint: {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the linter that effect-tsgo starts has Effect's plugin, so Vite+'s types lack it.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "effecttsgo" as never],
-    jsPlugins: ["./tools/lint-plugin/index.ts"],
+    jsPlugins: ["./tools/lint-plugin/index.ts", "@shadcn/lint", "eslint-plugin-lingui"],
     options: {
       typeAware: true,
       typeCheck: true,
@@ -71,6 +87,8 @@ export default defineConfig({
       "effecttsgo/prefer-namespace-import": "error",
 
       "typescript/ban-ts-comment": "error",
+      // TypeScript checks this itself (noImplicitReturns), and knows when a switch has handled every case.
+      "typescript/consistent-return": "off",
       "typescript/triple-slash-reference": [
         "error",
         { lib: "never", path: "never", types: "never" },
@@ -92,6 +110,7 @@ export default defineConfig({
       "eslint/no-restricted-imports": ["error", { paths: RESTRICTED_IMPORTS }],
       "import/no-cycle": ["error", { ignoreTypes: false }],
       "import/no-default-export": "error",
+      "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
       "unicorn/filename-case": ["error", { case: "kebabCase" }],
 
       "soundfold/no-manual-memo": "error",
@@ -105,6 +124,10 @@ export default defineConfig({
         rules: { "import/no-default-export": "off" },
       },
       {
+        files: ["apps/**", "packages/**"],
+        rules: { "soundfold/package-boundaries": "error" },
+      },
+      {
         files: ["packages/**"],
         rules: {
           "eslint/no-restricted-imports": [
@@ -116,7 +139,6 @@ export default defineConfig({
           ],
           "eslint/no-restricted-properties": ["error", ...EFFECT_RUNNERS],
           "soundfold/no-hermes-unsupported-apis": "error",
-          "soundfold/package-boundaries": "error",
           // These ask for toSorted and toReversed, which Hermes lacks.
           "unicorn/no-array-reverse": "off",
           "unicorn/no-array-sort": "off",
@@ -132,6 +154,59 @@ export default defineConfig({
           "effecttsgo/global-date-in-effect": "error",
           "effecttsgo/new-promise": "error",
           "soundfold/no-exceptions": "error",
+        },
+      },
+      {
+        files: ["apps/web/**"],
+        plugins: ["react", "jsx-a11y"],
+        rules: {
+          "eslint/no-restricted-imports": [
+            "error",
+            {
+              paths: RESTRICTED_IMPORTS,
+              patterns: [{ group: NATIVE_IMPORTS, message: "The web app has no native code." }],
+            },
+          ],
+          // The JSX transform imports what it needs.
+          "react/react-in-jsx-scope": "off",
+          // Finds the single lowercase words that lingui/no-unlocalized-strings lets through.
+          "react/jsx-no-literals": [
+            "error",
+            {
+              restrictedAttributes: [
+                "alt",
+                "aria-description",
+                "aria-label",
+                "placeholder",
+                "title",
+              ],
+              elementOverrides: { Trans: { allowElement: true } },
+            },
+          ],
+          "shadcn/no-restyle": ["error", { allow: ["layout"] }],
+          "shadcn/no-raw-colors": "error",
+          // Only for colors, such as bg-[#333], and for shadows, which hold colors too.
+          "shadcn/no-arbitrary-values": [
+            "error",
+            { allow: ["layout", "spacing", "typography", "shape", "motion"] },
+          ],
+          "shadcn/no-inline-styles": "error",
+          "soundfold/no-left-right": "error",
+        },
+      },
+      {
+        files: ["apps/*/src/**", "packages/text/src/**"],
+        rules: {
+          "lingui/no-unlocalized-strings": [
+            "error",
+            {
+              // One lowercase word is a value in code, such as "music" or "/".
+              ignore: ["^(?![A-Z])\\S+$"],
+              ignoreNames: ["className"],
+              // cva holds lists of classes.
+              ignoreFunctions: ["Error", "cva"],
+            },
+          ],
         },
       },
       {

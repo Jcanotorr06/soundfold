@@ -8,8 +8,10 @@
     "check": "effect-tsgo vp check",
     "check:docs": "node tools/check-docs.ts",
     "check:repo": "node tools/check-repo.ts",
+    "check:text": "lingui check sync --clean --overwrite",
     "check:unused": "knip --treat-config-hints-as-errors",
     "fix": "effect-tsgo vp check --fix",
+    "text": "lingui extract --clean --overwrite",
     "test": "pnpm --recursive run test"
   },
   "devDependencies": {
@@ -17,8 +19,14 @@
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/types": "21.3.0",
     "@effect/tsgo": "0.79.0",
+    "@lingui/cli": "catalog:",
+    "@lingui/format-po": "catalog:",
+    "@shadcn/lint": "0.2.5",
     "@types/node": "catalog:",
+    "eslint": "10.17.0",
+    "eslint-plugin-lingui": "0.17.1",
     "knip": "6.57.0",
+    "typescript": "6.0.3",
     "vite-plus": "catalog:"
   },
   "engines": {
