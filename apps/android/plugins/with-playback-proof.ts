@@ -40,6 +40,7 @@ const withPlaybackProof: ConfigPlugin = (config) => {
   return withDangerousMod(
     withAndroidManifest(config, (manifest) => {
       const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest.modResults);
+      app.$["android:networkSecurityConfig"] = "@xml/playback_proof_network";
       AndroidConfig.Manifest.addMetaDataItemToMainApplication(
         app,
         "com.google.android.gms.car.application",
@@ -59,6 +60,10 @@ const withPlaybackProof: ConfigPlugin = (config) => {
         writeFileSync(
           path.join(resources, "playback_proof.xml"),
           '<automotiveApp><uses name="media"/></automotiveApp>\n',
+        );
+        writeFileSync(
+          path.join(resources, "playback_proof_network.xml"),
+          '<network-security-config><domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">localhost</domain></domain-config></network-security-config>\n',
         );
         for (const { file, frequency, seconds } of [proofMedia.track, ...proofMedia.book]) {
           writeFileSync(path.join(assets, file), tone(frequency, seconds));

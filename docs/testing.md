@@ -97,6 +97,14 @@ In [Google's Desktop Head Unit](https://developer.android.com/training/cars/test
 
 Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the absolute paths of the original Track, reduced Track and Book recordings, in that order, to `pnpm --filter @soundfold/tools measure:android`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
 
+For the gapless, retry and cold-resume checks, pass the Android prototype's generated media directory to `pnpm --filter @soundfold/tools serve:android-playback`, then run `adb reverse tcp:8100 tcp:8100` for the test phone. The proof APK allows cleartext only to its loopback fixture.
+
+- **Gapless.** Play each of the four gapless queues. Capture the full decoded output from the phone for each one and pass the recording paths to `pnpm --filter @soundfold/tools measure:android-gaps`. It reports the quiet run and phase change around each join.
+- **Retry.** Play the network test Track. Send HTTP POSTs to `http://127.0.0.1:8100/offline` and `http://127.0.0.1:8100/online` to cut and restore the fixture connection. Try a failed first start, a short cut during playback and a cut long enough to exhaust the recovery budget. Check the words on the lock screen and in Android Auto, then use **Try again** after an expired retry.
+- **Cold resume.** Pause the Book in the first file. Send a POST to `http://127.0.0.1:8100/newer-place` to give the test Source a newer Place at 35 seconds. Stop Soundfold with `adb shell cmd activity stop-app io.github.jcanotorr06.soundfold` and check that the process is gone. Send Play through the headset or run `adb shell cmd media_session dispatch play` to exercise Android's media-button path. Check that the first audio after Play is from the second file. [Android's app-stop test](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping)
+
+Remove the forwarding rule with `adb reverse --remove tcp:8100` when done.
+
 ### Accessibility
 
 These cover the [main journeys](accessibility-and-text.md#main-journeys):

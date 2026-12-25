@@ -16,6 +16,10 @@ msgid "Audiobooks"
 msgstr "Audiobooks"
 
 #: apps/android/src/playback/playback-proof.ts
+msgid "Gapless Track {index}"
+msgstr "Gapless Track {index}"
+
+#: apps/android/src/playback/playback-proof.ts
 msgid "Generated Track"
 msgstr "Generated Track"
 
@@ -31,6 +35,10 @@ msgstr "Go to Home"
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Network test Track"
+msgstr "Network test Track"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -50,8 +58,28 @@ msgid "Paused"
 msgstr "Paused"
 
 #: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless AAC"
+msgstr "Play gapless AAC"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless FLAC"
+msgstr "Play gapless FLAC"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless MP3"
+msgstr "Play gapless MP3"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless Opus"
+msgstr "Play gapless Opus"
+
+#: apps/android/src/app/playback-proof.tsx
 msgid "Play generated Track"
 msgstr "Play generated Track"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play network test Track"
+msgstr "Play network test Track"
 
 #: apps/android/src/app/playback-proof.tsx
 msgid "Play Track with ReplayGain"
@@ -83,6 +111,11 @@ msgid "Podcasts"
 msgstr "Podcasts"
 
 #: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/playback-proof.ts
+msgid "Reconnecting…"
+msgstr "Reconnecting…"
+
+#: apps/android/src/app/playback-proof.tsx
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
 
@@ -95,6 +128,11 @@ msgstr "The address may be mistyped, or the page may have moved."
 #: apps/web/src/shell/not-found-page.tsx
 msgid "There is no page here"
 msgstr "There is no page here"
+
+#: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/playback-proof.ts
+msgid "Try again"
+msgstr "Try again"
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Two-file Book"

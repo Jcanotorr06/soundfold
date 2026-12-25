@@ -14,6 +14,10 @@ export function useProofCommands() {
     playPlain: () => run(proofCommands.play("plain")),
     playWithGain: () => run(proofCommands.play("replayGain")),
     playBook: () => run(proofCommands.play("book")),
+    playNetwork: () => run(proofCommands.play("network")),
+    playGapless: (format: Parameters<typeof proofCommands.playGapless>[0]) =>
+      run(proofCommands.playGapless(format)),
+    retry: () => run(proofCommands.retry),
     seekIntoBook: () => run(proofCommands.seekIntoBook),
     pause: () => run(proofCommands.pause),
   };

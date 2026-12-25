@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "measure:android": "node measure-android-playback.ts",
+    "measure:android-gaps": "node measure-android-gapless.ts",
+    "serve:android-playback": "node serve-android-playback.ts",
     "test": "vp test run"
   },
   "devDependencies": {
