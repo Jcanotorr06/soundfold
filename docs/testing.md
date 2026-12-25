@@ -67,6 +67,8 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). So far there is one, which opens the app at a wrong address and gets home.
 
+They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another.
+
 They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
 
 ### Android app
