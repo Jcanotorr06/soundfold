@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
+
+import { trackCounts } from "./music-fixtures.ts";
+
+// Docker's service names are the only destinations for fixture setup.
+const navidrome = "http://navidrome:4533";
+const audiobookshelf = "http://audiobookshelf";
+const admin = { username: "fixture-admin", password: "soundfold-test" };
+const listener = { username: "fixture", password: "soundfold-test" };
+const size = process.argv[2];
+assert(size === "small" || size === "large", "Expected small or large fixture library");
+const trackCount = trackCounts[size];
+const deadline = AbortSignal.timeout(size === "large" ? 300_000 : 90_000);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function record(value: unknown): Record<string, unknown> {
+  assert(isRecord(value), "Expected an object from the fixture server");
+  return value;
+}
+
+function rows(value: unknown): Record<string, unknown>[] {
+  assert(Array.isArray(value), "Expected a list from the fixture server");
+  return value.map(record);
+}
+
+function request(url: string, body?: object, headers: Record<string, string> = {}) {
+  const signal = AbortSignal.any([deadline, AbortSignal.timeout(5000)]);
+  return fetch(
+    url,
+    body === undefined
+      ? { headers, signal, redirect: "error" }
+      : {
+          headers: { ...headers, "Content-Type": "application/json" },
+          method: "POST",
+          body: JSON.stringify(body),
+          signal,
+          redirect: "error",
+        },
+  );
+}
+
+async function check(response: Response) {
+  if (!response.ok) {
+    const url = new URL(response.url);
+    await response.body?.cancel();
+    throw new Error(`${url.hostname}${url.pathname} returned HTTP ${response.status}`);
+  }
+  return response;
+}
+
+async function json(response: Response) {
+  return record(await (await check(response)).json());
+}
+
+async function until(description: string, condition: () => Promise<boolean>) {
+  try {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Poll readiness one request at a time.
+    while (!(await condition())) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Leave time for the server to make progress.
+      await setTimeout(500, undefined, { signal: deadline });
+    }
+  } catch (error) {
+    throw new Error(`Waiting for ${description} failed`, { cause: error });
+  }
+}
+
+async function online(url: string) {
+  await until(new URL(url).hostname, async () => {
+    try {
+      const response = await request(url);
+      await response.body?.cancel();
+      return response.ok;
+    } catch {
+      deadline.throwIfAborted();
+      return false;
+    }
+  });
+}
+
+async function subsonic(endpoint: string, params: Record<string, string> = {}) {
+  const query = new URLSearchParams({
+    u: listener.username,
+    p: listener.password,
+    v: "1.16.1",
+    c: "soundfold-fixtures",
+    f: "json",
+    ...params,
+  });
+  const response = await json(
+    await request(`${navidrome}/rest/${endpoint}.view?${query.toString()}`),
+  );
+  return record(response["subsonic-response"]);
+}
+
+async function prepareNavidrome() {
+  await online(`${navidrome}/ping`);
+  let response = await request(`${navidrome}/auth/login`, admin);
+  if (response.status === 401) {
+    await response.body?.cancel();
+    response = await request(`${navidrome}/auth/createAdmin`, admin);
+  }
+  const { token } = await json(response);
+  assert(typeof token === "string", "Navidrome admin login did not return a token");
+  const headers = { "X-ND-Authorization": `Bearer ${token}` };
+  const users = await check(await request(`${navidrome}/api/user`, undefined, headers));
+  if (!rows(await users.json()).some((user) => user.userName === listener.username)) {
+    const created = await check(
+      await request(
+        `${navidrome}/api/user`,
+        {
+          userName: listener.username,
+          name: "Soundfold Fixture",
+          password: listener.password,
+          isAdmin: false,
+        },
+        headers,
+      ),
+    );
+    await created.body?.cancel();
+  }
+  assert.equal((await subsonic("ping")).status, "ok", "Navidrome fixture account cannot sign in");
+  await until(`Navidrome to index ${trackCount} Tracks`, async () => {
+    const status = await subsonic("getScanStatus");
+    assert.equal(status.status, "ok", "Navidrome getScanStatus failed");
+    const scan = record(status.scanStatus);
+    assert(!scan.error, "Navidrome reported a scan error");
+    return scan.scanning === false && scan.count === trackCount;
+  });
+  const search = record(
+    (await subsonic("search3", { query: "", artistCount: "0", albumCount: "0", songCount: "1" }))
+      .searchResult3,
+  );
+  assert(rows(search.song).length > 0, "Navidrome fixture account cannot read Tracks");
+  console.log(`Navidrome is ready with ${trackCount} Tracks`);
+}
+
+async function bookshelfLogin(credentials: typeof admin) {
+  const { user } = await json(await request(`${audiobookshelf}/login`, credentials));
+  const { accessToken } = record(user);
+  assert(typeof accessToken === "string", "Audiobookshelf login did not return an access token");
+  return { Authorization: `Bearer ${accessToken}` };
+}
+
+async function prepareAudiobookshelf() {
+  await online(`${audiobookshelf}/status`);
+  const status = await json(await request(`${audiobookshelf}/status`));
+  if (status.isInit === false) {
+    const response = await check(await request(`${audiobookshelf}/init`, { newRoot: admin }));
+    await response.body?.cancel();
+  }
+  const headers = await bookshelfLogin(admin);
+  const api = `${audiobookshelf}/api`;
+  const { users } = await json(await request(`${api}/users`, undefined, headers));
+  if (!rows(users).some((user) => user.username === listener.username)) {
+    const created = await check(
+      await request(`${api}/users`, { ...listener, type: "user", isActive: true }, headers),
+    );
+    await created.body?.cancel();
+  }
+  const listenerHeaders = await bookshelfLogin(listener);
+  const { libraries } = await json(await request(`${api}/libraries`, undefined, headers));
+  async function prepareLibrary(
+    name: string,
+    mediaType: "book" | "podcast",
+    folder: string,
+    count: number,
+  ) {
+    const library =
+      rows(libraries).find((row) => row.name === name) ??
+      (await json(
+        await request(
+          `${api}/libraries`,
+          { name, mediaType, folders: [{ path: `/fixtures/library/${folder}` }] },
+          headers,
+        ),
+      ));
+    assert(typeof library.id === "string", `${name} is missing a library ID`);
+    const url = `${api}/libraries/${library.id}`;
+    const items = () => request(`${url}/items?minified=1`, undefined, listenerHeaders).then(json);
+    let result = await items();
+    if (result.total !== count) {
+      const scan = await check(await request(`${url}/scan`, {}, headers));
+      await scan.body?.cancel();
+      await until(`Audiobookshelf to index ${name}`, async () => {
+        result = await items();
+        return result.total === count;
+      });
+    }
+    return rows(result.results).map((item) => record(item.media));
+  }
+  const books = await prepareLibrary("Fixture Books", "book", "books", 3);
+  assert.deepEqual(
+    new Set(books.map((book) => book.numAudioFiles)),
+    new Set([0, 1, 2]),
+    "Audiobookshelf should index an ebook, a single-file Book and a two-file Book",
+  );
+  const shows = await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1);
+  assert.equal(shows[0]?.numEpisodes, 2, "Audiobookshelf should index both Episodes");
+  console.log("Audiobookshelf is ready with 2 Books, 1 ebook and 1 Show");
+}
+
+await Promise.all([prepareNavidrome(), prepareAudiobookshelf()]);
