@@ -59,7 +59,7 @@ For measurements against the large library:
 docker compose --env-file tools/source-fixtures/large.env -f tools/source-fixtures/compose.yaml run --rm ready
 ```
 
-Each variant has its own project and volumes. They share the same host ports, so run one at a time. Use the same Compose arguments with `down` in place of `run --rm ready` to stop a variant. Use `down --volumes` to clear its generated media, accounts and listening state. The next start regenerates the fixtures.
+Each variant has its own project and volumes. They share the same host ports, so run one at a time. Use the same Compose arguments with `down` in place of `run --rm ready` to stop a variant. After changing the generator, use `down --volumes` to clear that variant's generated media, accounts and listening state. The next start regenerates the fixtures.
 
 Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) turned up becomes permanent tests. Examples are Audiobookshelf stamping the first offline progress with its own time, and Navidrome briefly returning an empty Queue while another device saves.
 

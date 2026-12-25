@@ -10,15 +10,10 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import { albums, albumTracks, trackCounts } from "./music-fixtures.ts";
+
 const albumSignal = "sine=frequency=997:sample_rate=48000:duration=10";
 const albumSplit = 246_000;
-const albums = [
-  { title: "The Échoes 2", format: "flac", codec: "flac", replayGain: true },
-  { title: "The Échoes 10", format: "mp3", codec: "libmp3lame", replayGain: false },
-  { title: "La Brújula 2", format: "opus", codec: "libopus", replayGain: true },
-  { title: "La Brújula 10", format: "m4a", codec: "aac", replayGain: false },
-  { title: "A Méridian", format: "m4a", codec: "alac", replayGain: false },
-];
 
 function ffmpeg(output: string, args: string[]) {
   execFileSync(
@@ -68,7 +63,7 @@ function makeAlbums(root: string) {
     const directory = join(root, "music", "Les Étincelles", album.title);
     mkdirSync(directory, { recursive: true });
     cover(directory, "320x320", "teal");
-    for (const track of [1, 2]) {
+    for (const track of albumTracks) {
       const title = track === 1 ? "The Départ 2" : "The Départ 10";
       const trim = track === 1 ? `end_sample=${albumSplit}` : `start_sample=${albumSplit}`;
       const gain = album.replayGain
@@ -115,7 +110,7 @@ function makeLargeMusic(root: string) {
   } while ((flac.readUInt8(block) & 0x80) === 0);
   const frames = flac.subarray(end);
 
-  const extraTracks = 50_000 - 2 * albums.length;
+  const extraTracks = trackCounts.large - trackCounts.small;
   for (let index = 0; index < extraTracks; index++) {
     const albumNumber = Math.floor(index / 50) + 1;
     const track = (index % 50) + 1;

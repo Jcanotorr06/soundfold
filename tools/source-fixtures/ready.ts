@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 
+import { trackCounts } from "./music-fixtures.ts";
+
 // Docker's service names are the only destinations for fixture setup.
 const navidrome = "http://navidrome:4533";
 const audiobookshelf = "http://audiobookshelf";
@@ -8,7 +10,7 @@ const admin = { username: "fixture-admin", password: "soundfold-test" };
 const listener = { username: "fixture", password: "soundfold-test" };
 const size = process.argv[2];
 assert(size === "small" || size === "large", "Expected small or large fixture library");
-const trackCount = size === "large" ? 50_000 : 10;
+const trackCount = trackCounts[size];
 const deadline = AbortSignal.timeout(size === "large" ? 300_000 : 90_000);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -132,7 +134,7 @@ async function prepareNavidrome() {
     (await subsonic("search3", { query: "", artistCount: "0", albumCount: "0", songCount: "1" }))
       .searchResult3,
   );
-  assert.equal(rows(search.song).length, 1, "Navidrome fixture account cannot read Tracks");
+  assert(rows(search.song).length > 0, "Navidrome fixture account cannot read Tracks");
   console.log(`Navidrome is ready with ${trackCount} Tracks`);
 }
 
