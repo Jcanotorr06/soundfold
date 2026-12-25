@@ -6,6 +6,11 @@
     "platforms": ["android"],
     "android": {
       "package": "io.github.jcanotorr06.soundfold",
+      "adaptiveIcon": {
+        "foregroundImage": "./icons/foreground.png",
+        "monochromeImage": "./icons/monochrome.png",
+        "backgroundColor": "#101923"
+      },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -17,7 +22,8 @@
       "expo-router",
       ["expo-build-properties", { "android": { "minSdkVersion": 29 } }],
       "./plugins/with-native-build.ts",
-      "./plugins/with-playback-proof.ts"
+      "./plugins/with-playback-proof.ts",
+      "./plugins/with-notification-icon.ts"
     ],
     "experiments": {
       "reactCompiler": true

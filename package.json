@@ -11,6 +11,7 @@
     "check:text": "lingui check sync --clean --overwrite",
     "check:unused": "knip --treat-config-hints-as-errors",
     "fix": "effect-tsgo vp check --fix",
+    "icons": "node tools/draw-icons.ts",
     "text": "lingui extract --clean --overwrite",
     "test": "pnpm --recursive run test",
     "verify": "node tools/verify.ts"

@@ -30,7 +30,7 @@
     "@axe-core/playwright": "4.14.1",
     "@babel/core": "8.1.9",
     "@lingui/vite-plugin": "catalog:",
-    "@playwright/test": "1.66.1",
+    "@playwright/test": "catalog:",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",

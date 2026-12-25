@@ -27,10 +27,10 @@ The phone and TV profiles build separate APKs. TV screens follow the planned TV 
 | `apps/android` | The Expo project for phone, Android Auto and TV | All four packages |
 | `packages/core` | The running core, the listening and library rules, and the interfaces that others fill in | Nothing |
 | `packages/sources` | Navidrome and Audiobookshelf: their formats, sign-in and quirks | `core` |
-| `packages/design` | Design tokens and the cover color calculation | Nothing |
+| `packages/design` | Design tokens, the cover color calculation and the [app icon's source](visual-design.md#app-icon) | Nothing |
 | `packages/text` | [Wording that every app shares](accessibility-and-text.md#text): Medium names, dates, lengths and error messages | `core`, types only |
 
-`tools` holds the repo's own lint rules and check scripts. No app or package imports it.
+`tools` holds the repo's own lint rules, check scripts and the script that draws the icons. No app or package imports it.
 
 Apps never import each other, with one exception. `apps/web` defines a short list of desktop services, such as secure credential storage and update notices. `apps/desktop` fills in that list and packages the finished build of `apps/web`. The web app uses its browser version of a service when the desktop one is absent.
 
