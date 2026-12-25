@@ -93,6 +93,16 @@ For an HTTPS deployment, use HTTPS URLs for the connected servers so browsers ca
 
 Before releasing the browser app, verify sign-in and streaming from localhost and from an HTTPS deployment against both servers. For Audiobookshelf, also verify session refresh and authenticated cross-origin requests in supported browsers. Document the setup steps and any version-specific configuration required by those checks.
 
+## Android and browser updates
+
+While releases are private, testers sign in to GitHub in their browser and get the signed APK or static browser bundle from [GitHub Releases](https://github.com/Jcanotorr06/soundfold/releases). Android testers install the APK over the existing app. Browser testers replace their local or hosted build.
+
+Once releases are public, Settings offers **Check for updates** on Android and in the browser. A manual check contacts GitHub immediately and reports a clear error if it fails. Automatic checks are off by default. If a listener opts in, Soundfold checks on open at most once every 24 hours per Android installation or browser profile. Settings shows a quiet notice when GitHub Releases has a newer stable build for that app. Release candidates are excluded.
+
+- **Android phone and Android Auto.** Settings links to the official APK. The listener installs it through Android's usual prompt. Android Auto updates with the phone app. Obtainium is optional.
+- **Android TV.** When the TV APK ships, Settings shows a QR code for the official release page so the listener can open the install guide on their phone.
+- **Browser.** Settings shows the running build's version and links to the newer static bundle and deployment instructions when an update is available. Whoever hosts Soundfold replaces the entire static build at the same address, whether on localhost or HTTPS. Open tabs keep running, and listeners reload when convenient after deployment.
+
 ## Connecting Sources
 
 With no Sources set up, open a **Connect a Source** screen. After the first successful connection, open Home. Home, Search and Library show the Mediums supplied by the connected Sources. The listener can connect the second Source in Settings. Each install can connect to one Navidrome account and one Audiobookshelf account.
