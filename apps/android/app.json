@@ -16,7 +16,8 @@
     "plugins": [
       "expo-router",
       ["expo-build-properties", { "android": { "minSdkVersion": 29 } }],
-      "./plugins/with-native-build.ts"
+      "./plugins/with-native-build.ts",
+      "./plugins/with-playback-proof.ts"
     ],
     "experiments": {
       "reactCompiler": true

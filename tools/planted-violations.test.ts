@@ -104,6 +104,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
   ],
 
   // Package boundaries
+  "apps/android/src/shell/imports-playback-library.ts": [
+    `import "react-native-audio-browser";`,
+    "soundfold(package-boundaries)",
+  ],
   "packages/design/src/undeclared.ts": [
     `export { value } from "@soundfold/core";`,
     "typescript(TS2307)",
@@ -582,6 +586,7 @@ it.each([
   ["repo", "apps/web/src/dark.css: replace dark: classes"],
   ["repo", "apps/web/src/components/ui/not-shown.tsx: show it in"],
   ["repo", "planted adds native code"],
+  ["lint", "Only the Android playback folder may import react-native-audio-browser."],
   ["bundle", "Uniwind couldn't read a style"],
   ["text", "out-of-sync"],
   ["message", "type may not be empty"],

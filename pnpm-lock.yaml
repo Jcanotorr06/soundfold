@@ -233,6 +233,9 @@ overrides:
   '@react-native-tvos/virtualized-lists>react-native:peer': 0.88.2-0
   eslint-plugin-react-native-a11y>eslint:peer: '*'
 
+patchedDependencies:
+  react-native-audio-browser@1.1.0: 3231ac9920ae1906009403f4ccdb3906c5226cc0d13b7108fcaeca9706245929
+
 importers:
 
   .:
@@ -297,6 +300,9 @@ importers:
       '@soundfold/text':
         specifier: workspace:*
         version: link:../../packages/text
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       expo:
         specifier: 58.1.4
         version: 58.1.4(@babel/core@7.29.21(supports-color@7.2.0))(@expo/metro-runtime@58.0.19)(expo-router@58.1.1)(react-dom@19.3.0(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
@@ -318,6 +324,12 @@ importers:
       react-native:
         specifier: npm:react-native-tvos@0.88.2-0
         version: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
+      react-native-audio-browser:
+        specifier: 1.1.0
+        version: 1.1.0(patch_hash=3231ac9920ae1906009403f4ccdb3906c5226cc0d13b7108fcaeca9706245929)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+      react-native-nitro-modules:
+        specifier: 0.37.2
+        version: 0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-safe-area-context:
         specifier: 5.11.1
         version: 5.11.1(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -5381,6 +5393,9 @@ packages:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
 
+  nitro-core@0.37.2:
+    resolution: {integrity: sha512-dhagikz9VXXzfidRH/vPNJfYWPmTBArDOo9wE/wEqeERU9C8uRWz9YccOyNUOvADccPAZq319yzhDMoJ9excSQ==}
+
   node-forge@1.4.5:
     resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
     engines: {node: '>= 6.13.0'}
@@ -5750,10 +5765,27 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
+  react-native-audio-browser@1.1.0:
+    resolution: {integrity: sha512-RwQzbap0pNbyWKMMDtW42xD2IWyxOcPU7IDIlJs1ERRbOjYYWBdfBt6HFTxh7tjlJvzb7phMLCYcOpmCYr9L9w==}
+    peerDependencies:
+      react: '>=18.2.0'
+      react-native: '>=0.76.0'
+      react-native-nitro-modules: '>=0.37.2'
+      shaka-player: ^4.7.9
+    peerDependenciesMeta:
+      shaka-player:
+        optional: true
+
   react-native-drawer-layout@4.2.14:
     resolution: {integrity: sha512-T9MQp6aqUiA/qSyScJIcvqE2rQ7neX12SV6Z5tCeDOZWp127qjpUObN/3jkORwzrBDNZnA0k0PTKOkSczkE5YA==}
     peerDependencies:
       react: '>= 18.2.0'
+      react-native: '*'
+
+  react-native-nitro-modules@0.37.2:
+    resolution: {integrity: sha512-Odnrq/p6/q0R01qZlkqeXu9VHHMuGEnZZmyxMvehEu6QiACNHhBCmAHgyBDqOSo9Lb3G0TscFAT+HG0uxsR/GA==}
+    peerDependencies:
+      react: '*'
       react-native: '*'
 
   react-native-safe-area-context@5.11.1:
@@ -11665,6 +11697,8 @@ snapshots:
     dependencies:
       content-type: 2.1.0
 
+  nitro-core@0.37.2: {}
+
   node-forge@1.4.5: {}
 
   node-int64@0.4.0: {}
@@ -12110,11 +12144,23 @@ snapshots:
 
   react-is@19.3.1: {}
 
+  react-native-audio-browser@1.1.0(patch_hash=3231ac9920ae1906009403f4ccdb3906c5226cc0d13b7108fcaeca9706245929)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-native: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
+      react-native-nitro-modules: 0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+
   react-native-drawer-layout@4.2.14(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
       use-latest-callback: 0.2.6(react@19.3.0)
+
+  react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
+    dependencies:
+      nitro-core: 0.37.2
+      react: 19.3.0
+      react-native: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
 
   react-native-safe-area-context@5.11.1(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:

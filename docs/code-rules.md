@@ -91,7 +91,7 @@ Log through Effect's logger, with a named span around each command and server re
 
 - It does three jobs: ReplayGain, multi-file Books and car buttons. Anything new in Kotlin needs the owner's approval first.
 - Decisions stay in TypeScript, and Kotlin carries them out.
-- ktlint checks the style, and compiler warnings are errors.
+- ktlint checks our Kotlin, and compiler warnings in our native module are errors.
 - The owner doesn't read Kotlin. A PR that touches it says in plain words what changed and how it was tried on a phone.
 
 ## Accessibility and text
@@ -151,7 +151,7 @@ It doesn't open links to other websites, because they would fail PRs at random. 
 
 ## Not built yet
 
-Rules that apply only to an app arrive with that app. The web and Android apps have theirs. Still to come are the Kotlin rules, what `apps/desktop` may import, the rule that keeps `react-native-audio-browser` in [its own folder](client-architecture.md#enforcing-the-boundaries), and the check on [where an app may start an Effect](#effect).
+Rules that apply only to an app arrive with that app. The web and Android apps have theirs. Still to come are what `apps/desktop` may import and the check on [where an app may start an Effect](#effect).
 
 Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
 

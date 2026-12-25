@@ -42,6 +42,10 @@ export const packageBoundaries = defineRule({
   create(context) {
     const [, root, name] = FOLDER.exec(context.filename) ?? [];
     if (root === undefined || name === undefined) return {};
+    const androidPlayback =
+      name === "android" &&
+      path.relative(root, context.filename).split(path.sep).slice(0, 2).join("/") ===
+        "src/playback";
 
     function check(source: ESTree.Node | null, typeOnly: boolean) {
       if (source?.type !== "Literal" || typeof source.value !== "string") return;
@@ -58,6 +62,10 @@ export const packageBoundaries = defineRule({
       // This package's own files, by a name from "imports" in its package.json.
       if (specifier.startsWith("#")) return;
       const dependency = specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
+      if (dependency === "react-native-audio-browser" && !androidPlayback) {
+        report("Only the Android playback folder may import react-native-audio-browser.");
+        return;
+      }
       if (!specifier.startsWith("node:") && !declaredBy(root ?? "").has(dependency)) {
         report(`Declare ${dependency} in this package's package.json.`);
       }

@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'soundfold.playback'
+version = '0.0.0'
+
+android {
+  namespace 'soundfold.playback'
+}
+
+kotlin {
+  compilerOptions {
+    allWarningsAsErrors.set(true)
+  }
+}
+
+dependencies {
+  implementation project(':react-native-audio-browser')
+  implementation "androidx.media3:media3-exoplayer:${rootProject.property('AudioBrowser_media3Version')}"
+  implementation "androidx.media3:media3-session:${rootProject.property('AudioBrowser_media3Version')}"
+}

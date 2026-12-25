@@ -48,8 +48,11 @@ const NATIVE_CODE = new Set([
   "expo-modules-core",
   "expo-router",
   "expo-status-bar",
+  "react-native-audio-browser",
+  "react-native-nitro-modules",
   "react-native-safe-area-context",
   "react-native-screens",
+  "soundfold-playback",
 ]);
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
