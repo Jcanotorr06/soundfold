@@ -1,6 +1,6 @@
-diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
+diff --git a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 index df1095a..0d09713 100644
---- a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaFactory.kt
+--- a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 +++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 @@ -107,6 +107,7 @@ class MediaFactory(
      val baseFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpFactory)
@@ -10,9 +10,9 @@ index df1095a..0d09713 100644
      val transformingFactory =
        TransformingDataSource.Factory(baseFactory) { url -> getRequestConfig(url, track) }
  
-diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
+diff --git a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 index 0892c00..2f477f2 100644
---- a/C:/sf/orig/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
+--- a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 +++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 @@ -102,6 +102,7 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
      )
@@ -69,9 +69,9 @@ index 0892c00..2f477f2 100644
 -      }
 +      } + extraButtons
  }
-diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/Player.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
+diff --git a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
 index 264147e..2f05712 100644
---- a/C:/sf/orig/src/main/java/com/audiobrowser/player/Player.kt
+--- a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
 +++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/Player.kt
 @@ -1292,6 +1292,7 @@ internal constructor(
    internal fun updateFavoriteButtonState(favorited: Boolean?) {
@@ -81,9 +81,9 @@ index 264147e..2f05712 100644
    }
  
    internal fun updateLiveState(live: Boolean) {
-diff --git a/C:/sf/orig/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
+diff --git a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
 index 9e31c61..a865d7d 100644
---- a/C:/sf/orig/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
+--- a/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
 +++ b/node_modules/react-native-audio-browser/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
 @@ -54,7 +54,7 @@ internal fun buildPlayerEngine(
    isCurrent: (MediaItem) -> Boolean,
