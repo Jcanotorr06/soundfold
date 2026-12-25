@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/mona-sans/wdth.css";
 
-/* The base palette, for screens that no cover colors: docs/visual-design.md#base-palette. */
+/* The base palette, for screens with no cover to take color from: docs/visual-design.md#base-palette. */
 /* The names are shadcn's, which the components it adds expect, apart from primary-hover and link. */
 :root {
   color-scheme: light dark;

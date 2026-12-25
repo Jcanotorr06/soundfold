@@ -8,7 +8,8 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 
 - The background is a tiny, blurred copy of the cover. Its hues are kept, but its lightness is squeezed into a band that text can sit on.
 - Text is then darkened or lightened until it is readable on the worst spot of that background.
-- A cover with almost no color gives a neutral screen, never an invented tint. So does a cover whose colors can't be read, which is still shown.
+- A cover with almost no color gives a neutral screen, never an invented tint.
+- Without a cover, or with one whose colors can't be read, the screen uses the [base palette](#base-palette). A cover that can't be read is still shown.
 - The blur is made once per cover and kept as a small image. Nothing is blurred while the app runs.
 - Light or dark follows the device. Settings can force either one. TV is always dark.
 - On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
@@ -26,7 +27,7 @@ One shared TypeScript algorithm works out the background, text contrast and neut
 
 ### Base palette
 
-These colors fill screens that no cover colors, such as sign-in and Settings before anything has played. The app icon uses the dark set.
+These colors fill a screen that has no cover to take color from, such as sign-in, or whose cover can't be read. The app icon uses the dark set.
 
 | | Light | Dark |
 | --- | --- | --- |
