@@ -14,7 +14,7 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 
 `pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
 
-- **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. Plain `vp check` passes code that creates an Effect and never runs it, so a save could silently not happen.
+- **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. It catches an Effect that is created and never run, such as a save that silently doesn't happen. Turn its rules on as `effecttsgo/*` in the lint block of the root `vite.config.ts`. Plain `vp check` then stops with an unknown plugin error instead of passing the code.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
 
@@ -27,6 +27,17 @@ commitlint checks them against the standard Conventional Commits rules. A scope 
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `erasableSyntaxOnly` are on.
 - `any`, `!`, unsafe `as` casts and enums fail the check. Tests may use casts.
 - A `switch` over a union handles every case.
+
+### Config files
+
+Effect's settings have a file of their own, so that `apps/android` can use them together with Expo's. [T3 Code](https://github.com/pingdotgg/t3code/blob/main/tsconfig.effect.json) splits them the same way.
+
+| File | Extends | Holds |
+| --- | --- | --- |
+| `tsconfig.effect.json` | | Effect's language service settings only |
+| `tsconfig.base.json` | `tsconfig.effect.json` | The strict settings above |
+| `apps/android/tsconfig.json` | `expo/tsconfig.base.json`, then `tsconfig.effect.json` | The strict settings again, because it doesn't extend our base |
+| Every other app and package | `tsconfig.base.json` | Its own platform types |
 
 ## Files and names
 
