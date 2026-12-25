@@ -4,8 +4,11 @@ import * as path from "node:path";
 
 import { parse } from "yaml";
 
+import { leftRightClasses } from "./lint-plugin/no-left-right.ts";
+
 // Checks the rules that no other tool can: exact versions, versions shared through the catalog, one
-// public entry file, the shared TypeScript settings, and lint turned off without naming a rule.
+// public entry file, the shared TypeScript settings, lint turned off without naming a rule, and
+// "left", "right" and hardcoded colors in CSS files.
 
 interface Manifest {
   readonly exports?: unknown;
@@ -19,6 +22,14 @@ const ENTRY = "./src/index.ts";
 const TSCONFIG = '{"extends":"../../tsconfig.base.json","include":["src"]}';
 // Such a comment also hides the lint rule that would report it.
 const DISABLES_ALL = /(?:ox|es)lint-disable(?:-next-line|-line)?[ \t]*(?:--|\*\/|$)/mu;
+
+// CSS properties and values that have a twin with "start" and "end".
+const LEFT_RIGHT =
+  /(?:^|[\s;{])(?:(?:(?:scroll-)?(?:margin|padding)|border)-)?(?:left|right)(?:-(?:color|style|width))?\s*:|(?:text-align|float|clear)\s*:\s*(?:left|right)\b|border-(?:top|bottom)-(?:left|right)-radius/u;
+
+// A color given to anything but a theme variable.
+const CSS_COLOR =
+  /(?:^|[\s;{])(?!--)[a-z-]+\s*:[^;{}]*(?:#[\da-f]{3,8}\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\()[^;{}]*[;}]/iu;
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
 const folders = ["packages", "apps"].flatMap((parent) =>
@@ -68,24 +79,21 @@ for (const [name, manifests] of pinnedIn) {
   }
 }
 
-const code = execFileSync(
-  "git",
-  [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "*.ts",
-    "*.tsx",
-    "*.js",
-    "*.mjs",
-  ],
-  { encoding: "utf8" },
-);
-for (const file of code.split("\0")) {
-  if (file === "" || !existsSync(file) || !DISABLES_ALL.test(readFileSync(file, "utf8"))) continue;
-  problems.push(`${file}: name the one lint rule to disable, and give the reason.`);
+function textOf(...patterns: ReadonlyArray<string>): Array<[file: string, text: string]> {
+  const list = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...patterns];
+  return execFileSync("git", list, { encoding: "utf8" })
+    .split("\0")
+    .filter((file) => file !== "" && existsSync(file))
+    .map((file) => [file, readFileSync(file, "utf8")]);
+}
+for (const [file, text] of textOf("*.ts", "*.tsx", "*.js", "*.mjs")) {
+  if (DISABLES_ALL.test(text))
+    problems.push(`${file}: name the one lint rule to disable, and give the reason.`);
+}
+for (const [file, text] of textOf("*.css")) {
+  if (LEFT_RIGHT.test(text) || leftRightClasses(text).length > 0)
+    problems.push(`${file}: write "left" and "right" as start and end, as in margin-inline-start.`);
+  if (CSS_COLOR.test(text)) problems.push(`${file}: use a theme color, as in var(--primary).`);
 }
 
 if (problems.length > 0) {

@@ -47,6 +47,12 @@ jobs:
       - name: Repo
         if: ${{ !cancelled() }}
         run: pnpm check:repo
+      - name: English text
+        if: ${{ !cancelled() }}
+        run: pnpm check:text
       - name: Tests
         if: ${{ !cancelled() }}
-        run: sh tools/test-affected.sh "$BASE"
+        run: sh tools/test-affected.sh "$BASE" test
+      - name: Web journeys
+        if: ${{ !cancelled() }}
+        run: sh tools/test-affected.sh "$BASE" journeys:ci

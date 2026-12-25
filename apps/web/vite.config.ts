@@ -1,0 +1,23 @@
+import { lingui } from "@lingui/vite-plugin";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  // The words live inside this package, and pnpm can install it once for the app and once for
+  // packages/text. With two copies in the build, the page stays blank.
+  resolve: { dedupe: ["@lingui/core"] },
+  plugins: [
+    // Before React Compiler, which would otherwise see Lingui's macros instead of ordinary code.
+    lingui({
+      configPath: "../../lingui.config.ts",
+      macroTransform: true,
+      failOnMissing: true,
+      failOnCompileError: true,
+    }),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+    tailwindcss(),
+  ],
+});
