@@ -27,6 +27,8 @@ The hard cases need no phone or browser. A test starts two copies of the core ag
 
 For an app that was killed, stop the core after each save in turn, start it again from what was stored, and check that no Place, edit or Download is lost.
 
+A test also plants made-up private details in Source replies and playback errors. It checks that passwords, keys and titles never reach the [diagnostics record](failures-and-diagnostics.md#what-may-be-written-to-it), and that addresses, account names and item IDs never reach an export.
+
 ### One set of checks per interface
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.

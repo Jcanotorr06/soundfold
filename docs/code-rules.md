@@ -72,7 +72,7 @@ T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The scaffold 
 
 ### Logging
 
-Log through Effect's logger, with a named span around each command and server request. Wrap passwords, tokens and keys in `Redacted`, so that they can't be printed. Nothing leaves the device by default. What a listener can see or export is decided in [Source failures and listener diagnostics](https://github.com/Jcanotorr06/soundfold/issues/47).
+Log through Effect's logger, with a named span around each command and server request. Wrap passwords, tokens and keys in `Redacted`, so that they can't be printed. Nothing leaves the device by default. [Failures and diagnostics](failures-and-diagnostics.md#what-may-be-written-to-it) sets what an entry may hold, how long it is kept and what an export removes.
 
 ## State and React
 
