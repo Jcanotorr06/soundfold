@@ -8,7 +8,8 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 
 - The background is a tiny, blurred copy of the cover. Its hues are kept, but its lightness is squeezed into a band that text can sit on.
 - Text is then darkened or lightened until it is readable on the worst spot of that background.
-- A cover with almost no color gives a neutral screen, never an invented tint. So does a cover whose colors can't be read, which is still shown.
+- A cover with almost no color gives a neutral screen, never an invented tint.
+- Without a cover, or with one whose colors can't be read, the screen uses the [base palette](#base-palette). A cover that can't be read is still shown.
 - The blur is made once per cover and kept as a small image. Nothing is blurred while the app runs.
 - Light or dark follows the device. Settings can force either one. TV is always dark.
 - On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
@@ -24,6 +25,20 @@ A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
 
 One shared TypeScript algorithm works out the background, text contrast and neutral fallback. Browser and Android adapters decode the cover and supply its pixels.
 
+### Base palette
+
+These colors fill a screen that has no cover to take color from, such as sign-in, or whose cover can't be read. The app icon uses the dark set.
+
+| | Light | Dark |
+| --- | --- | --- |
+| Background | `#EDF5F7` | `#101923` |
+| Raised surface | `#FFFFFF` | `#1C2C3A` |
+| Text | `#101923` | `#EDF5F7` |
+| Main action | `#12695F` | `#83DED0` |
+| Link and focus outline | `#2B5DB0` | `#6699EF` |
+
+Teal and blue are darker in light, because the originals are too pale to read there. The other shades, such as borders, are in each app's `styles.css`.
+
 ## Covers
 
 - Always show a cover whole, on every device. Books arrive with both square and tall covers, so no fixed crop is safe.
@@ -34,6 +49,15 @@ One shared TypeScript algorithm works out the background, text contrast and neut
 ## Progress line
 
 Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Book, and swells for an Episode. A small version of the same shape marks items in mixed lists.
+
+## App icon
+
+The icon is the progress line: one ripple and one arch, in the dark [base palette](#base-palette). Teal is what has been played, blue is what is left, and the pale marker is the Place.
+
+- `packages/design/icon/icon.svg` is the source. After changing it, run `pnpm icons` to draw every other form, and commit them.
+- **Android** has a color icon, a one-color one for themed icons, and a one-color drawable for the playback notification. The app starts on the icon's dark ground. In one color, what is left is fainter.
+- **Browser** has a tab icon, and icons for when a listener adds Soundfold to a home screen. Its manifest doesn't ask to open as an app, so most browsers open an ordinary page.
+- **Soundfold Dev** has a pale ground and a blue band that says DEV, also in one color. The build uses `dev-foreground.png` and `dev-monochrome.png` from `apps/android/icons`, on `#EDF5F7`.
 
 ## Type
 

@@ -492,7 +492,7 @@ beforeAll(async () => {
   );
   // Expo overlooks a module without this file.
   await write("apps/android/modules/planted/android/build.gradle", "\n");
-  await change("apps/android/src/styles.css", "oklch(0.98 0 0)", "light-dark(white, black)");
+  await change("apps/android/src/styles.css", "#edf5f7", "light-dark(white, black)");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
   await change("tools/package.json", '"yaml": "2.9.1"', '"yaml": "^2.9.1", "effect": "4.2.1"');
 

@@ -3,29 +3,30 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/mona-sans/wdth.css";
 
-/* The neutral screen, as text on background. Values are OKLCH lightness, chroma and hue. */
-/* The names are shadcn's, which the components it adds expect. */
+/* The base palette, for screens with no cover to take color from: docs/visual-design.md#base-palette. */
+/* The names are shadcn's, which the components it adds expect, apart from primary-hover and link. */
 :root {
   color-scheme: light dark;
-  --background: light-dark(oklch(0.98 0 0), oklch(0.16 0 0));
-  --foreground: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.21 0 0));
+  --background: light-dark(#edf5f7, #101923);
+  --foreground: light-dark(#101923, #edf5f7);
+  --card: light-dark(#ffffff, #1c2c3a);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
-  --primary-hover: light-dark(oklch(0.34 0 0), oklch(0.84 0 0));
-  --primary-foreground: light-dark(oklch(0.98 0 0), oklch(0.16 0 0));
-  --secondary: light-dark(oklch(0.92 0 0), oklch(0.27 0 0));
+  --primary: light-dark(#12695f, #83ded0);
+  --primary-hover: light-dark(#1c2c3a, #a5eadf);
+  --primary-foreground: light-dark(#edf5f7, #101923);
+  --secondary: light-dark(#d9e6ea, #263a4b);
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
-  --muted-foreground: light-dark(oklch(0.42 0 0), oklch(0.78 0 0));
+  --muted-foreground: light-dark(#465a69, #a9bac6);
   --accent: var(--secondary);
   --accent-foreground: var(--foreground);
-  --destructive: light-dark(oklch(0.48 0.19 27), oklch(0.78 0.13 22));
-  --border: light-dark(oklch(0.84 0 0), oklch(0.36 0 0));
-  --input: light-dark(oklch(0.62 0 0), oklch(0.54 0 0));
-  --ring: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
+  --link: light-dark(#2b5db0, #6699ef);
+  --destructive: light-dark(#a8201f, #ff9c98);
+  --border: light-dark(#bfd0d7, #34495a);
+  --input: light-dark(#6c8395, #728a9c);
+  --ring: var(--link);
 }
 
 @theme inline {
@@ -46,6 +47,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);

@@ -10,6 +10,7 @@
     "test": "vp test run"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",
