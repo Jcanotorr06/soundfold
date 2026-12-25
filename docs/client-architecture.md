@@ -14,6 +14,74 @@ Browser and Windows builds, including their shared packages and build tooling, a
 
 Use an Expo SDK and `react-native-tvos` version pair from the first Android scaffold. Before choosing the scaffold versions, verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
 
+## Repo layout and module boundaries
+
+| Folder | Holds | May import from this repo |
+| --- | --- | --- |
+| `apps/web` | The React DOM interface and the web playback engine | All three packages |
+| `apps/desktop` | The Electron shell and Windows integrations | All three packages, plus the one exception below |
+| `apps/android` | The Expo project for phone, Android Auto and TV | All three packages |
+| `packages/core` | The running core, the listening and library rules, and the interfaces that others fill in | Nothing |
+| `packages/sources` | Navidrome and Audiobookshelf: their formats, sign-in and quirks | `core` |
+| `packages/design` | Design tokens and the cover color calculation | Nothing |
+
+Apps never import each other, with one exception. `apps/web` defines a short list of desktop services, such as secure credential storage and update notices. `apps/desktop` fills in that list and packages the finished build of `apps/web`. The web app uses its browser version of a service when the desktop one is absent.
+
+### The core
+
+[One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it Parks and resumes, checks for a newer Place, saves progress and holds edits until a server accepts them. It has no React in it.
+
+- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. Each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
+- **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open.
+- **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
+
+### What the core needs from others
+
+| Interface | Filled in by | Responsible for |
+| --- | --- | --- |
+| Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens |
+| Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
+| Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
+| Storage | Each client | Saving and loading the library copy, Places, pending edits and settings |
+| Secure storage | Each client, as set out in [Connecting Sources](#connecting-sources) | Credentials only |
+| Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
+
+Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures.
+
+- **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
+- **Books are one item,** however many files they have.
+- **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
+- **Two kinds of Source.** The two servers share little, so one common interface would be half "not supported". The two interfaces share only connecting, sign-in state and reachability, and the core works with either one missing.
+
+### Native code
+
+Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand.
+
+### Tools
+
+[pnpm and Vite+](adr/0012-pnpm-and-vite-plus.md), with Vite+ as a project dependency at an exact version.
+
+| Where | Vite+ does | Something else does |
+| --- | --- | --- |
+| Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
+| `apps/web` and the packages | Building the web app, and tests | |
+| `apps/android` | Starting its scripts | Expo bundles and builds |
+| `apps/desktop` | Building the TypeScript | An Electron tool makes the installer |
+
+Apps use the packages directly as TypeScript, so the packages have no build step.
+
+To run a task only where something changed, use pnpm's filter, such as `pnpm --filter "...[origin/develop]" run <task>`. Vite+ has no such filter: `vp run --filter "[origin/develop]"` matches nothing and still reports success. Add `--fail-if-no-match` to any `vp run --filter` in CI.
+
+### Enforcing the boundaries
+
+Each of these fails the checks on a PR:
+
+- Importing a package that isn't declared, or reaching past another package's public entry point.
+- An import that the table above doesn't allow, or a circular one.
+- Using browser, Node or React Native features in `core`, `sources` or `design`. They are type-checked without those types.
+- Importing `react-native-audio-browser` anywhere in `apps/android` except its playback folder.
+- Importing Expo, React Native, React Native Web or Uniwind in `apps/web` or `apps/desktop`.
+
 ## Browser hosting and server access
 
 Serve the React app as static files on localhost or at an HTTPS URL. Both options are Docker-free. The browser connects directly to the listener's existing Navidrome and Audiobookshelf servers using the URLs entered when connecting each Source.
@@ -59,6 +127,8 @@ Tracks, albums, Books, Shows and Episodes each keep their own types, fields and 
 ### The copy on each device
 
 Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-device.md), and search, sorting and home use it. It holds Episode titles, dates and durations. Episode notes load when the Episode is opened. The browser's copy survives a reload and is used again after signing in to the same account.
+
+While the app runs, the core holds the list in memory, and storage only saves and loads it. 50,000 made-up Tracks took 15 to 31 MB and under 5 ms for a plain text search on a PC. The first library ticket must measure the real thing on the Pixel 9, and the TV stage on a TV. Playback never waits for the list to load, so that the car starts quickly.
 
 On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 
