@@ -1,0 +1,31 @@
+{
+  "name": "soundfold-tv-phone-sign-in-prototype",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "apk": "powershell -NoProfile -File build.ps1"
+  },
+  "dependencies": {
+    "expo": "58.1.5",
+    "expo-camera": "58.0.15",
+    "qrcode-generator": "2.0.4",
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.2-0"
+  },
+  "devDependencies": {
+    "@react-native-tvos/config-tv": "0.1.7",
+    "@types/react": "19.2.14",
+    "typescript": "5.9.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native"
+      ]
+    }
+  },
+  "overrides": {
+    "react-native": "$react-native"
+  }
+}

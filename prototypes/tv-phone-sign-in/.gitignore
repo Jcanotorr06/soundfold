@@ -1,0 +1,5 @@
+/android/
+/.expo/
+/node_modules/
+/modules/tv-pairing/android/build/
+/test-accounts.local.json

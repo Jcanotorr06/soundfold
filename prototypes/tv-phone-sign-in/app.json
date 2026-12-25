@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Soundfold TV Sign-in Prototype",
+    "slug": "soundfold-tv-sign-in-prototype",
+    "version": "0.0.0",
+    "android": {
+      "package": "dev.soundfold.prototype.tvsignin",
+      "allowBackup": false,
+      "permissions": ["android.permission.ACCESS_NETWORK_STATE"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      "@react-native-tvos/config-tv",
+      ["expo-camera", { "recordAudioAndroid": false }],
+      "./with-test-sources.cjs"
+    ]
+  }
+}
