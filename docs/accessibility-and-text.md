@@ -6,7 +6,7 @@ What every screen must do for listeners who use it differently, and how the app'
 
 The phone, browser, Windows and TV apps aim for [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, without claiming to be certified. For the parts that aren't a web page, follow the W3C's guide to [applying it to other software](https://www.w3.org/TR/wcag2ict-22/). A known gap gets a ticket and doesn't block a release.
 
-Android Auto draws its own screens. There, Soundfold supplies a clear name for every item and button.
+[Android Auto](android-auto.md) draws its own screens. There, Soundfold supplies a clear name for every item and button.
 
 ### Main journeys
 

@@ -12,6 +12,8 @@ Read `docs/accessibility-and-text.md` before you build or change a screen, a car
 
 Read `docs/tv-interface.md` before you build or change a TV screen, or how focus or a remote key behaves.
 
+Read `docs/android-auto.md` before you build or change what the car lists, plays by voice, or shows as a button or message.
+
 Read `docs/failures-and-diagnostics.md` before you handle a failure or a retry, show a notice, write a log entry, or change what an export contains.
 
 Read `docs/testing.md` before you write or change a test, change what CI runs, or prepare a release.
