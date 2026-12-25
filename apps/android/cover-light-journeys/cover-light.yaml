@@ -1,0 +1,27 @@
+appId: io.github.jcanotorr06.soundfold
+name: Lights the screen from made-up covers
+---
+# The screen shows its text color. These two are the base palette's, in light and in dark.
+- stopApp
+- openLink: soundfold://cover-light
+- assertVisible: busy
+- extendedWaitUntil:
+    notVisible: "#101923|#edf5f7"
+    timeout: 5000
+
+- tapOn: none
+- extendedWaitUntil:
+    visible: "#101923|#edf5f7"
+    timeout: 5000
+
+- tapOn: white
+- extendedWaitUntil:
+    notVisible: "#101923|#edf5f7"
+    timeout: 5000
+
+# A cover that can't be read is still shown, without its colors.
+- tapOn: unreadable
+- extendedWaitUntil:
+    visible: "#101923|#edf5f7"
+    timeout: 5000
+- takeScreenshot: unreadable

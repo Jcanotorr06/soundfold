@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "measure:android": "node measure-android-playback.ts",
+    "measure:android-frames": "node measure-android-frames.ts",
     "measure:android-gaps": "node measure-android-gapless.ts",
     "serve:android-playback": "node serve-android-playback.ts",
     "test": "vp test run"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",
+    "@soundfold/design": "workspace:*",
     "@types/node": "catalog:",
     "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",

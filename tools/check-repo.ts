@@ -6,11 +6,13 @@ import { parse } from "yaml";
 
 import { darkClasses } from "./lint-plugin/no-dark-variant.ts";
 import { leftRightClasses } from "./lint-plugin/no-left-right.ts";
+import { tokenStyles } from "./token-styles.ts";
 
 // Checks the rules that no other tool can: exact versions, versions shared through the catalog, one
 // public entry file, the shared TypeScript settings, lint turned off without naming a rule, and
 // "left", "right", dark: classes and hardcoded colors in CSS files, components that the component
-// sheet lacks, and native code that the owner hasn't approved.
+// sheet lacks, theme variables that don't match the design tokens, and native code that the owner
+// hasn't approved.
 
 interface Manifest {
   readonly exports?: unknown;
@@ -43,6 +45,8 @@ const NATIVE_CODE = new Set([
   "expo-constants",
   "expo-file-system",
   "expo-font",
+  "expo-image-loader",
+  "expo-image-manipulator",
   "expo-keep-awake",
   "expo-linking",
   "expo-modules-core",
@@ -128,6 +132,11 @@ const sheet = readFileSync(SHEET, "utf8");
 for (const [file] of textOf(`${COMPONENTS}*.tsx`)) {
   if (!sheet.includes(`#components/ui/${path.posix.basename(file)}`))
     problems.push(`${file}: show it in ${SHEET}, which the journeys check.`);
+}
+
+for (const [file, text] of Object.entries(tokenStyles)) {
+  if (!existsSync(file) || readFileSync(file, "utf8") !== text)
+    problems.push(`${file} doesn't match packages/design/src/tokens.ts. Run pnpm tokens.`);
 }
 
 function autolinking(command: string): unknown {

@@ -43,6 +43,7 @@ const WATCH_PACKAGES = `
 tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
   inputs.files(fileTree("$rootDir/../../../packages") { exclude "**/node_modules/**" })
   inputs.property("playbackProof", System.getenv("EXPO_PUBLIC_PLAYBACK_PROOF") ?: "")
+  inputs.property("coverLight", System.getenv("EXPO_PUBLIC_COVER_LIGHT") ?: "")
 }
 `;
 

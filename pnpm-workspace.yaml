@@ -18,6 +18,7 @@ catalog:
   "@lingui/vite-plugin": 6.13.0
   "@types/react": 19.3.4
   effect: 4.2.1
+  fast-png: 8.0.0
   # React Native works only with the exact React version it was built with.
   react: 19.3.0
   tailwindcss: 4.3.5

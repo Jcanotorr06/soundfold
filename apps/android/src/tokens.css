@@ -1,0 +1,52 @@
+/* Written by `pnpm tokens` from packages/design/src/tokens.ts, so change the values there. */
+@layer theme {
+  :root {
+    @variant light {
+      --background: #edf5f7;
+      --foreground: #101923;
+      --muted-foreground: #465a69;
+      --card: #ffffff;
+      --primary: #12695f;
+      --primary-hover: #1c2c3a;
+      --primary-foreground: #edf5f7;
+      --secondary: #d9e6ea;
+      --link: #2b5db0;
+      --destructive: #a8201f;
+      --border: #bfd0d7;
+      --input: #6c8395;
+      --cover-edge: #10192329;
+    }
+    @variant dark {
+      --background: #101923;
+      --foreground: #edf5f7;
+      --muted-foreground: #a9bac6;
+      --card: #1c2c3a;
+      --primary: #83ded0;
+      --primary-hover: #a5eadf;
+      --primary-foreground: #101923;
+      --secondary: #263a4b;
+      --link: #6699ef;
+      --destructive: #ff9c98;
+      --border: #34495a;
+      --input: #728a9c;
+      --cover-edge: #edf5f729;
+    }
+  }
+}
+@theme {
+  --text-display: 3rem;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.035em;
+  --text-heading: 2rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.025em;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.4;
+  --spacing-gutter: 1.5rem;
+  --spacing-covers: 1rem;
+  --spacing-section: 2.5rem;
+}

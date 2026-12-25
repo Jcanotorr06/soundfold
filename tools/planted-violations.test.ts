@@ -492,7 +492,7 @@ beforeAll(async () => {
   );
   // Expo overlooks a module without this file.
   await write("apps/android/modules/planted/android/build.gradle", "\n");
-  await change("apps/android/src/styles.css", "#edf5f7", "light-dark(white, black)");
+  await change("apps/android/src/tokens.css", "#edf5f7", "light-dark(white, black)");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
   await change("tools/package.json", '"yaml": "2.9.1"', '"yaml": "^2.9.1", "effect": "4.2.1"');
 
@@ -586,6 +586,7 @@ it.each([
   ["repo", "apps/web/src/dark.css: replace dark: classes"],
   ["repo", "apps/web/src/components/ui/not-shown.tsx: show it in"],
   ["repo", "planted adds native code"],
+  ["repo", "apps/android/src/tokens.css doesn't match"],
   ["lint", "Only the Android playback folder may import react-native-audio-browser."],
   ["bundle", "Uniwind couldn't read a style"],
   ["text", "out-of-sync"],

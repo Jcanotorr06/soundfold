@@ -56,6 +56,16 @@ mkdirSync("test-results", { recursive: true });
 const output = mkdtempSync("test-results/android-");
 console.log(`Android journey results are in ${path.resolve(output)}`);
 
+const runJourneys = (folder: string, results: string) =>
+  run("maestro", [
+    "--device",
+    serial,
+    "test",
+    "--test-output-dir",
+    path.join(output, results),
+    folder,
+  ]);
+
 try {
   for (const [name, night, scale] of [
     ["light", "no", "1.0"],
@@ -64,24 +74,13 @@ try {
   ] as const) {
     setNightMode(night);
     setFontScale(scale);
-    run("maestro", [
-      "--device",
-      serial,
-      "test",
-      "--test-output-dir",
-      path.join(output, name),
-      "journeys",
-    ]);
+    runJourneys("journeys", name);
     writeFileSync(path.join(output, `${name}.png`), device("exec-out", "screencap", "-p"));
+    if (process.env.EXPO_PUBLIC_COVER_LIGHT === "1") {
+      runJourneys("cover-light-journeys", `cover-light-${name}`);
+    }
     if (name === "light" && process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1") {
-      run("maestro", [
-        "--device",
-        serial,
-        "test",
-        "--test-output-dir",
-        path.join(output, "playback-proof"),
-        "playback-journeys",
-      ]);
+      runJourneys("playback-journeys", "playback-proof");
     }
   }
 } finally {
