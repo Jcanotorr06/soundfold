@@ -21,7 +21,7 @@ Markdown isn't formatted, because the formatter pads every table row and one cha
 - **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. It catches an Effect that is created and never run, such as a save that silently doesn't happen. Turn its rules on as `effecttsgo/*` in the lint block of the root `vite.config.ts`. Plain `vp check` then stops with an unknown plugin error instead of passing the code.
 - **Unused code fails a PR.** knip finds files, exports and dependencies that nothing uses.
 - **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, "left" and "right" in styles, `dark:` classes and links inside a `Button` in the web app, and fixed waits and retries in tests.
-- **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
+- **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule: the test fails for a rule in `vite.config.ts` without one. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
 
@@ -118,7 +118,7 @@ To add one:
 - Pin the exact version. If more than one package uses it, list the version once in pnpm's catalog. An install fails when packages need versions that don't fit together.
 - Wait until the version is at least three days old. That avoids most hijacked releases. pnpm enforces the wait.
 - Install scripts are blocked unless the package is on pnpm's allow list. Adding a package to the list needs a reason in the PR.
-- Ask the owner first if it ships native code or shapes the architecture. Agents may add others themselves.
+- Ask the owner first if it ships native code or shapes the architecture. Agents may add others themselves. `pnpm check:repo` fails on native code in the Android app that isn't on its list of approved packages, because one package can bring in another.
 
 To update:
 

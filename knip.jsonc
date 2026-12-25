@@ -14,8 +14,8 @@
     "tools": {
       // Docker Compose runs these entry points inside the fixture containers.
       "entry": ["source-fixtures/generate-library.ts", "source-fixtures/ready.ts"],
-      // The fixture container supplies FFmpeg.
-      "ignoreBinaries": ["ffmpeg"],
+      // The fixture container supplies FFmpeg, and apps/android has the other through Expo.
+      "ignoreBinaries": ["expo-modules-autolinking", "ffmpeg"],
     },
     "packages/*": { "includeEntryExports": true },
     "packages/text": {
