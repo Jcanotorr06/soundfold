@@ -47,6 +47,26 @@ jobs:
       - name: Repo
         if: ${{ !cancelled() }}
         run: pnpm check:repo
+      - name: English text
+        if: ${{ !cancelled() }}
+        run: pnpm check:text
+      - name: Start test Sources
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- packages/sources tools/source-fixtures .github/workflows/pr.yml; then
+            exit 0
+          fi
+          if ! docker compose -f tools/source-fixtures/compose.yaml run --rm ready; then
+            docker compose -f tools/source-fixtures/compose.yaml logs --tail 80
+            exit 1
+          fi
       - name: Tests
         if: ${{ !cancelled() }}
-        run: sh tools/test-affected.sh "$BASE"
+        run: sh tools/test-affected.sh "$BASE" test
+      - name: Web journeys
+        if: ${{ !cancelled() }}
+        run: sh tools/test-affected.sh "$BASE" journeys:ci
+      - name: Android bundle
+        if: ${{ !cancelled() }}
+        run: sh tools/test-affected.sh "$BASE" bundle

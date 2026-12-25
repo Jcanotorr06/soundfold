@@ -49,13 +49,17 @@ v1 is in English only, but all of the app's own text goes through [Lingui](https
 - **Outside React,** as in Android Auto and notifications, use the same `t` from `@lingui/core/macro`.
 - **The core sends facts, not sentences.** It reports `SourceUnreachable`, and the app turns that into words.
 - **Shared wording lives in `packages/text`:** Medium names, dates, lengths and error messages. It uses `@lingui/core`, which has no React in it. Text for one screen stays with that screen.
-- **One translation file per language** covers every app.
+- **One translation file per language** covers every app, in `packages/text/src/locales`. After changing any text, run `pnpm text` to update the English one, and commit it.
 
 Lingui's transform must run before React Compiler. In `apps/web`, put `lingui({ macroTransform: true })` before the compiler in the Vite plugins. In `apps/android`, put `@lingui/babel-plugin-lingui-macro` first in the Babel plugins.
 
+Each app must bundle a single copy of `@lingui/core`, because the words are loaded into it. pnpm can install one copy for the app and another for `packages/text`, and the app then shows a blank page or message IDs. `apps/web` prevents that with Vite's `resolve.dedupe`, and `apps/android` in its Metro settings.
+
 ### Android
 
-Android's JavaScript engine, Hermes, lacks `Intl.PluralRules` and `Intl.Locale`, which plurals need. Add FormatJS's versions, importing them from `polyfill-force`, because [the ordinary import slows start-up](https://github.com/formatjs/formatjs/issues/4463). Creating a formatter or collator is also slow there, so create each one once and reuse it. T3 Code found both and [works around them](https://github.com/pingdotgg/t3code/blob/main/apps/mobile/src/i18n/intl-polyfills.ts).
+Android's JavaScript engine, Hermes, lacks `Intl.PluralRules` and `Intl.Locale`, which plurals need. `apps/android/src/start-up.ts` adds FormatJS's versions before anything else runs. It imports them from `polyfill-force`, because [the ordinary import slows start-up](https://github.com/formatjs/formatjs/issues/4463). Creating a formatter or collator is also slow there, so create each one once and reuse it. T3 Code found both and [works around them](https://github.com/pingdotgg/t3code/blob/main/apps/mobile/src/i18n/intl-polyfills.ts).
+
+Loading both takes about 8 ms on the Pixel 9, most of it for `Intl.Locale`, and 16 to 89 ms on emulators. [Lint](code-rules.md#checks) rejects the other parts of `Intl` that Hermes lacks, such as `Intl.ListFormat`.
 
 ### Adding a language
 
@@ -67,13 +71,8 @@ A language is added only when someone who reads it has checked it. The setting t
 - **Recent dates** read "Today" and "Yesterday", then "12 Mar". The year appears only when it isn't this one.
 - **Lengths** read "3 h 12 min", and positions "1:02:45".
 - **Sorting names** is covered under [Library data](library-data.md#sorting-names).
-- **Right-to-left layouts** aren't in v1. Write styles with "start" and "end" instead of "left" and "right", so that one can be added. Titles in Arabic or Hebrew must still display correctly inside the English layout.
+- **Right-to-left layouts** aren't in v1. Write styles with "start" and "end" instead of "left" and "right", so that one can be added. Uniwind accepts both for margins, padding, position, borders, corners and text, and they swap sides in a right-to-left layout. Titles in Arabic or Hebrew must still display correctly inside the English layout.
 
 ## Checks
 
 The [code rules](code-rules.md#accessibility-and-text) list the lint rules, and [Testing](testing.md#accessibility) says what is tested and what the owner tries.
-
-## Still to prove
-
-- **First Android build ticket:** Lingui and its plurals running on the Pixel 9, and Uniwind accepting "start" and "end" classes.
-- **First web build ticket:** Lingui's transform reaching `packages/text`, which has no build step of its own.

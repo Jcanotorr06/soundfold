@@ -1,4 +1,5 @@
 packages:
+  - apps/*
   - packages/*
   - tools
 
@@ -7,7 +8,18 @@ packages:
 catalog:
   "@effect/vitest": 4.2.1
   "@types/node": 24.19.5
+  "@lingui/babel-plugin-lingui-macro": 6.13.0
+  "@lingui/cli": 6.13.0
+  "@lingui/core": 6.13.0
+  "@lingui/format-po": 6.13.0
+  "@lingui/metro-transformer": 6.13.0
+  "@lingui/react": 6.13.0
+  "@lingui/vite-plugin": 6.13.0
+  "@types/react": 19.3.4
   effect: 4.2.1
+  # React Native works only with the exact React version it was built with.
+  react: 19.3.0
+  tailwindcss: 4.3.5
   # The core that the pinned vite-plus depends on.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
@@ -15,6 +27,14 @@ catalog:
 overrides:
   # Without this, @effect/vitest loads a second copy of the test runner and every test file fails.
   vite: "catalog:"
+  # Expo Router has a drawer that we don't use. Without this, pnpm installs the native code that the
+  # drawer needs, and Expo builds it into the app.
+  "react-native-drawer-layout>react-native-gesture-handler:peer": "-"
+  "react-native-drawer-layout>react-native-reanimated:peer": "-"
+  # The TV fork's own package asks for the version without the fork's suffix.
+  "@react-native-tvos/virtualized-lists>react-native:peer": 0.88.2-0
+  # Written for ESLint 8. Oxlint runs its rules, so the version of ESLint doesn't matter.
+  "eslint-plugin-react-native-a11y>eslint:peer": "*"
 
 # Three days, in minutes. It avoids most hijacked releases.
 minimumReleaseAge: 4320

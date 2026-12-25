@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "uniwind";
+
+/* The neutral screen, with the web app's names and values. Uniwind can't read light-dark(), and a */
+/* color it can't read only prints an error while bundling. */
+@layer theme {
+  :root {
+    @variant light {
+      --background: oklch(0.98 0 0);
+      --foreground: oklch(0.2 0 0);
+      --muted-foreground: oklch(0.42 0 0);
+      --primary: oklch(0.2 0 0);
+      --primary-foreground: oklch(0.98 0 0);
+    }
+    @variant dark {
+      --background: oklch(0.16 0 0);
+      --foreground: oklch(0.96 0 0);
+      --muted-foreground: oklch(0.78 0 0);
+      --primary: oklch(0.96 0 0);
+      --primary-foreground: oklch(0.16 0 0);
+    }
+  }
+}
+
+@theme inline {
+  /* Only these colors exist, so Tailwind's own palette makes no classes. */
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+}

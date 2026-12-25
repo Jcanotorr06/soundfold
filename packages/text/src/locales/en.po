@@ -1,0 +1,45 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-25 09:33-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: packages/text/src/index.ts
+msgid "Audiobooks"
+msgstr "Audiobooks"
+
+#: apps/android/src/shell/not-found-screen.tsx
+#: apps/web/src/shell/not-found-page.tsx
+msgid "Go to Home"
+msgstr "Go to Home"
+
+#: packages/text/src/index.ts
+msgid "Music"
+msgstr "Music"
+
+#: apps/android/src/shell/home-screen.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "One place to listen to everything on your own servers."
+msgstr "One place to listen to everything on your own servers."
+
+#: packages/text/src/index.ts
+msgid "Podcasts"
+msgstr "Podcasts"
+
+#: apps/android/src/shell/not-found-screen.tsx
+#: apps/web/src/shell/not-found-page.tsx
+msgid "The address may be mistyped, or the page may have moved."
+msgstr "The address may be mistyped, or the page may have moved."
+
+#: apps/android/src/shell/not-found-screen.tsx
+#: apps/web/src/shell/not-found-page.tsx
+msgid "There is no page here"
+msgstr "There is no page here"
+
+#: apps/android/src/shell/home-screen.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "Welcome to Soundfold"
+msgstr "Welcome to Soundfold"

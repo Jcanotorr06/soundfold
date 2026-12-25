@@ -1,25 +1,28 @@
 // Adapted from T3 Code. MIT, Copyright (c) 2026 T3 Tools Inc. See LICENSE.t3code.
 import { defineRule, type ESTree } from "vite-plus/lint/plugins";
 
+// What Hermes lacked in React Native 0.88, asked on a device. Everything inside one of these counts too.
+// Intl.PluralRules and Intl.Locale aren't here, because apps/android adds them.
 const UNSUPPORTED_GLOBAL_APIS = new Map([
   [
     "Intl.Segmenter",
     "Use a portable implementation or a simpler character-counting approximation.",
   ],
+  ["Intl.ListFormat", "Write the list as a message in Lingui."],
+  ["Intl.RelativeTimeFormat", "Write the time as a message in Lingui."],
+  ["Intl.DurationFormat", "Write the length as a message in Lingui."],
+  ["Intl.DisplayNames", "Write the names as messages in Lingui."],
+  ["Array.fromAsync", "Use a loop with for await."],
+  ["RegExp.escape", "Compare plain text instead."],
+  ["Temporal", "Use Date, or DateTime from Effect."],
+  ["Uint8Array.fromBase64", "Use atob."],
+  ["crypto", "Have the app pass in what makes the ID, random value or hash."],
 ]);
 
 const UNSUPPORTED_METHODS = new Map([
   [
     "toSorted",
     "Hermes does not implement Array#toSorted. Copy the array first: [...array].sort(...).",
-  ],
-  [
-    "toReversed",
-    "Hermes does not implement Array#toReversed. Copy the array first: [...array].reverse().",
-  ],
-  [
-    "toSpliced",
-    "Hermes does not implement Array#toSpliced. Copy the array first: const copy = [...array]; copy.splice(...); use copy.",
   ],
 ]);
 
@@ -48,11 +51,11 @@ export const noHermesUnsupportedApis = defineRule({
   create(context) {
     function checkApi(node: ESTree.CallExpression | ESTree.NewExpression) {
       const path = globalApiPath(node.callee);
-      const replacement = path === null ? undefined : UNSUPPORTED_GLOBAL_APIS.get(path);
-      if (replacement !== undefined) {
+      for (const [api, replacement] of UNSUPPORTED_GLOBAL_APIS) {
+        if (path !== api && !path?.startsWith(`${api}.`)) continue;
         context.report({
           node: node.callee,
-          message: `Hermes does not implement ${path}. ${replacement}`,
+          message: `Hermes does not implement ${api}. ${replacement}`,
         });
         return;
       }

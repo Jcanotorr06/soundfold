@@ -39,22 +39,57 @@ The Android versions need a device, so they run from a hidden screen in developm
 
 CI runs Navidrome and Audiobookshelf in containers. PRs use one pinned recent version of each. A release also tests the oldest versions we support.
 
+From the repo root, with Docker running and the Docker Compose plugin installed, start both recent servers and wait for the small library to be indexed:
+
+```sh
+docker compose -f tools/source-fixtures/compose.yaml run --rm ready
+```
+
+Navidrome is at `http://127.0.0.1:14533`, and Audiobookshelf is at `http://127.0.0.1:14378`. Sign in to either as `fixture` with password `soundfold-test`. Use `fixture-admin` with the same password for fixture administration. The stack publishes ports only on loopback and uses its own Docker volumes.
+
+For release checks, select the oldest versions from [Connecting Sources](connecting-sources.md#signing-in):
+
+```sh
+docker compose --env-file tools/source-fixtures/oldest.env -f tools/source-fixtures/compose.yaml run --rm ready
+```
+
+For measurements against the large library:
+
+```sh
+docker compose --env-file tools/source-fixtures/large.env -f tools/source-fixtures/compose.yaml run --rm ready
+```
+
+Each variant has its own project and volumes. They share the same host ports, so run one at a time. Use the same Compose arguments with `down` in place of `run --rm ready` to stop a variant. After changing the generator, use `down --volumes` to clear that variant's generated media, accounts and listening state. The next start regenerates the fixtures.
+
 Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) turned up becomes permanent tests. Examples are Audiobookshelf stamping the first offline progress with its own time, and Navidrome briefly returning an empty Queue while another device saves.
 
 ### Web app
 
-Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility).
+Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). So far there is one, which opens the app at a wrong address and gets home.
+
+They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another.
+
+They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
 
 ### Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far there is one journey, which opens the app, follows a wrong address and gets home.
+
+They run against a release build, because a development build needs a bundler running beside it. You need the Android SDK, a JDK 17 or later and [Maestro](https://docs.maestro.dev/getting-started/installing-maestro):
+
+1. Run `pnpm --filter @soundfold/android prebuild` to generate the native project. Repeat it only after changing `apps/android/app.json`, a plugin or a dependency.
+2. In the `android` folder it made, run `./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64`. Leave the option out to build for real devices too.
+3. Install `app/build/outputs/apk/release/app-release.apk` with `adb install -r`.
+4. Run `pnpm --filter @soundfold/android journeys`.
+
+A journey can pass on a screen with no colors, so look at a screenshot too, in light and in dark.
 
 ### Accessibility
 
 These cover the [main journeys](accessibility-and-text.md#main-journeys):
 
 - **Cover colors.** Tests in code check that text, icons and focus outlines reach their contrast across difficult covers: white, black, grey, very busy and strongly colored.
-- **Web app.** The Playwright journeys run using only the keyboard, and [axe](https://github.com/dequelabs/axe-core) checks each screen they reach. axe can't judge text over a cover, so the color tests do.
+- **Web app.** The Playwright journeys run using only the keyboard, and [axe](https://github.com/dequelabs/axe-core) checks each screen they reach, in light and dark. axe can't judge text over a cover, so the color tests do.
 - **Android app.** Maestro finds buttons by their spoken names, so a missing name fails the journey.
 
 These find missing names and poor contrast, not whether the app is pleasant to use by ear. The [owner tries that](#before-a-release).
@@ -67,6 +102,12 @@ The measuring scripts from the [Android](https://github.com/Jcanotorr06/soundfol
 
 Tests use only made-up libraries and generated audio, from a script in the repo. **Automated tests never connect to the owner's servers,** because they change progress and playlists.
 
+To generate media outside Docker, run `node tools/source-fixtures/generate-library.ts small <new-output-directory>` with FFmpeg on PATH. Use `large` for exactly 50,000 Tracks, including the small music library.
+
+- **Music:** five two-Track albums in FLAC, MP3, Opus, AAC and ALAC, with square covers. Each album splits the same waveform at sample 246,000. Compare playback against `reference/gapless.flac` at 48 kHz. The FLAC and Opus albums have different Track and album ReplayGain values, including a positive Track gain.
+- **Books:** a two-file Book, a 12-minute variable-bitrate MP3 and a PDF ebook without audio, with tall covers. The long MP3 has a frequency sweep starting at 220 Hz and rising 0.8 Hz per second, with noise during the first two seconds of every ten-second interval.
+- **Shows:** one Show with two locally generated Episodes. Names across the Libraries include accents, numbers and leading articles.
+
 ## Tools
 
 Vite+ runs the tests for `apps/web`, the packages and `tools`, with `@effect/vitest` for code written with Effect. Point pnpm's `vite` override at the Vite+ core version that the pinned Vite+ uses. Without it, `@effect/vitest` loads a second copy of the test runner, and every test file fails with `Cannot read properties of undefined (reading 'config')`.
@@ -77,7 +118,7 @@ Every PR runs the [checks in the code rules](code-rules.md#checks) and the core 
 
 | A PR that changes | Also runs |
 | --- | --- |
-| `packages/sources` | The Source checks against both servers |
+| `packages/sources` or the Source fixtures | Start and verify both test servers before running tests |
 | The web app, or a package it uses | The browser checks and journeys in Chromium |
 | The Android app, or a package it uses | A check that the app bundles |
 | Kotlin, the library patch or native settings | ktlint and the Kotlin compiler |

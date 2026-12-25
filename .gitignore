@@ -1,2 +1,8 @@
 .env
 node_modules
+dist
+.vite
+playwright-report
+test-results
+.expo
+apps/android/android

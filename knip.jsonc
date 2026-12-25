@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      // The name of an editor plugin in tsconfig.effect.json. @effect/tsgo provides it.
+      "ignoreDependencies": ["@effect/language-service"],
+    },
+    "apps/web": {
+      // component-sheet/index.html loads it.
+      "entry": ["src/component-sheet.tsx"],
+      // shadcn adds a component with all its parts, and screens may use only some.
+      "ignoreIssues": { "src/components/ui/**": ["exports"] },
+    },
+    "tools": {
+      // Docker Compose runs these entry points inside the fixture containers.
+      "entry": ["source-fixtures/generate-library.ts", "source-fixtures/ready.ts"],
+      // The fixture container supplies FFmpeg.
+      "ignoreBinaries": ["ffmpeg"],
+    },
+    "packages/*": { "includeEntryExports": true },
+    "packages/text": {
+      "includeEntryExports": true,
+      // TypeScript finds these beside the translation files, and no code names them.
+      "ignore": ["src/locales/*.d.po.ts"],
+    },
+  },
+}
