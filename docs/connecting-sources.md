@@ -1,0 +1,37 @@
+# Connecting Sources
+
+How a listener signs in to each server, keeps that sign-in, and disconnects.
+
+## Signing in
+
+With no Sources set up, open a **Connect a Source** screen. After the first successful connection, open Home. Home, Search and Library show the Mediums supplied by the connected Sources. The listener can connect the second Source in Settings. Each install can connect to one Navidrome account and one Audiobookshelf account.
+
+- **Navidrome 0.65.0 or later.** Recommend an API key created under **Players & API keys**, with a separate key per install. Also offer a username and password. Use OpenSubsonic's token-and-salt authentication for the password option, with a fresh salt for each request. [Navidrome authentication](https://navidrome.org/docs/developers/subsonic-api/#authentication) · [OpenSubsonic authentication](https://opensubsonic.github.io/docs/api-reference/#authentication)
+- **Audiobookshelf v3 or later.** Sign in with a local username and password, discard the password after sign-in, and use the server's access and rotating refresh tokens. Defer OpenID Connect. [Audiobookshelf token flow](https://github.com/advplyr/audiobookshelf/discussions/4460)
+- **Server addresses.** Prefer HTTPS and validate server certificates. Allow plain HTTP for a local server only after the listener confirms the exact address and when the platform permits it. The HTTPS deployment of the browser app follows the [server URL requirements below](#server-access-from-the-browser-app).
+- **Credential storage.** Keep credentials in Android Keystore-backed storage on phone and TV, and use Electron's OS-backed storage on Windows. In the browser, remember the server address and account name. Keep credentials in page memory and ask the listener to sign in again after a reload. [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/) · [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage)
+
+## Android TV setup
+
+Offer a one-time QR code on the TV that Soundfold on an Android phone can scan when both devices are on the same local network. The listener chooses the Sources, checks the prefilled addresses and account names, supplies fresh sign-in details for the TV, and approves the transfer. Authenticate the TV and encrypt the transfer directly between devices. The QR code carries pairing information only. The TV signs in directly to each server, using a separate Navidrome key when the listener chooses key authentication and starting its own Audiobookshelf session. End pairing when setup finishes or the request expires.
+
+Verify both Sources on a real TV before shipping QR pairing. Keep manual sign-in available with the remote and the on-screen keyboard. It also serves as the release fallback if the QR approach falls short. [Google TV phone remote keyboard](https://support.google.com/googletv/answer/11136134?hl=en)
+
+## Recovering or removing a Source
+
+[Failures and diagnostics](failures-and-diagnostics.md#a-source-cant-be-reached) covers a Source that can't be reached. This section covers a rejected sign-in and disconnecting.
+
+Refresh Audiobookshelf sessions silently while playable audio continues. When a Source definitively rejects credentials, keep its Place and offer **Sign in again** for that Source. Let the current audio play as long as it can. If it stops, offer **Resume** after sign-in and the usual [check for a newer Place](listening.md#checking-for-a-newer-place). Keep the other Source usable and keep the existing sign-in when a request fails because the server is unreachable.
+
+Signing in again to the same account on the same server keeps that Source's device data. **Disconnect** in Settings asks for confirmation before removing its credentials, library copy, local Places, Recent Queues, speeds, unsent edits, diagnostics entries and Downloads from the device. If some edits haven't been sent, the confirmation says so. Replacing a Source with a different account or server requires the same confirmation.
+
+## Server access from the browser app
+
+The browser app is [served as static files](installing-and-updating.md#browser) on localhost or at an HTTPS URL. It connects directly to the listener's existing Navidrome and Audiobookshelf servers using the URLs entered when connecting each Source.
+
+For an HTTPS deployment, use HTTPS URLs for the connected servers so browsers can load API responses and media. Servers can stay on a private network as long as the listener's browser can reach them. The browser may ask for local network access. Document these requirements for both local and hosted use, including any HTTPS setup needed at an existing reverse proxy. [Mixed content](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content) · [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access)
+
+- **Navidrome.** The OpenSubsonic endpoints allow cross-origin requests by default. If an existing reverse proxy is in front of Navidrome, ensure it preserves the CORS headers on API and media responses. [Navidrome API docs](https://www.navidrome.org/docs/developers/subsonic-api/#quick-reference)
+- **Audiobookshelf.** For a cross-origin connection, an administrator adds the Soundfold app's exact origin to `allowedOrigins`. Use the scheme, hostname and port, as in `http://localhost:5173` or `https://soundfold.example.com`. If the listener uses both, add both origins. [Audiobookshelf v3.0.1 CORS behavior](https://github.com/audiobookshelf/audiobookshelf/blob/v3.0.1/server/Server.js#L330-L354)
+
+Before releasing the browser app, verify sign-in and streaming from localhost and from an HTTPS deployment against both servers. For Audiobookshelf, also verify session refresh and authenticated cross-origin requests in supported browsers. Document the setup steps and any version-specific configuration required by those checks.

@@ -11,5 +11,5 @@ The two servers search and sort differently, and Audiobookshelf only searches on
 
 ## Consequences
 
-- Neither server says what changed, so finding out means reading the whole list again and comparing. The guide sets [when that happens](../client-architecture.md#keeping-the-copy-up-to-date).
+- Neither server says what changed, so finding out means reading the whole list again and comparing. The guide sets [when that happens](../library-data.md#keeping-the-copy-up-to-date).
 - The design is meant for up to roughly 50,000 **Tracks**. In our [test](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493), 12,000 made-up Tracks took about 0.7 seconds and 11 MB over a local connection. Measure before promising more, especially on TV.

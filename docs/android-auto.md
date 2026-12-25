@@ -18,7 +18,7 @@ The tabs are **Home, Music, Books and Shows**. A Medium with no Source loses its
 | Just added | First 6 | Covers |
 | Playlists | First 6 | Covers |
 
-All but Continue end with a "view more" row. Empty sections disappear. What belongs in each section follows [the phone's home](client-architecture.md#mixed-rows-on-home).
+All but Continue end with a "view more" row. Empty sections disappear. What belongs in each section follows [the phone's home](screens.md#home).
 
 ### The Medium tabs
 
@@ -43,7 +43,7 @@ The unfinished sections show 5 and a "view more" row.
 
 ## Search and voice
 
-**The search box** shows the app's [one ranked list](client-architecture.md#search), with each row naming its Medium. Taps work as above.
+**The search box** shows the app's [one ranked list](library-data.md#search), with each row naming its Medium. Taps work as above.
 
 **A voice request** plays one result without asking anything back. Android can say that a request is for an artist, album, genre or playlist, but [has no way to say](https://github.com/radio-garden/react-native-audio-browser/blob/main/android/src/main/java/com/audiobrowser/util/SearchParamsFactory.kt) Book or Show, so choose in this order:
 
@@ -81,7 +81,7 @@ The unfinished sections show 5 and a "view more" row.
 
 ### Carrying on
 
-- **When something ends** with nothing to follow, the playing screen changes to the first thing the phone would offer: the next Book in the series after a Book, or else the most recently Parked Medium. It is paused, so one press of play starts it. The other offers come first on Home.
+- **When something ends** with nothing to follow, the playing screen changes to the first thing [the phone would offer](listening.md#when-something-ends): the next Book in the series after a Book, or else the most recently Parked Medium. It is paused, so one press of play starts it. The other offers come first on Home.
 - **When the car connects,** it shows the current Medium, paused. Android Auto's own setting for resuming media counts as the listener pressing play.
 
 ## When something is wrong

@@ -1,0 +1,63 @@
+# Visual design
+
+How Soundfold looks. The direction is called **Fluid**: the cover is the light source for the whole screen, and one line carries progress everywhere. The [prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/visual-direction/prototypes/visual-direction) shows it, beside two directions that weren't chosen.
+
+[Accessibility and text](accessibility-and-text.md#design-rules) sets the contrast, motion, text size and button size that every screen must meet.
+
+## Color
+
+- The background is a tiny, blurred copy of the cover. Its hues are kept, but its lightness is squeezed into a band that text can sit on.
+- Text is then darkened or lightened until it is readable on the worst spot of that background.
+- A cover with almost no color gives a neutral screen, never an invented tint. So does a cover whose colors can't be read, which is still shown.
+- The blur is made once per cover and kept as a small image. Nothing is blurred while the app runs.
+- On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
+
+Starting values, in OKLCH:
+
+| | Light | Dark |
+| --- | --- | --- |
+| Background lightness | 0.74 to 0.98 | 0.16 to 0.46 |
+| Chroma, at most | 0.12 | 0.13 |
+
+A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
+
+One shared TypeScript algorithm works out the background, text contrast and neutral fallback. Browser and Android adapters decode the cover and supply its pixels.
+
+## Covers
+
+- Always show a cover whole, on every device. Books arrive with both square and tall covers, so no fixed crop is safe.
+- Covers side by side share one height, and their width follows.
+- In the player, the cover's colors glow outwards from it.
+- A faint edge keeps a white cover visible on a white screen.
+
+## Progress line
+
+Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Book, and swells for an Episode. A small version of the same shape marks items in mixed lists.
+
+## Type
+
+Mona Sans, from its Fontsource package, wide and in regular weight, with large headings. The light weight is too thin for small captions, for text over color and for TV.
+
+## Density
+
+The library starts airy, with the author or artist under each title. **Compact** is a setting: more covers per row, without that name.
+
+## Motion
+
+- The background drifts slowly while playing, except on TV, where it stays still.
+- Colors melt over about a second when the cover changes.
+- The Track wave ripples while playing and settles when paused. Book and Episode lines keep their shape.
+- All of it stops under [Reduce motion](accessibility-and-text.md#design-rules).
+
+Speed on a real phone and a cheap TV box is untested.
+
+## Building it
+
+Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the Expo app, with separate phone and TV build settings so TV-specific styles apply to the TV profile. Share token values such as color roles, spacing and typography. Each interface maps those values to its own styles. [Uniwind's Metro configuration](https://docs.uniwind.dev/api/metro-config#istv)
+
+Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
+
+- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
+- **Android phone and TV** both use [Expo Router](adr/0014-expo-router-with-our-own-focus-memory.md) and share one list of routes.
+- **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions.
+- **Android TV** gives the focused control a visible state and makes every action reachable with a remote. It draws its own screens, set out in [TV interface](tv-interface.md).

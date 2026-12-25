@@ -1,9 +1,16 @@
 # Windows distribution and updates
 
-Soundfold distributes Windows installers through [GitHub Releases](https://github.com/Jcanotorr06/soundfold/releases). The first public Windows release can ship unsigned if signing is unavailable. The install guide directs listeners to the official release and explains that SmartScreen may warn. If Windows blocks the installer, the guide directs listeners to wait for a signed build. A new signing identity can still trigger SmartScreen warnings while it builds reputation. [Microsoft Windows signing guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+Soundfold distributes Windows installers through GitHub Releases, and the first public one can ship unsigned. SignPath signs open-source projects for free, but only once they have released something, so waiting for a signature would block the release that makes one possible.
 
-After the first public Windows release, apply for SignPath once Soundfold meets its eligibility requirements. Start shipping signed installers after the release workflow signs reliably and an in-place upgrade from an unsigned build preserves listener settings. This lets the Windows release proceed while the project qualifies for signing. [SignPath Foundation eligibility](https://signpath.org/terms)
+Updates are a notice with a link, and the listener runs the installer. The app never needs GitHub credentials, even while the repository is private. [Electron Builder private update requirements](https://www.electron.build/docs/features/auto-update/#private-github-update-repo)
 
-While the repository is private, testers sign into GitHub in their browser, download the newer installer from Releases, and run it over the existing installation. This keeps GitHub credentials out of Soundfold. [GitHub release access](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) · [Electron Builder private update requirements](https://www.electron.build/docs/features/auto-update/#private-github-update-repo)
+## Considered options
 
-Once the repository is public, Soundfold checks GitHub Releases at launch for a newer stable release. Listeners can turn the check off in settings. When a newer stable release is available, Soundfold shows a notice that links to the official installer for the listener to download and run. Release candidates are excluded from update notices.
+- **Azure's low-cost signing:** accepts individuals only in the US and Canada.
+
+## Consequences
+
+- Windows may warn about the installer or block it. Signing doesn't stop the warnings at first, because a new identity has to build reputation.
+- Moving to signed installers needs a test that an upgrade from an unsigned one keeps the listener's settings.
+
+The [installing and updating guide](../installing-and-updating.md#windows) records the steps.
