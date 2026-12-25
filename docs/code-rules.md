@@ -25,7 +25,7 @@ Markdown isn't formatted, because the formatter pads every table row and one cha
 
 ## Commit messages
 
-commitlint checks them against the standard Conventional Commits rules. A scope is optional, and is one of `core`, `sources`, `design`, `text`, `web`, `desktop` or `android`. Leave it out when a change covers several.
+commitlint checks them against the standard Conventional Commits rules. PRs skip merge commits, because GitHub fills those with the PR's description. A scope is optional, and is one of `core`, `sources`, `design`, `text`, `web`, `desktop` or `android`. Leave it out when a change covers several.
 
 ## TypeScript
 
