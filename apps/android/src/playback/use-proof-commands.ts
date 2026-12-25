@@ -1,12 +1,16 @@
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { useState } from "react";
+import { useCommand } from "../core-development/use-command.ts";
 import { type PlaybackProofUnavailable, proofCommands } from "./playback-proof.ts";
 
 export function useProofCommands() {
   const [failure, setFailure] = useState<PlaybackProofUnavailable>();
+  const runCommand = useCommand();
   function run(command: typeof proofCommands.pause) {
     setFailure(undefined);
-    void Effect.runPromise(Effect.catch(command, (error) => Effect.sync(() => setFailure(error))));
+    void runCommand(command).then((result) => {
+      if (Result.isFailure(result)) setFailure(result.failure);
+    });
   }
 
   return {

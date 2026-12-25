@@ -33,7 +33,7 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds.
+The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It currently runs the six pretend adapters through the same checks as the core suite. Each run creates disposable fixture data.
 
 ### Sources
 

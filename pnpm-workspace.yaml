@@ -24,6 +24,7 @@ catalog:
   # The core that the pinned vite-plus depends on.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
+  zustand: 5.1.1
 
 overrides:
   # Without this, @effect/vitest loads a second copy of the test runner and every test file fails.

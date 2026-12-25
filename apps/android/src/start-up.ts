@@ -4,9 +4,24 @@ import "@formatjs/intl-locale/polyfill-force.js";
 import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { loadText } from "@soundfold/text";
+import { startPretendCore } from "@soundfold/core";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 
 loadText();
+
+function startDevelopmentCore() {
+  const scope = Scope.makeUnsafe();
+  return Effect.runPromise(
+    Scope.provide(startPretendCore, scope).pipe(
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
+      Effect.result,
+    ),
+  );
+}
+
+export const developmentCore = __DEV__ ? startDevelopmentCore() : undefined;
 
 if (process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1") {
   void import("./playback/playback-proof.ts").then(({ initializePlaybackProof }) =>

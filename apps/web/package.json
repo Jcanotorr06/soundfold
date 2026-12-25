@@ -19,10 +19,12 @@
     "@fontsource-variable/mona-sans": "5.3.1",
     "@lingui/core": "catalog:",
     "@lingui/react": "catalog:",
+    "@soundfold/core": "workspace:*",
     "@soundfold/text": "workspace:*",
     "@tanstack/react-router": "1.171.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
+    "effect": "catalog:",
     "react": "catalog:",
     "react-dom": "19.3.0"
   },
