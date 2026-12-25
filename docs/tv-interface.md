@@ -61,6 +61,7 @@ Google [requires](https://developer.android.com/docs/quality-guidelines/tv-app-q
 - **Downloads.** TV only streams.
 - **Creating, renaming and deleting playlists.** Adding to a playlist, and moving or removing what is in one, all work.
 - **Compact density.**
+- **The full diagnostics export.** TV shows a [QR code with the summary](failures-and-diagnostics.md#what-an-export-holds).
 - **Most admin actions.** Fetching an older Episode from its Show's page works, one at a time. Adding a Show, fetching several Episodes and switching off automatic fetching are left to the other apps.
 
 ## Navigation

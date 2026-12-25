@@ -1,0 +1,132 @@
+# Failures and diagnostics
+
+What a listener sees when something fails, what they can do about it, and what they can look at or export when they report a problem. There is no telemetry: Soundfold never sends any of this itself.
+
+The core reports each failure as a [named, typed error](code-rules.md#effect), and the apps turn it into words from [`packages/text`](accessibility-and-text.md#text).
+
+## When a failure is shown
+
+| Level | When | Where |
+| --- | --- | --- |
+| Silent | Soundfold is still retrying, and nothing the listener asked for is affected | The [diagnostics record](#the-diagnostics-record) only |
+| Status | Something is out of date, waiting or paused | On the item or Source it affects, until it clears |
+| Notice | Something the listener just asked for failed, or what is playing stopped | The strip above the bottom bar, with an action if there is one |
+
+Failures never open a dialog. Only playback and Downloads use Android's own notifications.
+
+### Notices
+
+- Show one at a time, and one per cause. A dead server that fails ten requests gives one notice.
+- Don't repeat a notice until its problem has cleared and come back.
+- A new failure waits until an **Undo** that is counting down has finished.
+- A notice never takes focus. Whatever it offers can also be done from the item or from Settings.
+- Time limits and screen readers follow the [accessibility rules](accessibility-and-text.md#design-rules).
+- TV has no bottom bar. There, the strip sits just above the progress line in the player, and along the bottom of other screens.
+
+## A Source can't be reached
+
+The [library copy](client-architecture.md#the-copy-on-each-device) keeps working, so this is a status.
+
+- **On Home and in that Source's Libraries:** after about 10 seconds of failed attempts, one quiet line, such as "Can't reach Audiobookshelf. Showing your saved library."
+- **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**.
+- **Retrying:** continue while the app is open, less and less often, and at once when the network returns. The line clears by itself.
+
+The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](client-architecture.md#recovering-or-removing-a-source).
+
+A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](client-architecture.md#browser-hosting-and-server-access).
+
+## Playback stops
+
+### The connection drops
+
+1. Show "Reconnecting…" and carry on by itself if the connection returns in time. The limit is 12 seconds if the item never started, or 2 minutes of silence if it had been playing.
+2. After that, pause, keep the Place and offer **Try again**. Playback never starts by itself later, even if the server comes back.
+
+The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](client-architecture.md#downloads-and-offline-listening-on-android-phone) instead.
+
+On Android, `react-native-audio-browser` does this with [those limits](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), but its retry is off until turned on in `setupPlayer`. It retries nothing in a browser, so the web playback engine has its own version.
+
+### One item is broken
+
+The Source works, but this file is missing or can't be played.
+
+- **Track:** skip it with a notice, such as "Skipped 'Title': the file can't be played". After three in a row, stop, because something bigger is wrong.
+- **Book or Episode:** stop, keep the Place and say why. Never skip part of a story.
+
+**Ask the Source before calling a Track broken.** Navidrome answers a failed stream with [HTTP 200 and an error document](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/api.go), so a rejected key looks like audio that can't be played. Downloads need the same check, or the error document is saved as audio.
+
+## A Download stalls
+
+A **Downloads** page, opened from Settings and from the **Downloaded** filter, gives each unfinished Download one state. The item's own page shows the same one.
+
+| State | When | What happens |
+| --- | --- | --- |
+| Waiting | No allowed network, no space, or the Source is unreachable. The state says which | Continues by itself |
+| Retrying | No data for a minute | Continues from where it stopped, if the server allows it |
+| Failed | Five attempts failed with the Source reachable, or the file is gone | Offers **Try again** and **Remove** |
+
+A Download the listener started gives one notice if it fails or runs out of space. An automatic one only shows its state.
+
+## Progress can't be verified
+
+This happens when [the order of listening is unclear, or the saved position doesn't read back as sent](client-architecture.md#syncing-listening-after-reconnecting). It can happen on any client that lost its connection while playing, not only after offline listening on the phone.
+
+- Offer **Resume from this device** on the Book's or Episode's page, and in the player when it is opened. Show both positions: "This device: 3:12:40. Server: 2:58:05."
+- Give no notice, because the listener can't act on it until they return to that item.
+- Drop the offer once they play on from either position or mark the item finished.
+- Progress that is only waiting for a connection isn't a problem. It just counts towards what is waiting in Settings.
+
+A Queue has no such offer, because the one that loses becomes a Recent Queue.
+
+## Soundfold itself breaks
+
+- **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**. Playback carries on where it can.
+- **The whole app closed unexpectedly:** note it in the record at the next start, and show nothing.
+- **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those.
+
+## The diagnostics record
+
+**Settings → Diagnostics** shows recent problems in plain words with their times, and each Source's state. The technical entries are one tap further.
+
+- It is always on, with no "detailed" switch, because a problem may not happen twice.
+- It stays on the device, survives a crash or restart, and holds the last 7 days or 5 MB, whichever is less.
+- **Clear** empties it. **Disconnect** removes that Source's entries.
+
+### What may be written to it
+
+Keep private details out when writing, not only when exporting. One missed field would otherwise leak.
+
+- An entry is made of fixed, named fields. The only free text is a library's own error message.
+- It never holds credentials, titles, people's names, search words, playlist names or Episode notes.
+- Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "Skipped 'Title'" while the record holds only the ID.
+- Strip addresses, account names and file paths from those error messages first. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
+
+### What an export holds
+
+**Export diagnostics** shows the exact contents, then makes one readable text file: a short summary, then the technical entries.
+
+| Removed or replaced | Kept |
+| --- | --- |
+| Server addresses, shown as "Navidrome server" | HTTP or HTTPS, and whether the address is local or public |
+| Account names and device names | Soundfold version, app, device model, and system or browser version |
+| Item IDs, shown as "Track 1" or "Book 2", the same throughout one export | Medium, audio format, positions and lengths |
+| What a Queue, playlist or Library contains | Its size, such as "Queue of 214 Tracks" |
+| | Server versions, error names, status codes, times and the settings that matter |
+
+There is no switch to include private details. A listener can type a title in their report if it matters.
+
+| App | How it leaves the device |
+| --- | --- |
+| Android phone, also for Android Auto | Android's share menu, which can save it to a file |
+| Browser and Windows | Save the file, or copy the text |
+| Android TV | A QR code with the summary only, as plain text that a phone camera can read. The full record stays on the TV |
+
+### Reporting a problem
+
+**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The listener attaches the export themselves, and once the repo is public the form reminds them that issues are too.
+
+## Still to prove
+
+- **First Android playback ticket:** the retry limits on the Pixel 9, with the connection cut for less and for more than 2 minutes, and the words on the lock screen and in the car.
+- **First web playback ticket:** the same limits in the web playback engine.
+- **TV stage:** a phone camera reading the summary's QR code from a normal distance.
