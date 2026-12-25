@@ -9,6 +9,12 @@
       // shadcn adds a component with all its parts, and screens may use only some.
       "ignoreIssues": { "src/components/ui/**": ["exports"] },
     },
+    "tools": {
+      // Docker Compose runs these entry points inside the fixture containers.
+      "entry": ["source-fixtures/generate-library.ts", "source-fixtures/ready.ts"],
+      // The fixture container supplies FFmpeg.
+      "ignoreBinaries": ["ffmpeg"],
+    },
     "packages/*": { "includeEntryExports": true },
     "packages/text": {
       "includeEntryExports": true,

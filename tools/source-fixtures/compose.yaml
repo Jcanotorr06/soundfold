@@ -1,0 +1,63 @@
+name: soundfold-sources
+
+services:
+  fixtures:
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
+    network_mode: none
+    working_dir: /tools
+    environment:
+      LIBRARY_SIZE: "${LIBRARY_SIZE:-small}"
+    entrypoint: [sh, -ec]
+    command:
+      - test -d /fixtures/library || exec node generate-library.ts "$${LIBRARY_SIZE}" /fixtures/library
+    volumes:
+      - .:/tools:ro
+      - fixtures:/fixtures
+
+  navidrome:
+    image: ghcr.io/navidrome/navidrome:${NAVIDROME_VERSION:-0.66.0}
+    depends_on:
+      fixtures:
+        condition: service_completed_successfully
+    environment:
+      ND_MUSICFOLDER: /fixtures/library/music
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      ND_DEEZER_ENABLED: "false"
+      ND_LASTFM_ENABLED: "false"
+      ND_LISTENBRAINZ_ENABLED: "false"
+      ND_SCANNER_SCHEDULE: "0"
+      TZ: UTC
+    ports:
+      - "127.0.0.1:14533:4533"
+    volumes:
+      - fixtures:/fixtures:ro
+      - navidrome:/data
+
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:${AUDIOBOOKSHELF_VERSION:-3.0.1}
+    depends_on:
+      fixtures:
+        condition: service_completed_successfully
+    environment:
+      TZ: UTC
+    ports:
+      - "127.0.0.1:14378:80"
+    volumes:
+      - fixtures:/fixtures:ro
+      - audiobookshelf:/config
+      - audiobookshelf-metadata:/metadata
+
+  ready:
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
+    depends_on: [navidrome, audiobookshelf]
+    working_dir: /tools
+    entrypoint: [node, ready.ts]
+    command: ["${LIBRARY_SIZE:-small}"]
+    volumes:
+      - .:/tools:ro
+
+volumes:
+  fixtures:
+  navidrome:
+  audiobookshelf:
+  audiobookshelf-metadata:
