@@ -70,6 +70,16 @@ try {
       "journeys",
     ]);
     writeFileSync(path.join(output, `${name}.png`), device("exec-out", "screencap", "-p"));
+    if (name === "light" && process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1") {
+      run("maestro", [
+        "--device",
+        serial,
+        "test",
+        "--test-output-dir",
+        path.join(output, "playback-proof"),
+        "playback-journeys",
+      ]);
+    }
   }
 } finally {
   try {

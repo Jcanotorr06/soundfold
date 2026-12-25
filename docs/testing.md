@@ -91,7 +91,7 @@ For long locked-screen tests, [run the steps on the phone](https://github.com/Jc
 
 #### Android playback proof
 
-Set `EXPO_PUBLIC_PLAYBACK_PROOF=1` in both the prebuild and the APK build environment. Run the Android journey command to build and install, then open `soundfold://playback-proof` on the test device. Play the generated Track at its original level and with −12 dB of ReplayGain. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
+Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install the proof APK and run its playback journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the generated Track at its original level and with −12 dB of ReplayGain. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
 
 In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
 

@@ -37,6 +37,10 @@ msgstr "Music"
 msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
+#: apps/android/src/shell/home-screen.tsx
+msgid "Open playback proof"
+msgstr "Open playback proof"
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "Pause"
 msgstr "Pause"

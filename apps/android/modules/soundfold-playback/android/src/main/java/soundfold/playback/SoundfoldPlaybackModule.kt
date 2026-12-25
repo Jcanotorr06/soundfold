@@ -130,10 +130,11 @@ private class ReplayGainProcessor : BaseAudioProcessor() {
                     ?.tag as? Track
             }
         val db = track?.playbackValue("x-soundfold-gain-db")?.toDoubleOrNull() ?: 0.0
-        gain = 10.0.pow(db / 20.0)
+        gain = 10.0.pow(db / 20.0).takeIf { it.isFinite() } ?: 1.0
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         if (gain == 1.0) {
             output.put(inputBuffer)
