@@ -66,7 +66,7 @@ Cache covers by the server's cover ID or the item's last change, not by address.
 
 ### Keeping the copy up to date
 
-Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, forces a full check. The list isn't refreshed in the background, unless automatic Downloads turn out to need it.
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, forces a full check. Background checks are limited to Shows with automatic Downloads turned on.
 
 | Data | When it is read again |
 | --- | --- |
@@ -78,7 +78,7 @@ While the app is open, listen to Audiobookshelf's live events and ask Navidrome 
 
 Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, and its order of artist roles changes between reads, so sort those before comparing.
 
-When something is gone from the server, it quietly leaves lists, Queues and home. If it was playing or Parked, a short notice says so. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
+When something is gone from the server, it quietly leaves lists, Queues and home. If it was playing or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
 
 ### Search
 
@@ -121,9 +121,27 @@ The [rules for who saves](adr/0001-most-recent-listening-wins.md) need each devi
 
 [Up Next](adr/0002-up-next-as-audiobookshelf-playlist.md) is a playlist named "Up Next" with the marker "Managed by Soundfold" in its description. Devices look for the marker, so a listener's own playlist with the same name is left alone. If two devices each made one, merge them. If it was deleted elsewhere, Up Next is empty.
 
+On the phone, additions, removals and moves work offline. On reconnect, read the latest Up Next and apply the pending edits by Episode identity. Keep unrelated changes from other devices. A move only affects an Episode still in Up Next. An Episode that finishes offline leaves Up Next under the same rules as one that finishes online.
+
 ### Episodes the server doesn't hold
 
 For admins, a Show's page opens at once with the Episodes the server holds and the last feed that was read, then reads the feed again. Auto-play uses the stored feed for its "Skipped 2 Episodes" notice and never waits for a new one. With no stored feed there is no notice.
+
+## Downloads and offline listening on Android phone
+
+- **What to Download.** Offer individual Tracks, albums, playlists, full Books and individual Episodes that the Source holds. Download from the item's page or the player's more menu. An album or playlist Download takes the Tracks listed when the listener starts it. Use the original audio when the Source provides it. A Book is available offline when all its audio files are ready.
+- **Network.** Downloads can continue in the Android background. Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.
+- **Automatic Downloads.** Downloads start in manual mode. The listener can opt in per Show. Check opted-in Shows in the background when the network allows, and Download Episodes published after opt-in once the Source has Fetched them. Older Episodes can be Downloaded on request. Remove an automatic Download when the listener finishes the Episode. Keep unfinished Episodes and manual Downloads until the listener removes them, unless the Source confirms that the audio is gone.
+- **Storage.** Use private app storage with a configurable limit of 10 GB by default. If a Download would exceed the limit or Android reports low storage, pause it and show what needs to be freed. Freeing space or increasing the limit lets pending Downloads continue. Display how much space Downloads use in Settings.
+- **While a Source is unreachable.** Keep cached Library results visible, mark playable Downloads, and keep the **Downloaded** filter one tap away in each Library. A failed refresh keeps the Downloads. If playback reaches an unavailable Track or Episode in the Queue or Up Next, stop there, preserve the order, and offer to jump to the next Downloaded entry when there is one.
+
+### Syncing listening after reconnecting
+
+Use the [most recent listening rule](adr/0001-most-recent-listening-wins.md). Keep the phone's Place, when the listening happened, and the last known server state. Read the current Place before writing any offline progress. When reliable evidence shows which listening was most recent, use that Place. A server write time can differ from the time someone listened. If the order is unclear, keep the server's Place as the shared Place and retain the phone's Place for recovery. Reconnecting never changes audio that is already playing.
+
+- **Music.** Compare offline listening with the latest Navidrome Queue before saving. Read a temporarily empty Queue again as in the shared Queue rules. Treat the last save time as a server write time, and use the previously read Queue and any reliable listening evidence to resolve the conflict. If the phone loses the comparison, keep its Queue as a Recent Queue. Report offline plays independently of which Queue wins, using the original play times and the existing retry rules.
+- **Books and Episodes.** For each Book or Episode whose phone position wins, send only its latest winning position and read the saved position and time back. [Testing Audiobookshelf](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) found that it can stamp the first offline progress with server time and can misread times on a server outside UTC. Sending one position avoids an earlier position taking that first write. If the order is unclear or the saved result cannot be verified, preserve the phone's Place. Any later write needs a fresh comparison that establishes the phone's Place as newer. Keep progress pending through connection failures and compare again on reconnect.
+- **Recovery.** On an affected Book or Episode, offer **Resume from this phone** and show the saved position before the listener taps. A displaced Queue is available through Recent Queues. Resuming either one starts a new listening session under the usual sync rules.
 
 ## Browser and Windows playback
 
