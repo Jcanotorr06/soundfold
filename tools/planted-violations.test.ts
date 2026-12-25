@@ -216,7 +216,11 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     "shadcn(no-inline-styles)",
   ],
   "apps/web/src/restyled.tsx": [
-    `import { Button } from "./ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
+    `import { Button } from "./components/ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
+    "shadcn(no-restyle)",
+  ],
+  "apps/web/src/restyled-by-alias.tsx": [
+    `import { Button } from "#components/ui/button.tsx";\nexport const Play = () => <Button className="p-4" />;`,
     "shadcn(no-restyle)",
   ],
   "apps/web/src/native.ts": [

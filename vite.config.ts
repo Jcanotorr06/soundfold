@@ -74,7 +74,6 @@ export default defineConfig({
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the linter that effect-tsgo starts has Effect's plugin, so Vite+'s types lack it.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "effecttsgo" as never],
     jsPlugins: ["./tools/lint-plugin/index.ts", "@shadcn/lint", "eslint-plugin-lingui"],
-    settings: { shadcn: { componentImports: ["/ui/[^/]+$"] } },
     options: {
       typeAware: true,
       typeCheck: true,
@@ -204,7 +203,8 @@ export default defineConfig({
               // One lowercase word is a value in code, such as "music" or "/".
               ignore: ["^(?![A-Z])\\S+$"],
               ignoreNames: ["className"],
-              ignoreFunctions: ["Error"],
+              // cva holds lists of classes.
+              ignoreFunctions: ["Error", "cva"],
             },
           ],
         },

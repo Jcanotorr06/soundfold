@@ -54,6 +54,8 @@ export const packageBoundaries = defineRule({
         }
         return;
       }
+      // This package's own files, by a name from "imports" in its package.json.
+      if (specifier.startsWith("#")) return;
       const dependency = specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
       if (!specifier.startsWith("node:") && !declaredBy(root ?? "").has(dependency)) {
         report(`Declare ${dependency} in this package's package.json.`);

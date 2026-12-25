@@ -5,6 +5,10 @@
       // The name of an editor plugin in tsconfig.effect.json. @effect/tsgo provides it.
       "ignoreDependencies": ["@effect/language-service"],
     },
+    "apps/web": {
+      // shadcn adds a component with all its parts, and screens may use only some.
+      "ignoreIssues": { "src/components/ui/**": ["exports"] },
+    },
     "packages/*": { "includeEntryExports": true },
     "packages/text": {
       "includeEntryExports": true,

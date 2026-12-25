@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 
-import { Button } from "../ui/button.tsx";
+import { buttonVariants } from "#components/ui/button.tsx";
 
 export function NotFoundPage() {
   return (
@@ -12,9 +12,9 @@ export function NotFoundPage() {
       <p className="mt-4 mb-10 text-lg text-muted-foreground">
         <Trans>The address may be mistyped, or the page may have moved.</Trans>
       </p>
-      <Button render={<Link to="/" />}>
+      <Link to="/" className={buttonVariants()}>
         <Trans>Go to Home</Trans>
-      </Button>
+      </Link>
     </main>
   );
 }
