@@ -22,7 +22,7 @@ How a change gets from an idea to an installed release.
 ## From ticket to `develop`
 
 1. One ticket gets one branch, one worktree and one PR. If it needs another ticket's unmerged work, mark it as blocked by that ticket and wait.
-2. Every commit follows [Conventional Commits](https://www.conventionalcommits.org/). Merges keep every commit, so before opening the PR, squash false starts and rebase onto `origin/develop`. Rewrite only your own work branch, never a shared one: `develop`, `main`, `release/...` or `hotfix/...`.
+2. Every commit follows [Conventional Commits](https://www.conventionalcommits.org/), with [optional scopes](code-rules.md#commit-messages). Merges keep every commit, so before opening the PR, squash false starts and rebase onto `origin/develop`. Rewrite only your own work branch, never a shared one: `develop`, `main`, `release/...` or `hotfix/...`.
 3. Open the PR with `--base develop`, because GitHub otherwise aims it at `main`. Give it a Conventional Commits title, which becomes the merge commit's title, and write `Refs #<ticket>` in the body.
 4. The owner merges, once the checks pass and the branch is up to date with `develop`. An agent merges only when the owner says so for that PR.
 5. After the merge, close the ticket by hand. GitHub acts on `Closes #<ticket>` only when it reaches `main`, which can be weeks later. A closed ticket means done and on `develop`; `CHANGELOG.md` says what is released.
@@ -71,5 +71,5 @@ When the repo goes public, replace the hook with GitHub's branch protection: PRs
 
 These come with the tooling decisions and the app itself:
 
-- Checking the commit and PR title format
+- Checking the commit and PR title format, and turning the hook on at install, as set out in the [code rules](code-rules.md#checks)
 - Release candidates, publishing and "Soundfold Dev" builds

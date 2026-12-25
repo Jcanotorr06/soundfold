@@ -31,7 +31,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 [One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it Parks and resumes, checks for a newer Place, saves progress and holds edits until a server accepts them. It has no React in it.
 
-- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. Each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
+- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
 - **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open.
 - **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
 
@@ -46,7 +46,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Secure storage | Each client, as set out in [Connecting Sources](#connecting-sources) | Credentials only |
 | Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
 
-Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures.
+Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
 - **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
 - **Books are one item,** however many files they have.
@@ -59,14 +59,14 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 
 ### Tools
 
-[pnpm and Vite+](adr/0012-pnpm-and-vite-plus.md), with Vite+ as a project dependency at an exact version.
+[pnpm and Vite+](adr/0012-pnpm-and-vite-plus.md), with Vite+ as a project dependency at an exact version. The [code rules](code-rules.md#checks) say what runs when, and why Vite+'s checks run through Effect's checker.
 
 | Where | Vite+ does | Something else does |
 | --- | --- | --- |
 | Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
 | `apps/web` and the packages | Building the web app, and tests | |
 | `apps/android` | Starting its scripts | Expo bundles and builds |
-| `apps/desktop` | Building the TypeScript | An Electron tool makes the installer |
+| `apps/desktop` | Building the TypeScript | electron-builder makes the installer |
 
 Apps use the packages directly as TypeScript, so the packages have no build step.
 
@@ -254,13 +254,13 @@ Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
 
-- **Browser and Windows** use semantic HTML and app-local primitives for common controls. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
+- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
 - **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions.
 - **Android TV** gives the focused control a visible state and makes every action reachable with a remote. Use TV-specific layouts and focus behavior where required.
 
 Fluid uses one shared TypeScript algorithm for cover colors, text contrast and neutral fallback. Browser and Android adapters decode cover images and supply pixels. If sampling fails, keep displaying the cover with a neutral background. Cache the derived background per cover, and keep main text at a contrast ratio of at least 4.5:1. On Home and TV, color follows the cover in focus. Elsewhere it follows what is playing.
 
-Keep covers whole and use Mona Sans at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor reduced motion and keep the TV background still.
+Keep covers whole and use Mona Sans, from its Fontsource package, at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor reduced motion and keep the TV background still.
 
 ## Same-PR parity
 
