@@ -10,6 +10,8 @@ Read `docs/code-rules.md` before you write or review code, change a check or a G
 
 Read `docs/accessibility-and-text.md` before you build or change a screen, a car or notification label, or any text, date or length a listener sees or hears.
 
+Read `docs/tv-interface.md` before you build or change a TV screen, or how focus or a remote key behaves.
+
 Read `docs/testing.md` before you write or change a test, change what CI runs, or prepare a release.
 
 ## Borrowing code

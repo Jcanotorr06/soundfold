@@ -19,7 +19,7 @@ These work fully with a screen reader, with only a keyboard in the browser and o
 5. Edit a playlist, the Queue or Up Next, including reordering without dragging.
 6. Download something and remove it, on Android phone.
 
-Other screens should work too, but only these are tested each time. On TV, TalkBack reads whatever has focus. How focus moves is settled in [TV interface](https://github.com/Jcanotorr06/soundfold/issues/33).
+Other screens should work too, but only these are tested each time. On TV, TalkBack reads whatever has focus. How focus moves, and what TV leaves out of these journeys, is in [TV interface](tv-interface.md).
 
 ## Design rules
 
