@@ -7,7 +7,7 @@
 | Browser | A React DOM app owns screens, components, navigation and hooks. Browser adapters provide platform services. |
 | Windows | Electron loads the same React DOM app and player. Shell adapters handle Windows integrations. |
 | Android phone | The Expo app owns the touch interface and Android adapters. |
-| Android Auto | The phone APK provides the car integration and uses the same listening rules. The car controls and browsing entry points belong to the Android integration. |
+| Android Auto | The phone APK provides the car integration and uses the same listening rules. The car controls and browsing entry points belong to the Android integration. [Android Auto](android-auto.md) |
 | Android TV | A separate build profile in the Expo project uses shared native controls where they suit remote input. TV owns its screens, focus and navigation. |
 
 Browser and Windows builds, including their shared packages and build tooling, are free of Expo, React Native, React Native Web and Uniwind dependencies. Both sides can depend on plain TypeScript for domain types, design tokens and behavior such as Queue transitions, library sorting, playlist selection and cover color calculations. Shared code has no React, DOM or native dependencies. Apps implement platform services and connect them to the shared rules. If two clients implement the same rule, move it to shared code when changing it.
