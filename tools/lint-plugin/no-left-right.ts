@@ -9,6 +9,32 @@ const PHYSICAL = [
   /^\[[a-z-]*(?:left|right)[a-z-]*:/u,
 ];
 
+// The same for React Native's style objects. These names appear nowhere but in styles.
+const PHYSICAL_STYLE =
+  /^(?:(?:margin|padding)(?:Left|Right)|border(?:Left|Right)(?:Color|Width)|border(?:Top|Bottom)(?:Left|Right)Radius)$/u;
+
+function keyName(key: ESTree.Node, computed: boolean): string | null {
+  if (!computed && key.type === "Identifier") return key.name;
+  return key.type === "Literal" && typeof key.value === "string" ? key.value : null;
+}
+
+// An object can hold "left" for other reasons, such as the insets of a screen.
+function isInStyle(node: ESTree.Node): boolean {
+  for (let current = node.parent; current; current = current.parent) {
+    if (current.type === "JSXAttribute")
+      return current.name.type === "JSXIdentifier" && /style$/iu.test(current.name.name);
+    if (current.type === "CallExpression") {
+      const { callee } = current;
+      return (
+        callee.type === "MemberExpression" &&
+        callee.object.type === "Identifier" &&
+        callee.object.name === "StyleSheet"
+      );
+    }
+  }
+  return false;
+}
+
 /** Takes off the variants, such as `md:` or `data-[side=left]:`, and the signs `!` and `-`. */
 function bareClass(name: string): string {
   let depth = 0;
@@ -41,6 +67,22 @@ export const noLeftRight = defineRule({
       }
     }
     return {
+      Property(node) {
+        const name = keyName(node.key, node.computed);
+        if (name === null) return;
+        const { value } = node;
+        const isPhysical =
+          PHYSICAL_STYLE.test(name) ||
+          (/^(?:left|right)$/u.test(name) && isInStyle(node)) ||
+          (name === "textAlign" &&
+            value.type === "Literal" &&
+            (value.value === "left" || value.value === "right"));
+        if (!isPhysical) return;
+        context.report({
+          node,
+          message: `Write "${name}" with start or end, as in marginStart or textAlign: "start".`,
+        });
+      },
       Literal(node) {
         if (typeof node.value === "string") check(node, node.value);
       },

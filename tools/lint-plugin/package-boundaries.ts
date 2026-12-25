@@ -16,6 +16,7 @@ const ALLOWED: Record<
   design: { packages: [] },
   text: { packages: ["core"], typesOnly: true },
   web: { packages: ["core", "sources", "design", "text"] },
+  android: { packages: ["core", "sources", "design", "text"] },
 };
 
 const FOLDER = /^(.*[\\/](?:apps|packages)[\\/]([^\\/]+))[\\/]/u;

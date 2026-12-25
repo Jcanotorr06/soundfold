@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Soundfold",
+    "slug": "soundfold",
+    "scheme": "soundfold",
+    "platforms": ["android"],
+    "android": {
+      "package": "io.github.jcanotorr06.soundfold",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-build-properties", { "android": { "minSdkVersion": 29 } }],
+      "./plugins/with-windows-paths.ts"
+    ],
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}
