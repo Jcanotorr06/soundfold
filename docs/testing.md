@@ -75,7 +75,7 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far there is one journey, which opens the app, follows a wrong address and gets home.
 
-With the Android SDK, a JDK 17 or later and [Maestro](https://docs.maestro.dev/getting-started/installing-maestro) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
 
 #### Connecting the phone
 
@@ -94,6 +94,8 @@ For long locked-screen tests, [run the steps on the phone](https://github.com/Jc
 Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install the proof APK and run its playback journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the generated Track at its original level and with −12 dB of ReplayGain. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
 
 In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
+
+Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, run `pnpm --filter @soundfold/tools measure:android plain.wav reduced.wav book.wav`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
 
 ### Accessibility
 

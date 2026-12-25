@@ -16,6 +16,7 @@ import {
   usePlayback,
   useProgress,
 } from "react-native-audio-browser";
+import { proofMedia } from "./proof-media.ts";
 
 type PlaybackModule = {
   install: () => void;
@@ -23,31 +24,32 @@ type PlaybackModule = {
 };
 type ProofItem = "plain" | "replayGain" | "book";
 
-class PlaybackProofUnavailable extends Data.TaggedError("playback-proof-unavailable")<{
+export class PlaybackProofUnavailable extends Data.TaggedError("playback-proof-unavailable")<{
   readonly cause: unknown;
 }> {}
 
-const asset = (file: string) => `asset:///playback-proof/${file}.wav`;
+const asset = (file: string) => `asset:///playback-proof/${file}`;
 
 function fixtures(): Record<ProofItem, Track> {
-  const track = { src: asset("track"), duration: 12 };
-  const parts = [
-    { src: asset("book-1"), durationMs: 30_000 },
-    { src: asset("book-2"), durationMs: 30_000 },
-  ];
+  const track = { src: asset(proofMedia.track.file), duration: proofMedia.track.seconds };
+  const parts = proofMedia.book.map(({ file, seconds }) => ({
+    src: asset(file),
+    durationMs: seconds * 1000,
+  }));
+  const gain = Math.min(-12, 20 * Math.log10(32_767 / proofMedia.peakSample));
   return {
     plain: { ...track, id: "proof-plain", title: t`Generated Track` },
     replayGain: {
       ...track,
       id: "proof-gain",
       title: t`Generated Track with ReplayGain`,
-      request: { headers: { "x-soundfold-gain-db": "-12" } },
+      request: { headers: { "x-soundfold-gain-db": String(gain) } },
     },
     book: {
       id: "proof-book",
-      src: asset("book-1"),
+      src: asset(proofMedia.book[0].file),
       title: t`Two-file Book`,
-      duration: 60,
+      duration: parts.reduce((total, part) => total + part.durationMs, 0) / 1000,
       request: {
         headers: {
           "x-soundfold-book-parts": JSON.stringify(parts),
@@ -81,6 +83,7 @@ async function setup() {
     progressUpdateEventInterval: 0.25,
     retry: { firstConnectMaxRetryDurationMs: 12_000, maxRetryDurationMs: 120_000 },
   });
+  // Setup owns this subscription for the lifetime of the app's JavaScript runtime.
   native.addListener("onPlaybackCommand", ({ action }) => {
     if (action === "soundfold.speed") setRate(getRate() === 1 ? 1.5 : 1);
   });
@@ -116,7 +119,10 @@ export function usePlaybackProof() {
 }
 
 export const proofCommands = {
-  play: (item: ProofItem) => Effect.map(prepare, (demo) => playItem(demo[item])),
-  seekIntoBook: Effect.map(prepare, () => seekTo(35)),
-  pause: Effect.map(prepare, () => pause()),
+  play: (item: ProofItem) =>
+    Effect.map(prepare, (demo) => playItem(demo[item])).pipe(
+      Effect.withSpan("playback-proof.play"),
+    ),
+  seekIntoBook: Effect.map(prepare, () => seekTo(35)).pipe(Effect.withSpan("playback-proof.seek")),
+  pause: Effect.map(prepare, () => pause()).pipe(Effect.withSpan("playback-proof.pause")),
 };

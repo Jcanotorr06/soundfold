@@ -8,7 +8,10 @@ const adb =
   sdk === undefined ? "adb" : path.join(sdk, "platform-tools", windows ? "adb.exe" : "adb");
 
 function run(command: string, args: ReadonlyArray<string>, cwd?: string) {
-  const result = spawnSync(command, args, { cwd, shell: windows, stdio: "inherit" });
+  // The Windows batch entry points need cmd. Arguments are fixed, generated locally or validated below.
+  const result = windows
+    ? spawnSync("cmd.exe", ["/d", "/c", command, ...args], { cwd, stdio: "inherit" })
+    : spawnSync(command, args, { cwd, stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${command} exited with ${result.status ?? result.signal}`);

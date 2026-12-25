@@ -6,6 +6,7 @@ import {
   withAndroidManifest,
   withDangerousMod,
 } from "expo/config-plugins";
+import { proofMedia } from "../src/playback/proof-media.ts";
 
 // Exact-length, local test signals. The Book changes pitch at the file boundary.
 function tone(frequency: number, seconds: number) {
@@ -26,7 +27,7 @@ function tone(frequency: number, seconds: number) {
   pcm.writeUInt32LE(frames * 2, 40);
   for (let frame = 0; frame < frames; frame++) {
     pcm.writeInt16LE(
-      Math.round(10_000 * Math.sin((2 * Math.PI * frequency * frame) / sampleRate)),
+      Math.round(proofMedia.peakSample * Math.sin((2 * Math.PI * frequency * frame) / sampleRate)),
       44 + frame * 2,
     );
   }
@@ -59,9 +60,9 @@ const withPlaybackProof: ConfigPlugin = (config) => {
           path.join(resources, "playback_proof.xml"),
           '<automotiveApp><uses name="media"/></automotiveApp>\n',
         );
-        writeFileSync(path.join(assets, "track.wav"), tone(440, 12));
-        writeFileSync(path.join(assets, "book-1.wav"), tone(220, 30));
-        writeFileSync(path.join(assets, "book-2.wav"), tone(330, 30));
+        for (const { file, frequency, seconds } of [proofMedia.track, ...proofMedia.book]) {
+          writeFileSync(path.join(assets, file), tone(frequency, seconds));
+        }
         return project;
       },
     ],

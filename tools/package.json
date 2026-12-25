@@ -4,6 +4,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
+    "measure:android": "node measure-android-playback.ts",
     "test": "vp test run"
   },
   "devDependencies": {
