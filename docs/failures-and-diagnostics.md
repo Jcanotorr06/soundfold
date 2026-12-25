@@ -46,6 +46,8 @@ The lock screen and the car show the same words. On the phone, an item that isn'
 
 On Android, `react-native-audio-browser` does this with [those limits](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), but its retry is off until turned on in `setupPlayer`. It retries nothing in a browser, so the web playback engine has its own version.
 
+In the Pixel 9 proof, a failed first start stopped after about 13 seconds. A short cut resumed from 5.4 seconds when the connection returned. During a longer cut, the player paused at 5.2 seconds about 119 seconds after showing “Reconnecting…”. The lock screen and Google's Desktop Head Unit showed “Reconnecting…” and then “Try again”. Restoring the connection kept playback paused. Pressing Play in the car resumed at 5.2 seconds. [Playback proof](testing.md#android-playback-proof)
+
 ### One item is broken
 
 The Source works, but this file is missing or can't be played.
@@ -127,6 +129,5 @@ There is no switch to include private details. A listener can type a title in th
 
 ## Still to prove
 
-- **First Android playback ticket:** the retry limits on the Pixel 9, with the connection cut for less and for more than 2 minutes, and the words on the lock screen and in the car.
 - **First web playback ticket:** the same limits in the web playback engine.
 - **TV stage:** a phone camera reading the summary's QR code from a normal distance.
