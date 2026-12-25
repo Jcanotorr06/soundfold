@@ -24,6 +24,20 @@ A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
 
 One shared TypeScript algorithm works out the background, text contrast and neutral fallback. Browser and Android adapters decode the cover and supply its pixels.
 
+### Base palette
+
+These colors fill screens that no cover colors, such as sign-in and Settings before anything has played. The app icon uses the dark set.
+
+| | Light | Dark |
+| --- | --- | --- |
+| Background | `#EDF5F7` | `#101923` |
+| Raised surface | `#FFFFFF` | `#1C2C3A` |
+| Text | `#101923` | `#EDF5F7` |
+| Main action | `#12695F` | `#83DED0` |
+| Link and focus outline | `#2B5DB0` | `#6699EF` |
+
+Teal and blue are darker in light, because the originals are too pale to read there. The other shades, such as borders, are in each app's `styles.css`.
+
 ## Covers
 
 - Always show a cover whole, on every device. Books arrive with both square and tall covers, so no fixed crop is safe.

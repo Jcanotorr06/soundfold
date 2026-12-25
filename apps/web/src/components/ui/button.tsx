@@ -12,7 +12,7 @@ const variants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
         ghost: "hover:bg-muted aria-expanded:bg-muted",
         destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        link: "text-primary underline underline-offset-4 hover:text-primary-hover",
+        link: "text-link underline underline-offset-4 hover:text-foreground",
       },
       size: {
         default:

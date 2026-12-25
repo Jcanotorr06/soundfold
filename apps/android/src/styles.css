@@ -1,22 +1,22 @@
 @import "tailwindcss";
 @import "uniwind";
 
-/* The neutral screen, with the web app's names and values. Uniwind can't read light-dark(). */
+/* The base palette, with the web app's names and values. Uniwind can't read light-dark(). */
 @layer theme {
   :root {
     @variant light {
-      --background: oklch(0.98 0 0);
-      --foreground: oklch(0.2 0 0);
-      --muted-foreground: oklch(0.42 0 0);
-      --primary: oklch(0.2 0 0);
-      --primary-foreground: oklch(0.98 0 0);
+      --background: #edf5f7;
+      --foreground: #101923;
+      --muted-foreground: #465a69;
+      --primary: #12695f;
+      --primary-foreground: #edf5f7;
     }
     @variant dark {
-      --background: oklch(0.16 0 0);
-      --foreground: oklch(0.96 0 0);
-      --muted-foreground: oklch(0.78 0 0);
-      --primary: oklch(0.96 0 0);
-      --primary-foreground: oklch(0.16 0 0);
+      --background: #101923;
+      --foreground: #edf5f7;
+      --muted-foreground: #a9bac6;
+      --primary: #83ded0;
+      --primary-foreground: #101923;
     }
   }
 }
