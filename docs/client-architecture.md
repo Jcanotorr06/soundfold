@@ -65,7 +65,7 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 | --- | --- | --- |
 | Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
 | `apps/web` and the packages | Building the web app, and tests | |
-| `apps/android` | Starting its scripts | Expo bundles and builds |
+| `apps/android` | Starting its scripts | Expo bundles and builds, and Maestro [tests](testing.md#android-app) |
 | `apps/desktop` | Building the TypeScript | electron-builder makes the installer |
 
 Apps use the packages directly as TypeScript, so the packages have no build step.

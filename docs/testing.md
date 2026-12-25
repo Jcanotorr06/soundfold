@@ -1,0 +1,91 @@
+# Testing
+
+What is tested where, what CI runs, and what needs the owner.
+
+## What earns a test
+
+- Keep a test only if it catches a realistic mistake that the types and lint would miss. There is no coverage target.
+- Every bug fix shows proof in its PR that it works. It adds a permanent test when the bug could lose a Place, an edit or a Download, or stop playback.
+- A PR that changes a screen includes before and after images. There are no screenshot-comparison tests.
+- Fix or remove a test that fails at random, with a ticket. Never retry it automatically.
+- Wait for the event a test needs, never for a fixed time. Lint checks this and retries.
+
+## Where each part is tested
+
+| Part | How | When |
+| --- | --- | --- |
+| Core | In code, against pretend players, Sources, storage and network, with a controlled clock | Every PR |
+| Sources | Against real servers in containers | PRs that change `packages/sources`, and every release |
+| Web app | The player and storage checks, and a few full journeys, in a real browser | Chromium on PRs that affect the web app. Firefox and WebKit too before a release |
+| Android app | Maestro journeys on an emulator, on the owner's PC | PRs that change Android behavior, and every release |
+| Audio output | Measuring scripts, on real output | When a player changes, and every release |
+| Listening, car and TV | [By the owner](#before-a-release) | Every release |
+
+### Core
+
+The hard cases need no phone or browser. A test starts two copies of the core against one pretend server, controls the clock, and cuts the connection when it likes.
+
+For an app that was killed, stop the core after each save in turn, start it again from what was stored, and check that no Place, edit or Download is lost.
+
+### One set of checks per interface
+
+Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
+
+The Android versions need a device, so they run from a hidden screen in development builds.
+
+### Sources
+
+CI runs Navidrome and Audiobookshelf in containers. PRs use one pinned recent version of each. A release also tests the oldest versions we support.
+
+Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) turned up becomes permanent tests. Examples are Audiobookshelf stamping the first offline progress with its own time, and Navidrome briefly returning an empty Queue while another device saves.
+
+### Web app
+
+Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist.
+
+### Android app
+
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance.
+
+### Audio output
+
+The measuring scripts from the [Android](https://github.com/Jcanotorr06/soundfold/tree/prototype/android-playback/prototypes/android-playback) and [browser](https://github.com/Jcanotorr06/soundfold/tree/prototype/browser-gapless/prototypes/browser-gapless) prototypes become permanent tools. They measure gaps, ReplayGain and Book seeking on real output. Run them in the browser when the web player changes. Run them on the Pixel 9 when the Android player, `react-native-audio-browser` or Media3 changes.
+
+## Test data
+
+Tests use only made-up libraries and generated audio, from a script in the repo. **Automated tests never connect to the owner's servers,** because they change progress and playlists.
+
+## Tools
+
+Vite+ runs the tests for `apps/web` and the packages, with `@effect/vitest` for code written with Effect. Point pnpm's `vite` override at the Vite+ core version that the pinned Vite+ uses. Without it, `@effect/vitest` loads a second copy of the test runner, and every test file fails with `Cannot read properties of undefined (reading 'config')`.
+
+## CI
+
+Every PR runs the [checks in the code rules](code-rules.md#checks) and the core tests. The rest runs only when the PR affects it:
+
+| A PR that changes | Also runs |
+| --- | --- |
+| `packages/sources` | The Source checks against both servers |
+| The web app, or a package it uses | The browser checks and journeys in Chromium |
+| The Android app, or a package it uses | A check that the app bundles |
+| Kotlin, the library patch or native settings | ktlint and the Kotlin compiler |
+
+While the repo is private, GitHub includes [$12 of build time a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 Linux minutes. Without a payment method, builds stop when it runs out.
+
+- Aim for under 10 Linux minutes per PR. That is about 6 cents, or roughly 200 runs a month.
+- A new push cancels the PR's older run.
+- Windows builds run only for a release.
+- If the allowance runs out, an agent runs the same checks on the owner's PC and posts the result in the PR.
+
+Public repos build for free, so revisit these limits when the repo goes public.
+
+## Before a release
+
+First, agents run everything above on the release candidate, for each app in the release. They also check Android Auto on Google's Desktop Head Unit.
+
+Then the owner checks what an agent can't, for each app in the release:
+
+- **Phone:** listen on the Pixel 9 with the screen locked, and use a headset.
+- **Car:** use Android Auto in a real car.
+- **Windows:** use the media keys and the volume mixer.
+- **TV:** use a real TV with its remote.

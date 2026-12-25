@@ -43,7 +43,7 @@ The owner decides when; there is no schedule.
 
 1. Create `release/<version>` from `develop`. Set the version and add its entry to `CHANGELOG.md`: a few lines for listeners, saying what they will notice.
 2. Open the PR into `main`. The branch now takes only fixes, while features continue on `develop`.
-3. Release candidates are built from the branch as `<version>-rc.1`, `-rc.2` and so on. They are published as pre-releases, and a released app never offers them as updates. The owner tries one before approving.
+3. Release candidates are built from the branch as `<version>-rc.1`, `-rc.2` and so on. They are published as pre-releases, and a released app never offers them as updates. Each one goes through the [release checks](testing.md#before-a-release), and the owner tries one before approving.
 4. The owner merges the PR. **That merge is the approval to publish.** Automation then tags the merge commit `v<version>`, builds every app that has reached its release stage, and publishes them together with the changelog entry as the GitHub Release. If any build fails, nothing is published.
 5. Open a PR from `main` into `develop`, so that fixes made on the release branch aren't lost. If it conflicts, resolve it on a branch from `develop` with `main` merged into it, and open the PR from there.
 

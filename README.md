@@ -47,6 +47,7 @@ TypeScript and React in a monorepo. Browser and Windows share a React DOM interf
 - [Branches and releases](docs/branching-and-releases.md): how a change becomes a release
 - [Client architecture and parity](docs/client-architecture.md): what the apps share and how changes reach each surface
 - [Code rules](docs/code-rules.md): the standards code meets, and what checks them
+- [Testing](docs/testing.md): what is tested where, and what CI runs
 - [AGENTS.md](AGENTS.md): instructions for coding agents
 
 ## Licence
