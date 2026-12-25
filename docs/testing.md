@@ -95,7 +95,7 @@ Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and
 
 In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
 
-Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, run `pnpm --filter @soundfold/tools measure:android plain.wav reduced.wav book.wav`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
+Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the absolute paths of the original Track, reduced Track and Book recordings, in that order, to `pnpm --filter @soundfold/tools measure:android`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
 
 ### Accessibility
 
