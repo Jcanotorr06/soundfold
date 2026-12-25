@@ -30,6 +30,10 @@ _Avoid_: Playlist, now playing, play queue
 A **Queue** that another one replaced, kept with its **Place** so it can be brought back on the same device.
 _Avoid_: History, previous queue
 
+**Instant mix**:
+A new **Queue** of **Tracks** similar to a chosen **Track**, album, artist, playlist or genre.
+_Avoid_: Radio, station
+
 **Up Next**:
 The **Episodes** a listener has lined up by hand to play next, from any **Show**.
 _Avoid_: Queue, episode queue, playlist

@@ -19,6 +19,10 @@ How a change gets from an idea to an installed release.
 
 `main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, so when `AGENTS.md` or this file changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
 
+## Where tickets come from
+
+The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) has one issue per release under it, and each release's build tickets go under that. Split a release into tickets when the one before it ships, so that they reflect what was learned. Close the release's issue when it ships, and the spec at `1.0.0`.
+
 ## From ticket to `develop`
 
 1. One ticket gets one branch, one worktree and one PR. If it needs another ticket's unmerged work, mark it as blocked by that ticket and wait.
@@ -34,7 +38,7 @@ Every change goes through a PR, docs included, and always as a merge commit. `gi
 All the apps share one version number, so a version means the same code everywhere.
 
 - `0.1.0` is the first release. The middle number goes up for new features, and the last for a release with only fixes.
-- Each release stage brings at least one new middle number: Android phone and browser, then Android Auto, then Windows, then Android TV.
+- Each release stage brings at least one new middle number: Android phone and browser, then Android Auto, then Windows, then Android TV. The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) says what each release contains and when a stage is done.
 - `1.0.0` is the release where all four stages are done.
 
 ## Releasing

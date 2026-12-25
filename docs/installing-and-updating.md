@@ -2,6 +2,22 @@
 
 How each app reaches a listener, how it is signed, and how it learns about a newer version. Every app comes from [GitHub Releases](https://github.com/Jcanotorr06/soundfold/releases). How a release is made is in [Branches and releases](branching-and-releases.md#releasing).
 
+An update never loses a Place, an unsent edit or a Download.
+
+## Supported systems
+
+| App | Runs on |
+| --- | --- |
+| Android phone and TV | Android 10 or later |
+| Windows | Windows 11 |
+| Browser | The current and previous major versions of Chrome, Edge, Firefox and Safari |
+
+These are untested. The scaffold must confirm that the tools allow them.
+
+## Guides for listeners
+
+They live in `docs/setup/` and are linked from the README: installing each app, turning on Android Auto, and preparing the servers for the browser app.
+
 ## While releases are private
 
 Testers sign in to GitHub in their browser and get the build from GitHub Releases, which keeps GitHub credentials out of Soundfold. They install the APK or the Windows installer over the existing app, or replace their local or hosted browser build. Soundfold doesn't check for updates.
@@ -27,7 +43,8 @@ On Android and in the browser, Settings also has **Check for updates**. It conta
 
 ### Signing
 
-- Stable APKs and release candidates share one package ID and signing key, so installing a candidate replaces stable on that device and keeps its data. Each APK in that sequence, including the final release after its candidates, gets a higher `versionCode`. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Android versioning](https://developer.android.com/studio/publish/versioning)
+- The package ID is `io.github.jcanotorr06.soundfold`. Changing it would make every listener reinstall and lose what is on the device.
+- Stable APKs and release candidates share that package ID and one signing key, so installing a candidate replaces stable on that device and keeps its data. Each APK in that sequence, including the final release after its candidates, gets a higher `versionCode`. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Android versioning](https://developer.android.com/studio/publish/versioning)
 - The owner holds the release key and keeps two encrypted backups, one in their password manager and one offline. The release workflow signs with a protected copy that nothing else can use.
 - Soundfold Dev has its own package ID and key, so it installs beside stable. When developer verification applies to an unregistered Dev build, install it over USB with Android Debug Bridge (ADB). [Verification FAQ](https://developer.android.com/developer-verification/guides/faq)
 

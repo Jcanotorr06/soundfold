@@ -28,7 +28,7 @@ Pressing OK on the search text or the microphone opens Android's own keyboard, w
 
 ### Player
 
-The cover comes first. Chapters, the Queue or Up Next open over the right side, from their button or by pressing Down from the bottom buttons.
+The cover comes first. Chapters, the Queue, lyrics or Up Next open over the right side, from their button or by pressing Down from the bottom buttons.
 
 - **Opening it.** Starting or resuming anything opens the player, and Back returns to where the listener was. Undo and the way back to what was playing before appear only here, just above the progress line.
 - **Calm screen.** After a minute of playing without a press, only the cover, title and progress line stay. The next press just brings the buttons back, but the play/pause key works at once. The TV's screensaver may still take over.

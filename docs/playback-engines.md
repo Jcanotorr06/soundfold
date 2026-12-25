@@ -2,6 +2,13 @@
 
 What plays the audio on each client, and what it must get right. What plays next, and from where, is in [Listening](listening.md).
 
+## Original or converted audio
+
+Always play the original file. Ask the server to convert only what the device can't play, such as ALAC, WMA or AIFF in most browsers. Converted music may have gaps between Tracks. There is no lower-quality setting for cellular.
+
+- **Navidrome.** Ask for originals with `format=raw`. Otherwise the server's own settings for that player can convert them.
+- **Audiobookshelf.** Always send the types the device can play, because it converts everything when that list is missing. It gives every M4A the same type, ALAC included, so check the codec too.
+
 ## ReplayGain on every client
 
 Use the album value while the Queue plays an album in order, and the Track value otherwise. A setting can force either one or turn ReplayGain off. Never boost a Track so far that it distorts, and play Tracks without values unchanged.
@@ -22,6 +29,8 @@ Android phone, Android Auto and Android TV use `react-native-audio-browser` with
 - **Kotlin.** Our native module does three things: ReplayGain, playing a multi-file Book as one, and [extra car buttons](android-auto.md#playing). Everything else is TypeScript on the library's existing controls.
 - **Speed.** The library keeps one speed for everything and restores it after a restart, so set the speed whenever the Medium changes.
 - **Skip lengths.** Handle remote jumps in TypeScript. Otherwise headset, lock screen and car buttons use Media3's own lengths.
+- **Interruptions.** When another app speaks, as navigation does, music gets quieter, while Books and Episodes pause and then carry on. Unplugging headphones pauses everything.
+- **Lock screen and notification.** They show [the same buttons as the car](android-auto.md#playing), as far as Android allows.
 - **Headset play after the app was killed.** The library's source suggests that TypeScript can check for a newer Place first. This is untested, so the first playback ticket must prove it on a real phone.
 - **Versions.** Use the latest stable library and Media3, never a pre-release, and pin exact versions. Each update gets its own PR, which repeats the prototype's gapless, ReplayGain, Book and car checks on a real phone.
 - **Gapless.** FLAC is exact on Media3 1.11.1. MP3, Opus and AAC have gaps of about 5 to 17 ms, which the 1.12 release candidate fixed on a Pixel 9. `0.1.0` doesn't wait for stable 1.12; if it ships without it, the changelog mentions the gaps. Gapless MP3, Opus and AAC must work by `1.0.0`. [Measurements](https://github.com/Jcanotorr06/soundfold/tree/prototype/android-playback/prototypes/android-playback)

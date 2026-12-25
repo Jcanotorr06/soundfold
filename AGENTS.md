@@ -32,10 +32,12 @@ All project docs live in `docs/`, never inside an app or package. How to use a p
 
 | Document | Holds |
 | --- | --- |
+| [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) | What each release contains, when a stage is done, and what v1 leaves out |
 | Guide, `docs/*.md` | How v1 should work, whether or not it is built yet |
 | Decision record, `docs/adr/` | Why a choice that is hard to reverse was made, and what was rejected |
 | `GLOSSARY.md` | What words mean, never behavior |
 | `README.md` | What Soundfold is, for visitors |
+| `docs/setup/*.md` | How a listener installs and sets up Soundfold |
 | Closed ticket | How a decision was reached, with evidence such as measurements |
 
 - Each fact has one home. Everywhere else links to it.

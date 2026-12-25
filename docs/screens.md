@@ -20,13 +20,46 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 On the phone, the bottom bar holds Home, Library and Search. Above them sits what is playing, with a small cover for each Parked Medium. One tap on a cover resumes it. On home, that part appears once the three lines have scrolled away.
 
-In the browser and on Windows, navigation is at the top and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing.
+In the browser and on Windows, navigation is at the top and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing. A narrow window uses the phone's layout.
+
+Closing the Windows app saves the Place and quits. There is no tray icon.
 
 ## What a tap does
 
-- Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays.
+- Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays. A Track [brings its list into the Queue](listening.md#what-goes-in-the-queue).
 - An Episode opens its notes. Its row has a play button and an Up Next button.
 - The three lines, Pick up again and Parked covers resume straight away.
+
+## Pages
+
+Every page has the same shape: cover, title, a line or two about it, the main buttons, then what is in it.
+
+| Page | Buttons | Then |
+| --- | --- | --- |
+| Album | Play, Shuffle, Favourite, Download | Its Tracks |
+| Playlist | Play, Shuffle, Download | Its Tracks |
+| Artist | Instant mix, Favourite | Their albums |
+| Genre | Instant mix | Its albums |
+| Book | Play or Resume, Download | Chapters |
+| Author, series, collection | | Its Books |
+| Show | Speed, auto-play, automatic Downloads, and an "Unfinished only" filter | Its Episodes, newest first |
+| Episode | Play or Resume, Up Next, Download | Its notes, then the Show's other Episodes |
+
+Download and automatic Downloads are on Android phone only. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
+
+### Menus
+
+Each item has a menu button. Holding the item, or right-clicking it in the browser and on Windows, opens the same menu as a shortcut. A menu leaves out what doesn't apply.
+
+| Item | Menu |
+| --- | --- |
+| Track, album, playlist | Play next, Add to Queue, Add to playlist, Start an instant mix, Go to album, Go to artist, Download |
+| Book | Mark as finished or unfinished, Go to Book, Go to author, Download |
+| Episode | Add to Up Next, first or last, Mark as finished or unfinished, Go to Show, Download |
+| Artist, genre | Start an instant mix |
+| In the Queue or Up Next | Move, and Remove. In the Queue, also Play next |
+
+A playlist the listener owns can also be renamed and deleted.
 
 ## Library
 
@@ -34,9 +67,13 @@ One tab, switching between Music, Books and Shows at the top. It reopens on the 
 
 | Library | Row at the top | Views |
 | --- | --- | --- |
-| Music | Recent Queues | Albums, Artists, Playlists, Genres, Favourites |
+| Music | Recent Queues | Albums, Artists, Tracks, Playlists, Genres, Favourites |
 | Books | Unfinished Books | All, Authors, Series, Collections |
 | Shows | Unfinished Episodes | Shows, New Episodes, Up Next |
+
+Views sort by name, recently added or recently played. Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order.
+
+In the browser and on Windows, the Tracks view and playlists are [a sortable table](visual-design.md#building-it).
 
 On Android phone, a **Downloaded** filter works in all three.
 
@@ -54,6 +91,7 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 | Book | Back, play, forward | Speed, sleep timer, bookmark, Chapters |
 | Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
 
+- **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.
 - Shuffle, repeat and Recent Queues are in the Queue list. Saved bookmarks are in the Chapters list.
 - Bookmarks are for Books only. Audiobookshelf can't tell which Episode a bookmark belongs to.
 - Parked covers sit at the top, beside a "more" menu for the rest: add to playlist, instant mix, Download, mark as finished, and go to the album, artist, Book, author or Show.

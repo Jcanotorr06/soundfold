@@ -19,6 +19,18 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - Shuffle and repeat belong to the Queue. A new Queue starts with both off.
 - Music skips by Track and plays at 1×.
 
+### What goes in the Queue
+
+- **Playing a Track** queues the list it is in, starting at that Track: an album, a playlist, Favourites or the Tracks view. From search, it queues the rest of the Track's album.
+- **Adding.** Tracks, albums and playlists offer **Play next**, which puts them right after the current Track even when shuffled, and **Add to Queue**, which puts them last. Neither starts playback. If music is Parked, they go into the Parked Queue. With no Queue, they make one, paused at its first Track.
+- **At most 5,000 Tracks,** so that Navidrome can [always save it](library-data.md#edits). A longer list queues 5,000, starting at the chosen Track. Shuffling one queues 5,000 picked at random. Adding stops at the limit and says so.
+
+### Instant mix
+
+An instant mix is a new Queue of about 50 Tracks similar to a Track, album, artist, playlist or genre. It replaces the Queue like any other new music, ends like any other Queue, and needs a connection.
+
+Navidrome finds the similar Tracks through outside services, so its answer can be short, empty or slow. Its default service, Deezer, [may close its public API](https://github.com/navidrome/navidrome/releases/tag/v0.66.0) as early as January 2027. Fill a short mix with random Tracks of the same genre, or by the same artist when there is no genre. If those run out, leave it short.
+
 ## Episodes and Up Next
 
 Up Next is lined up by hand from any Show. Episodes can be added first or last, reordered and removed, and leave when finished. Playing some other Episode leaves Up Next alone. The interrupted Episode keeps its position but isn't put back in the list.
@@ -79,12 +91,13 @@ When the check moves the listener a noticeable distance, a quiet notice offers [
 
 Only a playing device saves the shared Queue: when the Queue or Track changes, on pause or Park, and about every 30 seconds. To follow that rule, each device has to notice the others.
 
+A change to a Queue that isn't playing, such as adding an album while a Book plays, stays on that device until music next plays there. If another device has played music since, its Queue wins and the changed one becomes a Recent Queue.
+
 - Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`). The listener can change it in Settings. A notice can then say "Continued from Pixel 9".
 - When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
 - While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. This is untested, so the ticket that builds it must prove on a real server that two devices of one account can tell each other apart, with an API key and with a password.
 - A Queue can read as empty while another device is saving it, so read again before believing it.
 - A shuffled Queue is saved in its shuffled order. Another device sees an ordinary Queue, and only the original device can un-shuffle it.
-- A Queue too long for [one Navidrome request](library-data.md#edits) can't be saved there.
 
 ## Syncing listening after reconnecting
 
@@ -96,10 +109,11 @@ The most recent listening wins here too. This section applies to any client that
 
 ## Settings
 
-| Setting | Belongs to |
-| --- | --- |
-| Speed | Each Book and each Show, from one default for Books and one for Shows |
-| Skip lengths | One back and forward pair for Books and one for Shows |
-| Volume and sleep timer | The player |
+| Setting | Belongs to | Starts as | Choices |
+| --- | --- | --- | --- |
+| Speed | Each Book and each Show, from one default for Books and one for Shows | 1× | 0.5× to 3×, in steps of 0.1 |
+| Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
+| Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
+| Volume | The player | | |
 
 All of these stay on the device, as do shuffle and repeat.
