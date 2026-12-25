@@ -13,12 +13,12 @@ const best=(l,a,d,strict)=>{let r=null,m=1e9;for(const e of l){const x=away(a,e.
 const enter=(g,from,d)=>{const l=$$('.f',g),n=g.dataset.enter;return(n==='on'&&l.find(e=>e.classList.contains('sel')))||(n!=='near'&&l.find(e=>e.dataset.k===mem[g.dataset.g]))||(n==='near'&&from&&best(l,from,d))||l.find(e=>e.dataset.first)||l[0]};
 function move(d){const el=focused();if(!el)return;if(el.dataset.a==='seek'&&'lr'.includes(d))return seek(d==='l'?-1:1);
   const g=grp(el),a=el.getBoundingClientRect(),flat='lr'.includes(d);let t=best($$('.f',g).filter(e=>e!==el),a,d,flat);
-  if(!t){const to=g.dataset[{l:'left',r:'right',u:'up',d:'down'}[d]];if(to==='-')return;
+  if(!t){const to=g.dataset[{l:'left',r:'right',u:'up',d:'down'}[d]];if(to==='-')return;if(to?.[0]==='!')return act(to.slice(1));
     const l=$$('[data-g]',layer()).filter(x=>x!==g&&x.querySelector('.f')),n=(to&&l.find(x=>x.dataset.g===to))||best(l,flat?a:{...rect(g),top:a.top,bottom:a.bottom},d,flat);if(n)t=enter(n,a,d)}
   if(t)setFocus(t)}
 const rect=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom}};
 function setFocus(el,quiet){const r=layer();$$('.fo',r).forEach(e=>e.classList.remove('fo'));el.classList.add('fo');el.focus({preventScroll:true});
-  const k=keyOf(el);if(r.className==='over')S.ofk=k;else S.fk=k;mem[grp(el).dataset.g]=el.dataset.k;show(el,quiet);
+  const k=keyOf(el);if(r.classList.contains('over'))S.ofk=k;else S.fk=k;mem[grp(el).dataset.g]=el.dataset.k;show(el,quiet);
   if(el.dataset.c)light(el.dataset.c);else if(el.dataset.lit)light(cur());onFocus(el)}
 // Keep the focused thing at a steady spot: sections settle near the top, rows slide under the start edge.
 function show(el,quiet){const how=quiet?'instant':'smooth';let sc=el.closest('.sr');if(sc){const s=sc.getBoundingClientRect(),e=el.getBoundingClientRect();sc.scrollTo({left:sc.scrollLeft+(e.left-s.left)/Z-(+sc.dataset.pad||48),behavior:how})}

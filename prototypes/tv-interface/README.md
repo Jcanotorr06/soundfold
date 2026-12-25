@@ -1,10 +1,12 @@
 # Prototype: TV interface
 
-Throwaway. Three structurally different takes on home, library, search and the player for a TV driven by a remote, for the [TV interface](https://github.com/Jcanotorr06/soundfold/issues/33) ticket. The look comes from [Visual direction](https://github.com/Jcanotorr06/soundfold/issues/5) and the contents from [Home, search and player design](https://github.com/Jcanotorr06/soundfold/issues/18). Not for merging, and not a starting point for the app's code.
+Throwaway. Three structurally different takes, and the design they led to, for home, library, search and the player for a TV driven by a remote, for the [TV interface](https://github.com/Jcanotorr06/soundfold/issues/33) ticket. The look comes from [Visual direction](https://github.com/Jcanotorr06/soundfold/issues/5) and the contents from [Home, search and player design](https://github.com/Jcanotorr06/soundfold/issues/18). Not for merging, and not a starting point for the app's code.
 
 **Run it:** open `index.html` in a browser. There is nothing to install. Press `F` to fill the window. To judge size and contrast, connect the computer to a TV and sit where you normally would.
 
-**Remote:** arrows, `Enter` for OK, hold `Enter` for the menu, `Backspace` for Back, `Space` for the play/pause key. `1`, `2` and `3` switch take.
+**Remote:** arrows, `Enter` for OK, hold `Enter` for the menu, `Backspace` for Back, `Space` for the play/pause key. `1` to `4` switch take.
+
+**Decided: D.** It opens by default. It is A, with B's letters for search. OK on the search text or the microphone opens Android's keyboard, and pressing Down from the player's last row opens the list. Not shown: "Move" as one action, seeking faster while held, and notes with links. A, B and C stay for reference.
 
 | | A: Three lines | B: Stage and shelf | C: One room |
 |---|---|---|---|

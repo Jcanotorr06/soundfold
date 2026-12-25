@@ -50,3 +50,4 @@ h2{font-size:22px;padding:22px 48px 6px}.pad{height:200px}.em{padding:6px 48px;m
 .c-az{position:relative}.c-az h2{font-size:30px;position:absolute;left:48px;top:0;padding:20px 0}.c-az .sr{margin-left:52px;padding-top:18px}
 .c-q{font-size:34px;padding:22px 48px 8px;font-stretch:112%}.c-q b{font-weight:400}.c-keys{padding:8px 48px;gap:5px}.c-keys .key{min-width:0;flex:0 1 48px}.key.mic{flex:0 0 64px!important}.pads{padding:4px 48px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.vD .d-s{flex:1;min-height:0;padding:10px 48px 0;display:flex;gap:30px}.d-s .fld{margin-bottom:12px}.d-s .fld b{flex:none}.d-s .fld u{margin-left:-6px}
