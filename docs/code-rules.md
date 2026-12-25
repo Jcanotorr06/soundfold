@@ -10,7 +10,7 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
 | Push | Block direct pushes to `develop` and `main` |
-| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, and the tests |
+| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, and the [tests the change affects](testing.md#ci) |
 
 `pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
 

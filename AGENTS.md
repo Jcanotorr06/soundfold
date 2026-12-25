@@ -8,6 +8,8 @@ Read `docs/branching-and-releases.md` before you create a branch, commit, open o
 
 Read `docs/code-rules.md` before you write or review code, change a check or a Git hook, or add or update a dependency.
 
+Read `docs/testing.md` before you write or change a test, change what CI runs, or prepare a release.
+
 ## Borrowing code
 
 Soundfold is GPL-3.0-or-later. Before copying or adapting code from another project, check its licence:
