@@ -1,0 +1,336 @@
+
+## reactnav row_then_back memory off
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rrr: focus home:r2c1 | focus home:r2c2 | focus home:r2c3
+o: press home:r2c3 | screen item203 | focus item203:play
+b: screen home | focus home:r2c3
+
+## reactnav row_then_back memory on
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rrr: focus home:r2c1 | focus home:r2c2 | focus home:r2c3
+o: press home:r2c3 | screen item203 | focus item203:play
+b: screen home | restore home:r2c3 found | focus home:r2c3
+
+## reactnav nested memory off
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+r: focus item102:t0
+dd: focus item102:t1 | focus item102:t2
+o: press item102:t2 | screen player | focus player:toggle
+b: screen item102 | focus item102:t2
+b: screen home | focus home:r1c2
+
+## reactnav nested memory on
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+r: focus item102:t0
+dd: focus item102:t1 | focus item102:t2
+o: press item102:t2 | screen player | focus player:toggle
+b: screen item102 | restore item102:t2 found | focus item102:t2
+b: screen home | restore home:r1c2 found | focus home:r1c2
+
+## reactnav double_ok memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+b: screen home | focus home:r0c0
+took 42 s
+
+## reactnav player_panel_choose memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+d: focus panel:ch5
+o: press panel:ch5 | screen player
+
+## reactnav player_panel_choose memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+d: focus panel:ch5
+o: press panel:ch5 | screen player | restore player:list found | focus player:list
+
+## reactnav player_panel_back memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+dd: focus panel:ch5 | focus panel:ch6
+b: screen player
+
+## reactnav player_panel_back memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+dd: focus panel:ch5 | focus panel:ch6
+b: screen player | restore player:list found | focus player:list
+
+## reactnav nested_deeper memory off
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+d: focus item102:artist
+o: press item102:artist | screen item1102 | focus item1102:play
+d: focus item1102:artist
+o: press item1102:artist | screen item2102 | focus item2102:play
+b: screen item1102 | focus item1102:artist
+b: screen item102 | focus item102:artist
+b: screen home | focus home:r1c2
+
+## reactnav nested_deeper memory on
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+d: focus item102:artist
+o: press item102:artist | screen item1102 | focus item1102:play
+d: focus item1102:artist
+o: press item1102:artist | screen item2102 | focus item2102:play
+b: screen item1102 | restore item1102:artist found | focus item1102:artist
+b: screen item102 | restore item102:artist found | focus item102:artist
+b: screen home | restore home:r1c2 found | focus home:r1c2
+took 65 s
+
+## reactnav tabs memory off
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rr: focus home:r2c1 | focus home:r2c2
+uuu: focus home:r1c0 | focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+ddd: focus library:g0 | focus library:g6 | focus library:g12
+rr: focus library:g13 | focus library:g14
+TABHOME: … focus library:g2 | focus tabs:mem | focus tabs:library | focus tabs:index | press tabs:index | screen home
+d: focus home:r0c0
+
+## reactnav tabs memory on
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rr: focus home:r2c1 | focus home:r2c2
+uuu: focus home:r1c0 | focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+ddd: focus library:g0 | focus library:g6 | focus library:g12
+rr: focus library:g13 | focus library:g14
+TABHOME: … focus tabs:library | focus tabs:index | press tabs:index | screen home | restore home:r0c0 found | focus home:r0c0
+d: focus home:r1c0
+
+## reactnav grid_far memory off
+start: focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+d×20: … focus library:g48 | focus library:g54 | focus library:g60 | focus library:g66 | focus library:g72 | focus library:g78
+rr: focus library:g79 | focus library:g80
+o: press library:g80 | screen item80 | focus item80:play
+b: screen library | focus library:g80
+
+## reactnav grid_far memory on
+start: focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+d×20: … focus library:g48 | focus library:g54 | focus library:g60 | focus library:g66 | focus library:g72 | focus library:g78
+rr: focus library:g79 | focus library:g80
+o: press library:g80 | screen item80 | focus item80:play
+b: screen library | restore library:g80 found | focus library:g80
+took 58 s
+
+## reactnav panel_then_key memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+b: screen player
+u: focus player:back
+o: press player:back
+
+## reactnav fast_grid memory off
+start: focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+d×30: … focus library:g90 | focus library:g96 | focus library:g102 | focus library:g108 | focus library:g114 | focus library:g120
+took 26 s
+
+## router nested memory off
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+r: focus item102:t0
+dd: focus item102:t1 | focus item102:t2
+o: press item102:t2 | screen player | focus player:toggle
+b: screen item102 | focus item102:t2
+b: screen home | focus home:r1c2
+
+## router nested memory on
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+r: focus item102:t0
+dd: focus item102:t1 | focus item102:t2
+o: press item102:t2 | screen player | focus player:toggle
+b: screen item102 | restore item102:t2 found | focus item102:t2
+b: screen home | restore home:r1c2 found | focus home:r1c2
+
+## router player_panel_choose memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+dr: focus player:list | focus player:toggle
+o: press player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+
+## router player_panel_choose memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+dr: focus player:list | focus player:toggle
+o: press player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+
+## router player_panel_back memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+dr: focus player:list | focus player:toggle
+o: press player:toggle
+dd: focus player:list
+b: screen item0 | focus item0:play
+
+## router player_panel_back memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+dr: focus player:list | focus player:toggle
+o: press player:toggle
+dd: focus player:list
+b: screen item0 | restore item0:play found | focus item0:play
+
+## router tabs memory off
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rr: focus home:r2c1 | focus home:r2c2
+uuu: focus home:r1c0 | focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+ddd: focus library:g0 | focus library:g6 | focus library:g12
+rr: focus library:g13 | focus library:g14
+TABHOME: … focus library:g2 | focus tabs:mem | focus tabs:library | focus tabs:index | press tabs:index | screen home
+d: focus home:r0c0
+
+## router tabs memory on
+start: focus home:r0c0
+dd: focus home:r1c0 | focus home:r2c0
+rr: focus home:r2c1 | focus home:r2c2
+uuu: focus home:r1c0 | focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+ddd: focus library:g0 | focus library:g6 | focus library:g12
+rr: focus library:g13 | focus library:g14
+TABHOME: … focus tabs:library | focus tabs:index | press tabs:index | screen home | restore home:r0c0 found | focus home:r0c0
+d: focus home:r1c0
+
+## router double_ok memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+b: screen home | focus home:r0c0
+took 83 s
+
+## router player_panel_choose memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+d: focus panel:ch5
+o: press panel:ch5 | screen player
+
+## router player_panel_choose memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+d: focus panel:ch5
+o: press panel:ch5 | screen player | restore player:list found | focus player:list
+
+## router player_panel_back memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+dd: focus panel:ch5 | focus panel:ch6
+b: screen player
+
+## router player_panel_back memory on
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+dd: focus panel:ch5 | focus panel:ch6
+b: screen player | restore player:list found | focus player:list
+
+## router nested_deeper memory off
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+d: focus item102:artist
+o: press item102:artist | screen item1102 | focus item1102:play
+d: focus item1102:artist
+o: press item1102:artist | screen item2102 | focus item2102:play
+b: screen item1102 | focus item1102:artist
+b: screen item102 | focus item102:artist
+b: screen home | focus home:r1c2
+
+## router nested_deeper memory on
+start: focus home:r0c0
+d: focus home:r1c0
+rr: focus home:r1c1 | focus home:r1c2
+o: press home:r1c2 | screen item102 | focus item102:play
+d: focus item102:artist
+o: press item102:artist | screen item1102 | focus item1102:play
+d: focus item1102:artist
+o: press item1102:artist | screen item2102 | focus item2102:play
+b: screen item1102 | restore item1102:artist found | focus item1102:artist
+b: screen item102 | restore item102:artist found | focus item102:artist
+b: screen home | restore home:r1c2 found | focus home:r1c2
+took 60 s
+
+## router grid_far memory off
+start: focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+d×20: … focus library:g48 | focus library:g54 | focus library:g60 | focus library:g66 | focus library:g72 | focus library:g78
+rr: focus library:g79 | focus library:g80
+o: press library:g80 | screen item80 | focus item80:play
+b: screen library | focus library:g80
+
+## router grid_far memory on
+start: focus home:r0c0
+TABLIB: focus tabs:index | focus tabs:library | press tabs:library | screen library
+d×20: … focus library:g48 | focus library:g54 | focus library:g60 | focus library:g66 | focus library:g72 | focus library:g78
+rr: focus library:g79 | focus library:g80
+o: press library:g80 | screen item80 | focus item80:play
+b: screen library | restore library:g80 found | focus library:g80
+
+## router panel_then_key memory off
+start: focus home:r0c0
+o: press home:r0c0 | screen item0 | focus item0:play
+o: press item0:play | screen player | focus player:toggle
+d: focus player:list
+o: press player:list | screen panel | focus panel:ch4
+b: screen player
+u: focus player:back
+o: press player:back
+took 41 s

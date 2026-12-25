@@ -1,0 +1,3 @@
+import {Tabs} from 'expo-router';import {Tabbar,log} from '../../kit';import {Text} from 'react-native';
+export function ErrorBoundary({error}){log('TABERROR',error?.message,(error?.stack||'').slice(0,500));return <Text>{String(error)}</Text>}
+export default()=>{log('tablayout');return <Tabs screenOptions={{headerShown:false,tabBarPosition:'top'}} tabBar={p=>{log('tabbar',Object.keys(p).join(','),p.state?.routes?.map(r=>r.name).join(','),p.state?.index);return <Tabbar names={['index','library']} active={p.state.routes[p.state.index].name} onPick={n=>p.navigateToTab(p.state.routes.find(r=>r.name===n).key)}/>}}><Tabs.Screen name="index"/><Tabs.Screen name="library"/></Tabs>};

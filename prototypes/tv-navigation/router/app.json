@@ -1,0 +1,1 @@
+{"expo":{"name":"SF router","slug":"sf-nav-router","version":"1.0.0","scheme":"sfrouter","orientation":"default","userInterfaceStyle":"dark","icon":"./assets/icon.png","android":{"package":"dev.soundfold.nav.router","predictiveBackGestureEnabled":false},"plugins":["@react-native-tvos/config-tv","expo-router"]}}

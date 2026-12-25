@@ -1,0 +1,1 @@
+{"expo":{"name":"SF reactnav","slug":"sf-nav-reactnav","version":"1.0.0","scheme":"sfreactnav","orientation":"default","userInterfaceStyle":"dark","icon":"./assets/icon.png","android":{"package":"dev.soundfold.nav.reactnav","predictiveBackGestureEnabled":false},"plugins":["@react-native-tvos/config-tv"]}}
