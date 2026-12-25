@@ -1,0 +1,13 @@
+#!/bin/sh
+# Checks the commit message against docs/code-rules.md#commit-messages.
+
+if [ ! -d node_modules ]; then
+  echo "Commit stopped: packages aren't installed. Run pnpm install." >&2
+  exit 1
+fi
+
+# A fixup is squashed before the PR, where CI rejects any that is left.
+case "$(head -n 1 "$1")" in
+  "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+exec pnpm exec commitlint --edit "$1"

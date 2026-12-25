@@ -63,17 +63,10 @@ Made only when the owner asks. They install as a separate app, "Soundfold Dev", 
 
 ## Protection
 
-GitHub can't protect branches in a private repo on the free plan. Until the repo is public, a hook blocks pushes to `develop` and `main`. Turn it on once per clone. It then covers every worktree whose branch contains `.githooks`:
-
-```sh
-git config core.hooksPath .githooks
-```
+GitHub can't protect branches in a private repo on the free plan. Until the repo is public, a hook blocks pushes to `develop` and `main`. `pnpm install` turns it on for the clone. It then covers every worktree whose branch contains `.githooks`.
 
 When the repo goes public, replace the hook with GitHub's branch protection: PRs and passing checks required on `develop` and `main`. Leave "Automatically delete head branches" off until then, because a merged PR from `main` into `develop` could delete `main`.
 
 ## Not built yet
 
-These come with the tooling decisions and the app itself:
-
-- Checking the commit and PR title format, and turning the hook on at install, as set out in the [code rules](code-rules.md#checks)
-- Release candidates, publishing and "Soundfold Dev" builds
+Release candidates, publishing and "Soundfold Dev" builds come with the app itself.

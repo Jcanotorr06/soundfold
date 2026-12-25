@@ -1,0 +1,31 @@
+packages:
+  - packages/*
+  - tools
+
+# Versions that more than one package uses, or that move together. The README of @effect/tsgo lists
+# the linter versions it supports, and each Vite+ version pins one, so a Vite+ update waits for it.
+catalog:
+  "@effect/vitest": 4.2.1
+  "@types/node": 24.19.5
+  effect: 4.2.1
+  # The core that the pinned vite-plus depends on.
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+
+overrides:
+  # Without this, @effect/vitest loads a second copy of the test runner and every test file fails.
+  vite: "catalog:"
+
+# Three days, in minutes. It avoids most hijacked releases.
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+
+# Install scripts run only for packages listed here. Give the reason in the PR.
+allowBuilds: {}
+strictDepBuilds: true
+
+# Fail an install when packages need versions that don't fit together.
+strictPeerDependencies: true
+
+# pnpm add writes exact versions.
+savePrefix: ""
