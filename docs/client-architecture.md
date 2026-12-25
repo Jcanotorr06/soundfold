@@ -66,7 +66,7 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 | Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
 | `apps/web` and the packages | Building the web app, and tests | |
 | `apps/android` | Starting its scripts | Expo bundles and builds |
-| `apps/desktop` | Building the TypeScript | An Electron tool makes the installer |
+| `apps/desktop` | Building the TypeScript | electron-builder makes the installer |
 
 Apps use the packages directly as TypeScript, so the packages have no build step.
 
@@ -254,13 +254,13 @@ Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
 
-- **Browser and Windows** use semantic HTML and app-local primitives for common controls. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
+- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
 - **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions.
 - **Android TV** gives the focused control a visible state and makes every action reachable with a remote. Use TV-specific layouts and focus behavior where required.
 
 Fluid uses one shared TypeScript algorithm for cover colors, text contrast and neutral fallback. Browser and Android adapters decode cover images and supply pixels. If sampling fails, keep displaying the cover with a neutral background. Cache the derived background per cover, and keep main text at a contrast ratio of at least 4.5:1. On Home and TV, color follows the cover in focus. Elsewhere it follows what is playing.
 
-Keep covers whole and use Mona Sans at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor reduced motion and keep the TV background still.
+Keep covers whole and use Mona Sans, from its Fontsource package, at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor reduced motion and keep the TV background still.
 
 ## Same-PR parity
 

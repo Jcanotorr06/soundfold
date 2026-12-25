@@ -2,7 +2,7 @@
 
 The rules all Soundfold code meets, and what checks each one. Each package's job, and what it may import, is in the [client architecture guide](client-architecture.md#repo-layout-and-module-boundaries).
 
-A rule either fails the check or is off: there are no warnings. To make an exception, disable the rule on that one line and give the reason in the same comment.
+A rule either fails the check or is off: there are no warnings. To make an exception, disable the rule on that one line and give the reason in the same comment. A lint rule rejects one without a reason.
 
 ## Checks
 
@@ -10,11 +10,13 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
 | Push | Block direct pushes to `develop` and `main` |
-| PR | Format, lint and types across the whole repo, every commit message, the PR title, and the tests |
+| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, and the tests |
 
 `pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
 
 - **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. It catches an Effect that is created and never run, such as a save that silently doesn't happen. Turn its rules on as `effecttsgo/*` in the lint block of the root `vite.config.ts`. Plain `vp check` then stops with an unknown plugin error instead of passing the code.
+- **Unused code fails a PR.** knip finds files, exports and dependencies that nothing uses.
+- **Rules of our own** live in a small local lint plugin. It starts with three borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code), which keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
 
@@ -39,6 +41,8 @@ Effect's settings have a file of their own, so that `apps/android` can use them 
 | `apps/android/tsconfig.json` | `expo/tsconfig.base.json`, then `tsconfig.effect.json` | The strict settings again, because it doesn't extend our base |
 | Every other app and package | `tsconfig.base.json` | Its own platform types |
 
+T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The scaffold tries it in `apps/android`, and drops it there only if React Native's own types make it unworkable. The packages keep it either way.
+
 ## Files and names
 
 - Group files by feature (`player`, `library`, `search`), not by kind (`hooks`, `utils`).
@@ -58,6 +62,7 @@ Effect's settings have a file of their own, so that `apps/android` can use them 
 | Screens | Ordinary React |
 | Pure rules, such as sorting and cover colors, and all of `packages/design` | Plain functions |
 
+- **Imports.** Import one module at a time, as in `import * as Effect from "effect/Effect"`, so that the Android app doesn't load all of Effect.
 - **Starting an Effect.** Only two places in each app may: its startup file and its command hook.
 - **Failures.** An expected failure is a named, typed error, such as `SourceUnreachable`. A bug is a defect: let it surface, and never turn it into an expected failure or drop it.
 - **Resources.** Anything opened, such as a player, timer or connection, belongs to a scope that closes it.
@@ -75,6 +80,7 @@ Log through Effect's logger, with a named span around each command and server re
 - Screens read the state through thin hooks that select only the values they use. They send commands through one command hook per app, which runs the command and returns its typed error.
 - State that belongs to one screen, such as an open menu, is ordinary React state.
 - The React rules on purity, refs, effects and hook dependencies are on.
+- React Compiler is on in `apps/web` and `apps/android`. It skips needless redraws, so `useMemo` and `useCallback` aren't written by hand.
 
 ## Kotlin
 
@@ -85,11 +91,14 @@ Log through Effect's logger, with a named span around each command and server re
 
 ## Dependencies
 
+Every app includes a generated list of the licences of the code it ships.
+
 To add one:
 
 - Say in the PR why it is needed and what else was considered.
 - Check that its licence fits GPL-3.0-or-later.
-- Pin the exact version, at least three days after its release. That avoids most hijacked releases. pnpm enforces the wait.
+- Pin the exact version. If more than one package uses it, list the version once in pnpm's catalog. An install fails when packages need versions that don't fit together.
+- Wait until the version is at least three days old. That avoids most hijacked releases. pnpm enforces the wait.
 - Install scripts are blocked unless the package is on pnpm's allow list. Adding a package to the list needs a reason in the PR.
 - Ask the owner first if it ships native code or shapes the architecture. Agents may add others themselves.
 
@@ -106,5 +115,7 @@ The scaffold sets up these tools and rules. It must also:
 
 - Prove that a planted violation of each rule fails the check, including an Effect that is never run.
 - Make Git check out text files with LF line endings, which the formatter and hooks expect.
+
+Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
 
 The first Android build ticket runs the core on the Pixel 9 with the screen locked, before any feature is built on it. So far Effect has only been compiled for Android's JavaScript engine, Hermes, and not run there. If it has a problem we can't fix, stop and revisit the decision with the owner. The speed of checking a full library with Schema is measured on the same phone.
