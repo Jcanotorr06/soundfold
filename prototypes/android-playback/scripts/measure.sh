@@ -6,7 +6,8 @@ a() { "$ADB" -s "$S" "$@"; }
 a reverse tcp:8099 tcp:8099 >/dev/null
 for r in "$@"; do
   a shell "am force-stop $PKG; rm -f /sdcard/Android/data/$PKG/files/*.pcm; logcat -c"
-  a shell am start -W -a android.intent.action.VIEW -d "sfproto://$r" $PKG >/dev/null
+  # Open first, play second: Android 17 ignores a play sent before the window is visible.
+  a shell "am start -W $PKG/.MainActivity; sleep 1; am start -W -a android.intent.action.VIEW -d sfproto://$r $PKG" >/dev/null 2>&1
   # Ends as soon as the queue ends; 30 s at most.
   for i in $(seq 60); do a shell "logcat -d -s ReactNativeJS:I" | grep -qE "'(ended|error)'" && break; sleep 0.5; done
   a shell am force-stop $PKG
