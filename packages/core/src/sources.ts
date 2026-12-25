@@ -2,7 +2,10 @@ import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
-import type { PlaybackMedia } from "./player.ts";
+import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
+import type { BookParts, PlaybackMedia } from "./player.ts";
+import type { SecureStorageFailure } from "./storage.ts";
 
 export class SourceFailure extends Data.TaggedError("SourceFailure")<{
   readonly reason:
@@ -12,12 +15,13 @@ export class SourceFailure extends Data.TaggedError("SourceFailure")<{
     | "server-error"
     | "unsupported-version"
     | "sign-in-required"
+    | "credential-storage"
     | "refused"
     | "missing"
     | "invalid-reply";
 }> {}
 
-export type SourceEffect<A> = Effect.Effect<A, SourceFailure>;
+export type SourceEffect<A, R = never> = Effect.Effect<A, SourceFailure, R>;
 export type SourceSignIn =
   | {
       readonly kind: "password";
@@ -27,12 +31,24 @@ export type SourceSignIn =
   | { readonly kind: "api-key"; readonly key: Redacted.Redacted };
 
 export type SourceSession = Redacted.Redacted;
+export type SaveSourceSession = (
+  session: SourceSession,
+) => Effect.Effect<void, SecureStorageFailure>;
 /** @public */
 export type SignInState = "signed-out" | "signed-in" | "sign-in-required";
 
 interface Connection<SignIn> {
-  readonly signIn: (address: string, credentials: SignIn) => SourceEffect<SourceSession>;
-  readonly restore: (address: string, session: SourceSession) => SourceEffect<void>;
+  /** Store new credentials through the core's callback before using them, including on refresh. */
+  readonly signIn: (
+    address: string,
+    credentials: SignIn,
+    save: SaveSourceSession,
+  ) => SourceEffect<SourceSession>;
+  readonly restore: (
+    address: string,
+    session: SourceSession,
+    save: SaveSourceSession,
+  ) => SourceEffect<void>;
   readonly signInState: Effect.Effect<SignInState>;
   readonly checkReachability: SourceEffect<void>;
   readonly disconnect: SourceEffect<void>;
@@ -45,6 +61,7 @@ export type LibraryName = {
   readonly sortTitle?: string;
   readonly coverId?: string;
   readonly libraryId?: string;
+  readonly addedAt?: number;
 };
 
 /** @public */
@@ -63,9 +80,21 @@ export type Track = LibraryName & {
 /** @public */
 export type MusicLibrary = {
   readonly tracks: ReadonlyArray<Track>;
-  readonly albums: ReadonlyArray<LibraryName & { readonly artistIds: ReadonlyArray<string> }>;
+  readonly albums: ReadonlyArray<Album>;
   readonly artists: ReadonlyArray<LibraryName>;
   readonly scanFinishedAt?: number;
+};
+
+/** @public */
+export type Album = LibraryName & {
+  readonly artistIds: ReadonlyArray<string>;
+  readonly year?: number;
+};
+
+export type LibraryPage = {
+  readonly offset: number;
+  readonly limit: number;
+  readonly order?: "recently-added";
 };
 
 /** @public */
@@ -89,8 +118,9 @@ export type AudioCapabilities = ReadonlyArray<{
 }>;
 
 export interface MusicSourceService extends Connection<SourceSignIn> {
-  readonly readLibrary: SourceEffect<MusicLibrary>;
+  readonly readLibrary: (page?: LibraryPage) => SourceEffect<MusicLibrary>;
   readonly readScanStamp: SourceEffect<number | undefined>;
+  readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   readonly readPlaylists: SourceEffect<ReadonlyArray<Playlist>>;
   readonly addPlaylistTracks: (
     playlistId: string,
@@ -121,6 +151,7 @@ export type Book = LibraryName & {
   readonly narrators: ReadonlyArray<string>;
   readonly durationSeconds: number;
   readonly chapters: ReadonlyArray<Chapter>;
+  readonly parts?: BookParts;
   readonly series?: string;
   readonly updatedAt: number;
 };
@@ -152,8 +183,15 @@ export type UpNextEdit =
 export interface BooksAndShowsSourceService extends Connection<
   Extract<SourceSignIn, { kind: "password" }>
 > {
-  readonly readBooks: SourceEffect<ReadonlyArray<Book>>;
-  readonly readShows: SourceEffect<ReadonlyArray<Show>>;
+  readonly readBooks: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Book>>;
+  readonly readShows: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Show>>;
+  readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
+  /** Live notifications are a prompt to refresh the cached Library. */
+  readonly libraryChanges: Effect.Effect<
+    Stream.Stream<void, SourceFailure>,
+    SourceFailure,
+    Scope.Scope
+  >;
   readonly readEpisodes: (showId: string) => SourceEffect<ReadonlyArray<Episode>>;
   readonly readEpisodeNotes: (episodeId: string) => SourceEffect<string | undefined>;
   readonly readProgress: (item: SpokenItem) => SourceEffect<Progress | undefined>;

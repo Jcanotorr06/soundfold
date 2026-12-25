@@ -15,9 +15,14 @@ export type PlaybackItem = {
   readonly secondLine?: string;
   readonly cover?: Redacted.Redacted;
   readonly durationSeconds: number;
+  /** Layout for a multi-file Book, available before any media addresses are resolved. */
+  readonly parts?: BookParts;
   readonly gainDb: number;
   readonly speed: number;
 };
+
+/** @public */
+export type BookParts = readonly [number, number, ...number[]];
 
 export type PlaybackFile = {
   readonly url: Redacted.Redacted;
@@ -51,7 +56,10 @@ export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
 export type PlaybackPlan = {
   readonly items: ReadonlyArray<PlaybackItem>;
   readonly start: PlaybackStart;
-  /** Resolve just before an item is loaded or preloaded. The player owns transitions. */
+  /**
+   * Resolve just before an item is loaded or preloaded. The player owns transitions.
+   * A player may resolve again when opening a Book part or retrying a request.
+   */
   readonly resolve: (item: PlaybackItem) => Effect.Effect<PlaybackMedia, PlayerFailure>;
 };
 
@@ -76,6 +84,10 @@ export type PlayerEvent =
 export interface PlayerService {
   /** Replace the current list and load its starting Place, paused. */
   readonly prepare: (plan: PlaybackPlan) => Effect.Effect<void, PlayerFailure>;
+  /** Replace only the items after the current one, preserving its position and playback. */
+  readonly updateUpcoming: (
+    items: ReadonlyArray<PlaybackItem>,
+  ) => Effect.Effect<void, PlayerFailure>;
   readonly play: Effect.Effect<void, PlayerFailure>;
   readonly pause: Effect.Effect<void, PlayerFailure>;
   readonly seek: (positionSeconds: number) => Effect.Effect<void, PlayerFailure>;

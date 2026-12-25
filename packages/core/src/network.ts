@@ -10,7 +10,7 @@ export class NetworkFailure extends Data.TaggedError("NetworkFailure")<{
 
 export type NetworkRequest = {
   readonly url: Redacted.Redacted;
-  readonly method: "GET" | "POST" | "PUT" | "DELETE";
+  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly headers?: Redacted.Redacted<Readonly<Record<string, string>>>;
   readonly body?: Redacted.Redacted;
 };

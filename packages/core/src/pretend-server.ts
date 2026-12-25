@@ -1,16 +1,23 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import { logOperation } from "./observability.ts";
 import type { PlaybackMedia } from "./player.ts";
 import {
   SourceFailure,
+  type Album,
+  type Book,
   type Bookmark,
   type BooksAndShowsSourceService,
   type Favourite,
+  type LibraryPage,
+  type LibraryName,
   type MusicSourceService,
   type Progress,
   type QueuePlace,
+  type SaveSourceSession,
   type SourceEffect,
   type SourceSignIn,
   type SpokenItem,
@@ -32,13 +39,25 @@ const tracks = [
     durationSeconds: 180,
   },
 ];
-const albums = [{ id: "album", title: "Fixture Album", artistIds: ["artist"] }];
+const albums: ReadonlyArray<Album> = [
+  {
+    id: "album",
+    title: "Fixture Album",
+    artistIds: ["artist"],
+    coverId: "album",
+    year: 2025,
+    addedAt: 1,
+  },
+];
 const artists = [{ id: "artist", title: "Fixture Artist" }];
-const books = [
+const books: ReadonlyArray<Book> = [
   {
     id: "book",
     title: "Fixture Book",
     durationSeconds: 60,
+    parts: [30, 30],
+    coverId: "book",
+    addedAt: 1,
     authors: ["Fixture Author"],
     narrators: [],
     chapters: [
@@ -65,8 +84,17 @@ const missing = Effect.fail(new SourceFailure({ reason: "missing" }));
 const spokenKey = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
 const favouriteKey = ({ kind, id }: Favourite) => `${kind}/${id}`;
 
+function pageOf<A extends LibraryName>(items: ReadonlyArray<A>, page?: LibraryPage) {
+  if (!page) return items;
+  const ordered =
+    page.order === "recently-added"
+      ? [...items].sort((first, second) => (second.addedAt ?? 0) - (first.addedAt ?? 0))
+      : items;
+  return ordered.slice(page.offset, page.offset + page.limit);
+}
+
 /** One made-up account per Source. Each client has its own sign-in and shares server data. */
-export const makePretendServer = Effect.sync(() => {
+export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryChanges) => {
   let online = true;
   let queue: QueuePlace | undefined;
   let playlistTracks = ["first"];
@@ -83,7 +111,7 @@ export const makePretendServer = Effect.sync(() => {
     const rejected = Effect.fail(new SourceFailure({ reason: "sign-in-required" }));
     const token = `fixture-session/${kind}`;
 
-    function request<A>(operation: string, action: SourceEffect<A>, needsSignIn = true) {
+    function request<A, R>(operation: string, action: SourceEffect<A, R>, needsSignIn = true) {
       return logOperation(
         `server.${kind}.${operation}`,
         Effect.suspend(() => {
@@ -97,7 +125,7 @@ export const makePretendServer = Effect.sync(() => {
     return {
       request,
       methods: {
-        signIn: (_address: string, credentials: SourceSignIn) =>
+        signIn: (_address: string, credentials: SourceSignIn, save: SaveSourceSession) =>
           request(
             "sign-in",
             Effect.suspend(() => {
@@ -107,8 +135,14 @@ export const makePretendServer = Effect.sync(() => {
                   : credentials.username === "fixture" &&
                     Redacted.value(credentials.password) === "fixture-password";
               if (!accepted) return rejected;
-              signedIn = true;
-              return Effect.succeed(Redacted.make(token));
+              const session = Redacted.make(token);
+              return save(session).pipe(
+                Effect.mapError(() => new SourceFailure({ reason: "credential-storage" })),
+                Effect.map(() => {
+                  signedIn = true;
+                  return session;
+                }),
+              );
             }),
             false,
           ),
@@ -137,11 +171,22 @@ export const makePretendServer = Effect.sync(() => {
     const { request, methods } = connection("music");
     return {
       ...methods,
-      readLibrary: request(
-        "read-library",
-        Effect.succeed({ tracks, albums, artists, scanFinishedAt: 1 }),
-      ),
+      readLibrary: (page) =>
+        request(
+          "read-library",
+          Effect.succeed({
+            tracks: pageOf(tracks, page),
+            albums: pageOf(albums, page),
+            artists: pageOf(artists, page),
+            scanFinishedAt: 1,
+          }),
+        ),
       readScanStamp: request("read-scan-stamp", Effect.succeed(1)),
+      resolveCover: (id) =>
+        request(
+          "resolve-cover",
+          id === "album" ? Effect.succeed(Redacted.make("fixture://cover/album")) : missing,
+        ),
       readPlaylists: request(
         "read-playlists",
         Effect.sync(() => [
@@ -232,8 +277,17 @@ export const makePretendServer = Effect.sync(() => {
     const { request, methods } = connection("books-and-shows");
     return {
       ...methods,
-      readBooks: request("read-books", Effect.succeed(books)),
-      readShows: request("read-shows", Effect.succeed(shows)),
+      readBooks: (page) => request("read-books", Effect.succeed(pageOf(books, page))),
+      readShows: (page) => request("read-shows", Effect.succeed(pageOf(shows, page))),
+      resolveCover: (id) =>
+        request(
+          "resolve-cover",
+          id === "book" ? Effect.succeed(Redacted.make("fixture://cover/book")) : missing,
+        ),
+      libraryChanges: request(
+        "watch-library",
+        Effect.map(PubSub.subscribe(libraryChanges), Stream.fromSubscription),
+      ),
       readEpisodes: (showId) =>
         request(
           "read-episodes",
@@ -316,6 +370,9 @@ export const makePretendServer = Effect.sync(() => {
   return {
     music,
     booksAndShows,
+    signalLibraryChange: Effect.suspend(() =>
+      online ? Effect.asVoid(PubSub.publish(libraryChanges, undefined)) : Effect.void,
+    ),
     setOnline: (value: boolean) =>
       Effect.sync(() => {
         online = value;

@@ -4,25 +4,35 @@ import { startCore } from "./core.ts";
 import { Player, type PlaybackItem } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
+import { makePretendSecureStorage } from "./pretend-storage.ts";
 import { BooksAndShowsSource, MusicSource } from "./sources.ts";
 
 export const startPretendCore = Effect.gen(function* () {
   const server = yield* makePretendServer;
   const music = server.music();
   const spoken = server.booksAndShows();
-  yield* music.signIn("fixture://music", { kind: "api-key", key: Redacted.make("fixture-key") });
-  yield* spoken.signIn("fixture://spoken", {
-    kind: "password",
-    username: "fixture",
-    password: Redacted.make("fixture-password"),
-  });
+  const credentials = yield* makePretendSecureStorage;
+  yield* music.signIn(
+    "fixture://music",
+    { kind: "api-key", key: Redacted.make("fixture-key") },
+    (session) => credentials.write("music", session),
+  );
+  yield* spoken.signIn(
+    "fixture://spoken",
+    {
+      kind: "password",
+      username: "fixture",
+      password: Redacted.make("fixture-password"),
+    },
+    (session) => credentials.write("books-and-shows", session),
+  );
   const { player, advance } = yield* makePretendPlayer;
   const core = yield* startCore.pipe(
     Effect.provideService(Player, player),
     Effect.provideService(MusicSource, music),
     Effect.provideService(BooksAndShowsSource, spoken),
   );
-  const { tracks } = yield* music.readLibrary;
+  const { tracks } = yield* music.readLibrary();
   const items: ReadonlyArray<PlaybackItem> = tracks.map(({ id, title, durationSeconds }) => ({
     id,
     title,

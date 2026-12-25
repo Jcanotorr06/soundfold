@@ -3,6 +3,7 @@ import * as Redacted from "effect/Redacted";
 import {
   checkBooksAndShowsSource,
   checkDownloader,
+  checkMultiFileBook,
   checkMusicSource,
   checkPlayer,
   checkSecureStorage,
@@ -35,13 +36,14 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
     Effect.gen(function* () {
       const { player, advance, press } = yield* makePretendPlayer;
       const file = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };
-      return yield* checkPlayer(player, {
-        media: () => ({ files: [file, file] }),
+      yield* checkPlayer(player, {
+        media: () => ({ files: [{ ...file, durationSeconds: 60 }] }),
         finishItem: Effect.flatMap(player.snapshot, ({ item, positionSeconds }) =>
           advance(item ? (item.durationSeconds - positionSeconds) / item.speed : 0),
         ),
         press,
       });
+      yield* checkMultiFileBook(player, { files: [file, file] });
     }),
   ),
   music: Effect.flatMap(makePretendServer, (server) =>
@@ -53,6 +55,7 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
   booksAndShows: Effect.flatMap(makePretendServer, (server) =>
     checkBooksAndShowsSource({
       source: server.booksAndShows(),
+      changeLibrary: server.signalLibraryChange,
       signIn: [
         "fixture://spoken",
         {

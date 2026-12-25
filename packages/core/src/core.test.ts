@@ -14,8 +14,8 @@ it.effect("two cores see one server's Queue across a timed connection cut", () =
     const first = server.music();
     const second = server.music();
     const credentials = { kind: "api-key", key: Redacted.make("fixture-key") } as const;
-    yield* first.signIn("fixture://music", credentials);
-    yield* second.signIn("fixture://music", credentials);
+    yield* first.signIn("fixture://music", credentials, () => Effect.void);
+    yield* second.signIn("fixture://music", credentials, () => Effect.void);
     const firstPlayer = yield* makePretendPlayer;
     const secondPlayer = yield* makePretendPlayer;
     const phone = yield* startCore.pipe(
@@ -55,11 +55,15 @@ it.effect("a core with only the Books and Shows Source can prepare a Book", () =
   Effect.gen(function* () {
     const server = yield* makePretendServer;
     const source = server.booksAndShows();
-    yield* source.signIn("fixture://spoken", {
-      kind: "password",
-      username: "fixture",
-      password: Redacted.make("fixture-password"),
-    });
+    yield* source.signIn(
+      "fixture://spoken",
+      {
+        kind: "password",
+        username: "fixture",
+        password: Redacted.make("fixture-password"),
+      },
+      () => Effect.void,
+    );
     const { player } = yield* makePretendPlayer;
     const core = yield* startCore.pipe(
       Effect.provideService(Player, player),

@@ -53,6 +53,7 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
     case "unsupported-version":
     case "refused":
     case "invalid-reply":
+    case "credential-storage":
       return new PlayerFailure({ reason: "unavailable" });
   }
 }
@@ -104,6 +105,8 @@ export const startCore = Effect.gen(function* () {
         ),
       play: playerAction("play", player.play),
       pause: playerAction("pause", player.pause),
+      updateUpcoming: (items: ReadonlyArray<PlaybackItem>) =>
+        playerAction("update-upcoming", player.updateUpcoming(items)),
       skip: (step: -1 | 1) =>
         playerAction(
           "skip",

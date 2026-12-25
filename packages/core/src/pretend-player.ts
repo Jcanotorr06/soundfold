@@ -80,6 +80,14 @@ export const makePretendPlayer = Effect.gen(function* () {
   const player: PlayerService = {
     prepare: (next) =>
       lock.withPermit(load(next, next.start.index, next.start.positionSeconds, "paused")),
+    updateUpcoming: (items) =>
+      lock.withPermit(
+        Effect.suspend(() => {
+          if (!plan) return invalidPosition;
+          plan = { ...plan, items: [...plan.items.slice(0, state.index + 1), ...items] };
+          return Effect.void;
+        }),
+      ),
     play: lock.withPermit(
       Effect.suspend(() => {
         if (!plan) return invalidPosition;

@@ -82,18 +82,19 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
     Effect.gen(function* () {
       const changed = yield* player.observe;
       const requests: string[] = [];
-      const book = {
-        id: "book",
-        title: "Fixture Book",
-        medium: "audiobook",
+      const first = {
+        id: "first",
+        title: "Fixture Track",
+        medium: "music",
         durationSeconds: 60,
         gainDb: 0,
-        speed: 1.5,
+        speed: 1,
       } as const;
-      const next = { ...book, id: "next" };
-      const last = { ...book, id: "last" };
+      const next = { ...first, id: "next" };
+      const last = { ...first, id: "last" };
+      const replacement = { ...last, id: "replacement" };
       yield* player.prepare({
-        items: [book, next, last],
+        items: [first, next, last],
         start: { index: 0, positionSeconds: 35 },
         resolve: (item) =>
           Effect.sync(() => {
@@ -104,28 +105,50 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* check(!requests.includes(last.id), "resolve-media-late");
       const start = yield* player.snapshot;
       yield* check(
-        start.status === "paused" && start.item?.id === book.id && start.positionSeconds === 35,
-        "prepare-at-logical-book-position",
+        start.status === "paused" && start.item?.id === first.id && start.positionSeconds === 35,
+        "prepare-at-starting-position",
       );
       yield* player.play;
       yield* check((yield* player.snapshot).status === "playing", "play-prepared-item");
       yield* player.pause;
       yield* check((yield* player.snapshot).status === "paused", "pause-playing-item");
       yield* player.seek(42);
-      yield* check((yield* player.snapshot).positionSeconds === 42, "seek-across-book-files");
+      yield* check((yield* player.snapshot).positionSeconds === 42, "seek-within-track");
       yield* player.play;
+      yield* player.updateUpcoming([next, replacement]);
+      const current = yield* player.snapshot;
+      yield* check(
+        current.status === "playing" &&
+          current.item?.id === first.id &&
+          current.positionSeconds >= 42,
+        "edit-upcoming-while-playing",
+      );
       yield* player.skipTo(1);
       yield* check(
         (yield* player.snapshot).item?.id === next.id && requests.includes(next.id),
         "skip-loads-next-item",
       );
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).item?.id === last.id, "player-owns-item-joins");
+      yield* check((yield* player.snapshot).item?.id === replacement.id, "player-owns-item-joins");
       yield* fixture.finishItem;
       yield* check((yield* player.snapshot).status === "ended", "report-end-of-list");
+      const states = yield* changed.pipe(
+        Stream.filter((event) => event.type === "state"),
+        Stream.takeUntil(({ state }) => state.status === "ended"),
+        Stream.runCollect,
+      );
+      yield* check(
+        states.some(({ state }) => state.status === "playing" && state.item?.id === first.id) &&
+          states.some(({ state }) => state.status === "paused" && state.positionSeconds === 42) &&
+          states.some(
+            ({ state }) => state.status === "playing" && state.item?.id === replacement.id,
+          ),
+        "emit-play-pause-position-and-item-changes",
+      );
+      const remoteEvents = yield* player.observe;
       yield* fixture.press({ type: "play" });
       const remote = yield* Stream.runHead(
-        Stream.filter(changed, (event) => event.type === "remote"),
+        Stream.filter(remoteEvents, (event) => event.type === "remote"),
       );
       yield* check(
         Option.isSome(remote) && remote.value.command.type === "play",
@@ -133,45 +156,91 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       );
 
       yield* player.prepare({
-        items: [book, next],
+        items: [first, next],
         start: { index: 0, positionSeconds: 0 },
         resolve: (item) =>
-          item.id === book.id
+          item.id === first.id
             ? Effect.succeed(fixture.media(item.id))
             : Effect.fail(new PlayerFailure({ reason: "connection" })),
       });
       yield* player.play;
+      const errors = yield* player.observe;
       yield* fixture.finishItem;
       yield* check((yield* player.snapshot).status === "failed", "stop-after-failed-join");
-      const errors = yield* player.observe;
+      const failure = yield* Stream.runHead(
+        Stream.filter(errors, (event) => event.type === "failure"),
+      );
+      yield* check(
+        Option.isSome(failure) && failure.value.error.reason === "connection",
+        "report-stream-failure",
+      );
       const retry = yield* Effect.result(player.play);
       yield* check(
         Result.isFailure(retry) && retry.failure.reason === "connection",
         "return-typed-player-failure",
       );
       yield* player.pause;
-      // Acquiring a new subscription is valid after an error.
+      const afterError = yield* player.observe;
       yield* fixture.press({ type: "pause" });
       const afterFailure = yield* Stream.runHead(
-        Stream.filter(errors, (event) => event.type === "remote"),
+        Stream.filter(afterError, (event) => event.type === "remote"),
       );
       yield* check(Option.isSome(afterFailure), "events-continue-after-failure");
     }),
   );
 }
 
+/** Run in addition to the music checks once an adapter supports multi-file Books. */
+export function checkMultiFileBook(
+  player: PlayerService,
+  media: ReturnType<PlayerCheckFixture["media"]>,
+) {
+  return Effect.gen(function* () {
+    const book = {
+      id: "book",
+      title: "Fixture Book",
+      medium: "audiobook",
+      durationSeconds: 60,
+      parts: [30, 30],
+      gainDb: 0,
+      speed: 1.5,
+    } as const;
+    yield* player.prepare({
+      items: [book],
+      start: { index: 0, positionSeconds: 20 },
+      resolve: () => Effect.succeed(media),
+    });
+    yield* player.seek(42);
+    const state = yield* player.snapshot;
+    yield* check(
+      state.item?.id === book.id &&
+        state.item.durationSeconds === 60 &&
+        state.positionSeconds === 42,
+      "seek-across-book-files-as-one-item",
+    );
+  });
+}
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
-  readonly signIn: Parameters<MusicSourceService["signIn"]>;
+  readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
 }) {
   const { source, signIn } = input;
   return Effect.gen(function* () {
     yield* source.checkReachability;
-    const session = yield* source.signIn(...signIn);
+    const session = yield* source.signIn(...signIn, () => Effect.void);
     yield* check((yield* source.signInState) === "signed-in", "music-sign-in");
-    const { tracks } = yield* source.readLibrary;
+    const { tracks, albums } = yield* source.readLibrary({
+      offset: 0,
+      limit: 1,
+      order: "recently-added",
+    });
     const track = tracks[0];
     if (!track) return yield* new ContractViolation({ check: "music-fixture-has-track" });
+    yield* check(tracks.length === 1, "page-music-library");
+    const cover = albums[0]?.coverId;
+    if (cover)
+      yield* check(Redacted.isRedacted(yield* source.resolveCover(cover)), "resolve-music-cover");
     const media = yield* source.resolveTrack(track.id, []);
     yield* check(media.files.length === 1, "resolve-track-file");
     yield* source.saveQueue({
@@ -198,55 +267,77 @@ export function checkMusicSource(input: {
       Result.isFailure(read) && read.failure.reason === "sign-in-required",
       "music-disconnect-requires-sign-in",
     );
-    yield* source.restore(signIn[0], session);
+    yield* source.restore(signIn[0], session, () => Effect.void);
     yield* check((yield* source.readQueue)?.positionSeconds === 12, "restore-music-session");
   });
 }
 
 export function checkBooksAndShowsSource(input: {
   readonly source: BooksAndShowsSourceService;
-  readonly signIn: Parameters<BooksAndShowsSourceService["signIn"]>;
+  readonly signIn: readonly [string, Parameters<BooksAndShowsSourceService["signIn"]>[1]];
+  readonly changeLibrary?: Effect.Effect<void>;
 }) {
-  const { source, signIn } = input;
-  return Effect.gen(function* () {
-    yield* source.checkReachability;
-    const session: SourceSession = yield* source.signIn(...signIn);
-    yield* check((yield* source.signInState) === "signed-in", "spoken-sign-in");
-    const book = (yield* source.readBooks)[0];
-    const show = (yield* source.readShows)[0];
-    if (!book || !show)
-      return yield* new ContractViolation({ check: "spoken-fixture-has-book-and-show" });
-    const episode = (yield* source.readEpisodes(show.id))[0];
-    if (!episode) return yield* new ContractViolation({ check: "spoken-fixture-has-episode" });
-    const item = { kind: "book", id: book.id } as const;
-    const media = yield* source.resolveSpoken(item, []);
-    yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");
-    yield* source.saveProgress(item, { positionSeconds: 35, finished: false, dismissed: false });
-    yield* check(
-      (yield* source.readProgress(item))?.positionSeconds === 35,
-      "read-written-book-progress",
-    );
-    yield* check(
-      (yield* source.readProgress({ kind: "episode", id: episode.id })) === undefined,
-      "keep-progress-per-item",
-    );
-    yield* source.saveBookmark(book.id, { positionSeconds: 35, title: "Fixture Bookmark" });
-    yield* check(
-      (yield* source.readBookmarks(book.id))[0]?.positionSeconds === 35,
-      "read-written-bookmark",
-    );
-    yield* source.changeUpNext([{ kind: "add", episodeId: episode.id }]);
-    yield* check((yield* source.readUpNext).includes(episode.id), "read-written-up-next");
-    yield* source.disconnect;
-    const read = yield* Effect.result(source.readProgress(item));
-    yield* check(
-      Result.isFailure(read) && read.failure.reason === "sign-in-required",
-      "spoken-disconnect-requires-sign-in",
-    );
-    yield* source.restore(signIn[0], session);
-    yield* check(
-      (yield* source.readProgress(item))?.positionSeconds === 35,
-      "restore-spoken-session",
-    );
-  });
+  const { source, signIn, changeLibrary } = input;
+  return Effect.scoped(
+    Effect.gen(function* () {
+      yield* source.checkReachability;
+      let saved: SourceSession | undefined;
+      const save = (session: SourceSession) =>
+        Effect.sync(() => {
+          saved = session;
+        });
+      const session = yield* source.signIn(...signIn, save);
+      yield* check(
+        saved !== undefined && Redacted.value(saved) === Redacted.value(session),
+        "save-spoken-session",
+      );
+      yield* check((yield* source.signInState) === "signed-in", "spoken-sign-in");
+      if (changeLibrary) {
+        const changes = yield* source.libraryChanges;
+        yield* changeLibrary;
+        yield* check(Option.isSome(yield* Stream.runHead(changes)), "report-library-change");
+      }
+      const book = (yield* source.readBooks({ offset: 0, limit: 1, order: "recently-added" }))[0];
+      const show = (yield* source.readShows())[0];
+      if (!book || !show)
+        return yield* new ContractViolation({ check: "spoken-fixture-has-book-and-show" });
+      if (book.coverId)
+        yield* check(
+          Redacted.isRedacted(yield* source.resolveCover(book.coverId)),
+          "resolve-spoken-cover",
+        );
+      const episode = (yield* source.readEpisodes(show.id))[0];
+      if (!episode) return yield* new ContractViolation({ check: "spoken-fixture-has-episode" });
+      const item = { kind: "book", id: book.id } as const;
+      const media = yield* source.resolveSpoken(item, []);
+      yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");
+      yield* source.saveProgress(item, { positionSeconds: 35, finished: false, dismissed: false });
+      yield* check(
+        (yield* source.readProgress(item))?.positionSeconds === 35,
+        "read-written-book-progress",
+      );
+      yield* check(
+        (yield* source.readProgress({ kind: "episode", id: episode.id })) === undefined,
+        "keep-progress-per-item",
+      );
+      yield* source.saveBookmark(book.id, { positionSeconds: 35, title: "Fixture Bookmark" });
+      yield* check(
+        (yield* source.readBookmarks(book.id))[0]?.positionSeconds === 35,
+        "read-written-bookmark",
+      );
+      yield* source.changeUpNext([{ kind: "add", episodeId: episode.id }]);
+      yield* check((yield* source.readUpNext).includes(episode.id), "read-written-up-next");
+      yield* source.disconnect;
+      const read = yield* Effect.result(source.readProgress(item));
+      yield* check(
+        Result.isFailure(read) && read.failure.reason === "sign-in-required",
+        "spoken-disconnect-requires-sign-in",
+      );
+      yield* source.restore(signIn[0], session, save);
+      yield* check(
+        (yield* source.readProgress(item))?.positionSeconds === 35,
+        "restore-spoken-session",
+      );
+    }),
+  );
 }

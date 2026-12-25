@@ -2,7 +2,6 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
 import * as Redacted from "effect/Redacted";
-import * as References from "effect/References";
 import { startCore } from "./core.ts";
 import {
   Network,
@@ -23,7 +22,7 @@ it.effect("command and server logs carry named spans without printable credentia
   });
   return Effect.gen(function* () {
     const privateValue = Redacted.make("fixture-do-not-print");
-    yield* Effect.logDebug(privateValue, { authorization: privateValue });
+    yield* Effect.logInfo(privateValue, { authorization: privateValue });
     const server = yield* makePretendServer;
     const music = server.music();
     const { player } = yield* makePretendPlayer;
@@ -40,7 +39,11 @@ it.effect("command and server logs carry named spans without printable credentia
     );
     expect(fetchFailure.reason).toBe("offline");
     yield* Effect.result(
-      music.signIn("fixture://private-address", { kind: "api-key", key: privateValue }),
+      music.signIn(
+        "fixture://private-address",
+        { kind: "api-key", key: privateValue },
+        () => Effect.void,
+      ),
     );
     yield* Effect.result(core.commands.music.readQueue);
 
@@ -52,8 +55,5 @@ it.effect("command and server logs carry named spans without printable credentia
     expect(output).toContain("<redacted>");
     expect(output).not.toContain("fixture-do-not-print");
     expect(output).not.toContain("private-address");
-  }).pipe(
-    Effect.provideService(Logger.CurrentLoggers, new Set([logger])),
-    Effect.provideService(References.MinimumLogLevel, "Debug"),
-  );
+  }).pipe(Effect.provideService(Logger.CurrentLoggers, new Set([logger])));
 });
