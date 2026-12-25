@@ -8,6 +8,8 @@ Read `docs/branching-and-releases.md` before you create a branch, commit, open o
 
 Read `docs/code-rules.md` before you write or review code, change a check or a Git hook, or add or update a dependency.
 
+Read `docs/accessibility-and-text.md` before you build or change a screen, a car or notification label, or any text, date or length a listener sees or hears.
+
 Read `docs/testing.md` before you write or change a test, change what CI runs, or prepare a release.
 
 ## Borrowing code

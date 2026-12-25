@@ -22,7 +22,7 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 
 ## Commit messages
 
-commitlint checks them against the standard Conventional Commits rules. A scope is optional, and is one of `core`, `sources`, `design`, `web`, `desktop` or `android`. Leave it out when a change covers several.
+commitlint checks them against the standard Conventional Commits rules. A scope is optional, and is one of `core`, `sources`, `design`, `text`, `web`, `desktop` or `android`. Leave it out when a change covers several.
 
 ## TypeScript
 
@@ -88,6 +88,17 @@ Log through Effect's logger, with a named span around each command and server re
 - Decisions stay in TypeScript, and Kotlin carries them out.
 - ktlint checks the style, and compiler warnings are errors.
 - The owner doesn't read Kotlin. A PR that touches it says in plain words what changed and how it was tried on a phone.
+
+## Accessibility and text
+
+[Accessibility and text](accessibility-and-text.md) holds the rules themselves. Lint checks these:
+
+- **Web:** Oxlint's built-in `jsx-a11y` rules.
+- **Android:** `eslint-plugin-react-native-a11y`. It is written for ESLint 8, but its rules ran in Oxlint when we tried them.
+- **Untranslated text:** `no-unlocalized-strings` from `eslint-plugin-lingui`, in the apps and `packages/text`.
+- **Left and right:** a rule of our own that rejects "left" and "right" in styles where "start" and "end" would do. We found no ready-made one.
+
+A PR also fails when the English text file doesn't match the code.
 
 ## Dependencies
 

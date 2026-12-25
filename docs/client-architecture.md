@@ -18,12 +18,13 @@ Use an Expo SDK and `react-native-tvos` version pair from the first Android scaf
 
 | Folder | Holds | May import from this repo |
 | --- | --- | --- |
-| `apps/web` | The React DOM interface and the web playback engine | All three packages |
-| `apps/desktop` | The Electron shell and Windows integrations | All three packages, plus the one exception below |
-| `apps/android` | The Expo project for phone, Android Auto and TV | All three packages |
+| `apps/web` | The React DOM interface and the web playback engine | All four packages |
+| `apps/desktop` | The Electron shell and Windows integrations | All four packages, plus the one exception below |
+| `apps/android` | The Expo project for phone, Android Auto and TV | All four packages |
 | `packages/core` | The running core, the listening and library rules, and the interfaces that others fill in | Nothing |
 | `packages/sources` | Navidrome and Audiobookshelf: their formats, sign-in and quirks | `core` |
 | `packages/design` | Design tokens and the cover color calculation | Nothing |
+| `packages/text` | [Wording that every app shares](accessibility-and-text.md#text): Medium names, dates, lengths and error messages | `core`, types only |
 
 Apps never import each other, with one exception. `apps/web` defines a short list of desktop services, such as secure credential storage and update notices. `apps/desktop` fills in that list and packages the finished build of `apps/web`. The web app uses its browser version of a service when the desktop one is absent.
 
@@ -78,7 +79,7 @@ Each of these fails the checks on a PR:
 
 - Importing a package that isn't declared, or reaching past another package's public entry point.
 - An import that the table above doesn't allow, or a circular one.
-- Using browser, Node or React Native features in `core`, `sources` or `design`. They are type-checked without those types.
+- Using browser, Node or React Native features in `core`, `sources`, `design` or `text`. They are type-checked without those types.
 - Importing `react-native-audio-browser` anywhere in `apps/android` except its playback folder.
 - Importing Expo, React Native, React Native Web or Uniwind in `apps/web` or `apps/desktop`.
 
@@ -170,6 +171,19 @@ One ranked list for all three Mediums, ignoring capitals and accents. No Medium 
 
 Episodes match by title only, not by their notes.
 
+### Sorting names
+
+Sort by the name the server supplies for sorting, so that its own choice of ignored words stands. The two servers differ:
+
+| Server | Field | Leading words ignored by default |
+| --- | --- | --- |
+| Navidrome | `sortName` | The El La Los Las Le Les Os As O A |
+| Audiobookshelf | `titleIgnorePrefix`, or `nameIgnorePrefix` for a series | The A |
+
+So "La Bamba" sorts under B in music and under L in Books. Audiobookshelf may write the name as "Good Book, The". Where a server supplies none, ignore a leading "The", "A" or "An".
+
+Ignore capitals and accents, and compare numbers by value, so that "Track 2" comes before "Track 10". The order is the same on every device, whatever its language.
+
 ### Mixed rows on home
 
 - **Pick up again.** Unfinished Books and Episodes from any device and this device's Recent Queues, latest first.
@@ -250,6 +264,8 @@ Android phone, Android Auto and Android TV use `react-native-audio-browser` with
 
 ## UI and styling
 
+[Accessibility and text](accessibility-and-text.md) sets what every screen must meet for contrast, motion, text size, screen readers and keyboards.
+
 Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the Expo app, with separate phone and TV build settings so TV-specific styles apply to the TV profile. Share token values such as color roles, spacing and typography. Each interface maps those values to its own styles. [Uniwind's Metro configuration](https://docs.uniwind.dev/api/metro-config#istv)
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
@@ -258,9 +274,9 @@ Reusable controls own their appearance and states. When a treatment is useful ac
 - **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions.
 - **Android TV** gives the focused control a visible state and makes every action reachable with a remote. Use TV-specific layouts and focus behavior where required.
 
-Fluid uses one shared TypeScript algorithm for cover colors, text contrast and neutral fallback. Browser and Android adapters decode cover images and supply pixels. If sampling fails, keep displaying the cover with a neutral background. Cache the derived background per cover, and keep main text at a contrast ratio of at least 4.5:1. On Home and TV, color follows the cover in focus. Elsewhere it follows what is playing.
+Fluid uses one shared TypeScript algorithm for cover colors, text contrast and neutral fallback. Browser and Android adapters decode cover images and supply pixels. If sampling fails, keep displaying the cover with a neutral background. Cache the derived background per cover, and meet the [contrast levels](accessibility-and-text.md#design-rules). On Home and TV, color follows the cover in focus. Elsewhere it follows what is playing.
 
-Keep covers whole and use Mona Sans, from its Fontsource package, at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor reduced motion and keep the TV background still.
+Keep covers whole and use Mona Sans, from its Fontsource package, at a wide width and regular weight. Use the agreed progress shape for each Medium, with the Track wave animating during playback. Honor [reduced motion](accessibility-and-text.md#design-rules) and keep the TV background still.
 
 ## Same-PR parity
 

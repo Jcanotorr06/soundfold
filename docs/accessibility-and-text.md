@@ -1,0 +1,79 @@
+# Accessibility and text
+
+What every screen must do for listeners who use it differently, and how the app's words are written, translated and formatted.
+
+## The bar
+
+The phone, browser, Windows and TV apps aim for [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, without claiming to be certified. For the parts that aren't a web page, follow the W3C's guide to [applying it to other software](https://www.w3.org/TR/wcag2ict-22/). A known gap gets a ticket and doesn't block a release.
+
+Android Auto draws its own screens. There, Soundfold supplies a clear name for every item and button.
+
+### Main journeys
+
+These work fully with a screen reader, with only a keyboard in the browser and on Windows, and with text at 200%:
+
+1. Connect a Source.
+2. Resume a Medium from home.
+3. Find something in the library or by search, and play it.
+4. Use every player control, including speed, the sleep timer, Chapters and the Queue.
+5. Edit a playlist, the Queue or Up Next, including reordering without dragging.
+6. Download something and remove it, on Android phone.
+
+Other screens should work too, but only these are tested each time. On TV, TalkBack reads whatever has focus. How focus moves is settled in [TV interface](https://github.com/Jcanotorr06/soundfold/issues/33).
+
+## Design rules
+
+- **Contrast.** Main text is at least 4.5:1, and icons and focus outlines at least 3:1, on the worst spot of the cover-lit background. When the device asks for more contrast, including a Windows contrast theme, the background becomes plain.
+- **Motion.** Settings has **Reduce motion**: follow the device, which is the default, or always on. It stops the drifting background, the rippling line and color fades.
+- **Naming the Medium.** Search, Pick up again and Just added say the Medium in words below the title, as in "Book · Jane Austen". Screen readers read the word and skip the small progress shape.
+- **Episodes not yet Fetched.** Dim only the artwork. The text keeps its contrast, and the Fetch button shows the difference.
+- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off.
+- **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows.
+- **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on.
+
+### Screen readers
+
+- Announce only notices, errors and finished actions. Track changes and progress stay silent, so that nothing talks over the music.
+- The progress line is a slider that reads as "12 minutes of 3 hours".
+- Lengths and positions are read in full, such as "1 hour 2 minutes" for "1:02:00".
+
+### Keyboard
+
+Space plays and pauses, unless a button or text box that uses it has focus. Ctrl+K opens search. There are no single-letter shortcuts, because they clash with typing and with screen readers.
+
+## Text
+
+v1 is in English only, but all of the app's own text goes through [Lingui](https://lingui.dev/) from the first screen. Names and descriptions from a Source are shown as they are.
+
+- **On screens,** write English inside Lingui's `Trans`, `Plural` and `t`. Keep a sentence in one message, with its values inside it, so that a translator can reorder it.
+- **Outside React,** as in Android Auto and notifications, use the same `t` from `@lingui/core/macro`.
+- **The core sends facts, not sentences.** It reports `SourceUnreachable`, and the app turns that into words.
+- **Shared wording lives in `packages/text`:** Medium names, dates, lengths and error messages. It uses `@lingui/core`, which has no React in it. Text for one screen stays with that screen.
+- **One translation file per language** covers every app.
+
+Lingui's transform must run before React Compiler. In `apps/web`, put `lingui({ macroTransform: true })` before the compiler in the Vite plugins. In `apps/android`, put `@lingui/babel-plugin-lingui-macro` first in the Babel plugins.
+
+### Android
+
+Android's JavaScript engine, Hermes, lacks `Intl.PluralRules` and `Intl.Locale`, which plurals need. Add FormatJS's versions, importing them from `polyfill-force`, because [the ordinary import slows start-up](https://github.com/formatjs/formatjs/issues/4463). Creating a formatter or collator is also slow there, so create each one once and reuse it. T3 Code found both and [works around them](https://github.com/pingdotgg/t3code/blob/main/apps/mobile/src/i18n/intl-polyfills.ts).
+
+### Adding a language
+
+A language is added only when someone who reads it has checked it. The setting to choose one arrives with the second language. How outside translators contribute is decided after v1.
+
+## Dates, lengths and names
+
+- **Dates and clock.** Words are in the app's language, while date order and the 12 or 24-hour clock follow the device's region.
+- **Recent dates** read "Today" and "Yesterday", then "12 Mar". The year appears only when it isn't this one.
+- **Lengths** read "3 h 12 min", and positions "1:02:45".
+- **Sorting names** is covered under [Library data](client-architecture.md#sorting-names).
+- **Right-to-left layouts** aren't in v1. Write styles with "start" and "end" instead of "left" and "right", so that one can be added. Titles in Arabic or Hebrew must still display correctly inside the English layout.
+
+## Checks
+
+The [code rules](code-rules.md#accessibility-and-text) list the lint rules, and [Testing](testing.md#accessibility) says what is tested and what the owner tries.
+
+## Still to prove
+
+- **First Android build ticket:** Lingui and its plurals running on the Pixel 9.
+- **The scaffold:** Uniwind accepting "start" and "end" classes, and Lingui's transform reaching `packages/text`, which has no build step of its own.
