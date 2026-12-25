@@ -67,7 +67,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). So far there is one, which opens the app at a wrong address and gets home.
 
-They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. A last check loads every icon that the page and its manifest name.
+They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. A last check loads every icon that the page and its manifest name.
 
 They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
 
@@ -76,6 +76,10 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far there is one journey, which opens the app, follows a wrong address and gets home.
 
 With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+
+#### Cover light
+
+Run the Android journey command with `EXPO_PUBLIC_COVER_LIGHT=1` to build a screen lit by made-up covers and run its journey too. Open `soundfold://cover-light` to see it. To measure how smoothly the phone draws it, leave it open and run `pnpm --filter @soundfold/tools measure:android-frames 20`.
 
 #### Connecting the phone
 

@@ -1,25 +1,6 @@
 @import "tailwindcss";
 @import "uniwind";
-
-/* The base palette, with the web app's names and values. Uniwind can't read light-dark(). */
-@layer theme {
-  :root {
-    @variant light {
-      --background: #edf5f7;
-      --foreground: #101923;
-      --muted-foreground: #465a69;
-      --primary: #12695f;
-      --primary-foreground: #edf5f7;
-    }
-    @variant dark {
-      --background: #101923;
-      --foreground: #edf5f7;
-      --muted-foreground: #a9bac6;
-      --primary: #83ded0;
-      --primary-foreground: #101923;
-    }
-  }
-}
+@import "./tokens.css";
 
 @theme inline {
   /* Only these colors exist, so Tailwind's own palette makes no classes. */
@@ -27,6 +8,11 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-link: var(--link);
+  --color-cover-edge: var(--cover-edge);
+  --font-sans: "Mona Sans";
 }

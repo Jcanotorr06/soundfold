@@ -8,9 +8,10 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 
 - The background is a tiny, blurred copy of the cover. Its hues are kept, but its lightness is squeezed into a band that text can sit on.
 - Text is then darkened or lightened until it is readable on the worst spot of that background.
-- A cover with almost no color gives a neutral screen, never an invented tint.
+- A cover with almost no color gives a neutral screen, never an invented tint. A small colored label on it doesn't count.
+- Buttons, links and surfaces take the cover's main hue. Red for anything destructive stays red on every cover.
 - Without a cover, or with one whose colors can't be read, the screen uses the [base palette](#base-palette). A cover that can't be read is still shown.
-- The blur is made once per cover and kept as a small image. Nothing is blurred while the app runs.
+- The blur is made once per cover and kept as a small image, for the last 200 covers until the app closes. Nothing is blurred while the screen is drawn.
 - Light or dark follows the device. Settings can force either one. TV is always dark.
 - On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
 
@@ -23,7 +24,7 @@ Starting values, in OKLCH:
 
 A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
 
-One shared TypeScript algorithm works out the background, text contrast and neutral fallback. Browser and Android adapters decode the cover and supply its pixels.
+One shared calculation in `packages/design` works out the background, every color and the neutral fallback. Each app shrinks the cover to 32 by 32 pixels, hands them over, and shows the result with its own `CoverLight`. The browser reads the pixels from a canvas, which works only when the cover's server allows it. Android uses `expo-image-manipulator`.
 
 ### Base palette
 
@@ -37,7 +38,7 @@ These colors fill a screen that has no cover to take color from, such as sign-in
 | Main action | `#12695F` | `#83DED0` |
 | Link and focus outline | `#2B5DB0` | `#6699EF` |
 
-Teal and blue are darker in light, because the originals are too pale to read there. The other shades, such as borders, are in each app's `styles.css`.
+Teal and blue are darker in light, because the originals are too pale to read there. The other shades, such as borders, are in `packages/design/src/tokens.ts`.
 
 ## Covers
 
@@ -63,6 +64,8 @@ The icon is the progress line: one ripple and one arch, in the dark [base palett
 
 Mona Sans, from its Fontsource package, wide and in regular weight, with large headings. The light weight is too thin for small captions, for text over color and for TV.
 
+Android can't read the font format in that package, so `apps/android/fonts` holds the original file. On Android, write text with the app's own `Text`, which sets the typeface.
+
 ## Density
 
 The library starts airy, with the author or artist under each title. **Compact** is a setting: more covers per row, without that name.
@@ -70,20 +73,31 @@ The library starts airy, with the author or artist under each title. **Compact**
 ## Motion
 
 - The background drifts slowly while playing, except on TV, where it stays still.
+- It holds still when paused, and when there is no cover to take a picture from, so that nothing is drawn for no reason.
 - Colors melt over about a second when the cover changes.
 - The Track wave ripples while playing and settles when paused. Book and Episode lines keep their shape.
 - All of it stops under [Reduce motion](accessibility-and-text.md#design-rules).
 
-Speed on a real phone and a cheap TV box is untested.
+On Android, the background moves on Android's own thread, so it stays smooth while TypeScript is busy. Text and surfaces melt in steps of about 60 ms, because Uniwind redraws every component that uses a theme color.
+
+On a Pixel 9 with its screen at 60 Hz, [measured](testing.md#cover-light) for 20 seconds each on December 25, 2026:
+
+| Background | Frames a second | Frames that came late | 99% of frames took at most |
+| --- | --- | --- | --- |
+| Drifting | 60 | 0 of 1,211 | 8 ms |
+| Melting between eight covers, each read for the first time | 59 | 2 of 1,204 | 25 ms |
+| Paused, or without a cover | 0 | None | Nothing is drawn |
+
+Speed at 120 Hz and on a cheap TV box is untested.
 
 ## Building it
 
-Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the Expo app, with separate phone and TV build settings so TV-specific styles apply to the TV profile. Share token values such as color roles, spacing and typography. Each interface maps those values to its own styles. [Uniwind's Metro configuration](https://docs.uniwind.dev/api/metro-config#istv)
+Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the Expo app, with separate phone and TV build settings so TV-specific styles apply to the TV profile. The values of color roles, spacing and type are in `packages/design/src/tokens.ts`. After changing one, run `pnpm tokens` to write each app's `tokens.css`, and commit both. Type and spacing get their classes there. Each app's `styles.css` maps the colors to its own. [Uniwind's Metro configuration](https://docs.uniwind.dev/api/metro-config#istv)
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
 
 - **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table, used for the Tracks view and playlists, is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
-  To add a primitive, run `pnpm exec shadcn add <name>` in `apps/web`, never copy its source by hand. The CLI reads `apps/web/components.json` and writes to `apps/web/src/components/ui`. Keep our file when it offers to overwrite one. Then restyle the variants for Fluid, and show each one in `apps/web/src/component-sheet.tsx`. That page is at `/component-sheet/` in development, and the [journeys](testing.md#web-app) check it. Colors for light and dark come from the theme variables in `apps/web/src/styles.css`, which follow a theme forced in Settings. A link that looks like a button is a `Link` with `buttonVariants`, because `Button` is always announced as a button. [Lint checks](code-rules.md#accessibility-and-text) the last two.
+  To add a primitive, run `pnpm exec shadcn add <name>` in `apps/web`, never copy its source by hand. The CLI reads `apps/web/components.json` and writes to `apps/web/src/components/ui`. Keep our file when it offers to overwrite one. Then restyle the variants for Fluid, and show each one in `apps/web/src/component-sheet.tsx`. That page is at `/component-sheet/` in development, and the [journeys](testing.md#web-app) check it. Colors for light and dark come from the theme variables in `apps/web/src/tokens.css`, which follow a theme forced in Settings. A link that looks like a button is a `Link` with `buttonVariants`, because `Button` is always announced as a button. [Lint checks](code-rules.md#accessibility-and-text) the last two.
 - **Android phone and TV** both use [Expo Router](adr/0014-expo-router-with-our-own-focus-memory.md) and share one list of routes.
-- **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions. Its theme variables in `apps/android/src/styles.css` have the web app's names and values, set with `@variant light` and `@variant dark`, because Uniwind can't read `light-dark()`. A color it can't read fails `pnpm --filter @soundfold/android bundle`, but not a Gradle build.
+- **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions. Its theme variables in `apps/android/src/tokens.css` have the web app's names and values, set with `@variant light` and `@variant dark`, because Uniwind can't read `light-dark()`. A color it can't read fails `pnpm --filter @soundfold/android bundle`, but not a Gradle build.
 - **Android TV** gives the focused control a visible state and makes every action reachable with a remote. It draws its own screens, set out in [TV interface](tv-interface.md).

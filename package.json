@@ -12,6 +12,7 @@
     "check:unused": "knip --treat-config-hints-as-errors",
     "fix": "effect-tsgo vp check --fix",
     "icons": "node tools/draw-icons.ts",
+    "tokens": "node tools/write-tokens.ts",
     "text": "lingui extract --clean --overwrite",
     "test": "pnpm --recursive run test",
     "verify": "node tools/verify.ts"

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "build:journeys": "vp build && vp build --mode component-sheet",
+    "build:journeys": "vp build && vp build --mode development-pages",
     "journeys": "pnpm build:journeys && playwright test --project=chromium",
     "journeys:ci": "playwright install --with-deps --only-shell chromium && pnpm journeys",
     "journeys:every-browser": "pnpm build:journeys && playwright test"
@@ -20,6 +20,7 @@
     "@lingui/core": "catalog:",
     "@lingui/react": "catalog:",
     "@soundfold/core": "workspace:*",
+    "@soundfold/design": "workspace:*",
     "@soundfold/text": "workspace:*",
     "@tanstack/react-router": "1.171.0",
     "class-variance-authority": "0.7.1",

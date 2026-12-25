@@ -23,7 +23,7 @@ Markdown isn't formatted, because the formatter pads every table row and one cha
 - **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, "left" and "right" in styles, `dark:` classes and links inside a `Button` in the web app, and fixed waits and retries in tests.
 - **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule: the test fails for a rule in `vite.config.ts` without one. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
 - **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
-- **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
+- **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified". An Android build needs a shorter one still: it worked at 35 characters and failed at 56, where Android's compiler can no longer be started.
 
 ## Commit messages
 
@@ -105,7 +105,7 @@ Log through Effect's logger, with a named span around each command and server re
 - **Light and dark, web:** a rule of our own that rejects `dark:` classes, because they follow the device even when Settings forces a theme. `pnpm check:repo` does the same for the web app's CSS files, and fails when a component is missing from the [component sheet](testing.md#web-app).
 - **Links that look like buttons, web:** a rule of our own that rejects `<Button render={<Link />}>`, because Base UI announces it as a button. Use a `Link` with `buttonVariants`.
 
-A PR also fails when the English text file doesn't match the code. `pnpm text` updates it.
+A PR also fails when the English text file doesn't match the code, or an app's `tokens.css` doesn't match the [design tokens](visual-design.md#building-it). `pnpm text` and `pnpm tokens` update them.
 
 ## Dependencies
 

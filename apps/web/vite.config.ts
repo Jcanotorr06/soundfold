@@ -5,10 +5,14 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig(({ mode }) => ({
-  // Adds the component sheet to the finished build, for the journeys. A plain build leaves it out.
+  // Adds the pages for development to the finished build, for the journeys. A plain build leaves
+  // them out.
   build:
-    mode === "component-sheet"
-      ? { emptyOutDir: false, rolldownOptions: { input: "component-sheet/index.html" } }
+    mode === "development-pages"
+      ? {
+          emptyOutDir: false,
+          rolldownOptions: { input: ["component-sheet/index.html", "cover-light/index.html"] },
+        }
       : {},
   // The words live inside this package, and pnpm can install it once for the app and once for
   // packages/text. With two copies in the build, the page stays blank.

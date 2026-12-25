@@ -1,6 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Redirect } from "expo-router";
-import { Pressable, ScrollView, Text } from "react-native";
+import { Pressable, ScrollView } from "react-native";
+
+import { Text } from "../components/text.tsx";
 import { usePlaybackProof } from "../playback/playback-proof.ts";
 import { useProofCommands } from "../playback/use-proof-commands.ts";
 
@@ -36,9 +38,9 @@ function PlaybackProofScreen() {
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="gap-3 px-6 pt-safe-offset-16 pb-safe-offset-16"
+      contentContainerClassName="gap-3 px-gutter pt-safe-offset-16 pb-safe-offset-16"
     >
-      <Text accessibilityRole="header" className="text-3xl text-foreground">
+      <Text accessibilityRole="header" className="text-heading text-foreground">
         <Trans>Playback proof</Trans>
       </Text>
       <ProofActions actions={localActions} />

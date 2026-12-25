@@ -1,0 +1,99 @@
+/* Written by `pnpm tokens` from packages/design/src/tokens.ts, so change the values there. */
+@property --background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --muted-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --primary-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --primary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --link {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --destructive {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --input {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cover-edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+:root {
+  --background: light-dark(#edf5f7, #101923);
+  --foreground: light-dark(#101923, #edf5f7);
+  --muted-foreground: light-dark(#465a69, #a9bac6);
+  --card: light-dark(#ffffff, #1c2c3a);
+  --primary: light-dark(#12695f, #83ded0);
+  --primary-hover: light-dark(#1c2c3a, #a5eadf);
+  --primary-foreground: light-dark(#edf5f7, #101923);
+  --secondary: light-dark(#d9e6ea, #263a4b);
+  --link: light-dark(#2b5db0, #6699ef);
+  --destructive: light-dark(#a8201f, #ff9c98);
+  --border: light-dark(#bfd0d7, #34495a);
+  --input: light-dark(#6c8395, #728a9c);
+  --cover-edge: light-dark(#10192329, #edf5f729);
+  --font-width: 125%;
+}
+@theme {
+  --text-display: 3rem;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.035em;
+  --text-heading: 2rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.025em;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.4;
+  --spacing-gutter: 1.5rem;
+  --spacing-covers: 1rem;
+  --spacing-section: 2.5rem;
+}
