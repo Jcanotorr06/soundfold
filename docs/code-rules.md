@@ -136,7 +136,7 @@ The reasons are in [the licence decision](adr/0003-gpl-with-app-store-exception.
 A script checks the docs on every PR. It fails on:
 
 - A link to a file or heading in the repo that doesn't exist.
-- A guide in `docs/` with no row in the table in `AGENTS.md`.
+- A guide directly in `docs/` with no row in the table in `AGENTS.md`. [Guides for listeners](installing-and-updating.md#guides-for-listeners) in `docs/setup/` have none.
 - A guide that names a repo path that doesn't exist, once the scaffold is in place.
 
 It doesn't open links to other websites, because they would fail PRs at random. Whether a guide still matches how the app behaves is for the author and code review.

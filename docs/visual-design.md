@@ -10,6 +10,7 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 - Text is then darkened or lightened until it is readable on the worst spot of that background.
 - A cover with almost no color gives a neutral screen, never an invented tint. So does a cover whose colors can't be read, which is still shown.
 - The blur is made once per cover and kept as a small image. Nothing is blurred while the app runs.
+- Light or dark follows the device. Settings can force either one. TV is always dark.
 - On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
 
 Starting values, in OKLCH:
@@ -57,7 +58,7 @@ Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
 
-- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
+- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table, used for the Tracks view and playlists, is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
 - **Android phone and TV** both use [Expo Router](adr/0014-expo-router-with-our-own-focus-memory.md) and share one list of routes.
 - **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions.
 - **Android TV** gives the focused control a visible state and makes every action reachable with a remote. It draws its own screens, set out in [TV interface](tv-interface.md).

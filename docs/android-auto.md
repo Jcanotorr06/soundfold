@@ -75,7 +75,7 @@ The unfinished sections show 5 and a "view more" row.
 | Episode | Skip back, skip forward | Speed, next Episode |
 
 - **Steering wheel:** previous and next change Track in music, and skip by the set lengths in Books and Episodes.
-- **Speed** steps through 1×, 1.2×, 1.5×, 1.8× and 2×, then back to 1×, and is saved for that Book or Show. Android has a ready-made icon for each of these. From any other speed, go to the next step up.
+- **Speed** steps through 1×, 1.2×, 1.5×, 1.8× and 2×, then back to 1×, and is saved for that Book or Show. Android has a ready-made icon for each of these. From any other speed, go to the next step up, or back to 1× from anything faster than 2×.
 - **Bookmark** saves the spot at once, named after its chapter and time. Its icon fills briefly to confirm.
 - **The Queue button,** which Android Auto adds itself, shows the Queue for music, and the current Episode followed by Up Next. A Book has no Chapters list in the car.
 
@@ -107,6 +107,7 @@ Any message that mentions the phone must [say to wait until it is safe](https://
 - Editing Up Next, the Queue or playlists
 - Downloading, Subscribing and Fetching
 - Sleep timer, lyrics, Episode notes and instant mix
+- The Tracks view, which is too long to be useful there
 - Suggestions on the car's own home screen, which the library doesn't support
 
 ## Building it on the library
