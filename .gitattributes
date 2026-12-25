@@ -1,2 +1,2 @@
-# Git runs hooks with sh, which fails on Windows line endings.
-.githooks/* text eol=lf
+# Git hooks run with sh, which fails on Windows line endings, and the formatter expects LF.
+* text=auto eol=lf
