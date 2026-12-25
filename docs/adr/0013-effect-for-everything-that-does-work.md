@@ -14,6 +14,6 @@ The owner chose Effect over plain TypeScript for these guarantees. It is hard to
 
 - Vite+ alone misses an Effect that is created and never run. Checks run through Effect's checker, `@effect/tsgo`, which caught it in our test. It supports only certain Vite+ versions, so Vite+ updates wait for it.
 - A small sample added about 150 kB of compressed code, most of it from Schema.
-- Effect compiled for Hermes, Android's JavaScript engine, after one piece of newer syntax was converted. It hasn't been run there. The first Android build ticket must prove it on the phone with the screen locked, before features are built on it.
+- Effect compiled for Hermes, Android's JavaScript engine, after one piece of newer syntax was converted. It has since been proven on the Pixel 9 [with the screen locked](../client-architecture.md#the-core).
 
 The [code rules](../code-rules.md#effect) say where Effect is used and what checks it.

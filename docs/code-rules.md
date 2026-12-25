@@ -44,7 +44,7 @@ Effect's settings have a file of their own, so that `apps/android` can use them 
 | `apps/android/tsconfig.json` | `expo/tsconfig.base.json`, then `tsconfig.effect.json` | The strict settings again, because it doesn't extend our base |
 | Every other app and package | `tsconfig.base.json` | Its own platform types |
 
-T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. The first Android build ticket tries it in `apps/android`, and drops it there only if React Native's own types make it unworkable. The packages keep it either way.
+T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. It is on in `apps/android`, because nothing in the types of React Native, Expo or Uniwind has needed it off so far.
 
 ## Files and names
 
@@ -97,9 +97,9 @@ Log through Effect's logger, with a named span around each command and server re
 [Accessibility and text](accessibility-and-text.md) holds the rules themselves. Lint checks these:
 
 - **Web:** Oxlint's built-in `jsx-a11y` rules.
-- **Android:** `eslint-plugin-react-native-a11y`. It is written for ESLint 8, but its rules ran in Oxlint when we tried them.
+- **Android:** three rules from `eslint-plugin-react-native-a11y`: a button or text box must say what it is, a button can't hold another button, and an accessibility action needs its handler. The plugin's other rules check the values of props, which the types already do, or ask for a hint on every label, which a screen reader would then read out each time. It is written for ESLint 8 but runs in Oxlint. It misses a button that has a role but no name. The [Maestro journeys](testing.md#accessibility) catch that.
 - **Untranslated text:** `no-unlocalized-strings` from `eslint-plugin-lingui`, in the apps and `packages/text`. It can't tell one lowercase word from a value in code, so `jsx-no-literals` covers those on screens.
-- **Left and right:** a rule of our own that rejects "left" and "right" in styles where "start" and "end" would do. We found no ready-made one. `pnpm check:repo` does the same for CSS files, and rejects a color there that isn't a theme variable.
+- **Left and right:** a rule of our own that rejects "left" and "right" where "start" and "end" would do, in Tailwind classes and in React Native's style objects. We found no ready-made one. `pnpm check:repo` does the same for CSS files, and rejects a color there that isn't a theme variable.
 
 A PR also fails when the English text file doesn't match the code. `pnpm text` updates it.
 
@@ -121,6 +121,7 @@ To update:
 - GitHub's security alerts are on, and no bot opens update PRs.
 - When the owner asks, about monthly, an agent updates everything in separate PRs: general packages, Expo and everything tied to it, Electron, and Vite+.
 - Vite+, `effect` and `@effect/tsgo` move together. The checker's README lists the linter versions it supports, and each Vite+ version pins one, so a Vite+ update waits for it.
+- React Native needs one exact version of React. pnpm's catalog holds that version, and the web app uses it too.
 - `react-native-audio-browser` and Media3 each get a PR of their own and a check on a real phone.
 
 ## Borrowing code
@@ -140,14 +141,14 @@ A script checks the docs on every PR. It fails on:
 
 - A link to a file or heading in the repo that doesn't exist.
 - A guide directly in `docs/` with no row in the table in `AGENTS.md`. [Guides for listeners](installing-and-updating.md#guides-for-listeners) in `docs/setup/` have none.
-- A guide that names a repo path that doesn't exist. `tools/check-docs.ts` lists the few that are planned, such as `apps/android`, and fails once one of them exists and is still listed.
+- A guide that names a repo path that doesn't exist. `tools/check-docs.ts` lists the few that are planned, such as `apps/desktop`, and fails once one of them exists and is still listed.
 
 It doesn't open links to other websites, because they would fail PRs at random. Whether a guide still matches how the app behaves is for the author and code review.
 
 ## Not built yet
 
-Rules that apply only to an app arrive with that app. The web app has its own. Still to come are Android's accessibility, React and Kotlin rules, "left" and "right" in its styles, what `apps/android` and `apps/desktop` may import, and the check on [where an app may start an Effect](#effect).
+Rules that apply only to an app arrive with that app. The web and Android apps have theirs. Still to come are the Kotlin rules, what `apps/desktop` may import, the rule that keeps `react-native-audio-browser` in [its own folder](client-architecture.md#enforcing-the-boundaries), and the check on [where an app may start an Effect](#effect).
 
 Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
 
-The first Android build ticket runs the core on the Pixel 9 with the screen locked, before any feature is built on it. So far Effect has only been compiled for Android's JavaScript engine, Hermes, and not run there. If it has a problem we can't fix, stop and revisit the decision with the owner. The speed of checking a full library with Schema is measured on the same phone.
+The speed of checking a full library with Schema is measured on the same phone.

@@ -14,4 +14,4 @@ pnpm stops the install when a patch no longer fits or its version isn't installe
 ## Consequences
 
 - Vite+ is young and releases often, and its documentation doesn't mention Expo or pnpm 12. Pin its exact version.
-- The Android prototype used npm and asked for a short path without spaces. The first Android build ticket must prove that pnpm works on the owner's PC. If its default layout causes trouble, set `nodeLinker: hoisted`.
+- The Android prototype used npm and asked for a short path without spaces. pnpm's default layout has since built the app on the owner's PC, from a path with a space, once a newer CMake was set to allow long paths. If the layout causes trouble later, set `nodeLinker: hoisted`.

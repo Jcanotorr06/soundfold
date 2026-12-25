@@ -67,3 +67,6 @@ jobs:
       - name: Web journeys
         if: ${{ !cancelled() }}
         run: sh tools/test-affected.sh "$BASE" journeys:ci
+      - name: Android bundle
+        if: ${{ !cancelled() }}
+        run: sh tools/test-affected.sh "$BASE" bundle

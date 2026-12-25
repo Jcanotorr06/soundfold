@@ -14,7 +14,7 @@ Which app or package owns what, how they fit together, and how a change reaches 
 
 Browser and Windows builds, including their shared packages and build tooling, are free of Expo, React Native, React Native Web and Uniwind dependencies. Both sides can depend on plain TypeScript for domain types, design tokens and behavior such as Queue transitions, library sorting, playlist selection and cover color calculations. Shared code has no React, DOM or native dependencies. Apps implement platform services and connect them to the shared rules. If two clients implement the same rule, move it to shared code when changing it.
 
-Use an Expo SDK and `react-native-tvos` version pair from the first Android scaffold. Before choosing the scaffold versions, verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
+The Expo project uses `react-native-tvos`, a fork of React Native, at the version that matches its Expo SDK. The pair in `apps/android/package.json` is provisional until we verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
 
 ## Repo layout and module boundaries
 
@@ -37,7 +37,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 [One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it follows the rules in [Listening](listening.md) and holds [edits](library-data.md#edits) until a server accepts them. It has no React in it.
 
 - **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
-- **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open.
+- **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open. On Android it can count on running in the background only while a foreground service is on, as it is during playback. Without one, its timers stopped soon after the screen locked and carried on when the app came back. With one, timers, requests, retries and time limits kept working through 10 minutes of deep sleep. These results are from the Pixel 9 and from emulators with Android 10 and 17.
 - **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
 
 ### What the core needs from others
@@ -60,7 +60,7 @@ Clocks and network access are passed in too. That keeps the shared packages free
 
 ### Native code
 
-Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand.
+Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand. `apps/android/plugins` holds the changes that the generated project needs, such as those that let it build from a long path or one with a space on Windows.
 
 ### Tools
 
