@@ -1,0 +1,68 @@
+# Library data
+
+How each device holds, refreshes, searches and changes what is in a **Library**.
+
+## What is shared and what stays separate
+
+Tracks, albums, Books, Shows and Episodes each keep their own types, fields and rules. Where Mediums mix, as in home, search and Parked covers, they share only a small summary: Medium, title, second line, cover, dates and what a tap does. Only the code that talks to a server knows that server's formats. The rules are shared TypeScript, and each app supplies storage and network access.
+
+- **One Library per Medium.** Merge a server's separate libraries of the same kind. A setting on each device can hide one of them from browsing, search and home.
+- **Ebooks.** Leave out Audiobookshelf items that have no audio.
+- **Other people's playlists.** Show Navidrome playlists that others made public, with the owner's name. They can be played but not edited, and don't appear on home.
+
+## The copy on each device
+
+Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-device.md), and search, sorting and home use it. It holds Episode titles, dates and durations. Episode notes load when the Episode is opened. The browser's copy survives a reload and is used again after signing in to the same account.
+
+While the app runs, the core holds the list in memory, and storage only saves and loads it. 50,000 made-up Tracks took 15 to 31 MB and under 5 ms for a plain text search on a PC. The first library ticket must measure the real thing on the Pixel 9, and the TV stage on a TV. Playback never waits for the list to load, so that the car starts quickly.
+
+On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
+
+Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address.
+
+## Keeping the copy up to date
+
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, forces a full check. Background checks are limited to Shows with automatic Downloads turned on.
+
+| Data | When it is read again |
+| --- | --- |
+| Progress, bookmarks, favourites, the Queue, Up Next and playlists | Every time the app is opened or returned to |
+| The music list | When Navidrome's `getScanStatus` shows that a new scan has finished |
+| The Books and Shows lists | At most once an hour, comparing each item's `updatedAt` |
+
+While the app is open, listen to Audiobookshelf's live events and ask Navidrome every few minutes. Events can be missed, so treat them only as a prompt to check. Read a Show's Episodes again only when the Show itself has changed.
+
+Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, and its order of artist roles changes between reads, so sort those before comparing.
+
+When something is gone from the server, it quietly leaves lists, Queues and home. If it was playing or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
+
+## Search
+
+One ranked list for all three Mediums, ignoring capitals and accents. No Medium gets a head start.
+
+1. The exact name, then names that start with the words, then names that contain them, then near misses for small typos.
+2. Within each step, a match on the item's own name beats one on its artist, author, narrator or series.
+3. Between equals, recently played or favourited items come first. After that, artists, albums, Books and Shows come before single Tracks and Episodes.
+
+Episodes match by title only, not by their notes.
+
+## Sorting names
+
+Sort by the name the server supplies for sorting, so that its own choice of ignored words stands. The two servers differ:
+
+| Server | Field | Leading words ignored by default |
+| --- | --- | --- |
+| Navidrome | `sortName` | The El La Los Las Le Les Os As O A |
+| Audiobookshelf | `titleIgnorePrefix`, or `nameIgnorePrefix` for a series | The A |
+
+So "La Bamba" sorts under B in music and under L in Books. Audiobookshelf may write the name as "Good Book, The". Where a server supplies none, ignore a leading "The", "A" or "An".
+
+Ignore capitals and accents, and compare numbers by value, so that "Track 2" comes before "Track 10". The order is the same on every device, whatever its language.
+
+## Edits
+
+An edit shows at once and is stored on the device until the server accepts it, even if the app closes. If the server refuses it, undo it and show a short notice. Retry after a failed connection, never after a refusal.
+
+- **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Smart playlists play but can't be edited, because Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).
+- **Long lists.** Navidrome takes just under 10,000 Tracks in one request. A longer playlist can be extended in parts, but a longer Queue can't be saved there.
+- **Plays.** A Track counts as played after half its length or four minutes, whichever comes first. Navidrome counts a repeated report twice, and answers "ok" even when it failed. When a reply is lost, check the Track's last-played time before sending again. If that doesn't settle it, don't resend: missing a play is better than counting it twice.

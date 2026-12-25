@@ -2,7 +2,7 @@
 
 How Soundfold looks and moves on Android TV, with only a remote. The [prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/tv-interface/prototypes/tv-interface) shows it: open take D, "Decided". It ran only in a browser, so the [last section](#still-to-prove) lists what a real TV must confirm.
 
-The [accessibility rules](accessibility-and-text.md) apply here too. TV is always dark and has no light theme.
+What each row, tap and player control does is the same as on [the other screens](screens.md), unless this guide says otherwise. The [accessibility rules](accessibility-and-text.md) apply here too. TV is always dark and has no light theme.
 
 ## Layout
 
@@ -12,7 +12,7 @@ Tabs run along the top: Home, Library, Search, what is playing, and Settings.
 
 ### Home
 
-The three Medium lines fill the first screen, and the focused one opens up. Pick up again and the other rows sit below.
+The [three Medium lines](screens.md#home) fill the first screen, and the focused one opens up. Pick up again and the other rows sit below.
 
 A Parked Medium is put away only here: press Right from its line to reach the ×.
 

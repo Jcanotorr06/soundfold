@@ -10,7 +10,7 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
 | Push | Block direct pushes to `develop` and `main` |
-| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, and the [tests the change affects](testing.md#ci) |
+| PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), and the [tests the change affects](testing.md#ci) |
 
 `pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
 
@@ -119,6 +119,27 @@ To update:
 - When the owner asks, about monthly, an agent updates everything in separate PRs: general packages, Expo and everything tied to it, Electron, and Vite+.
 - Vite+, `effect` and `@effect/tsgo` move together. The checker supports only certain Vite+ versions, listed in its README, so a Vite+ update waits for it.
 - `react-native-audio-browser` and Media3 each get a PR of their own and a check on a real phone.
+
+## Borrowing code
+
+Soundfold is GPL-3.0-or-later. Before copying or adapting code from another project, check its licence:
+
+- **MIT, Apache 2.0, MPL 2.0 and similar:** borrow it, and keep its copyright and licence notices.
+- **GPL-3.0, or GPL-2.0-or-later:** borrow it into files of its own. Start each file with the source URL, its copyright and licence, and the line `Borrowed under a copyleft licence: not covered by the App Store exception.`
+- **AGPL-3.0:** ask the owner first, because its network clause would then apply to Soundfold.
+- **Anything else, including no licence:** learn from it, and write your own.
+
+The reasons are in [the licence decision](adr/0003-gpl-with-app-store-exception.md).
+
+## Docs
+
+A script checks the docs on every PR. It fails on:
+
+- A link to a file or heading in the repo that doesn't exist.
+- A guide in `docs/` with no row in the table in `AGENTS.md`.
+- A guide that names a repo path that doesn't exist, once the scaffold is in place.
+
+It doesn't open links to other websites, because they would fail PRs at random. Whether a guide still matches how the app behaves is for the author and code review.
 
 ## Not built yet
 

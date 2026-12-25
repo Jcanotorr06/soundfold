@@ -1,11 +1,18 @@
 # Android distribution and signing
 
-Soundfold distributes official Android APKs through GitHub Releases. The owner completes full developer verification in the Android Developer Console and registers the release package and signing certificate before the first public APK, including any public release candidate. Until then, builds are shared privately for testing. Registration lets listeners install and update official APKs using Android's standard prompts as verification rolls out. [Android developer verification](https://developer.android.com/developer-verification)
+Soundfold distributes its Android APKs through GitHub Releases, for both phone and car, and the owner completes Google's full developer verification before the first public one. Google is extending verification to apps installed outside the Play Store, and registration lets listeners keep installing and updating official APKs with Android's standard prompts.
 
-The public install guide directs listeners to the official APK in GitHub Releases and explains how to allow installs from their browser or file manager if Android asks. The Android Auto release uses the same APK and ships with a short setup guide for enabling Android Auto's developer mode and **Unknown sources** on the phone. This is a separate setting from Android's permission to install an APK. GitHub Releases is the v1 channel for both phone and car. [Android Auto testing guide](https://developer.android.com/training/cars/testing)
+Stable APKs and release candidates share one package ID and signing key, so the owner can test an upgrade in place with real app data. The owner holds that key.
 
-Stable APKs and release candidates share one package ID and signing key so the owner can test an in-place upgrade with existing app data. Installing a candidate replaces stable on that device. Each successive APK in that sequence, including the final release after its candidates, gets a higher Android `versionCode`. Candidates remain GitHub prereleases and are excluded from stable update offers. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Android versioning](https://developer.android.com/studio/publish/versioning)
+## Considered options
 
-The owner holds the release signing key and keeps two encrypted backups, one in their password manager and one offline. Automated release signing uses a protected copy available only to the release workflow. Losing all copies breaks in-place updates for existing installations.
+- **Google's free developer account:** rejected because it stops at 50 authorized devices.
+- **A public Play Store listing:** out of scope for v1.
 
-Soundfold Dev has its own package ID and signing key so it can be installed alongside stable and built independently of the release key. When developer verification applies to an unregistered Dev build, install it over USB with Android Debug Bridge (ADB). [Android developer verification FAQ](https://developer.android.com/developer-verification/guides/faq)
+## Consequences
+
+- Android Auto runs an app from outside the Play Store only after the listener turns on its developer mode and **Unknown sources**, so the car release needs a setup guide.
+- Losing every copy of the signing key means every listener has to uninstall and reinstall.
+- Installing a release candidate replaces the stable app on that device.
+
+The [installing and updating guide](../installing-and-updating.md#android) records the steps.

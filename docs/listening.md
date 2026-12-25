@@ -1,0 +1,105 @@
+# Listening
+
+How Soundfold keeps a listener's **Place** in each **Medium**, what plays next, and how listening follows them between devices. The [shared core](client-architecture.md#the-core) applies these rules on every client.
+
+## Places and Parking
+
+One Medium is current. The others stay Parked until the listener finishes, replaces or Dismisses them.
+
+- Every unfinished Book and Episode keeps its own position, not only the last one played.
+- Up to two Mediums can be Parked at once, with no time limit.
+- Dismissing hides the offer to resume and keeps the position.
+
+**Where a Dismissal applies.** Dismissing a Book or Episode applies on every device, because Audiobookshelf stores it. It also leaves "continue listening" in Audiobookshelf's own apps, and playing it again brings it back. Audiobookshelf's `items-in-progress` call ignores this, so filter its results. Dismissing music applies to that device only.
+
+## The Queue
+
+- Starting new music replaces the Queue without asking, and offers [**Undo**](screens.md#notices).
+- Each device keeps its last 10 replaced Queues, with their Places, as Recent Queues.
+- Shuffle and repeat belong to the Queue. A new Queue starts with both off.
+- Music skips by Track and plays at 1×.
+
+## Episodes and Up Next
+
+Up Next is lined up by hand from any Show. Episodes can be added first or last, reordered and removed, and leave when finished. Playing some other Episode leaves Up Next alone. The interrupted Episode keeps its position but isn't put back in the list.
+
+When Up Next is empty, auto-play moves to the next unfinished Episode of the same Show that the server holds, published after the one just heard. It is on by default and can be switched off per Show.
+
+When auto-play passes over Episodes the server doesn't hold, an admin sees a brief notice, such as "Skipped 2 Episodes not on your server". Other accounts get none, because Soundfold can't see the gap for them. The notice uses the [stored feed](subscribing-and-fetching.md#episodes-the-server-doesnt-hold) and never waits for a new one. With no stored feed there is no notice.
+
+### Where Up Next is stored
+
+[Up Next](adr/0002-up-next-as-audiobookshelf-playlist.md) is a playlist named "Up Next" with the marker "Managed by Soundfold" in its description. Devices look for the marker, so a listener's own playlist with the same name is left alone. If two devices each made one, merge them. If it was deleted elsewhere, Up Next is empty.
+
+On the phone, additions, removals and moves work offline. On reconnect, read the latest Up Next and apply the pending edits by Episode identity. Keep unrelated changes from other devices. A move only affects an Episode still in Up Next. An Episode that finishes offline leaves Up Next under the same rules as one that finishes online.
+
+## When something ends
+
+| What ends | What happens |
+| --- | --- |
+| Queue | Stop, and offer the most recently Parked Medium, with the other a tap away |
+| Episode | Play Up Next, then the Show's next newer Episode, then stop and offer what is Parked |
+| Book | Mark it finished, stop, and offer the next Book in the series, or else what is Parked |
+| Sleep timer | Pause. No auto-play and no offers, and the Medium stays current |
+
+A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning.
+
+How the offers look is in [Screens](screens.md#when-playback-ends).
+
+### Sleep timer
+
+It works for all three Mediums, for a number of minutes or to the end of the chapter, Episode or Track. It is used up once it fires. A timer in minutes fades out over its last 30 seconds. A timer set to the end of a chapter, Episode or Track stops exactly there, at full volume.
+
+## Resuming
+
+Music resumes exactly where it was. Books and Episodes go back a little, and this can be switched off:
+
+| Resuming after | Goes back |
+| --- | --- |
+| A pause under a minute | Nothing |
+| A longer pause | 10 seconds |
+| An hour, a sleep timer or a move to another device | 30 seconds |
+
+### Checking for a newer Place
+
+Resuming within a minute of pausing is instant. After a longer pause, or when the app has just started, check for a newer Place first and show playback as loading. If the server doesn't answer within about a second, play from the device's own Place.
+
+When the check moves the listener a noticeable distance, a quiet notice offers [the way back](screens.md#notices).
+
+## Across devices
+
+[The most recent listening wins](adr/0001-most-recent-listening-wins.md), for every Medium.
+
+- **Opening another device.** If it isn't playing, it shows the Medium listened to most recently on any device, paused at its Place. It never starts by itself.
+- **Finding the most recent Medium.** Compare the times the two servers give. Correct for a wrong server clock only where its current time can be read. A mistake here only changes which Medium is shown first, because nothing starts by itself.
+- **A device that is playing** is never changed by another.
+- **Two devices playing the same Medium.** The one that started later saves. The other keeps playing but stops saving until the listener next uses it.
+
+### The shared Queue
+
+Only a playing device saves the shared Queue: when the Queue or Track changes, on pause or Park, and about every 30 seconds. To follow that rule, each device has to notice the others.
+
+- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`). The listener can change it in Settings. A notice can then say "Continued from Pixel 9".
+- When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
+- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. This is untested, so the ticket that builds it must prove on a real server that two devices of one account can tell each other apart, with an API key and with a password.
+- A Queue can read as empty while another device is saving it, so read again before believing it.
+- A shuffled Queue is saved in its shuffled order. Another device sees an ordinary Queue, and only the original device can un-shuffle it.
+- A Queue too long for [one Navidrome request](library-data.md#edits) can't be saved there.
+
+## Syncing listening after reconnecting
+
+The most recent listening wins here too. This section applies to any client that lost its connection while playing, though only the phone can start listening offline. Keep the device's Place, when the listening happened, and the last known server state. Read the current Place before writing any offline progress. When reliable evidence shows which listening was most recent, use that Place. A server write time can differ from the time someone listened. If the order is unclear, keep the server's Place as the shared Place and retain the device's Place for recovery. Reconnecting never changes audio that is already playing.
+
+- **Music.** Compare offline listening with the latest Navidrome Queue before saving. Read a temporarily empty Queue again as above. Treat the last save time as a server write time, and use the previously read Queue and any reliable listening evidence to resolve the conflict. If the device loses the comparison, keep its Queue as a Recent Queue. Report offline plays independently of which Queue wins, using the original play times and the [rules for counting plays](library-data.md#edits).
+- **Books and Episodes.** For each Book or Episode whose position on the device wins, send only its latest winning position and read the saved position and time back. [Testing Audiobookshelf](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) found that it can stamp the first offline progress with server time and can misread times on a server outside UTC. Sending one position avoids an earlier position taking that first write. If the order is unclear or the saved result cannot be verified, preserve the device's Place. Any later write needs a fresh comparison that establishes that Place as newer. Keep progress pending through connection failures and compare again on reconnect.
+- **Recovery.** On an affected Book or Episode, offer [**Resume from this device**](failures-and-diagnostics.md#progress-cant-be-verified) and show both positions before the listener taps. A displaced Queue is available through Recent Queues. Resuming either one starts a new listening session under the usual sync rules.
+
+## Settings
+
+| Setting | Belongs to |
+| --- | --- |
+| Speed | Each Book and each Show, from one default for Books and one for Shows |
+| Skip lengths | One back and forward pair for Books and one for Shows |
+| Volume and sleep timer | The player |
+
+All of these stay on the device, as do shuffle and repeat.

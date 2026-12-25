@@ -55,7 +55,7 @@ Only the newest version gets fixes. Someone on an older one updates.
 
 ### Builds from `develop`
 
-Made only when the owner asks. They install as a separate app, "Soundfold Dev", so they can't disturb the released one. PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
+Made only when the owner asks. They install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one. PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
 
 ## Protection
 

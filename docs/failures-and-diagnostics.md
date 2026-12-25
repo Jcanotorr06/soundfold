@@ -25,15 +25,15 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 
 ## A Source can't be reached
 
-The [library copy](client-architecture.md#the-copy-on-each-device) keeps working, so this is a status.
+The [library copy](library-data.md#the-copy-on-each-device) keeps working, so this is a status.
 
 - **On Home and in that Source's Libraries:** after about 10 seconds of failed attempts, one quiet line, such as "Can't reach Audiobookshelf. Showing your saved library."
 - **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**.
 - **Retrying:** continue while the app is open, less and less often, and at once when the network returns. The line clears by itself.
 
-The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](client-architecture.md#recovering-or-removing-a-source).
+The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](connecting-sources.md#recovering-or-removing-a-source).
 
-A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](client-architecture.md#browser-hosting-and-server-access).
+A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](connecting-sources.md#server-access-from-the-browser-app).
 
 ## Playback stops
 
@@ -42,7 +42,7 @@ A browser hides the reason for a failed request. There, Settings lists the likel
 1. Show "Reconnecting…" and carry on by itself if the connection returns in time. The limit is 12 seconds if the item never started, or 2 minutes of silence if it had been playing.
 2. After that, pause, keep the Place and offer **Try again**. Playback never starts by itself later, even if the server comes back.
 
-The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](client-architecture.md#downloads-and-offline-listening-on-android-phone) instead.
+The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
 
 On Android, `react-native-audio-browser` does this with [those limits](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), but its retry is off until turned on in `setupPlayer`. It retries nothing in a browser, so the web playback engine has its own version.
 
@@ -69,7 +69,7 @@ A Download the listener started gives one notice if it fails or runs out of spac
 
 ## Progress can't be verified
 
-This happens when [the order of listening is unclear, or the saved position doesn't read back as sent](client-architecture.md#syncing-listening-after-reconnecting). It can happen on any client that lost its connection while playing, not only after offline listening on the phone.
+This happens when [the order of listening is unclear, or the saved position doesn't read back as sent](listening.md#syncing-listening-after-reconnecting). It can happen on any client that lost its connection while playing, not only after offline listening on the phone.
 
 - Offer **Resume from this device** on the Book's or Episode's page, and in the player when it is opened. Show both positions: "This device: 3:12:40. Server: 2:58:05."
 - Give no notice, because the listener can't act on it until they return to that item.

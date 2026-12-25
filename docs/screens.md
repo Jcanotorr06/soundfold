@@ -1,0 +1,76 @@
+# Screens
+
+What home, the library, search and the player show, and what a tap does, on the phone, in the browser and on Windows. The [prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/home-search-player/prototypes/home-search-player) shows it: open take D.
+
+[TV interface](tv-interface.md) and [Android Auto](android-auto.md) set what those two do differently. How it all looks is in [Visual design](visual-design.md).
+
+## Home
+
+1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, Place and progress line. A tap resumes a Parked one, and × Dismisses it.
+2. **Pick up again.** One sideways row of other unfinished Books and Episodes from any device, mixed with this device's Recent Queues, latest first.
+3. **New Episodes.** Episodes published in the last 30 days that haven't been started, newest first. It goes by the date an Episode was published, so an old one that was just Fetched doesn't appear.
+4. **Just added.** The 20 newest albums and Books together, by the date the server got them. A large import can fill the row for a while.
+5. **Playlists**
+
+Empty sections disappear. Before anything has been played, a short welcome takes the place of the lines.
+
+A Parked Medium can be Dismissed only on home, so it can't happen by accident.
+
+## Getting around
+
+On the phone, the bottom bar holds Home, Library and Search. Above them sits what is playing, with a small cover for each Parked Medium. One tap on a cover resumes it. On home, that part appears once the three lines have scrolled away.
+
+In the browser and on Windows, navigation is at the top and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing.
+
+## What a tap does
+
+- Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays.
+- An Episode opens its notes. Its row has a play button and an Up Next button.
+- The three lines, Pick up again and Parked covers resume straight away.
+
+## Library
+
+One tab, switching between Music, Books and Shows at the top. It reopens on the Medium last browsed.
+
+| Library | Row at the top | Views |
+| --- | --- | --- |
+| Music | Recent Queues | Albums, Artists, Playlists, Genres, Favourites |
+| Books | Unfinished Books | All, Authors, Series, Collections |
+| Shows | Unfinished Episodes | Shows, New Episodes, Up Next |
+
+On Android phone, a **Downloaded** filter works in all three.
+
+## Search
+
+One [ranked list](library-data.md#search), best match first whatever its Medium. Each result [names its Medium](accessibility-and-text.md#design-rules), and filters narrow the list to Music, Books or Shows.
+
+## Player
+
+One cover-first layout for all three. Only the buttons and the list change, and the list is always last.
+
+| Medium | Main controls | Buttons |
+| --- | --- | --- |
+| Track | Previous, play, next | Favourite, sleep timer, lyrics, Queue |
+| Book | Back, play, forward | Speed, sleep timer, bookmark, Chapters |
+| Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
+
+- Shuffle, repeat and Recent Queues are in the Queue list. Saved bookmarks are in the Chapters list.
+- Bookmarks are for Books only. Audiobookshelf can't tell which Episode a bookmark belongs to.
+- Parked covers sit at the top, beside a "more" menu for the rest: add to playlist, instant mix, Download, mark as finished, and go to the album, artist, Book, author or Show.
+
+## When playback ends
+
+The ended item steps aside, and what to carry on with is offered in [the agreed order](listening.md#when-something-ends). On home the first offer takes the big line, the player shows the offers as covers, and the bottom bar shows them small. Nothing plays by itself. The offers stay until something is played. Parked Mediums not chosen then become ordinary lines again.
+
+## Notices
+
+One small strip just above the bottom bar, on every screen. In the full-screen player it sits across the bottom edge of the cover.
+
+- **Undo**, after a Queue is replaced: 10 seconds.
+- **The way back**, after a jump from another device or a tap on a Chapter or bookmark: until a minute has been listened to.
+
+[Failures and diagnostics](failures-and-diagnostics.md#notices) covers failure notices and which notice waits for which. Time limits pause under the [accessibility rules](accessibility-and-text.md#design-rules).
+
+## With only one Source
+
+Mediums without a Source disappear completely: no line, library, filter or prompt to connect the other server outside Settings.
