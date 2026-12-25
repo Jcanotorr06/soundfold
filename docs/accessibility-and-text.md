@@ -75,5 +75,5 @@ The [code rules](code-rules.md#accessibility-and-text) list the lint rules, and 
 
 ## Still to prove
 
-- **First Android build ticket:** Lingui and its plurals running on the Pixel 9.
-- **The scaffold:** Uniwind accepting "start" and "end" classes, and Lingui's transform reaching `packages/text`, which has no build step of its own.
+- **First Android build ticket:** Lingui and its plurals running on the Pixel 9, and Uniwind accepting "start" and "end" classes.
+- **First web build ticket:** Lingui's transform reaching `packages/text`, which has no build step of its own.

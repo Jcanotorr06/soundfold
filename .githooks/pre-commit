@@ -1,0 +1,8 @@
+#!/bin/sh
+# Formats and lints the changed files.
+
+if [ ! -d node_modules ]; then
+  echo "Commit stopped: packages aren't installed. Run pnpm install." >&2
+  exit 1
+fi
+exec pnpm exec effect-tsgo vp staged

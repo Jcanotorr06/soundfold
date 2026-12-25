@@ -1,0 +1,52 @@
+name: PR
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # One job, because GitHub bills each one as at least a minute.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commits since the base branch, to check their messages and see what changed.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Each check runs even if an earlier one failed, so that one push shows every problem.
+      - name: Commit messages
+        if: ${{ !cancelled() }}
+        run: pnpm exec commitlint --from "$BASE" --to "${{ github.event.pull_request.head.sha }}"
+      - name: Format, lint and types
+        if: ${{ !cancelled() }}
+        run: pnpm check
+      - name: Unused code
+        if: ${{ !cancelled() }}
+        run: pnpm check:unused
+      - name: Docs
+        if: ${{ !cancelled() }}
+        run: pnpm check:docs
+      - name: Repo
+        if: ${{ !cancelled() }}
+        run: pnpm check:repo
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: sh tools/test-affected.sh "$BASE"
