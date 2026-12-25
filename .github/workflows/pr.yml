@@ -34,7 +34,7 @@ jobs:
       # Each check runs even if an earlier one failed, so that one push shows every problem.
       - name: Commit messages
         if: ${{ !cancelled() }}
-        run: pnpm exec commitlint --from "$BASE" --to "${{ github.event.pull_request.head.sha }}"
+        run: sh tools/check-commits.sh "$BASE" "${{ github.event.pull_request.head.sha }}"
       - name: Format, lint and types
         if: ${{ !cancelled() }}
         run: pnpm check
