@@ -52,11 +52,11 @@ Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Bo
 
 ## App icon
 
-The icon is the progress line: one ripple and one arch, in the dark [base palette](#base-palette). Teal is what has been played, blue is what is left, and the pale marker is the listener's place.
+The icon is the progress line: one ripple and one arch, in the dark [base palette](#base-palette). Teal is what has been played, blue is what is left, and the pale marker is the Place.
 
 - `packages/design/icon/icon.svg` is the source. After changing it, run `pnpm icons` to draw every other form, and commit them.
-- **Android** has a color icon, a one-color one for themed icons, and a one-color drawable for the playback notification. In one color, what is left is fainter.
-- **Browser** has a tab icon, and icons for when a listener adds Soundfold to a home screen. It still opens as an ordinary browser page.
+- **Android** has a color icon, a one-color one for themed icons, and a one-color drawable for the playback notification. The app starts on the icon's dark ground. In one color, what is left is fainter.
+- **Browser** has a tab icon, and icons for when a listener adds Soundfold to a home screen. Its manifest doesn't ask to open as an app, so most browsers open an ordinary page.
 - **Soundfold Dev** has a pale ground and a blue band that says DEV, also in one color. The build uses `dev-foreground.png` and `dev-monochrome.png` from `apps/android/icons`, on `#EDF5F7`.
 
 ## Type

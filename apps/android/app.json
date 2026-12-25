@@ -23,7 +23,7 @@
       ["expo-build-properties", { "android": { "minSdkVersion": 29 } }],
       "./plugins/with-native-build.ts",
       "./plugins/with-playback-proof.ts",
-      "./plugins/with-notification-icon.ts"
+      "./plugins/with-icons.ts"
     ],
     "experiments": {
       "reactCompiler": true
