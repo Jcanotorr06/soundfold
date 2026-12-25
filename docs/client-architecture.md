@@ -14,6 +14,17 @@ Browser and Windows builds, including their shared packages and build tooling, a
 
 Use an Expo SDK and `react-native-tvos` version pair from the first Android scaffold. Before choosing the scaffold versions, verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
 
+## Browser hosting and server access
+
+Serve the React app as static files on localhost or at an HTTPS URL. Both options are Docker-free. The browser connects directly to the listener's existing Navidrome and Audiobookshelf servers using the URLs entered when connecting each Source.
+
+For an HTTPS deployment, use HTTPS URLs for the connected servers so browsers can load API responses and media. Servers can stay on a private network as long as the listener's browser can reach them. The browser may ask for local network access. Document these requirements for both local and hosted use, including any HTTPS setup needed at an existing reverse proxy. [Mixed content](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content) · [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access)
+
+- **Navidrome.** The OpenSubsonic endpoints allow cross-origin requests by default. If an existing reverse proxy is in front of Navidrome, ensure it preserves the CORS headers on API and media responses. [Navidrome API docs](https://www.navidrome.org/docs/developers/subsonic-api/#quick-reference)
+- **Audiobookshelf.** For a cross-origin connection, an administrator adds the Soundfold app's exact origin to `allowedOrigins`. Use the scheme, hostname and port, as in `http://localhost:5173` or `https://soundfold.example.com`. If the listener uses both, add both origins. [Audiobookshelf v3.0.1 CORS behavior](https://github.com/audiobookshelf/audiobookshelf/blob/v3.0.1/server/Server.js#L330-L354)
+
+Before releasing the browser app, verify sign-in and streaming from localhost and from an HTTPS deployment against both servers. For Audiobookshelf, also verify session refresh and authenticated cross-origin requests in supported browsers. Document the setup steps and any version-specific configuration required by those checks.
+
 ## Browser and Windows playback
 
 Browser and Windows use the same React DOM player and web playback engine. Electron supplies Windows integration, including the app identity shown in the system media controls and volume mixer. [Electron decision](adr/0006-electron-and-shared-web-playback.md)
