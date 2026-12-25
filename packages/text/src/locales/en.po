@@ -7,9 +7,25 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: apps/android/src/app/playback-proof.tsx
+msgid "{position} of {duration} seconds"
+msgstr "{position} of {duration} seconds"
+
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Gapless Track {index}"
+msgstr "Gapless Track {index}"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Generated Track"
+msgstr "Generated Track"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Generated Track with ReplayGain"
+msgstr "Generated Track with ReplayGain"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -20,14 +36,88 @@ msgstr "Go to Home"
 msgid "Music"
 msgstr "Music"
 
+#: apps/android/src/playback/playback-proof.ts
+msgid "Network test Track"
+msgstr "Network test Track"
+
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
+#: apps/android/src/shell/home-screen.tsx
+msgid "Open playback proof"
+msgstr "Open playback proof"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Pause"
+msgstr "Pause"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Paused"
+msgstr "Paused"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless AAC"
+msgstr "Play gapless AAC"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless FLAC"
+msgstr "Play gapless FLAC"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless MP3"
+msgstr "Play gapless MP3"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play gapless Opus"
+msgstr "Play gapless Opus"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play generated Track"
+msgstr "Play generated Track"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play network test Track"
+msgstr "Play network test Track"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play Track with ReplayGain"
+msgstr "Play Track with ReplayGain"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Play two-file Book"
+msgstr "Play two-file Book"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Playback could not start or continue."
+msgstr "Playback could not start or continue."
+
+#: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/playback-proof.ts
+msgid "Playback proof"
+msgstr "Playback proof"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Playback speed"
+msgstr "Playback speed"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Playing"
+msgstr "Playing"
+
 #: packages/text/src/index.ts
 msgid "Podcasts"
 msgstr "Podcasts"
+
+#: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/playback-proof.ts
+msgid "Reconnecting…"
+msgstr "Reconnecting…"
+
+#: apps/android/src/app/playback-proof.tsx
+msgid "Seek into the second file"
+msgstr "Seek into the second file"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -38,6 +128,15 @@ msgstr "The address may be mistyped, or the page may have moved."
 #: apps/web/src/shell/not-found-page.tsx
 msgid "There is no page here"
 msgstr "There is no page here"
+
+#: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/playback-proof.ts
+msgid "Try again"
+msgstr "Try again"
+
+#: apps/android/src/playback/playback-proof.ts
+msgid "Two-file Book"
+msgstr "Two-file Book"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx

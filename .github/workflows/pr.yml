@@ -15,7 +15,7 @@ jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       BASE: origin/${{ github.base_ref }}
     steps:
@@ -70,3 +70,12 @@ jobs:
       - name: Android bundle
         if: ${{ !cancelled() }}
         run: sh tools/test-affected.sh "$BASE" bundle
+      - name: Android Kotlin
+        if: ${{ !cancelled() }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- '*.kt' '*.kts' patches apps/android/modules apps/android/plugins apps/android/app.json apps/android/package.json pnpm-workspace.yaml pnpm-lock.yaml .github/workflows/pr.yml; then
+            exit 0
+          fi
+          pnpm --filter @soundfold/android prebuild
+          cd apps/android/android
+          sh ./gradlew --no-daemon --continue :app:ktlintCheck :app:compileDebugKotlin -PreactNativeArchitectures=x86_64

@@ -14,7 +14,9 @@ Which app or package owns what, how they fit together, and how a change reaches 
 
 Browser and Windows builds, including their shared packages and build tooling, are free of Expo, React Native, React Native Web and Uniwind dependencies. Both sides can depend on plain TypeScript for domain types, design tokens and behavior such as Queue transitions, library sorting, playlist selection and cover color calculations. Shared code has no React, DOM or native dependencies. Apps implement platform services and connect them to the shared rules. If two clients implement the same rule, move it to shared code when changing it.
 
-The Expo project uses `react-native-tvos`, a fork of React Native, at the version that matches its Expo SDK. The pair in `apps/android/package.json` is provisional until we verify that the selected playback engine works on the phone with the fork and that Android Auto can browse and control playback. The phone and TV profiles build separate APKs. TV screens follow the planned TV stage. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
+The Expo project uses `react-native-tvos`, a fork of React Native, at the version that matches its Expo SDK. The pair in `apps/android/package.json` played on the Pixel 9 and supported Android Auto browsing and playback on Google's Desktop Head Unit. [Playback proof](testing.md#android-playback-proof) · [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
+
+The phone and TV profiles build separate APKs. TV screens follow the planned TV stage.
 
 ## Repo layout and module boundaries
 

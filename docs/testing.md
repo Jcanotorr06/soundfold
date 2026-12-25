@@ -75,14 +75,35 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far there is one journey, which opens the app, follows a wrong address and gets home.
 
-They run against a release build, because a development build needs a bundler running beside it. You need the Android SDK, a JDK 17 or later and [Maestro](https://docs.maestro.dev/getting-started/installing-maestro):
+With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
 
-1. Run `pnpm --filter @soundfold/android prebuild` to generate the native project. Repeat it only after changing `apps/android/app.json`, a plugin or a dependency.
-2. In the `android` folder it made, run `./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64`. Leave the option out to build for real devices too.
-3. Install `app/build/outputs/apk/release/app-release.apk` with `adb install -r`.
-4. Run `pnpm --filter @soundfold/android journeys`.
+#### Connecting the phone
 
-A journey can pass on a screen with no colors, so look at a screenshot too, in light and in dark.
+Use USB with debugging enabled, or turn on **Wireless debugging** on the phone while it is on Wi-Fi. Wireless debugging also works over Tailscale. Use the phone's Tailscale address in place of the Wi-Fi address Android shows.
+
+1. In **Pair device with pairing code**, use the address and port in `adb pair <address>:<pairing-port>` and enter the code shown on the phone.
+2. Back on the main **Wireless debugging** screen, use its port in `adb connect <address>:<connection-port>`. The pairing and connection ports differ. Swapping them can give `protocol fault`.
+3. Check `adb devices -l` for the phone in the `device` state.
+
+If Windows Firewall blocks a local test server, get the owner's OK to run `tailscale serve --bg --tcp <port> tcp://localhost:<port>`. The phone can then reach the server at the PC's Tailscale address. Afterwards, `tailscale serve --tcp=<port> off` removes that forwarding rule.
+
+For long locked-screen tests, [run the steps on the phone](https://github.com/Jcanotorr06/soundfold/blob/prototype/android-lock-test/apps/android/probe-tools/on-phone.sh) so they continue if adb disconnects.
+
+#### Android playback proof
+
+Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install the proof APK and run its playback journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the generated Track at its original level and with −12 dB of ReplayGain. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
+
+In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
+
+Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the absolute paths of the original Track, reduced Track and Book recordings, in that order, to `pnpm --filter @soundfold/tools measure:android`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
+
+For the gapless, retry and cold-resume checks, pass the Android prototype's generated media directory to `pnpm --filter @soundfold/tools serve:android-playback`, then run `adb reverse tcp:8100 tcp:8100` for the test phone. The proof APK allows cleartext only to its loopback fixture.
+
+- **Gapless.** Play each of the four gapless queues. Capture the full decoded output from the phone for each one and pass the recording paths to `pnpm --filter @soundfold/tools measure:android-gaps`. It reports the quiet run and phase change around each join.
+- **Retry.** Play the network test Track. Send HTTP POSTs to `http://127.0.0.1:8100/offline` and `http://127.0.0.1:8100/online` to cut and restore the fixture connection. Try a failed first start, a short cut during playback and a cut long enough to exhaust the recovery budget. Check the words on the lock screen and in Android Auto, then use **Try again** after an expired retry.
+- **Cold resume.** Pause the Book in the first file. Send a POST to `http://127.0.0.1:8100/newer-place` to give the test Source a newer Place at 35 seconds. Stop Soundfold with `adb shell cmd activity stop-app io.github.jcanotorr06.soundfold` and check that the process is gone. Send Play through the headset or run `adb shell cmd media_session dispatch play` to exercise Android's media-button path. Check that the first audio after Play is from the second file. [Android's app-stop test](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping)
+
+Remove the forwarding rule with `adb reverse --remove tcp:8100` when done.
 
 ### Accessibility
 

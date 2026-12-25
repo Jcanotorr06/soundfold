@@ -1,0 +1,132 @@
+diff --git a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
+index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f63be5706e 100644
+--- a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	
++++ b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	
+@@ -107,6 +107,7 @@ class MediaFactory(
+     val baseFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpFactory)
+ 
+     val track = TrackFactory.fromMedia3(mediaItem)
++    PlaybackExtension.current?.mediaSource(mediaItem, track, this)?.let { return it }
+     val transformingFactory =
+       TransformingDataSource.Factory(baseFactory) { url -> getRequestConfig(url, track) }
+ 
+diff --git a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
+index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b56949330974f33d 100644
+--- a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt	
++++ b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt	
+@@ -102,6 +102,7 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+     )
+   private var currentRemoteButtonLayout: RemoteButtonLayout? = null
+   private var currentFavorited: Boolean? = null
++  private var extensionButtons: List<CommandButton> = emptyList()
+   private var currentLive: Boolean = false
+   private var currentSearchAvailable: Boolean = searchAvailable
+   private var currentForwardJumpIntervalSeconds: Double =
+@@ -223,6 +224,19 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+     }
+   }
+ 
++  fun updateExtensionButtons(mediaSession: MediaSession, buttons: List<CommandButton>) {
++    if (extensionButtons == buttons) return
++    extensionButtons = buttons
++    sessionCommands = buildSessionCommands(currentCapabilities, currentSearchAvailable)
++    buttonPreferences =
++      buildButtonPreferences(
++        deriveButtonSlots(currentCapabilities, currentRemoteButtonLayout),
++        currentFavorited,
++      )
++    publishAvailableCommands(mediaSession)
++    publishButtonPreferences(mediaSession)
++  }
++
+   /** Call when the current track changes or its favorite state is toggled. */
+   fun updateFavoriteState(mediaSession: MediaSession, favorited: Boolean?) {
+     Timber.Forest.d(
+@@ -267,8 +281,12 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+         true
+       }
+       else -> {
+-        Timber.Forest.w("Received unexpected custom command: ${command.customAction}")
+-        false
++        if (extensionButtons.any { it.sessionCommand?.customAction == command.customAction }) {
++          PlaybackExtension.current?.onCommand(player.context, command.customAction) == true
++        } else {
++          Timber.Forest.w("Received unexpected custom command: ${command.customAction}")
++          false
++        }
+       }
+     }
+   }
+@@ -318,6 +336,8 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+       .mapNotNull { customCommandFor(it) }
+       .forEach { sessionCommandsBuilder.add(it) }
+ 
++    extensionButtons.forEach { it.sessionCommand?.let(sessionCommandsBuilder::add) }
++
+     return sessionCommandsBuilder.build()
+   }
+ 
+@@ -382,5 +402,5 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
+       .filterNot { it.isDrawnBySurface(automotive) }
+       .map { (button, slot) ->
+         buttonFor(button, favorited).setSlots(*media3SlotsFor(slot)).build()
+-      }
++      } + extensionButtons
+ }
+diff --git a/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..94962f1c071fd5eedb75f553d8d18a6365b6e4cd
+--- /dev/null
++++ b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt	
+@@ -0,0 +1,23 @@
++package com.audiobrowser.player
++
++import android.content.Context
++import androidx.media3.common.MediaItem
++import androidx.media3.exoplayer.DefaultRenderersFactory
++import androidx.media3.exoplayer.source.MediaSource
++import androidx.media3.session.CommandButton
++import com.margelo.nitro.audiobrowser.Track
++
++/** Optional native callbacks. Register before setting up the player. */
++interface PlaybackExtension {
++  fun renderers(context: Context): DefaultRenderersFactory? = null
++
++  fun mediaSource(item: MediaItem, track: Track, factory: MediaSource.Factory): MediaSource? = null
++
++  fun buttons(track: Track?): List<CommandButton> = emptyList()
++
++  fun onCommand(context: Context, action: String): Boolean = false
++
++  companion object {
++    @Volatile var current: PlaybackExtension? = null
++  }
++}
+diff --git a/android/src/main/java/com/audiobrowser/player/Player.kt b/android/src/main/java/com/audiobrowser/player/Player.kt
+index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..a4b1747379ee30f895d421ce696ddf6b51997ef1 100644
+--- a/android/src/main/java/com/audiobrowser/player/Player.kt	
++++ b/android/src/main/java/com/audiobrowser/player/Player.kt	
+@@ -1292,6 +1292,10 @@ internal constructor(
+   internal fun updateFavoriteButtonState(favorited: Boolean?) {
+     if (!::mediaSession.isInitialized) return
+     mediaSessionCallback.commandManager.updateFavoriteState(mediaSession, favorited)
++    mediaSessionCallback.commandManager.updateExtensionButtons(
++      mediaSession,
++      PlaybackExtension.current?.buttons(currentTrack).orEmpty(),
++    )
+   }
+ 
+   internal fun updateLiveState(live: Boolean) {
+diff --git a/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt b/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
+index 9e31c611745ca726750892693f9d70480d94316d..8ef2ead4606c4fc9ce7d22c7467cca6d23ce2a0d 100644
+--- a/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt	
++++ b/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt	
+@@ -54,7 +54,7 @@ internal fun buildPlayerEngine(
+   isCurrent: (MediaItem) -> Boolean,
+   resolveMediaConfig: (url: String, track: Track) -> MediaRequestConfig?,
+ ): PlayerEngine {
+-  val renderer = DefaultRenderersFactory(context)
++  val renderer = PlaybackExtension.current?.renderers(context) ?: DefaultRenderersFactory(context)
+   renderer.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+ 
+   val bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()

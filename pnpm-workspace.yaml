@@ -49,3 +49,5 @@ strictPeerDependencies: true
 
 # pnpm add writes exact versions.
 savePrefix: ""
+patchedDependencies:
+  react-native-audio-browser@1.1.0: patches/react-native-audio-browser@1.1.0.patch

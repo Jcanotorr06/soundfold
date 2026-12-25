@@ -1,0 +1,21 @@
+appId: io.github.jcanotorr06.soundfold
+name: Plays a Track and seeks across the files of one Book
+---
+- launchApp:
+    clearState: true
+- tapOn: Open playback proof
+- assertVisible: Playback proof
+- tapOn: Play generated Track
+- assertVisible: ^Generated Track$
+- assertVisible: Playing
+- assertVisible: "[0-9]+ of 12 seconds"
+- tapOn: Play Track with ReplayGain
+- assertVisible: Generated Track with ReplayGain
+- assertVisible: Playing
+- tapOn: Play two-file Book
+- assertVisible: Two-file Book
+- assertVisible: "[0-9]+ of 60 seconds"
+- tapOn: Seek into the second file
+- assertVisible: "3[5-9] of 60 seconds"
+- tapOn: Pause
+- assertVisible: Paused
