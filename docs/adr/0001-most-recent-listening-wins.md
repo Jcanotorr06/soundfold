@@ -10,6 +10,7 @@ When two devices have moved on separately, Soundfold continues from the **Place*
 ## Consequences
 
 - An idle device checks for a newer **Place** before it plays, but starts from its own if the server doesn't answer within about a second.
-- Only a device that is playing saves. If two play the same **Medium** at once, the one that started later saves, and the other keeps playing but stops saving until the listener next uses it. Without this, each would keep overwriting the other.
+- During live playback, only the playing device saves. If two play the same **Medium** at once, the one that started later saves, and the other keeps playing but stops saving until the listener next uses it. Without this, each would keep overwriting the other.
 - A device that is playing is never changed by another.
 - A **Queue** that loses becomes a **Recent Queue** on the device that held it.
+- After offline listening, the phone may save a pending **Place** on reconnect, even if the listener has stopped playback. If it cannot establish the order of listening, the server's **Place** stays shared and the phone keeps its own for recovery. [Offline sync rules](../client-architecture.md#syncing-listening-after-reconnecting)
