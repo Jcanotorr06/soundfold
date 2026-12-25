@@ -31,7 +31,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 [One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it Parks and resumes, checks for a newer Place, saves progress and holds edits until a server accepts them. It has no React in it.
 
-- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. Each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
+- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
 - **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open.
 - **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
 
@@ -46,7 +46,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Secure storage | Each client, as set out in [Connecting Sources](#connecting-sources) | Credentials only |
 | Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
 
-Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures.
+Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
 - **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
 - **Books are one item,** however many files they have.
@@ -59,7 +59,7 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 
 ### Tools
 
-[pnpm and Vite+](adr/0012-pnpm-and-vite-plus.md), with Vite+ as a project dependency at an exact version.
+[pnpm and Vite+](adr/0012-pnpm-and-vite-plus.md), with Vite+ as a project dependency at an exact version. The [code rules](code-rules.md#checks) say what runs when, and why Vite+'s checks run through Effect's checker.
 
 | Where | Vite+ does | Something else does |
 | --- | --- | --- |

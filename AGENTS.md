@@ -4,6 +4,10 @@ Start all work from `develop`, not the default branch: `main` holds only release
 
 Read `docs/branching-and-releases.md` before you create a branch, commit, open or merge a PR, close a ticket, or prepare a release or hotfix.
 
+## Writing code
+
+Read `docs/code-rules.md` before you write or review code, change a check or a Git hook, or add or update a dependency.
+
 ## Borrowing code
 
 Soundfold is GPL-3.0-or-later. Before copying or adapting code from another project, check its licence:

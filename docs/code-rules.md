@@ -1,0 +1,99 @@
+# Code rules
+
+The rules all Soundfold code meets, and what checks each one. Each package's job, and what it may import, is in the [client architecture guide](client-architecture.md#repo-layout-and-module-boundaries).
+
+A rule either fails the check or is off: there are no warnings. To make an exception, disable the rule on that one line and give the reason in the same comment.
+
+## Checks
+
+| When | What runs |
+| --- | --- |
+| Commit | Format and lint the changed files, and check the commit message |
+| Push | Block direct pushes to `develop` and `main` |
+| PR | Format, lint and types across the whole repo, every commit message, the PR title, and the tests |
+
+`pnpm check` runs format, lint and types across the repo. It must pass before you open a PR.
+
+- **Vite+ runs through Effect's checker.** Use `effect-tsgo vp check` in scripts, hooks and CI. Plain `vp check` passes code that creates an Effect and never runs it, so a save could silently not happen.
+- **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
+- **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified".
+
+## Commit messages
+
+commitlint checks them against the standard Conventional Commits rules. A scope is optional, and is one of `core`, `sources`, `design`, `web`, `desktop` or `android`. Leave it out when a change covers several.
+
+## TypeScript
+
+- `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `erasableSyntaxOnly` are on.
+- `any`, `!`, unsafe `as` casts and enums fail the check. Tests may use casts.
+- A `switch` over a union handles every case.
+
+## Files and names
+
+- Group files by feature (`player`, `library`, `search`), not by kind (`hooks`, `utils`).
+- File names are kebab-case.
+- Use named exports. A default export is only for a tool that requires one.
+- Each package has one public entry file, and no other file only re-exports.
+- Names come from [GLOSSARY.md](../GLOSSARY.md): `Track`, never `Song`. Review checks this one.
+
+## Effect
+
+[Effect](adr/0013-effect-for-everything-that-does-work.md) runs everything that does work.
+
+| Where | How it is written |
+| --- | --- |
+| `packages/core`, `packages/sources` | Effect throughout. `async`, `throw`, `try/catch`, direct timers and direct clock reads fail the check |
+| Each app's player, storage, downloader and Electron code | Effect at the interface. Player internals that depend on exact timing may use plain callbacks behind it |
+| Screens | Ordinary React |
+| Pure rules, such as sorting and cover colors, and all of `packages/design` | Plain functions |
+
+- **Starting an Effect.** Only two places in each app may: its startup file and its command hook.
+- **Failures.** An expected failure is a named, typed error, such as `SourceUnreachable`. A bug is a defect: let it surface, and never turn it into an expected failure or drop it.
+- **Resources.** Anything opened, such as a player, timer or connection, belongs to a scope that closes it.
+- **Server data.** `packages/sources` checks every reply with Effect's Schema. Ignore unknown fields. Skip and log a malformed item, so that one bad Track or Book can't break the library.
+- **Network.** Requests go through our own small service around `fetch`, which is passed in from outside.
+- **Unstable parts.** Anything Effect labels unstable or experimental fails the check. That includes its HTTP client and its React state library. An exception needs the owner's approval.
+
+### Logging
+
+Log through Effect's logger, with a named span around each command and server request. Wrap passwords, tokens and keys in `Redacted`, so that they can't be printed. Nothing leaves the device by default. What a listener can see or export is decided in [Source failures and listener diagnostics](https://github.com/Jcanotorr06/soundfold/issues/47).
+
+## State and React
+
+- The core publishes its state through Zustand's base version, `zustand/vanilla`, which has no React in it. Only the core writes to it.
+- Screens read the state through thin hooks that select only the values they use. They send commands through one command hook per app, which runs the command and returns its typed error.
+- State that belongs to one screen, such as an open menu, is ordinary React state.
+- The React rules on purity, refs, effects and hook dependencies are on.
+
+## Kotlin
+
+- It does three jobs: ReplayGain, multi-file Books and car buttons. Anything new in Kotlin needs the owner's approval first.
+- Decisions stay in TypeScript, and Kotlin carries them out.
+- ktlint checks the style, and compiler warnings are errors.
+- The owner doesn't read Kotlin. A PR that touches it says in plain words what changed and how it was tried on a phone.
+
+## Dependencies
+
+To add one:
+
+- Say in the PR why it is needed and what else was considered.
+- Check that its licence fits GPL-3.0-or-later.
+- Pin the exact version, at least three days after its release. That avoids most hijacked releases. pnpm enforces the wait.
+- Install scripts are blocked unless the package is on pnpm's allow list. Adding a package to the list needs a reason in the PR.
+- Ask the owner first if it ships native code or shapes the architecture. Agents may add others themselves.
+
+To update:
+
+- GitHub's security alerts are on, and no bot opens update PRs.
+- When the owner asks, about monthly, an agent updates everything in separate PRs: general packages, Expo and everything tied to it, Electron, and Vite+.
+- Vite+, `effect` and `@effect/tsgo` move together. The checker supports only certain Vite+ versions, listed in its README, so a Vite+ update waits for it.
+- `react-native-audio-browser` and Media3 each get a PR of their own and a check on a real phone.
+
+## Not built yet
+
+The scaffold sets up these tools and rules. It must also:
+
+- Prove that a planted violation of each rule fails the check, including an Effect that is never run.
+- Make Git check out text files with LF line endings, which the formatter and hooks expect.
+
+The first Android build ticket runs the core on the Pixel 9 with the screen locked, before any feature is built on it. So far Effect has only been compiled for Android's JavaScript engine, Hermes, and not run there. If it has a problem we can't fix, stop and revisit the decision with the owner. The speed of checking a full library with Schema is measured on the same phone.
