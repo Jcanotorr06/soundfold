@@ -4,12 +4,22 @@ import "@formatjs/intl-locale/polyfill-force.js";
 import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { loadText } from "@soundfold/text";
-import { makeNotices, makeSettings, noStorage, startPretendCore, Storage } from "@soundfold/core";
+import {
+  makeNotices,
+  makeSettings,
+  startMusicConnection,
+  noStorage,
+  startPretendCore,
+  Storage,
+} from "@soundfold/core";
+import { makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import { Uniwind } from "uniwind";
 
+import { deviceNetwork } from "./sources/device-network.ts";
+import { deviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
 
 loadText();
@@ -26,10 +36,14 @@ settings.state.subscribe(({ theme }, before) => {
 });
 
 /** Ends once the settings are as the listener left them, so that the first screen can follow them. */
-export const settingsOpened = Effect.runPromise(
+export const appOpened = Effect.runPromise(
   Effect.gen(function* () {
     const storage = yield* Effect.orElseSucceed(openDeviceStorage("soundfold.db"), () => noStorage);
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
+    const source = yield* makeNavidrome(deviceNetwork);
+    return yield* startMusicConnection(source, (address) => new URL(address), {
+      device: deviceCredentials,
+    });
   }).pipe(Scope.provide(app)),
 );
 

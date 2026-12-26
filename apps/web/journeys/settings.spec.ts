@@ -1,5 +1,7 @@
 import { chromium, expect, type Page, test } from "@playwright/test";
 
+import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+
 import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 
@@ -36,7 +38,7 @@ const waitUntilSaved = (page: Page) =>
   );
 
 test("settings are kept after a reload and in a new tab", async ({ context, page }) => {
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Follow the device")).toBeChecked();
   await expect(option(page, "Reduce motion", "Follow the device")).toBeChecked();
   expect(await background(page)).toBe(LIGHT);
@@ -46,6 +48,7 @@ test("settings are kept after a reload and in a new tab", async ({ context, page
   expect(await background(page)).toBe(DARK);
   await waitUntilSaved(page);
   await page.reload();
+  await signInForShell(page);
   await expect(option(page, "Appearance", "Dark")).toBeChecked();
   await expect(option(page, "Reduce motion", "Always on")).toBeChecked();
   expect(await background(page)).toBe(DARK);
@@ -59,7 +62,7 @@ test("settings are kept after a reload and in a new tab", async ({ context, page
 
 test("light stays light on a dark device, and following it goes back", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await choose(page, "Appearance", "Light");
   expect(await background(page)).toBe(LIGHT);
   await choose(page, "Appearance", "Follow the device");
@@ -68,7 +71,7 @@ test("light stays light on a dark device, and following it goes back", async ({ 
 
 test("a saved theme is there at once, without melting into it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await choose(page, "Appearance", "Dark");
   await waitUntilSaved(page);
   await page.addInitScript(() => {
@@ -79,13 +82,14 @@ test("a saved theme is there at once, without melting into it", async ({ page })
     }).observe(document, { childList: true, subtree: true });
   });
   await page.reload();
+  await signInForShell(page);
   await expect(option(page, "Appearance", "Dark")).toBeChecked();
   const seen = await page.evaluate(() => (globalThis as unknown as { seen: Array<string> }).seen);
   expect(new Set(seen)).toEqual(new Set([DARK]));
 });
 
 test("the arrow keys choose, and the page passes axe with text at 200%", async ({ page }) => {
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await option(page, "Appearance", "Follow the device").focus();
   await page.keyboard.press("ArrowDown");
   await expect(option(page, "Appearance", "Light")).toBeChecked();
@@ -111,7 +115,7 @@ test("settings are kept after the browser is killed", async ({
   const profile = testInfo.outputPath("profile");
   const first = await chromium.launchPersistentContext(profile, baseURL ? { baseURL } : {});
   const page = await first.newPage();
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await choose(page, "Appearance", "Dark");
   await waitUntilSaved(page);
   const closed = first.waitForEvent("close");
@@ -121,7 +125,9 @@ test("settings are kept after the browser is killed", async ({
 
   const second = await chromium.launchPersistentContext(profile, baseURL ? { baseURL } : {});
   const again = await second.newPage();
+  await routeNavidrome(again);
   await again.goto("/settings");
+  await signInForShell(again);
   await expect(option(again, "Appearance", "Dark")).toBeChecked();
   await second.close();
 });
@@ -135,20 +141,20 @@ test("the app opens and settings work when the browser refuses storage", async (
       headers: {
         ...response.headers(),
         "access-control-allow-origin": "*",
-        "content-security-policy": "sandbox allow-scripts",
+        "content-security-policy": "sandbox allow-scripts allow-forms",
       },
     });
   });
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await expect(page.getByRole("status")).toContainText("couldn't be saved");
   await choose(page, "Appearance", "Dark");
   expect(await background(page)).toBe(DARK);
-  await page.reload();
+  await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Follow the device")).toBeChecked();
 });
 
 test("the app opens after its storage was cleared, and saves again", async ({ page }) => {
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await choose(page, "Appearance", "Dark");
   await waitUntilSaved(page);
   // As when the listener clears the site's data while the app is open.
@@ -161,6 +167,6 @@ test("the app opens after its storage was cleared, and saves again", async ({ pa
   await choose(page, "Appearance", "Light");
   await waitUntilSaved(page);
   await expect(page.getByRole("status")).toBeEmpty();
-  await page.reload();
+  await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Light")).toBeChecked();
 });

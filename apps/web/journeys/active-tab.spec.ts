@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+
 import { expectNoAxeViolations } from "./axe.ts";
 
 const elsewhere = (page: Page) =>
@@ -9,7 +11,7 @@ const dark = (page: Page) =>
   page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Dark" });
 
 test("a second tab takes over, and the first can take it back", async ({ context, page }) => {
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await expect(dark(page)).toBeVisible();
   const second = await context.newPage();
   await second.goto("/library");
@@ -19,6 +21,9 @@ test("a second tab takes over, and the first can take it back", async ({ context
   await expectNoAxeViolations(second);
 
   await useHere(second).press("Enter");
+  await expect(second.getByRole("heading", { name: "Sign in again" })).toBeFocused();
+  await routeNavidrome(second);
+  await signInForShell(second);
   await expect(second.getByRole("heading", { name: "Library" })).toBeFocused();
   await expect(elsewhere(page)).toBeFocused();
   await second.getByRole("link", { name: "Settings" }).click();
@@ -26,17 +31,18 @@ test("a second tab takes over, and the first can take it back", async ({ context
 
   // Back on the page it was on, with what the other tab set.
   await useHere(page).click();
+  await signInForShell(page);
   await expect(dark(page)).toBeChecked();
   await expect(elsewhere(second)).toBeVisible();
 });
 
 test("a new tab just opens once the other is closed", async ({ context, page }) => {
   await page.goto("/");
-  await expect(page.getByRole("navigation")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeVisible();
   await page.close();
   const second = await context.newPage();
   await second.goto("/");
-  await expect(second.getByRole("navigation")).toBeVisible();
+  await expect(second.getByRole("heading", { name: "Connect a Source" })).toBeVisible();
 });
 
 test("reloading never mistakes the tab for another one", async ({ page }) => {
@@ -45,7 +51,7 @@ test("reloading never mistakes the tab for another one", async ({ page }) => {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Each reload follows the one before.
     await page.reload();
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to Soundfold");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect a Source");
   }
 });
 
@@ -53,18 +59,18 @@ test("coming back from another site opens the app again", async ({ page }) => {
   await page.route("https://elsewhere.test/", (route) =>
     route.fulfill({ contentType: "text/html", body: "<h1>Elsewhere</h1>" }),
   );
-  await page.goto("/library");
+  await openShell(page, "/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("https://elsewhere.test/");
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
   await page.goto("https://elsewhere.test/");
   await page.goto("/library");
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
 });
 
 test("the last of two quick takeovers can save", async ({ context, page }) => {
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await expect(dark(page)).toBeVisible();
   const slow = await context.newPage();
   const last = await context.newPage();
@@ -92,18 +98,21 @@ test("the last of two quick takeovers can save", async ({ context, page }) => {
   await slow.evaluate(() => dispatchEvent(new Event("let-it-open")));
   // It has focus once the slow tab had its turn, and lost it.
   await expect(elsewhere(slow)).toBeFocused();
+  await routeNavidrome(last);
+  await signInForShell(last);
   await expect(dark(last)).toBeVisible();
 
   await dark(last).click();
   await expect(dark(last)).toBeChecked();
   await expect(last.getByText("Your settings couldn't be saved.")).toHaveCount(0);
   await useHere(page).click();
+  await signInForShell(page);
   await expect(dark(page)).toBeChecked();
 });
 
 test("a second tab has the theme that was chosen", async ({ context, page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/settings");
+  await openShell(page, "/settings");
   await dark(page).click();
   const second = await context.newPage();
   await second.emulateMedia({ colorScheme: "light" });

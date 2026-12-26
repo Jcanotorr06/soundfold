@@ -50,6 +50,8 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
       return new PlayerFailure({ reason: "sign-in-required" });
     case "missing":
       return new PlayerFailure({ reason: "media-missing" });
+    case "invalid-address":
+    case "http-confirmation-required":
     case "unsupported-version":
     case "refused":
     case "invalid-reply":

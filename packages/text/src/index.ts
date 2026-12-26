@@ -1,7 +1,7 @@
 // Wording that every app shares: Medium names, dates, lengths and error messages.
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
-import type { Notice } from "@soundfold/core";
+import type { Notice, SourceFailure } from "@soundfold/core";
 
 import { messages } from "./locales/en.po";
 
@@ -31,5 +31,38 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Continued from ${notice.device}`, action: t`Go back` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
+  }
+}
+
+/** Messages at the sign-in form, where the listener can still change what they entered. */
+export function sourceSignInError(
+  reason: SourceFailure["reason"],
+  platform: "browser" | "android",
+) {
+  switch (reason) {
+    case "invalid-address":
+      return t`Enter a server address that starts with https:// or http://.`;
+    case "http-confirmation-required":
+      return undefined;
+    case "offline":
+      return t`This device is offline. Connect to a network and try again.`;
+    case "unreachable":
+      return platform === "browser"
+        ? t`The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests.`
+        : t`Soundfold couldn't reach Navidrome. Check the server address and your network connection.`;
+    case "untrusted-certificate":
+      return t`This device doesn't trust the server's certificate. Check the server's HTTPS setup.`;
+    case "server-error":
+      return t`Navidrome returned a server error. Try again when the server is ready.`;
+    case "unsupported-version":
+      return t`Soundfold needs Navidrome 0.65.0 or later. Update your server and try again.`;
+    case "sign-in-required":
+      return t`Navidrome rejected the sign-in. Check your API key or username and password.`;
+    case "credential-storage":
+      return t`Soundfold couldn't save your sign-in. Check device storage and try again.`;
+    case "missing":
+    case "refused":
+    case "invalid-reply":
+      return t`This address didn't return a Navidrome response. Check the server address.`;
   }
 }

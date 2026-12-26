@@ -7,18 +7,22 @@ import { useEffect, useState } from "react";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
-import { settingsOpened } from "../start-up.ts";
+import type { MusicConnectionState } from "@soundfold/core";
+import { MusicConnectionContext } from "../sources/use-music-connection.ts";
+import { appOpened } from "../start-up.ts";
 
 export default function RootLayout() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => void settingsOpened.then(() => setReady(true)), []);
+  const [connection, setConnection] = useState<MusicConnectionState>();
+  useEffect(() => void appOpened.then(setConnection), []);
   // Too short to see. A screen drawn earlier could be light first and dark a moment later.
-  if (!ready) return null;
+  if (!connection) return null;
   return (
     <I18nProvider i18n={i18n}>
       <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
         <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <MusicConnectionContext.Provider value={connection}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </MusicConnectionContext.Provider>
       </SafeAreaListener>
     </I18nProvider>
   );

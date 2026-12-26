@@ -4,6 +4,7 @@ export * from "./contract-checks.ts";
 export * from "./core.ts";
 export * from "./downloader.ts";
 export * from "./network.ts";
+export * from "./music-connection.ts";
 export * from "./notices.ts";
 export { logOperation } from "./observability.ts";
 export * from "./player.ts";

@@ -32,6 +32,11 @@ msgstr "{position} of {duration} seconds"
 msgid "Always on"
 msgstr "Always on"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "API key (recommended)"
+msgstr "API key (recommended)"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Appearance"
@@ -40,6 +45,26 @@ msgstr "Appearance"
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect"
+msgstr "Connect"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect a Source"
+msgstr "Connect a Source"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect to your Navidrome server."
+msgstr "Connect to your Navidrome server."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connecting…"
+msgstr "Connecting…"
 
 #. placeholder {0}: notice.device
 #: packages/text/src/index.ts
@@ -55,6 +80,11 @@ msgstr "Core development"
 msgid "Core interface checks"
 msgstr "Core interface checks"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Create a key for Soundfold in Navidrome under Players & API keys."
+msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Dark"
@@ -64,6 +94,10 @@ msgstr "Dark"
 #: apps/web/src/shell/notice-strip.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: packages/text/src/index.ts
+msgid "Enter a server address that starts with https:// or http://."
+msgstr "Enter a server address that starts with https:// or http://."
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -97,6 +131,11 @@ msgstr "Go to Home"
 msgid "Home"
 msgstr "Home"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "I confirm that {address} is my local server and want to connect without HTTPS."
+msgstr "I confirm that {address} is my local server and want to connect without HTTPS."
+
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "It can run in only one tab at a time."
 msgstr "It can run in only one tab at a time."
@@ -121,6 +160,20 @@ msgstr "Main"
 msgid "Music"
 msgstr "Music"
 
+#. placeholder {0}: source.username
+#: apps/android/src/sources/connected-source.tsx
+#: apps/web/src/sources/connected-source.tsx
+msgid "Navidrome · {0}"
+msgstr "Navidrome · {0}"
+
+#: packages/text/src/index.ts
+msgid "Navidrome rejected the sign-in. Check your API key or username and password."
+msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
+
+#: packages/text/src/index.ts
+msgid "Navidrome returned a server error. Try again when the server is ready."
+msgstr "Navidrome returned a server error. Try again when the server is ready."
+
 #: apps/android/src/playback/playback-proof.ts
 msgid "Network test Track"
 msgstr "Network test Track"
@@ -133,6 +186,11 @@ msgstr "One place to listen to everything on your own servers."
 #: apps/android/src/shell/home-screen.tsx
 msgid "Open playback proof"
 msgstr "Open playback proof"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Password"
+msgstr "Password"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
@@ -239,6 +297,11 @@ msgstr "Search"
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Server address"
+msgstr "Server address"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -246,6 +309,11 @@ msgstr "Seek into the second file"
 #: apps/web/src/shell/home-page.tsx
 msgid "Settings"
 msgstr "Settings"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Sign in again"
+msgstr "Sign in again"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
@@ -257,14 +325,35 @@ msgstr "Skip Track"
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
 
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't reach Navidrome. Check the server address and your network connection."
+msgstr "Soundfold couldn't reach Navidrome. Check the server address and your network connection."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
+msgstr "Soundfold couldn't save your sign-in. Check device storage and try again."
+
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "Soundfold is open in another tab"
 msgstr "Soundfold is open in another tab"
+
+#: packages/text/src/index.ts
+msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
+msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
+
+#: apps/android/src/sources/connected-source.tsx
+#: apps/web/src/sources/connected-source.tsx
+msgid "Sources"
+msgstr "Sources"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests."
+msgstr "The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests."
 
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
@@ -286,6 +375,22 @@ msgstr "There is no page here"
 msgid "There is nothing to search yet."
 msgstr "There is nothing to search yet."
 
+#: packages/text/src/index.ts
+msgid "This address didn't return a Navidrome response. Check the server address."
+msgstr "This address didn't return a Navidrome response. Check the server address."
+
+#: apps/web/src/sources/connected-source.tsx
+msgid "This browser couldn't remember the server address and account name."
+msgstr "This browser couldn't remember the server address and account name."
+
+#: packages/text/src/index.ts
+msgid "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+msgstr "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+
+#: packages/text/src/index.ts
+msgid "This device is offline. Connect to a network and try again."
+msgstr "This device is offline. Connect to a network and try again."
+
 #: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/playback-proof.ts
 msgid "Try again"
@@ -299,9 +404,23 @@ msgstr "Two-file Book"
 msgid "Undo"
 msgstr "Undo"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Use a password"
+msgstr "Use a password"
+
+#: apps/web/src/sources/connect-page.tsx
+msgid "Use an HTTPS server address when Soundfold is hosted over HTTPS."
+msgstr "Use an HTTPS server address when Soundfold is hosted over HTTPS."
+
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "Use it here"
 msgstr "Use it here"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Username"
+msgstr "Username"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx

@@ -1,10 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Link, Outlet, useRouter } from "@tanstack/react-router";
-import { type FocusEvent, useEffect, useRef } from "react";
+import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { type FocusEvent, useEffect, useRef, useSyncExternalStore } from "react";
 
+import type { MusicConnectionState } from "@soundfold/core";
+import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
 import { NoticeStrip } from "./notice-strip.tsx";
 import { focusPage } from "./page.tsx";
+
+const noticesEntry = /^\/notices\/?$/u.test(location.pathname);
 
 const linkClassName =
   "flex min-h-12 items-center border-y-2 border-transparent px-1 text-body focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-b-primary aria-[current=page]:font-bold";
@@ -44,6 +48,26 @@ function showWhole({ target }: FocusEvent<HTMLElement>) {
 
 /** What every page sits in: the navigation, and the strip for notices. */
 export function AppFrame() {
+  const running = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
+  return running.status === "active" ? (
+    <SourceGate connection={running.running.connection} />
+  ) : null;
+}
+
+function SourceGate({ connection }: { readonly connection: MusicConnectionState }) {
+  const state = useSyncExternalStore(connection.state.subscribe, connection.state.getState);
+  const path = useRouterState({ select: (router) => router.location.pathname });
+  const proof =
+    (import.meta.env.DEV && path === "/core-development") ||
+    ((import.meta.env.DEV || import.meta.env.MODE === "development-pages") && noticesEntry);
+  return state.source || proof ? (
+    <ConnectedFrame focusOnOpen={Boolean(state.source)} />
+  ) : (
+    <ConnectPage connection={connection} remembered={state.remembered} />
+  );
+}
+
+function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const router = useRouter();
   const frame = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLElement>(null);
@@ -66,8 +90,8 @@ export function AppFrame() {
   // The button that brought the app to this tab has gone, and focus with it.
   useEffect(() => {
     const tab = activeTab.state.getState();
-    if (tab.status === "active" && tab.tookOver) focusPage();
-  }, []);
+    if (focusOnOpen || (tab.status === "active" && tab.tookOver)) focusPage();
+  }, [focusOnOpen]);
 
   useEffect(
     () =>

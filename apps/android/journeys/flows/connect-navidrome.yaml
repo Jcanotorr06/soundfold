@@ -1,0 +1,33 @@
+appId: io.github.jcanotorr06.soundfold
+---
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- tapOn:
+    id: server-address
+- inputText: http://localhost:14533
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: source-secret
+- tapOn:
+    id: source-secret
+- inputText: nds_0123456789ABCDabcdefgh
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "^Connect$"
+    centerElement: true
+- tapOn: "^Connect$"
+- scrollUntilVisible:
+    element: "I confirm that http://localhost:14533 is my local server and want to connect without HTTPS."
+    centerElement: true
+- tapOn: "I confirm that http://localhost:14533 is my local server and want to connect without HTTPS."
+- scrollUntilVisible:
+    element:
+      text: "^Connect$"
+    centerElement: true
+- tapOn: "^Connect$"
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000

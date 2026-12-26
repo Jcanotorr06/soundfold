@@ -1,4 +1,12 @@
-import { makeNotices, makeSettings, startPretendCore, Storage } from "@soundfold/core";
+import {
+  makeFetchNetwork,
+  makeNotices,
+  makeSettings,
+  startMusicConnection,
+  startPretendCore,
+  Storage,
+} from "@soundfold/core";
+import { makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
@@ -24,11 +32,30 @@ export const activeTab = Effect.runSync(
         Effect.provideService(Storage, storage),
         Effect.andThen(Effect.sync(skipMelting)),
       ),
-    Effect.gen(function* () {
-      return {
-        developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
-      };
-    }),
+    (storage) =>
+      Effect.gen(function* () {
+        const network = makeFetchNetwork(
+          (address, options) => {
+            const controller = new AbortController();
+            return {
+              response: fetch(address, {
+                ...options,
+                signal: controller.signal,
+                referrerPolicy: "no-referrer",
+              }),
+              cancel: () => controller.abort(),
+            };
+          },
+          () => (navigator.onLine ? "unreachable" : "offline"),
+        );
+        const source = yield* makeNavidrome(network);
+        return {
+          connection: yield* startMusicConnection(source, (address) => new URL(address), {
+            local: storage,
+          }),
+          developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
+        };
+      }),
   ).pipe(Scope.provide(page)),
 );
 

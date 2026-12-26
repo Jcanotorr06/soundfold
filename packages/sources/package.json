@@ -3,5 +3,17 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.0.1",
+    "@soundfold/core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "vite-plus": "catalog:"
+  }
 }
