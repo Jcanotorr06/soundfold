@@ -32,7 +32,10 @@ export function useCover(coverId: string | undefined) {
       (result) => {
         if (Result.isSuccess(result)) setLoaded({ id: coverId, address: result.success });
       },
-      () => {}, // It was scrolled past.
+      (defect: unknown) => {
+        // Scrolling past interrupts it, which is no failure.
+        if (!scrolledPast.signal.aborted) throw defect;
+      },
     );
     return () => scrolledPast.abort();
   }, [library, coverId, run]);

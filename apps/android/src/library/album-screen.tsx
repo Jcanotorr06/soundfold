@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { AlbumWithTracks, Track } from "@soundfold/core";
-import { clockText, lengthText, spokenClock } from "@soundfold/text";
+import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
@@ -35,18 +35,16 @@ export function AlbumScreen() {
   );
 }
 
-function ShownAlbum({ album, tracks }: AlbumWithTracks) {
+function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
   const { t } = useLingui();
   const address = useCover(album.coverId);
   // The other tabs stay open behind it, and the whole app shares its colors.
   const focused = useIsFocused();
-  const discs = Map.groupBy(tracks, ({ discNumber }) => discNumber ?? 1);
-  const seconds = tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0);
-  const facts = [
+  const factsWith = (length: string) => [
     ...(album.year === undefined ? [] : [String(album.year)]),
     // None have arrived yet when there are none.
     ...(tracks.length > 0
-      ? [plural(tracks.length, { one: "# Track", other: "# Tracks" }), lengthText(seconds)]
+      ? [plural(tracks.length, { one: "# Track", other: "# Tracks" }), length]
       : []),
   ];
   return (
@@ -70,12 +68,17 @@ function ShownAlbum({ album, tracks }: AlbumWithTracks) {
         </View>
       }
     >
-      <Text className="mt-2 text-body text-muted-foreground">{facts.join(" · ")}</Text>
+      <Text
+        accessibilityLabel={factsWith(spokenLength(durationSeconds)).join(", ")}
+        className="mt-2 text-body text-muted-foreground"
+      >
+        {factsWith(lengthText(durationSeconds)).join(" · ")}
+      </Text>
       <View className="mt-section">
         <LoadingLine />
-        {[...discs].map(([disc, onDisc]) => (
+        {discs.map(({ number: disc, tracks: onDisc }) => (
           <View key={disc} className="mb-8">
-            {discs.size > 1 && (
+            {discs.length > 1 && (
               <Text accessibilityRole="header" className="mb-2 text-title text-foreground">
                 {t`Disc ${disc}`}
               </Text>

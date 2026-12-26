@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type AlbumOrder, connectedMediums } from "@soundfold/core";
+import { type AlbumOrder, connectedMediums, mediumToBrowse } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
 
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
+import { useSetting } from "../settings/use-setting.ts";
 import { Page } from "../shell/page.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
@@ -28,12 +28,9 @@ export function LibraryPage() {
   const run = useCommand();
   const music = useSource("music", (status) => status?.source);
   const spoken = useSource("books-and-shows", (status) => status?.source);
-  const last = useSyncExternalStore(
-    settings.state.subscribe,
-    () => settings.state.getState().libraryMedium,
-  );
+  const last = useSetting((state) => state.libraryMedium);
   const mediums = connectedMediums(music.state, spoken.state);
-  const medium = mediums.find((connected) => connected === last) ?? mediums[0];
+  const medium = mediumToBrowse(mediums, last);
   return (
     <Page name={t`Library`} wide>
       <Tabs

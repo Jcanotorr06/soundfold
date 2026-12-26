@@ -64,12 +64,15 @@ export function clockText(seconds: number): string {
 /** What a screen reader says for `clockText`, as in "1 hour 2 minutes". */
 export function spokenClock(seconds: number): string {
   const { hours, minutes, rest } = clockParts(seconds);
-  const parts = [
-    ...(hours ? [plural(hours, { one: "# hour", other: "# hours" })] : []),
-    ...(minutes ? [plural(minutes, { one: "# minute", other: "# minutes" })] : []),
-    ...(rest || !(hours || minutes) ? [plural(rest, { one: "# second", other: "# seconds" })] : []),
-  ];
-  return parts.join(" ");
+  if (hours === 0 && minutes === 0) return plural(rest, { one: "# second", other: "# seconds" });
+  // One message, so that a translator can change the order. A part that is 0 is left out.
+  const all = t`${plural(hours, { 0: "", one: "# hour", other: "# hours" })} ${plural(minutes, { 0: "", one: "# minute", other: "# minutes" })} ${plural(rest, { 0: "", one: "# second", other: "# seconds" })}`;
+  return all.replace(/\s+/gu, " ").trim();
+}
+
+/** What a screen reader says for `lengthText`, as in "3 hours 12 minutes". */
+export function spokenLength(seconds: number): string {
+  return spokenClock(seconds < 59.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60);
 }
 
 /** What a notice says, and the button for what it offers. */

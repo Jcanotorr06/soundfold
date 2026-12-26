@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type AlbumOrder, connectedMediums } from "@soundfold/core";
+import { type AlbumOrder, connectedMediums, mediumToBrowse } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
 import { useState } from "react";
 import { View } from "react-native";
@@ -22,7 +22,7 @@ export function LibraryScreen() {
   const spoken = useSource("books-and-shows", (status) => status?.source);
   const last = useSetting((state) => state.libraryMedium);
   const mediums = connectedMediums(music.state, spoken.state);
-  const medium = mediums.find((connected) => connected === last) ?? mediums[0];
+  const medium = mediumToBrowse(mediums, last);
   // With one Medium there is nothing to choose.
   const choice = mediums.length > 1 && (
     <View className="mt-8">

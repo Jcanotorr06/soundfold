@@ -16,7 +16,7 @@ declare module "react" {
 const GAP = 32;
 
 /** How high the rows were when the grid was last left, so that coming back finds the same place. */
-let left:
+let lastLayout:
   | {
       readonly albums: ReadonlyArray<Album>;
       readonly columns: number;
@@ -57,8 +57,8 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
 
   const { columns, width, top } = layout;
   const known =
-    left?.albums === albums && left.columns === columns && left.width === width
-      ? left.heights
+    lastLayout?.albums === albums && lastLayout.columns === columns && lastLayout.width === width
+      ? lastLayout.heights
       : undefined;
   // oxlint-disable-next-line react/incompatible-library -- The directive above deals with this.
   const virtualizer = useWindowVirtualizer({
@@ -73,7 +73,7 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
   useEffect(
     () => () => {
       const heights = virtualizer.takeSnapshot().map(({ index, size }) => [index, size] as const);
-      left = { albums, columns, width, heights: new Map(heights) };
+      lastLayout = { albums, columns, width, heights: new Map(heights) };
     },
     [virtualizer, albums, columns, width],
   );

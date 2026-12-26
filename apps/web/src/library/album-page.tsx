@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { AlbumWithTracks, Track } from "@soundfold/core";
-import { clockText, lengthText, spokenClock } from "@soundfold/text";
+import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { buttonVariants } from "#components/ui/button.tsx";
@@ -35,10 +35,8 @@ export function AlbumPage() {
   );
 }
 
-function ShownAlbum({ album, tracks }: AlbumWithTracks) {
+function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
   const address = useCover(album.coverId);
-  const discs = Map.groupBy(tracks, ({ discNumber }) => discNumber ?? 1);
-  const seconds = tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0);
   return (
     <>
       {/* Until something plays, whose cover then lights every page. */}
@@ -66,15 +64,16 @@ function ShownAlbum({ album, tracks }: AlbumWithTracks) {
           {tracks.length > 0 && (
             <>
               <Plural value={tracks.length} one="# Track" other="# Tracks" />
-              {` · ${lengthText(seconds)}`}
+              <span aria-hidden>{` · ${lengthText(durationSeconds)}`}</span>
+              <span className="sr-only">{`, ${spokenLength(durationSeconds)}`}</span>
             </>
           )}
         </p>
         <div className="mt-section">
           <LoadingLine />
-          {[...discs].map(([disc, onDisc]) => (
+          {discs.map(({ number: disc, tracks: onDisc }) => (
             <section key={disc} className="mb-8">
-              {discs.size > 1 && (
+              {discs.length > 1 && (
                 <h2 className="mb-2 text-title">
                   <Trans>Disc {disc}</Trans>
                 </h2>

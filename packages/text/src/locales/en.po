@@ -14,8 +14,8 @@ msgid "{0, plural, one {# Track} other {# Tracks}}"
 msgstr "{0, plural, one {# Track} other {# Tracks}}"
 
 #: packages/text/src/index.ts
-msgid "{hours, plural, one {# hour} other {# hours}}"
-msgstr "{hours, plural, one {# hour} other {# hours}}"
+msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
+msgstr "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
 
 #: packages/text/src/index.ts
 msgid "{hours} h"
@@ -28,10 +28,6 @@ msgstr "{hours} h {rest} min"
 #: apps/android/src/shell/notice-strip.tsx
 msgid "{message}. {action}"
 msgstr "{message}. {action}"
-
-#: packages/text/src/index.ts
-msgid "{minutes, plural, one {# minute} other {# minutes}}"
-msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
 #: packages/text/src/index.ts
 msgid "{minutes} min"

@@ -302,3 +302,93 @@ it.effect("a library of many records comes back whole", () =>
     expect(server.reads).toBe(1);
   }),
 );
+
+/** Enough albums for two stored records, which hold 500 each. */
+function makeLongLibrary() {
+  const { server, source } = makeServer();
+  const ids = Array.from({ length: 700 }, (_, index) => String(index + 1));
+  server.parts = [
+    part({ albums: ids.map((id) => album(id)), tracks: ids.map((id) => track(id, id, 1)) }),
+  ];
+  server.scan = { finishedAt: 1, trackCount: ids.length };
+  return { server, source };
+}
+
+it.effect("a damaged record is repaired, so that the next start reads nothing again", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    yield* storage.write([{ area: "library", key: "music/albums/0", value: "[{" }]);
+    yield* Effect.scoped(Effect.flatMap(start(source, storage), whole));
+    expect(server.reads).toBe(2);
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(server.reads).toBe(2);
+    expect(shown(again)).toHaveLength(700);
+  }),
+);
+
+it.effect("a record that couldn't be read for a moment leaves no album twice", () =>
+  Effect.gen(function* () {
+    const { source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    const unsteady: StorageService = {
+      ...storage,
+      read: (key) =>
+        key.key === "music/albums/0"
+          ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+          : storage.read(key),
+    };
+    yield* Effect.scoped(Effect.flatMap(start(source, unsteady), whole));
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toHaveLength(700);
+  }),
+);
+
+it.effect("going back to the first account keeps what is stored for it", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    const { parts } = server;
+    const library = yield* start(source, storage);
+    yield* whole(library);
+    // The other account's library never arrives.
+    server.failure = "unreachable";
+    server.parts = [];
+    library.connection.setState({ source: { ...account, username: "other" } });
+    yield* until(() => shown(library).length === 0);
+    server.failure = undefined;
+    server.scan = { finishedAt: 2, trackCount: 700 };
+    server.parts = [...parts, part({ albums: [album("1", "Renamed")] })];
+    library.connection.setState({ source: account });
+    yield* until(() => shown(library).includes("Renamed"));
+    yield* whole(library);
+
+    const reads = server.reads;
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toHaveLength(700);
+    expect(server.reads).toBe(reads);
+  }),
+);
+
+it.effect("an album knows its discs and its length", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.parts = [
+      part({
+        albums: [album("1")],
+        tracks: [{ ...track("b", "1", 1), discNumber: 2 }, track("a", "1", 1)],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    const shownAlbum = library.album("1");
+    expect(shownAlbum?.durationSeconds).toBe(120);
+    expect(shownAlbum?.discs.map(({ number, tracks }) => [number, tracks[0]?.id])).toEqual([
+      [1, "a"],
+      [2, "b"],
+    ]);
+  }),
+);

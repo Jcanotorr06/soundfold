@@ -5,6 +5,7 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import type { CoverStore } from "./covers.ts";
 import type { DownloaderService } from "./downloader.ts";
 import { PlayerFailure, type PlayerService, type RemoteCommand } from "./player.ts";
 import type {
@@ -89,6 +90,29 @@ export function checkSecureStorage(storage: SecureStorageService) {
       "keep-other-credential",
     );
   });
+}
+
+/** Opens the same disposable covers twice, as before and after a restart. */
+export function checkCovers(
+  open: Effect.Effect<CoverStore, never, Scope.Scope>,
+  addresses: { readonly picture: Redacted.Redacted; readonly notAPicture: Redacted.Redacted },
+) {
+  const beforeRestart = Effect.gen(function* () {
+    const covers = yield* open;
+    yield* check((yield* covers.find("al-1_a/b")) === undefined, "missing-cover");
+    yield* check((yield* covers.keep("al-1_a/b", addresses.picture)) !== "", "keep-cover");
+    yield* check((yield* covers.find("al-1_a/b")) !== undefined, "find-kept-cover");
+    yield* check((yield* covers.find("al-1_a:b")) === undefined, "covers-are-independent");
+    // As when Navidrome answers "200 OK" with an error document.
+    const refused = yield* Effect.result(covers.keep("al-2", addresses.notAPicture));
+    yield* check(Result.isFailure(refused), "refuse-what-is-no-picture");
+    yield* check((yield* covers.find("al-2")) === undefined, "keep-only-pictures");
+  });
+  const afterRestart = Effect.gen(function* () {
+    const covers = yield* open;
+    yield* check((yield* covers.find("al-1_a/b")) !== undefined, "keep-cover-after-restart");
+  });
+  return Effect.andThen(Effect.scoped(beforeRestart), Effect.scoped(afterRestart));
 }
 
 const fixtureFile = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };

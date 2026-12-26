@@ -1,15 +1,14 @@
 import * as Data from "effect/Data";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { makeCovers, type OpenCovers } from "./covers.ts";
 import { makeKeptItems } from "./kept-items.ts";
 import { logOperation } from "./observability.ts";
+import { lessAndLessOften } from "./retrying.ts";
 import { type AlbumOrder, sortAlbums, sortTracks } from "./sorting.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
@@ -34,7 +33,33 @@ export type MusicLibraryState = {
   readonly share: number;
 };
 
-export type AlbumWithTracks = { readonly album: Album; readonly tracks: ReadonlyArray<Track> };
+export type AlbumWithTracks = {
+  readonly album: Album;
+  /** By disc and number. Those without a disc are on the first one. */
+  readonly tracks: ReadonlyArray<Track>;
+  readonly discs: ReadonlyArray<{
+    readonly number: number;
+    readonly tracks: ReadonlyArray<Track>;
+  }>;
+  readonly durationSeconds: number;
+};
+
+function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTracks {
+  const tracks = sortTracks(unsorted);
+  const discs = new Map<number, Array<Track>>();
+  for (const track of tracks) {
+    const number = track.discNumber ?? 1;
+    const disc = discs.get(number);
+    if (disc) disc.push(track);
+    else discs.set(number, [track]);
+  }
+  return {
+    album,
+    tracks,
+    discs: Array.from(discs, ([number, onDisc]) => ({ number, tracks: onDisc })),
+    durationSeconds: tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0),
+  };
+}
 
 /** The server is looking for changed files, or did so while its library was being read. */
 class ServerBusy extends Data.TaggedError("ServerBusy")<{}> {}
@@ -50,12 +75,6 @@ const Head = Schema.Struct({
   /** When the server had last finished looking for files, once the copy holds all of that. */
   scannedAt: Schema.optionalKey(Schema.Finite),
 });
-
-const lessAndLessOften = Schedule.exponential("1 second").pipe(
-  Schedule.modifyDelay(({ duration }) =>
-    Effect.succeed(Duration.min(duration, Duration.minutes(5))),
-  ),
-);
 
 /** Each account the connection signs in to, and undefined when it is signed out. */
 const accountsOf = (connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">) =>
@@ -164,6 +183,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     artists.clear();
     account = owner;
     scannedAt = undefined;
+    leftovers = [];
     publish({ albums: true, tracks: true }, "opening");
 
     const saved = yield* Effect.option(storage.read(HEAD));
@@ -256,7 +276,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     yield* logOperation("command.library.check", check).pipe(
       Effect.retry({
         schedule: lessAndLessOften,
-        // Signing in again starts this again.
+        // A rejected sign-in stays rejected. #111 offers the listener to sign in again.
         while: (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
       }),
       Effect.ignore,
@@ -281,7 +301,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       if (!pages.has(id)) {
         const album = albums.get(id);
         tracksByAlbum ??= groupTracks();
-        pages.set(id, album && { album, tracks: sortTracks(tracksByAlbum.get(id) ?? []) });
+        pages.set(id, album && withTracks(album, tracksByAlbum.get(id) ?? []));
       }
       return pages.get(id);
     },

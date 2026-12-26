@@ -28,7 +28,7 @@ const songs = albums.flatMap((album) =>
 const artists = [{ id: "artist", name: "Made Up" }];
 
 /** A picture of one color, which is small enough to write by hand. */
-function redPicture() {
+export function madeUpCover() {
   const bitmap = Buffer.alloc(58);
   bitmap.write("BM");
   bitmap.writeUInt32LE(58, 2);
@@ -66,7 +66,7 @@ export function answerAsNavidrome(route: Route) {
   const url = new URL(route.request().url());
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))
-    return route.fulfill({ body: redPicture(), contentType: "image/bmp", headers });
+    return route.fulfill({ body: madeUpCover(), contentType: "image/bmp", headers });
   return route.fulfill({
     json: {
       "subsonic-response": {

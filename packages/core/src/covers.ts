@@ -1,8 +1,10 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import type * as Redacted from "effect/Redacted";
+import * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
+import { logOperation } from "./observability.ts";
+import { lessAndLessOften } from "./retrying.ts";
 import type { SourceDetails } from "./source-connection.ts";
 import type { SourceEffect } from "./sources.ts";
 
@@ -55,6 +57,31 @@ export const makeCovers = Effect.fnUntraced(function* (
     return address;
   }
 
+  const attempt = Effect.fnUntraced(function* (coverId: string) {
+    const known = shown(coverId);
+    if (known !== undefined) return known;
+    const opened = store;
+    if (!opened) return yield* new CoverUnavailable();
+    const address =
+      (yield* opened.find(coverId)) ??
+      (yield* Effect.mapError(resolve(coverId), () => new CoverUnavailable()).pipe(
+        Effect.flatMap((remote) => opened.keep(coverId, remote)),
+        Effect.timeoutOrElse({
+          duration: "15 seconds",
+          orElse: () => Effect.fail(new CoverUnavailable()),
+        }),
+        (fetching) => logOperation("server.cover", fetching),
+      ));
+    // Another screen may have asked for the same one, or another account may have signed in.
+    const earlier = shown(coverId);
+    if (earlier === undefined && store === opened) {
+      remember(coverId, address);
+      return address;
+    }
+    if (earlier !== address) opened.release?.(address);
+    return earlier ?? (yield* new CoverUnavailable());
+  });
+
   return {
     open: Effect.fnUntraced(function* (opening: Effect.Effect<CoverStore, never, Scope.Scope>) {
       for (const address of addresses.values()) store?.release?.(address);
@@ -63,29 +90,9 @@ export const makeCovers = Effect.fnUntraced(function* (
       store = yield* opening;
     }),
     shown,
-    load: (coverId: string): Effect.Effect<string, CoverUnavailable> =>
-      turns.withPermit(
-        Effect.gen(function* () {
-          const known = shown(coverId);
-          if (known !== undefined) return known;
-          const opened = store;
-          if (!opened) return yield* new CoverUnavailable();
-          const address =
-            (yield* opened.find(coverId)) ??
-            (yield* Effect.flatMap(
-              Effect.mapError(resolve(coverId), () => new CoverUnavailable()),
-              (remote) => opened.keep(coverId, remote),
-            ));
-          // Another screen may have asked for the same one.
-          const earlier = shown(coverId);
-          if (earlier !== undefined) {
-            if (earlier !== address) opened.release?.(address);
-            return earlier;
-          }
-          remember(coverId, address);
-          return address;
-        }),
-      ),
+    /** Goes on trying until the cover is there. Interrupt it when nobody waits for it any more. */
+    load: (coverId: string): Effect.Effect<string> =>
+      turns.withPermit(attempt(coverId)).pipe(Effect.retry(lessAndLessOften), Effect.orDie),
   };
 });
 
@@ -93,8 +100,9 @@ export const makePretendCovers = Effect.sync((): CoverStore => {
   const kept = new Map<string, string>();
   return {
     find: (coverId) => Effect.sync(() => kept.get(coverId)),
-    keep: (coverId) =>
-      Effect.sync(() => {
+    keep: (coverId, remote) =>
+      Effect.gen(function* () {
+        if (Redacted.value(remote).endsWith(".txt")) return yield* new CoverUnavailable();
         const address = `fixture://kept/${coverId}`;
         kept.set(coverId, address);
         return address;

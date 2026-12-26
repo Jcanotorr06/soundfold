@@ -1,10 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Redacted from "effect/Redacted";
 
-import { type CoverStore, makeCovers, makePretendCovers } from "./covers.ts";
-import { SourceFailure } from "./sources.ts";
+import * as TestClock from "effect/testing/TestClock";
+
+import { type CoverStore, CoverUnavailable, makeCovers, makePretendCovers } from "./covers.ts";
 
 /** A Source that puts something new in every address, as a password sign-in does. */
 function makeAddresses() {
@@ -36,19 +38,40 @@ it.effect("a cover is fetched once and kept by its ID, whatever its address", ()
   }),
 );
 
-it.effect("a cover that failed can be tried again", () =>
+it.effect("a cover is tried again until it arrives, even if the server never answers", () =>
   Effect.gen(function* () {
-    let online = false;
-    const covers = yield* makeCovers((id) =>
-      online
-        ? Effect.succeed(Redacted.make(`fixture://${id}`))
-        : Effect.fail(new SourceFailure({ reason: "unreachable" })),
+    const { resolve } = makeAddresses();
+    const kept = yield* makePretendCovers;
+    let tries = 0;
+    const covers = yield* makeCovers(resolve);
+    yield* covers.open(
+      Effect.succeed({
+        ...kept,
+        keep: (id, address) => {
+          tries += 1;
+          if (tries === 1) return Effect.fail(new CoverUnavailable());
+          return tries === 2 ? Effect.never : kept.keep(id, address);
+        },
+      }),
     );
+    const loading = yield* Effect.forkChild(covers.load("one"));
+    yield* TestClock.adjust("1 minute");
+    expect(yield* Fiber.join(loading)).toBe(covers.shown("one"));
+    expect(tries).toBe(3);
+  }),
+);
+
+it.effect("a cover of the last account isn't shown for the next one", () =>
+  Effect.gen(function* () {
+    const { resolve } = makeAddresses();
+    const network = yield* Latch.make();
+    const covers = yield* makeCovers((id) => Effect.tap(resolve(id), () => network.await));
     yield* covers.open(makePretendCovers);
-    yield* Effect.flip(covers.load("one"));
-    online = true;
-    yield* covers.load("one");
-    expect(covers.shown("one")).toBeDefined();
+    yield* Effect.forkChild(covers.load("one"), { startImmediately: true });
+    yield* covers.open(makePretendCovers);
+    yield* network.open;
+    yield* TestClock.adjust("100 millis");
+    expect(covers.shown("one")).toBeUndefined();
   }),
 );
 

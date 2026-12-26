@@ -9,7 +9,7 @@ export function LibraryCover({ coverId }: { readonly coverId: string | undefined
       {address === undefined ? (
         <div className="size-full rounded-xs bg-secondary" />
       ) : (
-        <Cover source={address} name="" className="h-full max-w-full object-contain" />
+        <Cover source={address} name="" className="h-full" wideClassName="w-full" />
       )}
     </div>
   );

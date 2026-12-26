@@ -87,7 +87,11 @@ export function makeKeptItems<Item extends { readonly id: string }>(
           Effect.flatMap(Schema.decodeUnknownEffect(schema)),
           Effect.orElseSucceed((): ReadonlyArray<Item> | undefined => undefined),
         );
-        if (!items) inOrder = false;
+        if (!items) {
+          inOrder = false;
+          // Its items will be read again and kept elsewhere, so what is stored there must go.
+          unsaved.add(index);
+        }
         const record = new Map(items?.map((item) => [item.id, item]));
         records.push(record);
         for (const id of record.keys()) recordOf.set(id, record);
