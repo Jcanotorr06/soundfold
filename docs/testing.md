@@ -33,7 +33,7 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own SQLite, secure storage and cover store. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
+The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about half a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
@@ -107,21 +107,34 @@ If Windows Firewall blocks a local test server, get the owner's OK to run `tails
 
 For long locked-screen tests, [run the steps on the phone](https://github.com/Jcanotorr06/soundfold/blob/prototype/android-lock-test/apps/android/probe-tools/on-phone.sh) so they continue if adb disconnects.
 
+#### Android player
+
+Build and install the app with `EXPO_PUBLIC_PLAYER_DEVELOPMENT=1` and the Android journey command. Start the [Source fixtures](#sources), run `adb reverse tcp:14533 tcp:14533` and connect the app to Navidrome at `http://localhost:14533`. Until **Play an album** connects the player to the app, open this link to play a made-up album:
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -d 'soundfold://player-development?album=The%20%C3%89choes%202&run=1'"
+```
+
+A new number for `run` starts again. `album` takes several titles with `%7C` between them. `gain=track` uses each Track's own gain, `index` and `at` choose the Track and the second to start from, and `paused=1` only loads it.
+
+With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Android 13 or later on the phone, run `pnpm --filter @soundfold/tools measure:android` with one of these:
+
+| Word | What it measures |
+| --- | --- |
+| `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own, and asks you to unlock the phone in between |
+| `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
+| `cut-before-start 20` | The same, with the connection cut before the first sound |
+| `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
+
+It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
+
 #### Android playback proof
 
-Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install the proof APK and run its playback journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the generated Track at its original level and with −12 dB of ReplayGain. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
+The proof plays Books until the player does. Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install it and run its journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
 
 In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
 
-Capture the generated audio from the phone as three recordings. Record the Track once at each level. Start the Book from the beginning, jump into the second file and end the recording within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the absolute paths of the original Track, reduced Track and Book recordings, in that order, to `pnpm --filter @soundfold/tools measure:android`. It checks for a 12 dB reduction and measures the two pitches on the decoded output.
-
-For the gapless, retry and cold-resume checks, pass the Android prototype's generated media directory to `pnpm --filter @soundfold/tools serve:android-playback`, then run `adb reverse tcp:8100 tcp:8100` for the test phone. The proof APK allows cleartext only to its loopback fixture.
-
-- **Gapless.** Play each of the four gapless queues. Capture the full decoded output from the phone for each one and pass the recording paths to `pnpm --filter @soundfold/tools measure:android-gaps`. It reports the quiet run and phase change around each join.
-- **Retry.** Play the network test Track. Send HTTP POSTs to `http://127.0.0.1:8100/offline` and `http://127.0.0.1:8100/online` to cut and restore the fixture connection. Try a failed first start, a short cut during playback and a cut long enough to exhaust the recovery budget. Check the words on the lock screen and in Android Auto, then use **Try again** after an expired retry.
-- **Cold resume.** Pause the Book in the first file. Send a POST to `http://127.0.0.1:8100/newer-place` to give the test Source a newer Place at 35 seconds. Stop Soundfold with `adb shell cmd activity stop-app io.github.jcanotorr06.soundfold` and check that the process is gone. Send Play through the headset or run `adb shell cmd media_session dispatch play` to exercise Android's media-button path. Check that the first audio after Play is from the second file. [Android's app-stop test](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping)
-
-Remove the forwarding rule with `adb reverse --remove tcp:8100` when done.
+To check the sound, record the phone's audio from the beginning of the Book, jump into the second file and stop within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the recording's absolute path to `pnpm --filter @soundfold/tools measure:android-book`. It measures the pitch of both files.
 
 ### Accessibility
 
@@ -135,7 +148,7 @@ These find missing names and poor contrast, not whether the app is pleasant to u
 
 ### Audio output
 
-The measuring scripts from the [Android](https://github.com/Jcanotorr06/soundfold/tree/prototype/android-playback/prototypes/android-playback) and [browser](https://github.com/Jcanotorr06/soundfold/tree/prototype/browser-gapless/prototypes/browser-gapless) prototypes become permanent tools. They measure gaps, ReplayGain and Book seeking on real output. Run them in the browser when the web player changes. Run them on the Pixel 9 when the Android player, `react-native-audio-browser` or Media3 changes.
+The measuring tools record real output and measure gaps, ReplayGain and Book seeking. Run them in the browser when the web player changes. Run [those for Android](#android-player) on the Pixel 9 when the Android player, `react-native-audio-browser` or Media3 changes.
 
 For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It takes about a minute and a half. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain, and how far a seek in the long MP3 landed from the right place.
 

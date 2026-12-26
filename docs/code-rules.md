@@ -68,11 +68,11 @@ T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. It is on in `
 | Pure rules, such as sorting and cover colors, and all of `packages/design` | Plain functions |
 
 - **Imports.** Import one module at a time, as in `import * as Effect from "effect/Effect"`, so that the Android app doesn't load all of Effect.
-- **Starting an Effect.** Only two places in each app may: its startup file and its command hook. The web player is the exception, because the browser calls it back. It starts those Effects in a `FiberSet` that its scope closes.
+- **Starting an Effect.** Only two places in each app may: its startup file and its command hook. The players are the exception, because the browser and the Android library call them back. They start those Effects in a `FiberSet` that their scope closes.
 - **Failures.** An expected failure is a named, typed error, such as `SourceUnreachable`. A bug is a defect: let it surface, and never turn it into an expected failure or drop it.
 - **Resources.** Anything opened, such as a player, timer or connection, belongs to a scope that closes it.
 - **Server data.** `packages/sources` checks every reply with Effect's Schema. Ignore unknown fields. Skip and log a malformed item, so that one bad Track or Book can't break the library.
-- **Network.** Requests go through our own small service around `fetch`, which is passed in from outside. The images of covers are the exception: each client's [cover store](client-architecture.md#what-the-core-needs-from-others) fetches those itself, straight into its own storage. The core gives them the same time limit and log entry. The web player also fetches audio itself, because it reads a Track while it arrives. It has [its own time limits](failures-and-diagnostics.md), and logs each request like any other.
+- **Network.** Requests go through our own small service around `fetch`, which is passed in from outside. The images of covers are the exception: each client's [cover store](client-architecture.md#what-the-core-needs-from-others) fetches those itself, straight into its own storage. The core gives them the same time limit and log entry. The web player also fetches audio itself, because it reads a Track while it arrives. It has [its own time limits](failures-and-diagnostics.md), and logs each request like any other. On Android the library fetches the audio, and our player asks the server only [why a Track couldn't be played](failures-and-diagnostics.md#one-item-is-broken).
 - **Unstable parts.** Anything Effect labels unstable or experimental fails the check. That includes its HTTP client and its React state library. An exception needs the owner's approval. Tests may use `@effect/vitest` and `effect/testing`, which are labelled unstable.
 
 ### Logging

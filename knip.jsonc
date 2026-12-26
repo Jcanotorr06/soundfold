@@ -18,9 +18,9 @@
     "tools": {
       // Docker Compose runs these entry points inside the fixture containers.
       "entry": ["source-fixtures/generate-library.ts", "source-fixtures/ready.ts"],
-      // The fixture container supplies FFmpeg, the Android SDK has adb, and apps/android has the other
-      // through Expo.
-      "ignoreBinaries": ["adb", "expo-modules-autolinking", "ffmpeg"],
+      // The fixture container supplies FFmpeg, the Android SDK has adb, docs/testing.md says where to get
+      // scrcpy, and apps/android has the other through Expo.
+      "ignoreBinaries": ["adb", "expo-modules-autolinking", "ffmpeg", "scrcpy"],
     },
     "packages/*": { "includeEntryExports": true },
     "packages/text": {

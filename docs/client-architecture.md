@@ -57,7 +57,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
-- **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
+- **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends. When a headset or the car asks to play and nothing is loaded, as after Android closed the app, the core first finds what to carry on with, and only then loads and plays it.
 - **Books are one item,** however many files they have.
 - **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
 - **A library arrives in parts.** A Source gives its whole library as a stream of parts, and hides how the server pages it. It names the items it couldn't read. The core [decides what to remove](library-data.md#keeping-the-copy-up-to-date).
@@ -67,7 +67,7 @@ The Player's start and seek positions are measured in seconds from the beginning
 
 Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it.
 
-The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. Android has [the same for its own player](testing.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data
 

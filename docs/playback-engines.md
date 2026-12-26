@@ -33,9 +33,11 @@ Browser and Windows use the same React DOM player and web playback engine. Elect
 Android phone, Android Auto and Android TV use `react-native-audio-browser` with a thin patch. The app reaches it only through Soundfold's own playback interface. [Android playback decision](adr/0008-android-playback-on-a-patched-library.md)
 
 - **Kotlin.** Our native module does three things: ReplayGain, playing a multi-file Book as one, and [extra car buttons](android-auto.md#playing). Everything else is TypeScript on the library's existing controls.
+- **Originals.** Android plays FLAC, MP3, AAC, Opus, Vorbis and WAV as they are, and the server converts the rest. On an emulator with Android 17, FLAC and WAV up to 24 bits and 96 kHz played with the right gain.
+- **Conversions.** The player drops the last 40 to 75 ms of a Track that Navidrome converts to FLAC, although the browser plays all of it. There is no quiet at the join, but the wave jumps. A conversion can start partway.
 - **Speed.** The library keeps one speed for everything and restores it after a restart, so set the speed whenever the Medium changes.
 - **Skip lengths.** Handle remote jumps in TypeScript. Otherwise headset, lock screen and car buttons use Media3's own lengths.
-- **Interruptions.** When another app speaks, as navigation does, music gets quieter, while Books and Episodes pause and then carry on. Unplugging headphones pauses everything.
+- **Interruptions.** When another app speaks, as navigation does, music gets quieter, while Books and Episodes pause and then carry on. Unplugging headphones pauses everything. Swiping the app away doesn't stop it.
 - **Lock screen and notification.** They show [the same buttons as the car](android-auto.md#playing), as far as Android allows.
 - **Headset play after the app was killed.** On the Pixel 9, an ADB media Play command restarted Soundfold after its process stopped. TypeScript looked up a newer test Place and loaded the Book at 35 seconds. The saved session was at 2.3 seconds, and the first captured audio was from the second file. [Playback proof](testing.md#android-playback-proof)
 - **Versions.** Use the latest stable library and Media3, never a pre-release, and pin exact versions. The library is pinned in the Android app manifest and Media3 in the native build plugin. pnpm fails an install if the playback patch no longer applies. Each update gets its own PR, which repeats the prototype's gapless, ReplayGain, Book and car checks on a real phone.
