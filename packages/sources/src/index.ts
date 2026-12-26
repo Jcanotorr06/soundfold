@@ -16,6 +16,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { libraryReply, readLibrary, readScan } from "./navidrome-library.ts";
+import { resolveTrack, streamReply } from "./navidrome-stream.ts";
 
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
@@ -25,6 +26,7 @@ const Reply = Schema.Struct({
     tokenInfo: Schema.optional(Schema.Struct({ username: Schema.NonEmptyString })),
     error: Schema.optional(Schema.Struct({ code: Schema.Int })),
     ...libraryReply,
+    ...streamReply,
   }),
 });
 
@@ -92,35 +94,50 @@ const authenticate = (credentials: Credentials) =>
 
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | "search3" | "getScanStatus",
+  endpoint:
+    | "getOpenSubsonicExtensions"
+    | "ping"
+    | "tokenInfo"
+    | "search3"
+    | "getScanStatus"
+    | "getSong"
+    | "getTranscodeDecision",
   credentials?: Credentials,
   params: Readonly<Record<string, string>> = {},
+  body?: string,
 ) {
   const path = `${address}/rest/${endpoint}`;
   const auth = credentials && (yield* authenticate(credentials));
-  const { status, body } = yield* requestServer(
+  const sent = auth && { ...client, ...auth, ...params };
+  const reply = yield* requestServer(
     `navidrome.${endpoint}`,
-    auth
+    sent
       ? {
-          url: Redacted.make(path),
+          // The parameters move to the address when the endpoint wants something else as its body.
+          url: Redacted.make(body === undefined ? path : `${path}?${form(sent)}`),
           method: "POST",
-          headers: Redacted.make({ "Content-Type": "application/x-www-form-urlencoded" }),
-          body: Redacted.make(form({ ...client, ...auth, ...params })),
+          headers: Redacted.make({
+            "Content-Type":
+              body === undefined ? "application/x-www-form-urlencoded" : "application/json",
+          }),
+          body: Redacted.make(body ?? form(sent)),
         }
       : { url: Redacted.make(`${path}?${form(client)}`), method: "GET" },
   ).pipe(Effect.mapError(({ reason }) => fail(reason)));
+  const { status } = reply;
   if (status === 401 || status === 403) {
     return yield* fail(credentials ? "sign-in-required" : "refused");
   }
   if (status >= 500) return yield* fail("server-error");
   if (status !== 200) return yield* fail("invalid-reply");
-  const reply = yield* Schema.decodeUnknownEffect(Reply)(body).pipe(
+  const decoded = yield* Schema.decodeUnknownEffect(Reply)(reply.body).pipe(
     Effect.mapError(() => fail("invalid-reply")),
   );
-  const result = reply["subsonic-response"];
+  const result = decoded["subsonic-response"];
   if (!supported(result.serverVersion)) return yield* fail("unsupported-version");
   if (result.status === "failed") {
     const code = result.error?.code;
+    if (code === 70) return yield* fail("missing");
     return yield* fail(
       code === 40 || code === 41 || code === 43 || code === 44 || code === 50
         ? "sign-in-required"
@@ -143,22 +160,28 @@ export const makeNavidrome = (network: NetworkService) => {
         : Effect.fail(fail("sign-in-required"));
     });
     const ask = (
-      endpoint: "search3" | "getScanStatus",
+      endpoint: "search3" | "getScanStatus" | "getSong" | "getTranscodeDecision",
       params?: Readonly<Record<string, string>>,
+      body?: string,
     ) =>
       Effect.flatMap(signedIn, ({ address, credentials }) =>
-        send(address, endpoint, credentials, params),
+        send(address, endpoint, credentials, params, body),
       );
+    /** An address that works by itself, for what the device fetches without our network service. */
+    const addressOf = (endpoint: "getCoverArt" | "stream") =>
+      Effect.fnUntraced(function* (params: Readonly<Record<string, string>>) {
+        const { address, credentials } = yield* signedIn;
+        const auth = yield* authenticate(credentials);
+        return Redacted.make(
+          `${address}/rest/${endpoint}?${form({ ...client, ...auth, ...params })}`,
+        );
+      });
     return {
       readLibrary: readLibrary(ask),
       readScan: readScan(ask),
       resolveCover: (coverId) =>
-        Effect.gen(function* () {
-          const { address, credentials } = yield* signedIn;
-          const auth = yield* authenticate(credentials);
-          const params = form({ ...client, ...auth, id: coverId, size: String(COVER_SIZE) });
-          return Redacted.make(`${address}/rest/getCoverArt?${params}`);
-        }),
+        addressOf("getCoverArt")({ id: coverId, size: String(COVER_SIZE) }),
+      resolveTrack: resolveTrack(ask, addressOf("stream")),
       signIn: (address, input, save) =>
         Effect.gen(function* () {
           const credentials = unwrap(input);
@@ -203,7 +226,7 @@ export const makeNavidrome = (network: NetworkService) => {
         connected = undefined;
       }),
     } satisfies SourceAccountConnection &
-      Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover">;
+      Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover" | "resolveTrack">;
   });
 };
 export { makeAudiobookshelf } from "./audiobookshelf.ts";

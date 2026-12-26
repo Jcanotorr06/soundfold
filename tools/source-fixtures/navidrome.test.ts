@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  type AudioCapabilities,
   checkMusicLibrary,
   checkSourceConnection,
   makeFetchNetwork,
@@ -137,5 +138,62 @@ fixture("reads the names, dates, covers and gains that Navidrome keeps", () =>
     const reply = yield* Effect.promise(() => fetch(Redacted.value(cover)));
     expect(reply.headers.get("content-type")).toMatch(/^image\//u);
     yield* Effect.promise(async () => reply.body?.cancel());
+  }),
+);
+
+fixture("asks for the original, and converts only what the device can't play", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const albums = parts.flatMap((part) => part.albums);
+    const tracks = parts.flatMap((part) => part.tracks);
+    const listen = (album: string, capabilities: AudioCapabilities) =>
+      Effect.gen(function* () {
+        const { id } = albums.find(({ title }) => title === album) ?? {};
+        const track = tracks.find(({ albumId }) => albumId === id);
+        const { files } = yield* source.resolveTrack(track?.id ?? "", capabilities);
+        const [{ url, contentType, codec, durationSeconds }] = files;
+        expect(durationSeconds).toBeGreaterThan(4);
+        const bytes = yield* Effect.promise(async () =>
+          Buffer.from(await (await fetch(Redacted.value(url))).arrayBuffer()),
+        );
+        const format = new URL(Redacted.value(url)).searchParams.get("format");
+        // What the first bytes of the file say it is.
+        const start = /fLaC|ftyp/u.exec(bytes.toString("latin1", 0, 12))?.[0];
+        return { contentType, codec, format, start };
+      });
+    const browser = [
+      { contentType: "audio/flac", codec: "flac" },
+      { contentType: "audio/mpeg", codec: "mp3" },
+      { contentType: "audio/mp4", codec: "aac" },
+    ];
+
+    expect(yield* listen("The Échoes 2", browser)).toMatchObject({
+      contentType: "audio/flac",
+      codec: "flac",
+      format: "raw",
+      start: "fLaC",
+    });
+    // AAC and ALAC come in the same type of file.
+    expect(yield* listen("La Brújula 10", browser)).toMatchObject({
+      contentType: "audio/mp4",
+      codec: "aac",
+      format: "raw",
+      start: "ftyp",
+    });
+    expect(yield* listen("A Méridian", browser)).toMatchObject({
+      contentType: "audio/flac",
+      codec: "flac",
+      format: "flac",
+      start: "fLaC",
+    });
+    expect(yield* listen("A Méridian", [])).toMatchObject({
+      contentType: "audio/mpeg",
+      codec: "mp3",
+      format: "mp3",
+    });
+    const missing = yield* Effect.flip(source.resolveTrack("not-a-track", browser));
+    expect(missing.reason).toBe("missing");
   }),
 );
