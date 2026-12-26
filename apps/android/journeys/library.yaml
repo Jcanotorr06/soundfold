@@ -1,0 +1,43 @@
+appId: io.github.jcanotorr06.soundfold
+name: Browses albums, opens one, and has them all at once after a restart
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- assertVisible:
+    text: Name
+    checked: true
+- takeScreenshot: albums
+# The newest one, which is last by name.
+- tapOn: Year
+- assertVisible:
+    text: Year
+    checked: true
+- scrollUntilVisible:
+    element: La Brújula 2, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 2, Les Étincelles
+- assertVisible: 2011 · .*
+- waitForAnimationToEnd
+- takeScreenshot: album
+- scrollUntilVisible:
+    element: 1, The Départ 2, 5 seconds
+- back
+- assertVisible: La Brújula 2, Les Étincelles
+# The Library tab leaves an album for the list.
+- tapOn: La Brújula 2, Les Étincelles
+- assertVisible: 2011 · .*
+- tapOn: Library
+- assertVisible: La Brújula 2, Les Étincelles
+- openLink: soundfold://library/albums/nowhere
+- assertVisible: This album isn't in your library.
+- back
+- assertVisible: Library
+- stopApp
+- launchApp
+- tapOn: Library
+- assertVisible: La Brújula 2, Les Étincelles

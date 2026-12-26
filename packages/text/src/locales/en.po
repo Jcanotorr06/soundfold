@@ -7,9 +7,35 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: tracks.length
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "{0, plural, one {# Track} other {# Tracks}}"
+msgstr "{0, plural, one {# Track} other {# Tracks}}"
+
+#: packages/text/src/index.ts
+msgid "{hours, plural, one {# hour} other {# hours}}"
+msgstr "{hours, plural, one {# hour} other {# hours}}"
+
+#: packages/text/src/index.ts
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: packages/text/src/index.ts
+msgid "{hours} h {rest} min"
+msgstr "{hours} h {rest} min"
+
 #: apps/android/src/shell/notice-strip.tsx
 msgid "{message}. {action}"
 msgstr "{message}. {action}"
+
+#: packages/text/src/index.ts
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
+
+#: packages/text/src/index.ts
+msgid "{minutes} min"
+msgstr "{minutes} min"
 
 #. placeholder {0}: account.username
 #: apps/android/src/sources/source-settings.tsx
@@ -34,8 +60,26 @@ msgid "{position} of {duration} seconds"
 msgstr "{position} of {duration} seconds"
 
 #: packages/text/src/index.ts
+msgid "{rest, plural, one {# second} other {# seconds}}"
+msgstr "{rest, plural, one {# second} other {# seconds}}"
+
+#: packages/text/src/index.ts
 msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
+
+#: packages/text/src/index.ts
+msgid "{total} s"
+msgstr "{total} s"
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "Album"
+msgstr "Album"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Albums"
+msgstr "Albums"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -65,6 +109,10 @@ msgstr "Audiobookshelf"
 #: packages/text/src/index.ts
 msgid "Audiobookshelf rejected the sign-in. Check your username and password."
 msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
+
+#: packages/text/src/index.ts
+msgid "Books"
+msgstr "Books"
 
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/source-settings.tsx
@@ -143,6 +191,11 @@ msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
 msgid "Dark"
 msgstr "Dark"
 
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "Disc {disc}"
+msgstr "Disc {disc}"
+
 #: apps/android/src/shell/notice-strip.tsx
 #: apps/web/src/shell/notice-strip.tsx
 msgid "Dismiss"
@@ -178,6 +231,11 @@ msgstr "Go back"
 msgid "Go to Home"
 msgstr "Go to Home"
 
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "Go to Library"
+msgstr "Go to Library"
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -193,10 +251,10 @@ msgstr "I confirm that {address} is my local server and want to connect without 
 msgid "It can run in only one tab at a time."
 msgstr "It can run in only one tab at a time."
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/android/src/shell/bottom-bar.tsx
-#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/library/library-page.tsx
 #: apps/web/src/shell/app-frame.tsx
-#: apps/web/src/shell/empty-pages.tsx
 msgid "Library"
 msgstr "Library"
 
@@ -205,13 +263,28 @@ msgstr "Library"
 msgid "Light"
 msgstr "Light"
 
+#: apps/android/src/library/loading-line.tsx
+#: apps/web/src/library/loading-line.tsx
+msgid "Loading your library"
+msgstr "Loading your library"
+
 #: apps/web/src/shell/app-frame.tsx
 msgid "Main"
 msgstr "Main"
 
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Medium"
+msgstr "Medium"
+
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Name"
+msgstr "Name"
 
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/source-settings.tsx
@@ -317,6 +390,11 @@ msgstr "Podcasts"
 msgid "Queue replaced"
 msgstr "Queue replaced"
 
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Recently added"
+msgstr "Recently added"
+
 #: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/playback-proof.ts
 msgid "Reconnecting…"
@@ -336,9 +414,9 @@ msgid "Running interface checks…"
 msgstr "Running interface checks…"
 
 #: apps/android/src/shell/bottom-bar.tsx
-#: apps/android/src/shell/empty-screens.tsx
+#: apps/android/src/shell/search-screen.tsx
 #: apps/web/src/shell/app-frame.tsx
-#: apps/web/src/shell/empty-pages.tsx
+#: apps/web/src/shell/search-page.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -359,6 +437,10 @@ msgstr "Server address"
 msgid "Settings"
 msgstr "Settings"
 
+#: packages/text/src/index.ts
+msgid "Shows"
+msgstr "Shows"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Sign in again"
@@ -378,6 +460,11 @@ msgstr "Skip Track"
 #: packages/text/src/index.ts
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Sort by"
+msgstr "Sort by"
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't reach {server}. Check the server address and your network connection."
@@ -431,15 +518,25 @@ msgstr "The playback command failed."
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
 
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "There is no music on your server yet."
+msgstr "There is no music on your server yet."
+
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "There is no page here"
 msgstr "There is no page here"
 
-#: apps/android/src/shell/empty-screens.tsx
-#: apps/web/src/shell/empty-pages.tsx
+#: apps/android/src/shell/search-screen.tsx
+#: apps/web/src/shell/search-page.tsx
 msgid "There is nothing to search yet."
 msgstr "There is nothing to search yet."
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "This album isn't in your library."
+msgstr "This album isn't in your library."
 
 #: apps/web/src/sources/source-settings.tsx
 msgid "This browser couldn't remember the server address and account name."
@@ -489,10 +586,15 @@ msgstr "Username"
 msgid "Welcome to Soundfold"
 msgstr "Welcome to Soundfold"
 
-#: apps/android/src/shell/empty-screens.tsx
-#: apps/web/src/shell/empty-pages.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Year"
+msgstr "Year"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx

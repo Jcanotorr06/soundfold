@@ -51,6 +51,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
+| Cover store | Each client | Fetching the images of covers, keeping them on the device, and giving each one a local address that a screen can show and read colors from |
 | Secure storage | Each client, as set out in [Connecting Sources](connecting-sources.md#signing-in) | Credentials only |
 | Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
 
@@ -59,6 +60,7 @@ Clocks and network access are passed in too. That keeps the shared packages free
 - **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
 - **Books are one item,** however many files they have.
 - **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
+- **A library arrives in parts.** A Source gives its whole library as a stream of parts, and hides how the server pages it. It names the items it couldn't read. The core [decides what to remove](library-data.md#keeping-the-copy-up-to-date).
 - **Two kinds of Source.** The two servers share little, so one common interface would be half "not supported". The two interfaces share only connecting, sign-in state and reachability, and the core works with either one missing.
 
 The Player's start and seek positions are measured in seconds from the beginning of the logical item. The plan carries gain and speed for each item and the ordered part lengths for a multi-file Book. That lets Android build one native timeline using placeholder addresses, then resolve the actual addresses and headers as the media requests open. The browser can map a logical position to a file or its MSE timeline and resolve addresses when preloading. Item and position changes, pauses, reconnecting, limited seeking and list completion are reported through player state. Failures and remote requests are events.

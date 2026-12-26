@@ -4,7 +4,9 @@ import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 // Every component in every look, at /component-sheet/ in development. The journeys check it, and
 // it isn't part of the app. The records fail to compile when a variant or size is missing.
@@ -77,6 +79,30 @@ const radios = (
   </RadioGroup>
 );
 
+const tabNames = ["active", "waiting"];
+const tabs = (
+  <Tabs defaultValue="active">
+    <TabsList aria-label={tabNames.join(" ")}>
+      {tabNames.map((name) => (
+        <TabsTrigger key={name} value={name}>
+          {name}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+    {tabNames.map((name) => (
+      <TabsContent key={name} value={name}>
+        {name}
+      </TabsContent>
+    ))}
+  </Tabs>
+);
+
+const selects = [false, true].map((disabled) => (
+  <NativeSelect key={String(disabled)} aria-label={String(disabled)} disabled={disabled}>
+    <NativeSelectOption>{String(disabled)}</NativeSelectOption>
+  </NativeSelect>
+));
+
 const root = document.getElementById("root");
 if (!root) throw new Error("component-sheet/index.html has no #root.");
 
@@ -85,6 +111,8 @@ createRoot(root).render(
     <div className="flex flex-col gap-4 p-6">
       {Object.values(buttons)}
       {radios}
+      {tabs}
+      {selects}
     </div>
   </StrictMode>,
 );

@@ -5,7 +5,9 @@ name: Gets around with the bottom bar, links and the back button
     clearState: true
 - runFlow: flows/connect-navidrome.yaml
 - tapOn: Library
-- assertVisible: What is on your servers will appear here.
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
 - assertVisible:
     text: Library
     selected: true
@@ -23,7 +25,9 @@ name: Gets around with the bottom bar, links and the back button
 - assertVisible: Welcome to Soundfold
 
 - openLink: soundfold://library
-- assertVisible: What is on your servers will appear here.
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
 - openLink: soundfold://settings
 - assertVisible: Appearance
 # The topmost one, because Android can have a Home button of its own below it.

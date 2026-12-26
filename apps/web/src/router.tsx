@@ -5,18 +5,27 @@ import {
   lazyRouteComponent,
 } from "@tanstack/react-router";
 
+import { AlbumPage } from "./library/album-page.tsx";
+import { LibraryPage, librarySearch } from "./library/library-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
-import { LibraryPage, SearchPage } from "./shell/empty-pages.tsx";
 import { HomePage } from "./shell/home-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
+import { SearchPage } from "./shell/search-page.tsx";
 
 const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
 const getParentRoute = () => rootRoute;
 
 const pages = [
   createRoute({ getParentRoute, path: "/", component: HomePage }),
-  createRoute({ getParentRoute, path: "/library", component: LibraryPage }),
+  createRoute({
+    getParentRoute,
+    path: "/library",
+    component: LibraryPage,
+    // In the address, so that going back from an album finds the same order.
+    validateSearch: ({ sort }: { sort?: unknown }) => librarySearch(sort),
+  }),
+  createRoute({ getParentRoute, path: "/library/albums/$albumId", component: AlbumPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
 ] as const;

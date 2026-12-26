@@ -67,7 +67,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 ### Web app
 
-Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against both servers and test Audiobookshelf's origin setting in Chromium. The shell journeys use a made-up server response. Album playback, Book resume, search and playlist editing get journeys as those features arrive. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage.
+Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against both servers and test Audiobookshelf's origin setting in Chromium. The shell journeys use a made-up server response. Album playback, Book resume, search and playlist editing get journeys as those features arrive. Album pages and the library use a made-up library of 60 albums. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage. In the library, they check that albums load behind the progress line, sort in each order, open from the keyboard, keep their place on the way back, and are there at once after a reload.
 
 They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. At `/notices/`, a page in the app's own frame, they show made-up notices and control the clock. A last check loads every icon that the page and its manifest name.
 
@@ -75,13 +75,17 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ### Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, and a third changes settings and kills the app.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, and a fourth browses albums and finds them there after a restart.
 
 With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
 
 #### Cover light
 
 Run the Android journey command with `EXPO_PUBLIC_COVER_LIGHT=1` to build a screen lit by made-up covers and run its journey too. Open `soundfold://cover-light` to see it. To measure how smoothly the phone draws it, leave it open and run `pnpm --filter @soundfold/tools measure:android-frames 20`.
+
+#### Library measurements
+
+Start the [large library](#sources), and build with `EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1`. Connect Navidrome, and wait for the progress line to go. Then open `soundfold://library-measurements` and select **measure**. The results appear on the screen and in Android's log. To compare long lists, open it with `?list=flat-albums`, `legend-tracks` or `flat-tracks`, or open the library itself, and measure frames while scrolling.
 
 #### Notices
 

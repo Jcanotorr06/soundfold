@@ -1,0 +1,108 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { expectNoAxeViolations } from "./axe.ts";
+import { enlargeText } from "./enlarge-text.ts";
+import { holdBackLibrary } from "./made-up-library.ts";
+import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+
+const albums = (page: Page) => page.getByRole("list").getByRole("link", { name: /^Album \d/ });
+const album = (page: Page, number: string) => albums(page).filter({ hasText: `Album ${number}` });
+const sortBy = (page: Page) => page.getByRole("combobox", { name: "Sort by" });
+const loading = (page: Page) => page.getByRole("progressbar", { name: "Loading your library" });
+const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("the library loads behind a thin line, and is there at once the next time", async ({
+  page,
+}) => {
+  await routeNavidrome(page);
+  let letGo = await holdBackLibrary(page);
+  await page.goto("/");
+  await signInForShell(page);
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(loading(page)).toBeVisible();
+  await expect(albums(page)).toHaveCount(0);
+  letGo();
+  await expect(albums(page).first()).toContainText("Album 01");
+  await expect(loading(page)).toHaveCount(0);
+
+  await page.reload();
+  letGo = await holdBackLibrary(page);
+  await signInForShell(page);
+  await expect(albums(page).first()).toContainText("Album 01");
+  await expect(loading(page)).toHaveCount(0);
+  letGo();
+});
+
+test("albums sort by name, by year and by recently added", async ({ page }) => {
+  await openShell(page, "/library");
+  await expect(albums(page).first()).toContainText("Album 01");
+  await sortBy(page).selectOption("Recently added");
+  await expect(albums(page).first()).toContainText("Album 60");
+  await expect(page).toHaveURL("/library?sort=recently-added");
+  await sortBy(page).selectOption("Year");
+  await expect(albums(page).first()).toContainText("Album 01");
+  await sortBy(page).selectOption("Name");
+  await expect(page).toHaveURL("/library");
+});
+
+test("an album opens from the keyboard, and Back returns to its place", async ({ page }) => {
+  await openShell(page, "/library");
+  await sortBy(page).selectOption("Recently added");
+  await expect(albums(page).first()).toContainText("Album 60");
+  // Only what is near the window is drawn.
+  await expect(album(page, "01")).toHaveCount(0);
+  await expect(page.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "60");
+  await page.keyboard.press("End");
+  await expect(album(page, "01")).toBeInViewport();
+  const place = await album(page, "01").boundingBox();
+  await album(page, "01").press("Enter");
+
+  await expect(heading(page, "Album 01")).toBeFocused();
+  await expect(page).toHaveTitle("Album 01 · Soundfold");
+  await expect(page.getByText("2020 · 2 Tracks · 3 min")).toBeVisible();
+  const tracks = page.getByRole("list").getByRole("listitem").filter({ hasText: "Track" });
+  await expect(tracks).toHaveText([/1Track 1 of Album 01.*1 minute 5 seconds/, /A Guest/]);
+  await expect(page.getByRole("navigation").locator("[aria-current]")).toHaveText("Library");
+
+  await page.goBack();
+  await expect(album(page, "01")).toBeInViewport();
+  await expect(sortBy(page)).toHaveValue("recently-added");
+  expect(await album(page, "01").boundingBox()).toEqual(place);
+});
+
+test("the pages read well in light and dark, and at 200% text", async ({ page }) => {
+  await openShell(page, "/library");
+  await expect(album(page, "02")).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Each check needs its own colors.
+    await page.emulateMedia({ colorScheme });
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expectNoAxeViolations(page);
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await enlargeText(page);
+  expect(await tooWide(page)).toBe(0);
+  await album(page, "01").click();
+  await expect(heading(page, "Album 01")).toBeVisible();
+  // The cover lights its own page.
+  await expect(page.locator("[data-slot=backdrop] img")).toHaveCount(1);
+  expect(await tooWide(page)).toBe(0);
+  for (const colorScheme of ["dark", "light"] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Each check needs its own colors.
+    await page.emulateMedia({ colorScheme });
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expectNoAxeViolations(page);
+  }
+});
+
+test("an album that isn't there leads back to the library", async ({ page }) => {
+  await openShell(page, "/library");
+  await expect(album(page, "01")).toBeVisible();
+  await page.goto("/library/albums/nowhere");
+  await signInForShell(page);
+  await expect(page.getByText("This album isn't in your library.")).toBeVisible();
+  await page.getByRole("link", { name: "Go to Library" }).click();
+  await expect(heading(page, "Library")).toBeFocused();
+});

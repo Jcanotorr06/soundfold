@@ -106,23 +106,41 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
 
     // This context has no remembered Source, so Navidrome can be the first connection.
-    const other = await page.context().browser()?.newPage();
-    if (!other) throw new Error("The journey needs a second browser context.");
+    const context = await page.context().browser()?.newContext();
+    const other = await context?.newPage();
+    if (!context || !other) throw new Error("The journey needs a second browser context.");
+    const connectFromSettings = async () => {
+      await other.getByRole("link", { name: "Settings" }).first().press("Enter");
+      await other.getByRole("button", { name: /Audiobookshelf$/ }).press("Enter");
+      await fillSignIn(other);
+      await expect(other.getByText("Audiobookshelf · fixture")).toBeVisible();
+    };
     try {
       await routeNavidrome(other);
       await other.goto(baseURL);
       await signInForShell(other);
       await expect(other.getByText("Audiobooks", { exact: true })).toHaveCount(0);
-      await other.getByRole("link", { name: "Settings" }).first().press("Enter");
-      await other.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
-      await fillSignIn(other);
-      await expect(other.getByText("Audiobookshelf · fixture")).toBeVisible();
+      await connectFromSettings();
       await other.getByRole("link", { name: "Home" }).first().press("Enter");
       await expect(other.getByText("Music", { exact: true })).toBeVisible();
       await expect(other.getByText("Audiobooks", { exact: true })).toBeVisible();
       await expect(other.getByText("Podcasts", { exact: true })).toBeVisible();
+
+      // The library reopens on what was last browsed, which music comes before until then.
+      const medium = (name: string) => other.getByRole("tab", { name });
+      await other.getByRole("link", { name: "Library" }).press("Enter");
+      await expect(medium("Music")).toHaveAttribute("aria-selected", "true");
+      await medium("Music").press("ArrowRight");
+      await medium("Books").press("Enter");
+      await expect(medium("Books")).toHaveAttribute("aria-selected", "true");
+      await expectNoAxeViolations(other);
+      await other.reload();
+      await signInForShell(other);
+      await connectFromSettings();
+      await other.getByRole("link", { name: "Library" }).press("Enter");
+      await expect(medium("Books")).toHaveAttribute("aria-selected", "true");
     } finally {
-      await other.close();
+      await context.close();
     }
   } finally {
     await setAllowedOrigins(original);

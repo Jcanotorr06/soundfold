@@ -300,6 +300,9 @@ importers:
       '@formatjs/intl-pluralrules':
         specifier: 7.2.2
         version: 7.2.2
+      '@legendapp/list':
+        specifier: 3.10.0
+        version: 3.10.0(react-dom@19.3.0(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       '@lingui/core':
         specifier: 'catalog:'
         version: 6.13.0(@babel/core@7.29.21(supports-color@7.2.0))
@@ -424,6 +427,9 @@ importers:
       '@tanstack/react-router':
         specifier: 1.171.0
         version: 1.171.0(@types/react@19.3.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@tanstack/react-virtual':
+        specifier: 3.15.4
+        version: 3.15.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -1534,6 +1540,18 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@legendapp/list@3.10.0':
+    resolution: {integrity: sha512-bGeLzFu1JCxnTcn0JoqWxXL5E1KCzJJaP5RRO+p7iRaS3N7e/eW1HL+J/Nelj5LeQn8T7u9LQqFesEJJpbKdXw==}
+    peerDependencies:
+      react: '*'
+      react-dom: '*'
+      react-native: '*'
+    peerDependenciesMeta:
+      react-dom:
+        optional: true
+      react-native:
+        optional: true
 
   '@lingui/babel-plugin-extract-messages@6.13.0':
     resolution: {integrity: sha512-0sy8z6wZc3PK3Hf2UXqANPp7PDh6mUieS7ppSSKaajntgP8r0VDBUQs514eUPDNvpUL3wvksZ3TKvB+VvW0jXQ==}
@@ -3009,12 +3027,21 @@ packages:
       '@types/react':
         optional: true
 
+  '@tanstack/react-virtual@3.15.4':
+    resolution: {integrity: sha512-8rUSxvSzWmIAHYgPx+7aQ1TKOSdHw3WfqU71Z385vBo+z8doMopmnTSqIvLw4oHIJ5Cb1R5U82f7Q1TqoikXjQ==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
   '@tanstack/router-core@1.172.0':
     resolution: {integrity: sha512-FtYbpkQYB3EK2TMe2gu/4vz5FM1YCSWmLj8f41+sx6I3RGk/KelZ2ZfmXrTtqkRvz5GG+/gQerAMe2CdzAD0Cg==}
     engines: {node: '>=20.19'}
 
   '@tanstack/store@0.11.3':
     resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
+
+  '@tanstack/virtual-core@3.22.2':
+    resolution: {integrity: sha512-z/4l0ofpCPSTQPOlKp7BEzCr0ojvKwjJ1RYadtgILUqhTM15hsRPJ5nCKCWRiphZzqT9tBJjBD+Ol81FgK+PCg==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -8112,6 +8139,14 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
+  '@legendapp/list@3.10.0(react-dom@19.3.0(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      use-sync-external-store: 1.7.0(react@19.3.0)
+    optionalDependencies:
+      react-dom: 19.3.0(react@19.3.0)
+      react-native: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
+
   '@lingui/babel-plugin-extract-messages@6.13.0':
     dependencies:
       '@lingui/conf': 6.13.0
@@ -9151,6 +9186,12 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
+  '@tanstack/react-virtual@3.15.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@tanstack/virtual-core': 3.22.2
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
   '@tanstack/router-core@1.172.0':
     dependencies:
       '@tanstack/history': 1.162.5
@@ -9159,6 +9200,8 @@ snapshots:
       seroval-plugins: 1.9.1(seroval@1.9.5)
 
   '@tanstack/store@0.11.3': {}
+
+  '@tanstack/virtual-core@3.22.2': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:

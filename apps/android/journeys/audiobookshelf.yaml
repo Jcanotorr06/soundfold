@@ -69,3 +69,18 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
 - scrollUntilVisible:
     element: "Audiobookshelf · fixture"
     centerElement: true
+# The library reopens on the Medium last browsed.
+- tapOn: Library
+- assertVisible:
+    text: Music
+    selected: true
+- tapOn: Books
+- assertVisible:
+    text: Books
+    selected: true
+- stopApp
+- launchApp
+- tapOn: Library
+- assertVisible:
+    text: Books
+    selected: true
