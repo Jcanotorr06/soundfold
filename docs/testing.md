@@ -47,7 +47,7 @@ From the repo root, with Docker running and the Docker Compose plugin installed,
 docker compose -f tools/source-fixtures/compose.yaml run --rm ready
 ```
 
-Navidrome is at `http://127.0.0.1:14533`, and Audiobookshelf is at `http://127.0.0.1:14378`. Sign in to either as `fixture` with password `soundfold-test`. Use `fixture-admin` with the same password for fixture administration. The stack publishes ports only on loopback and uses its own Docker volumes. To run the Navidrome connection checks against it, set `SOUNDFOLD_SOURCE_FIXTURES=1` and run `pnpm --filter @soundfold/tools test`.
+Navidrome is at `http://127.0.0.1:14533`, and Audiobookshelf is at `http://127.0.0.1:14378`. Sign in to either as `fixture` with password `soundfold-test`. Use `fixture-admin` with the same password for fixture administration. The stack publishes ports only on loopback and uses its own Docker volumes. To run the shared Source connection checks and the Audiobookshelf rotation and restart check against it, set `SOUNDFOLD_SOURCE_FIXTURES=1` and run `pnpm --filter @soundfold/tools test`.
 
 For release checks, select the oldest versions from [Connecting Sources](connecting-sources.md#signing-in):
 
@@ -67,7 +67,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 ### Web app
 
-Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against Navidrome itself. The shell journeys use a made-up server response. Album playback, Book resume, search and playlist editing get journeys as those features arrive. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage.
+Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against both servers and test Audiobookshelf's origin setting in Chromium. The shell journeys use a made-up server response. Album playback, Book resume, search and playlist editing get journeys as those features arrive. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage.
 
 They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. At `/notices/`, a page in the app's own frame, they show made-up notices and control the clock. A last check loads every icon that the page and its manifest name.
 
@@ -75,7 +75,7 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ### Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](#sources) before running the Android journeys. They sign in to Navidrome via ADB port forwarding and check the connected Source in Settings. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, and a third changes settings and kills the app.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, and a third changes settings and kills the app.
 
 With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
 

@@ -4,7 +4,7 @@ import {
   Network,
   requestServer,
   SourceFailure,
-  type MusicConnection,
+  type SourceAccountConnection,
   type NetworkService,
   type SourceSignIn,
 } from "@soundfold/core";
@@ -174,6 +174,7 @@ export const makeNavidrome = (network: NetworkService) => {
       disconnect: Effect.sync(() => {
         connected = undefined;
       }),
-    } satisfies MusicConnection;
+    } satisfies SourceAccountConnection;
   });
 };
+export { makeAudiobookshelf } from "./audiobookshelf.ts";

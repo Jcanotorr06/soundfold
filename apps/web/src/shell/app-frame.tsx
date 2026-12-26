@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
-import { type FocusEvent, useEffect, useRef, useSyncExternalStore } from "react";
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { type FocusEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { MusicConnectionState } from "@soundfold/core";
+import type { SourceKind } from "@soundfold/core";
+import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
 import { NoticeStrip } from "./notice-strip.tsx";
@@ -49,21 +50,36 @@ function showWhole({ target }: FocusEvent<HTMLElement>) {
 /** What every page sits in: the navigation, and the strip for notices. */
 export function AppFrame() {
   const running = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
-  return running.status === "active" ? (
-    <SourceGate connection={running.running.connection} />
-  ) : null;
+  return running.status === "active" ? <SourceGate /> : null;
 }
 
-function SourceGate({ connection }: { readonly connection: MusicConnectionState }) {
-  const state = useSyncExternalStore(connection.state.subscribe, connection.state.getState);
+function SourceGate() {
+  const music = useSource("music");
+  const spoken = useSource("books-and-shows");
+  const navigate = useNavigate();
+  const [selection, select] = useState<SourceKind>();
+  const kind =
+    selection ??
+    (music.state?.remembered || !spoken.state?.remembered ? "music" : "books-and-shows");
+  const { connection, state } = kind === "music" ? music : spoken;
+  const connected = Boolean(music.state?.source || spoken.state?.source);
   const path = useRouterState({ select: (router) => router.location.pathname });
   const proof =
     (import.meta.env.DEV && path === "/core-development") ||
     ((import.meta.env.DEV || import.meta.env.MODE === "development-pages") && noticesEntry);
-  return state.source || proof ? (
-    <ConnectedFrame focusOnOpen={Boolean(state.source)} />
-  ) : (
-    <ConnectPage connection={connection} remembered={state.remembered} />
+  if (connected || proof) return <ConnectedFrame focusOnOpen={connected} />;
+  if (!connection) return null;
+  return (
+    <ConnectPage
+      key={kind}
+      kind={kind}
+      connection={connection}
+      remembered={state?.remembered}
+      chooseOther={() => select(kind === "music" ? "books-and-shows" : "music")}
+      onConnected={() => {
+        if (!state?.remembered) void navigate({ to: "/", replace: true });
+      }}
+    />
   );
 }
 

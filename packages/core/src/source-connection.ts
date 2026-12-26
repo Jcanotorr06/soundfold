@@ -7,13 +7,14 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
-import { SourceFailure, type MusicConnection, type SourceSignIn } from "./sources.ts";
+import { SourceFailure, type SourceAccountConnection, type SourceSignIn } from "./sources.ts";
 import {
   noStorage,
   SecureStorageFailure,
   Storage,
   type SecureStorageService,
   type StorageService,
+  type SourceKind,
 } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
@@ -23,7 +24,6 @@ const DeviceRecord = Schema.fromJsonString(
   Schema.Struct({ ...AddressRecord.fields, session: Schema.String }),
 );
 type SourceDetails = typeof AddressRecord.Type;
-const record = { area: "settings", key: "navidrome" } as const;
 
 type ParseAddress = (address: string) => {
   readonly protocol: string;
@@ -51,15 +51,20 @@ function sourceAddress(raw: string, parse: ParseAddress) {
 }
 
 /** Runs in the app's scope, or the browser tab's turn. Secrets only enter secure storage. */
-export const startMusicConnection = Effect.fnUntraced(function* (
-  source: MusicConnection,
+export const startSourceConnection = Effect.fnUntraced(function* (
+  kind: SourceKind,
+  source: SourceAccountConnection,
   parse: ParseAddress,
   persistence: { readonly local: StorageService } | { readonly device: SecureStorageService },
 ) {
   const scope = yield* Effect.scope;
+  const record = {
+    area: "settings",
+    key: kind === "music" ? "navidrome" : "audiobookshelf",
+  } as const;
   const lock = yield* Semaphore.make(1);
   const store = createStore<{
-    readonly source?: SourceDetails;
+    readonly source?: SourceDetails | undefined;
     readonly remembered?: SourceDetails;
     readonly storageUnavailable: boolean;
   }>(() => ({ storageUnavailable: false }));
@@ -72,24 +77,50 @@ export const startMusicConnection = Effect.fnUntraced(function* (
           Effect.orElseSucceed(() => noStorage),
         )
       : undefined;
+  const saveOnDevice = (
+    device: SecureStorageService,
+    details: SourceDetails,
+    session: Redacted.Redacted,
+  ) =>
+    Schema.encodeEffect(DeviceRecord)({ ...details, session: Redacted.value(session) }).pipe(
+      Effect.mapError(() => new SecureStorageFailure({ reason: "unavailable" })),
+      Effect.flatMap((stored) => device.write(kind, Redacted.make(stored))),
+    );
+
   if (local) {
     const saved = yield* Effect.option(local.read(record));
     const decoded = Schema.decodeUnknownOption(BrowserRecord)(Option.getOrUndefined(saved));
     if (Option.isSome(decoded)) store.setState({ remembered: decoded.value });
   } else if ("device" in persistence) {
-    const saved = yield* Effect.option(persistence.device.read("music"));
+    const saved = yield* Effect.option(persistence.device.read(kind));
     if (Option.isNone(saved)) store.setState({ storageUnavailable: true });
     const credential = Option.getOrUndefined(saved);
     if (credential) {
       const decoded = Schema.decodeOption(DeviceRecord)(Redacted.value(credential));
       if (Option.isSome(decoded)) {
         const { address, username, session } = decoded.value;
-        const restored = yield* Effect.option(
-          source.restore(address, Redacted.make(session), () => Effect.void),
-        );
         const details = { address, username };
-        if (Option.isSome(restored)) store.setState({ source: details });
-        else store.setState({ remembered: details });
+        const { device } = persistence;
+        const restored = yield* Effect.option(
+          source.restore(address, Redacted.make(session), (next) =>
+            saveOnDevice(device, details, next),
+          ),
+        );
+        if (Option.isSome(restored)) {
+          store.setState({ source: details, remembered: details });
+          if (kind === "books-and-shows") {
+            yield* source.checkReachability.pipe(
+              Effect.catch((error) =>
+                Effect.sync(() => {
+                  if (error.reason === "sign-in-required") {
+                    store.setState({ source: undefined, remembered: details });
+                  }
+                }),
+              ),
+              Effect.forkIn(scope),
+            );
+          }
+        } else store.setState({ remembered: details });
       }
     }
   }
@@ -112,11 +143,7 @@ export const startMusicConnection = Effect.fnUntraced(function* (
               if (!username) return yield* new SecureStorageFailure({ reason: "unavailable" });
               details = { address, username };
               if ("device" in persistence) {
-                const stored = yield* Schema.encodeEffect(DeviceRecord)({
-                  ...details,
-                  session: Redacted.value(session),
-                }).pipe(Effect.mapError(() => new SecureStorageFailure({ reason: "unavailable" })));
-                yield* persistence.device.write("music", Redacted.make(stored));
+                yield* saveOnDevice(persistence.device, details, session);
               } else if (local) {
                 const value = yield* Schema.encodeEffect(BrowserRecord)(details).pipe(Effect.orDie);
                 saved = Option.isSome(yield* Effect.option(local.write([{ ...record, value }])));
@@ -137,4 +164,5 @@ export const startMusicConnection = Effect.fnUntraced(function* (
   return { state: { subscribe: store.subscribe, getState: store.getState }, signIn };
 });
 
-export type MusicConnectionState = Effect.Success<ReturnType<typeof startMusicConnection>>;
+export type SourceConnectionState = Effect.Success<ReturnType<typeof startSourceConnection>>;
+export type SourceConnections = Readonly<Record<SourceKind, SourceConnectionState>>;

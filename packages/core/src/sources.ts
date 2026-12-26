@@ -119,7 +119,7 @@ export type AudioCapabilities = ReadonlyArray<{
   readonly codec?: string;
 }>;
 
-export interface MusicConnection extends SourceConnection<SourceSignIn> {
+export interface SourceAccountConnection extends SourceConnection<SourceSignIn> {
   readonly accountName: (session: SourceSession) => string | undefined;
 }
 

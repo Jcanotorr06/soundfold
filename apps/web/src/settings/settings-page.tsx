@@ -5,7 +5,7 @@ import { useId, useSyncExternalStore } from "react";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 
 import { Page } from "../shell/page.tsx";
-import { ConnectedSource } from "../sources/connected-source.tsx";
+import { SourceSettings } from "../sources/source-settings.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 
@@ -42,7 +42,7 @@ export function SettingsPage() {
         ]}
         onChange={(value) => change({ reduceMotion: value })}
       />
-      <ConnectedSource />
+      <SourceSettings />
       {/* Always there, because a screen reader announces only what changes inside it. */}
       <output className="mt-section block text-body text-muted-foreground">
         {!saved && (
