@@ -37,6 +37,8 @@ The Android versions need a device, so they run from a hidden screen in developm
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
+The web player runs from the same page, once with FLAC and once with WAV, which takes the path with two audio elements. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute.
+
 ### Sources
 
 CI runs Navidrome and Audiobookshelf in containers. PRs use one pinned recent version of each. A release also tests the oldest versions we support.
@@ -70,6 +72,8 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against both servers and test Audiobookshelf's origin setting in Chromium. The shell journeys use a made-up server response. Album playback, Book resume, search and playlist editing get journeys as those features arrive. Album pages and the library use a made-up library of 60 albums. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage. In the library, they check that albums load behind the progress line, sort in each order, open from the keyboard, keep their place on the way back, and are there at once after a reload.
 
 They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. At `/notices/`, a page in the app's own frame, they show made-up notices and control the clock. A last check loads every icon that the page and its manifest name.
+
+At `/player-development`, a page for development, they play a made-up album with the real player. They record what it sends to the speakers, and check the gain around joins after a pause, a jump and a stall. They also check that addresses are looked up late, that the browser's media controls work, and what happens just below and above both [time limits](failures-and-diagnostics.md#the-connection-drops). To listen yourself, run `pnpm --filter @soundfold/web dev`, connect a Navidrome server and open that address from the browser's console with `history.pushState({}, "", "/player-development")` followed by `dispatchEvent(new PopStateEvent("popstate"))`. Reloading would forget the sign-in.
 
 They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
 
@@ -132,6 +136,8 @@ These find missing names and poor contrast, not whether the app is pleasant to u
 ### Audio output
 
 The measuring scripts from the [Android](https://github.com/Jcanotorr06/soundfold/tree/prototype/android-playback/prototypes/android-playback) and [browser](https://github.com/Jcanotorr06/soundfold/tree/prototype/browser-gapless/prototypes/browser-gapless) prototypes become permanent tools. They measure gaps, ReplayGain and Book seeking on real output. Run them in the browser when the web player changes. Run them on the Pixel 9 when the Android player, `react-native-audio-browser` or Media3 changes.
+
+For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It takes about a minute and a half. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain, and how far a seek in the long MP3 landed from the right place.
 
 ## Test data
 

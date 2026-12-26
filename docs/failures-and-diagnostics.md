@@ -51,6 +51,8 @@ On Android, `react-native-audio-browser` does this with [those limits](https://g
 
 In the Pixel 9 proof, a failed first start stopped after about 13 seconds. A short cut resumed from 5.4 seconds when the connection returned. During a longer cut, the player paused at 5.2 seconds about 119 seconds after showing “Reconnecting…”. The lock screen and Google's Desktop Head Unit showed “Reconnecting…” and then “Try again”. Restoring the connection kept playback paused. Pressing Play in the car resumed at 5.2 seconds. [Playback proof](testing.md#android-playback-proof)
 
+In Chromium and Firefox, a cut of 100 seconds during playback carried on from the same place about a second after the connection returned. After a cut of 130 seconds, the player had stopped at 122 seconds and stayed stopped. Pressing Play carried on from the same place. The [journeys](testing.md#web-app) repeat this with a controlled clock, for both limits.
+
 ### One item is broken
 
 The Source works, but this file is missing or can't be played.
@@ -133,5 +135,4 @@ There is no switch to include private details. A listener can type a title in th
 
 ## Still to prove
 
-- **First web playback ticket:** the same limits in the web playback engine.
 - **TV stage:** a phone camera reading the summary's QR code from a normal distance.

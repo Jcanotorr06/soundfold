@@ -65,7 +65,9 @@ Clocks and network access are passed in too. That keeps the shared packages free
 
 The Player's start and seek positions are measured in seconds from the beginning of the logical item. The plan carries gain and speed for each item and the ordered part lengths for a multi-file Book. That lets Android build one native timeline using placeholder addresses, then resolve the actual addresses and headers as the media requests open. The browser can map a logical position to a file or its MSE timeline and resolve addresses when preloading. Item and position changes, pauses, reconnecting, limited seeking and list completion are reported through player state. Failures and remote requests are events.
 
-The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it.
+
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data
 
