@@ -63,19 +63,18 @@ New-Item -ItemType Directory -Force -Path $signingDir | Out-Null
 
 $releaseStore = Join-Path $signingDir 'soundfold-release.p12'
 $devStore = Join-Path $signingDir 'soundfold-dev.p12'
-if ((Test-Path -LiteralPath $releaseStore) -or (Test-Path -LiteralPath $devStore)) {
-    throw 'A keystore already exists. Check it before generating any missing key.'
+if (!(Test-Path -LiteralPath $releaseStore)) {
+    & $keytool -genkeypair -storetype PKCS12 -keystore $releaseStore `
+        -alias soundfold-release -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
+        -validity 18263 -dname 'CN=Soundfold'
+    if ($LASTEXITCODE -ne 0) { throw 'Release key generation failed.' }
 }
-
-& $keytool -genkeypair -storetype PKCS12 -keystore $releaseStore `
-    -alias soundfold-release -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
-    -validity 18263 -dname 'CN=Soundfold'
-if ($LASTEXITCODE -ne 0) { throw 'Release key generation failed.' }
-
-& $keytool -genkeypair -storetype PKCS12 -keystore $devStore `
-    -alias soundfold-dev -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
-    -validity 18263 -dname 'CN=Soundfold Dev'
-if ($LASTEXITCODE -ne 0) { throw 'Dev key generation failed.' }
+if (!(Test-Path -LiteralPath $devStore)) {
+    & $keytool -genkeypair -storetype PKCS12 -keystore $devStore `
+        -alias soundfold-dev -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
+        -validity 18263 -dname 'CN=Soundfold Dev'
+    if ($LASTEXITCODE -ne 0) { throw 'Dev key generation failed.' }
+}
 
 & $keytool -list -v -storetype PKCS12 -keystore $releaseStore -alias soundfold-release
 & $keytool -list -v -storetype PKCS12 -keystore $devStore -alias soundfold-dev
@@ -104,9 +103,16 @@ Check the displayed certificate fingerprint against the original for each copy. 
 
 Keep the encrypted workflow copies in the owner's custody until the [release workflow](https://github.com/Jcanotorr06/soundfold/issues/116) is ready and the repository supports protected GitHub Actions environments. A public repository or a private repository on a plan with environment secrets and branch restrictions can use this setup. [GitHub environment availability](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
-- Use separate `android-release` and `android-dev` environments. Permit `main` and owner-controlled release and hotfix branches for `android-release`, and `develop` for `android-dev`. Restrict who can create and update the allowed branches and review workflow changes before they reach those branches. Any job on an allowed ref can ask to use an environment, so the allowlist needs those branch protections. [GitHub deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags) · [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-- Reference the environments only from their signing jobs. Give each signing job the unsigned APK from the build job and limit the signing job to signing and verifying it. Use throwaway signing material to prove that jobs on untrusted refs are denied and the Dev signing job has access only to its own environment before using the owner-held keys.
-- When those checks pass, the owner adds `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` to each environment with that environment's own file and password. Base64 encodes the encrypted PKCS#12 file for storage as a text secret. The owner enters the values directly in GitHub's environment settings. Keep both values out of repository-level secrets, the checkout and logs. [GitHub environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment)
+- Use separate `android-release` and `android-dev` environments. Permit `main`, `release/*` and `hotfix/*` branch refs for `android-release`, and `develop` for `android-dev`. Any workflow on an allowed ref can request the environment. Use rulesets to restrict creation of those refs to the owner and give the owner control over which commits reach them. Review all workflow changes and the code they run before those changes reach an allowed ref. [GitHub deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags) · [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+- Reference the environments only from their signing jobs. Give each signing job the unsigned APK from the build job and limit the signing job to signing and verifying it. Keep the release merge as the approval to publish and run the Dev signing job only on an owner's manual dispatch. Before provisioning the keys, use throwaway signing material to check that untrusted refs are denied, the Dev job can reach only its own environment, and unreviewed workflow changes cannot reach a branch allowed to sign.
+- Store `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` as environment secrets in each environment. The owner enters the matching passwords directly in GitHub's environment settings. Run the following in the same private PowerShell window as the key creation commands to send each encrypted file straight to its environment as Base64. Keep both values out of repository-level secrets, the checkout and logs. [GitHub environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment)
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($releaseStore)) |
+    gh secret set ANDROID_KEYSTORE_BASE64 --env android-release --repo Jcanotorr06/soundfold
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($devStore)) |
+    gh secret set ANDROID_KEYSTORE_BASE64 --env android-dev --repo Jcanotorr06/soundfold
+```
 
 ## Windows
 
