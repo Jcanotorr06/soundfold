@@ -4,6 +4,7 @@ import {
   PlayerFailure,
   type PlayerService,
   type RemoteCommand,
+  logOperation,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
@@ -40,7 +41,7 @@ const command = (work: () => Promise<void> | void) =>
 
 /** Plays music on Android. Books and Episodes come later. Start it once, because Android has one player. */
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
-  car: Parameters<typeof startAndroidEngine>[2],
+  car: Parameters<typeof startAndroidEngine>[3],
 ) {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -56,7 +57,22 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
     else send({ type: "remote", command: remote });
   }
   const engine = yield* Effect.acquireRelease(
-    Effect.promise(() => startAndroidEngine(send, press, car)),
+    Effect.promise(() =>
+      startAndroidEngine(
+        send,
+        press,
+        (request) =>
+          void run(
+            Effect.exit(
+              logOperation(
+                "server.audio",
+                command(() => request),
+              ),
+            ),
+          ),
+        car,
+      ),
+    ),
     ({ close }) => Effect.sync(close),
   );
 
@@ -66,7 +82,11 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
         engine.prepare({
           ...plan,
           resolve: async (item, signal) => {
-            const result = await run(Effect.result(plan.resolve(item)), { signal });
+            // The engine gives up a mistake of our own like any failure, so it is noted here.
+            const media = Effect.tapDefect(plan.resolve(item), () =>
+              Effect.logError("player.resolve"),
+            );
+            const result = await run(Effect.result(media), { signal });
             if (Result.isFailure(result)) throw result.failure;
             return result.success;
           },

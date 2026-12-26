@@ -10,6 +10,7 @@ import {
   PlayerFailure,
   type PlayerSnapshot,
   type RemoteCommand,
+  silenceLimits,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 import { requireNativeModule } from "expo";
@@ -19,7 +20,6 @@ import {
   type BrowserConfiguration,
   configureBrowser,
   getActiveTrackIndex,
-  getOnline,
   getPlayback,
   getPlaybackError,
   getPlayWhenReady,
@@ -54,15 +54,8 @@ import {
 // the joins between Tracks and goes on when the phone is locked. What is playing is read from it each
 // time instead of remembered here, because Android also pauses it by itself, as during a call.
 
-/** How long to go on trying in silence. docs/failures-and-diagnostics.md#the-connection-drops */
-const NEVER_STARTED_LIMIT = 12_000;
-const STOPPED_LIMIT = 120_000;
-/** Silence for this long shows as "Reconnecting…", even if no request has failed yet. */
-const NOTICEABLE = 3000;
 /** Android starts with a second of sound at least, so it can also wait this far before the end. */
 const END_SECONDS = 1;
-/** A server that says nothing for this long counts as gone. */
-const SILENT_SERVER = 10_000;
 
 /**
  * Nothing answers here, so the library treats it as a lost connection and tries again. It is also what
@@ -94,6 +87,16 @@ interface PlaybackModule {
 
 /** What Android shows and does for each button on the lock screen, a headset or a car. */
 function handleButtons(press: (command: RemoteCommand) => void) {
+  const stopHandling = [
+    handleRemotePlay,
+    handleRemotePause,
+    handleRemoteStop,
+    handleRemoteNext,
+    handleRemotePrevious,
+    handleRemoteSeek,
+    handleRemoteJumpForward,
+    handleRemoteJumpBackward,
+  ];
   handleRemotePlay(() => press({ type: "play" }));
   handleRemotePause(() => press({ type: "pause" }));
   handleRemoteStop(() => press({ type: "pause" }));
@@ -102,24 +105,25 @@ function handleButtons(press: (command: RemoteCommand) => void) {
   handleRemoteSeek(({ position }) => press({ type: "seek", positionSeconds: position }));
   handleRemoteJumpForward(({ interval }) => press({ type: "jump", seconds: interval }));
   handleRemoteJumpBackward(({ interval }) => press({ type: "jump", seconds: -interval }));
+  return () => {
+    for (const handle of stopHandling) handle(undefined);
+  };
 }
 
-/** Asks what the server answers for a file that couldn't be played. */
-async function askServer(file: PlaybackFile): Promise<PlayerFailure> {
+/** Asks the server for a file that couldn't be played, and fails with what is wrong. */
+async function askServer(file: PlaybackFile): Promise<void> {
   const request = new AbortController();
-  const timer = setTimeout(() => request.abort(), SILENT_SERVER);
+  const timer = setTimeout(() => request.abort(), silenceLimits.server);
   try {
     const reply = await fetch(Redacted.value(file.url), {
       ...(file.headers ? { headers: Redacted.value(file.headers) } : {}),
       credentials: "omit",
       signal: request.signal,
     });
-    return (
-      audioReplyFailure(reply.status, reply.headers.get("content-type")) ??
-      failure("unsupported-media")
-    );
-  } catch {
-    return failure("connection");
+    const reason = audioReplyFailure(reply.status, reply.headers.get("content-type"));
+    if (reason) throw reason;
+  } catch (error) {
+    throw error instanceof PlayerFailure ? error : failure("connection");
   } finally {
     clearTimeout(timer);
     request.abort();
@@ -135,6 +139,8 @@ function checkPosition(item: PlaybackItem | undefined, seconds: number) {
 export async function startAndroidEngine(
   emit: (event: PlayerEvent) => void,
   press: (command: RemoteCommand) => void,
+  /** Notes in the log how a request to the server went. */
+  log: (request: Promise<void>) => void,
   car: Pick<BrowserConfiguration, "tabs" | "routes">,
 ) {
   // Android keeps the last queue after it closes the app, so an id must not come back.
@@ -147,8 +153,8 @@ export async function startAndroidEngine(
   let turn = 0;
   let lookups = new AbortController();
   let stopped: PlayerFailure | undefined;
-  /** Whether the reason for the player's own error is being looked up. */
-  let explaining = false;
+  /** The turn whose error is being looked into. */
+  let explaining: number | undefined;
   /** Whether anything of the current item was heard. */
   let started = false;
   let silentSince: number | undefined;
@@ -177,7 +183,9 @@ export async function startAndroidEngine(
     // Android can also silence the player while it still means to play, as during a call.
     if (!getPlayWhenReady() || state === "paused") return "paused";
     const silent = silentSince === undefined ? 0 : performance.now() - silentSince;
-    return error?.retrying === true || silent > NOTICEABLE ? "reconnecting" : "playing";
+    return error?.retrying === true || silent > silenceLimits.noticeable
+      ? "reconnecting"
+      : "playing";
   }
 
   function snapshot(): PlayerSnapshot {
@@ -217,14 +225,15 @@ export async function startAndroidEngine(
     emit({ type: "state", state });
   }
 
-  /**
-   * Whether an item that never started has had its time, where the library would allow the longer limit.
-   * It does so while the phone itself is offline, and while it waits for the next item.
-   */
-  function hasOverrun(isRetrying = false) {
-    if (!started) return isRetrying && !getOnline();
+  /** Whether the current item was heard to its end, and the next one is awaited. */
+  function isAtJoin() {
     const { position, duration } = getProgress();
-    return duration > 0 && position > duration - END_SECONDS && index + 1 < entries.length;
+    return (
+      started &&
+      duration > END_SECONDS &&
+      position > duration - END_SECONDS &&
+      index + 1 < entries.length
+    );
   }
 
   /** Follows what the player does. */
@@ -233,18 +242,20 @@ export async function startAndroidEngine(
     if (!list) return;
     const now = getActiveTrackIndex() ?? -1;
     if (now !== index) {
+      // Something else was chosen from the car's own list.
+      if (stopped) takeOver();
       index = now;
       started = false;
       silentSince = undefined;
       setRate(entries[index]?.item.speed ?? 1);
     }
-    const { state, error } = getPlayback();
+    const { state } = getPlayback();
     if (state === "error") void explain();
     if (state === "playing") started = true;
-    if (getPlayWhenReady() && (state === "loading" || state === "buffering")) {
+    if (!stopped && getPlayWhenReady() && (state === "loading" || state === "buffering")) {
       silentSince ??= performance.now();
-      if (performance.now() - silentSince > NEVER_STARTED_LIMIT && hasOverrun(error?.retrying))
-        fail(failure("connection"));
+      const limit = started && !isAtJoin() ? silenceLimits.stopped : silenceLimits.neverStarted;
+      if (performance.now() - silentSince > limit) fail(failure("connection"));
     } else {
       silentSince = undefined;
     }
@@ -254,18 +265,17 @@ export async function startAndroidEngine(
 
   function fail(error: PlayerFailure) {
     stopped = error;
-    // It also stops trying.
     pause();
     emit({ type: "failure", error });
   }
 
   /** Finds out why the player gave up, and says so. */
   async function explain() {
-    if (stopped || explaining) return;
-    explaining = true;
+    if (stopped || explaining === turn) return;
     const self = turn;
+    explaining = self;
     const reason = await findReason();
-    explaining = false;
+    // Another command took over. If its own try fails too, that one is looked into.
     if (self !== turn) return;
     fail(reason);
     look();
@@ -290,8 +300,14 @@ export async function startAndroidEngine(
       case "unplayable":
       case "unknown":
       case undefined: {
-        const file = entries[index]?.found;
-        return file && !(file instanceof PlayerFailure) ? askServer(file) : failure("unavailable");
+        const file = entries[isAtJoin() ? index + 1 : index]?.found;
+        if (!file || file instanceof PlayerFailure) return failure("unavailable");
+        const asked = askServer(file);
+        log(asked);
+        return asked.then(
+          () => failure("unsupported-media"),
+          (reason: unknown) => (reason instanceof PlayerFailure ? reason : failure("unavailable")),
+        );
       }
     }
   }
@@ -299,8 +315,9 @@ export async function startAndroidEngine(
   /** Gives the address of a Track, just before Android opens it. It asks again after a failure. */
   async function locate({ id }: Track): Promise<RequestConfig> {
     const entry = entries.find((one) => one.id === id);
-    // From before Android closed the app. Another list replaces it before anything is heard.
-    if (!entry || !list) return { path: UNREACHABLE };
+    // From before Android closed the app: another list replaces it before anything is heard. Or it gave
+    // up, but the library goes on trying the next Track, even while paused.
+    if (!entry || !list || stopped) return { path: UNREACHABLE };
     const { signal } = lookups;
     try {
       const [file] = (await list.resolve(entry.item, signal)).files;
@@ -346,25 +363,34 @@ export async function startAndroidEngine(
     look();
   }
 
-  /** Ends when the current item can be played, or the first try found no connection. */
+  /**
+   * Ends when the current item can be played, or there seems to be no connection. Whoever loads it can
+   * then play it, which shows "Reconnecting…" and starts the limit.
+   */
   const untilLoaded = () =>
-    until(() => {
-      const { state, error } = getPlayback();
-      const isLoading = state === "loading" || state === "buffering";
-      return error?.retrying === true || (entries[index]?.found !== undefined && !isLoading);
-    });
+    Promise.race([
+      until(() => {
+        const { state, error } = getPlayback();
+        // Why it failed is found out first.
+        const isLoading = state === "loading" || state === "buffering" || state === "error";
+        return error?.retrying === true || (entries[index]?.found !== undefined && !isLoading);
+      }),
+      new Promise<void>((done) => setTimeout(done, silenceLimits.noticeable)),
+    ]);
 
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- This is the Kotlin module's registered name.
   const native = requireNativeModule<PlaybackModule>("SoundfoldPlayback");
   native.install();
-  handleButtons(press);
+  const stopHandling = handleButtons(press);
   configureBrowser({ ...car, media: { resolve: locate }, androidControllerOfflineError: false });
   await setupPlayer({
     // Each one wakes the app, also while the phone is locked.
     progressUpdateEventInterval: 1,
+    // The shorter limit is kept above. The library would start it at the first failure instead of with
+    // the silence, and not at all while the phone is offline.
     retry: {
-      firstConnectMaxRetryDurationMs: NEVER_STARTED_LIMIT,
-      maxRetryDurationMs: STOPPED_LIMIT,
+      firstConnectMaxRetryDurationMs: silenceLimits.stopped,
+      maxRetryDurationMs: silenceLimits.stopped,
     },
     capabilities: { shuffleMode: false, repeatMode: false, playbackRate: false },
     android: {
@@ -418,8 +444,18 @@ export async function startAndroidEngine(
     play: async () => {
       if (!list) throw failure("invalid-position");
       const { state } = getPlayback();
+      const next = stopped && isAtJoin() ? entries[index + 1] : undefined;
       takeOver();
-      if (state === "ended") skip(list.start.index, list.start.positionSeconds);
+      if (next) {
+        // As new, it is tried now, and not when the library's next try is due.
+        add(toTrack(next), index + 1);
+        remove(index + 2);
+      }
+      if (state === "ended") {
+        // The start may be gone from a list that was changed.
+        const isThere = entries[list.start.index] !== undefined;
+        skip(isThere ? list.start.index : 0, isThere ? list.start.positionSeconds : 0);
+      }
       play();
       settle();
       await until(() => getPlayback().state === "playing" || !getPlayWhenReady());
@@ -453,6 +489,7 @@ export async function startAndroidEngine(
     },
     close: () => {
       for (const stopListening of listeners) stopListening();
+      stopHandling();
       lookups.abort();
       list = undefined;
       pause();

@@ -1,4 +1,4 @@
-/** The tones that a build with one of the playback flags has. */
+/** The tones that a build for the core checks or the playback proof has. */
 export const proofMedia = {
   peakSample: 10_000,
   /** As long as the shared Player checks expect. */

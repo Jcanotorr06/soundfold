@@ -48,7 +48,7 @@ const findPlace = Effect.fnUntraced(
     const items = yield* loadAlbum(library, album, true);
     return items && { items, start, capabilities: androidCapabilities };
   },
-  Effect.timeout(3000),
+  Effect.timeout(1000),
   Effect.orElseSucceed(() => undefined),
 );
 
@@ -61,7 +61,7 @@ export const startPlayerDevelopment = Effect.fnUntraced(function* (
   const path = "/player-development";
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- Only in development builds.
   const title = "Player development";
-  // The library sets up nothing without a page for the car.
+  // The car shows an app only if it has a page.
   const page = { path, title, children: [] };
   const { player } = yield* makeAndroidPlayer({
     tabs: [{ path, title }],
