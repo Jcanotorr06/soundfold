@@ -1,4 +1,4 @@
-﻿import { useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { SourceKind } from "@soundfold/core";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -22,6 +22,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
   if (!connection || !state) return null;
 
   const { source, remembered } = state;
@@ -45,9 +46,10 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ expanded: editing }}
+            accessibilityState={{ expanded: editing, disabled: pending }}
             className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
             onPress={() => setEditing(!editing)}
+            disabled={pending}
           >
             <Text className="text-lg text-secondary-foreground">{label}</Text>
           </Pressable>
@@ -56,7 +58,12 @@ function Source({ kind }: { readonly kind: SourceKind }) {
               kind={kind}
               connection={connection}
               remembered={remembered}
-              onConnected={() => setEditing(false)}
+              pending={pending}
+              setPending={setPending}
+              onConnected={() => {
+                setPending(false);
+                setEditing(false);
+              }}
             />
           )}
         </>

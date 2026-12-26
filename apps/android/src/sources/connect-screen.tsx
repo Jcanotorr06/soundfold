@@ -1,5 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import type { SourceConnectionState, SourceFailure, SourceKind } from "@soundfold/core";
+import type {
+  RunningSourceConnection,
+  SourceDetails,
+  SourceFailure,
+  SourceKind,
+} from "@soundfold/core";
 import { sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
@@ -15,8 +20,8 @@ const inputClassName =
 
 type ConnectProps = {
   readonly kind: SourceKind;
-  readonly connection: SourceConnectionState;
-  readonly remembered: ReturnType<SourceConnectionState["state"]["getState"]>["remembered"];
+  readonly connection: RunningSourceConnection;
+  readonly remembered: SourceDetails | undefined;
   readonly onConnected: () => void;
 };
 
@@ -30,6 +35,7 @@ export function ConnectScreen({
   readonly chooseOther: () => void;
 }) {
   const { t } = useLingui();
+  const [pending, setPending] = useState(false);
   const other = kind === "music" ? t`Connect Audiobookshelf` : t`Connect Navidrome`;
   return (
     <Screen
@@ -45,12 +51,16 @@ export function ConnectScreen({
         connection={connection}
         remembered={remembered}
         onConnected={onConnected}
+        pending={pending}
+        setPending={setPending}
       />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={other}
         className="mt-5 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
         onPress={chooseOther}
+        disabled={pending}
+        accessibilityState={{ disabled: pending }}
       >
         <Text className="text-lg text-secondary-foreground">{other}</Text>
       </Pressable>
@@ -58,7 +68,17 @@ export function ConnectScreen({
   );
 }
 
-export function ConnectForm({ kind, connection, remembered, onConnected }: ConnectProps) {
+export function ConnectForm({
+  kind,
+  connection,
+  remembered,
+  onConnected,
+  pending,
+  setPending,
+}: ConnectProps & {
+  readonly pending: boolean;
+  readonly setPending: (pending: boolean) => void;
+}) {
   const { t } = useLingui();
   const run = useCommand();
   const [address, setAddress] = useState(remembered?.address ?? "");
@@ -66,7 +86,6 @@ export function ConnectForm({ kind, connection, remembered, onConnected }: Conne
   const [usePassword, setUsePassword] = useState(false);
   const passwordMode = kind === "books-and-shows" || usePassword;
   const [secret, setSecret] = useState("");
-  const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<SourceFailure["reason"]>();
   const [confirmedAddress, setConfirmedAddress] = useState<string>();
 

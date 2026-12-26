@@ -1,5 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SourceConnectionState, SourceFailure, SourceKind } from "@soundfold/core";
+import type {
+  RunningSourceConnection,
+  SourceDetails,
+  SourceFailure,
+  SourceKind,
+} from "@soundfold/core";
 import { sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
@@ -22,6 +27,7 @@ export function ConnectPage({
   readonly chooseOther: () => void;
 }) {
   const { t } = useLingui();
+  const [pending, setPending] = useState(false);
   useEffect(focusPage, []);
   return (
     <Page
@@ -37,9 +43,11 @@ export function ConnectPage({
         connection={connection}
         remembered={remembered}
         onConnected={onConnected}
+        pending={pending}
+        setPending={setPending}
       />
       <div className="mt-5">
-        <Button variant="secondary" onClick={chooseOther}>
+        <Button variant="secondary" onClick={chooseOther} disabled={pending}>
           {kind === "music" ? t`Connect Audiobookshelf` : t`Connect Navidrome`}
         </Button>
       </div>
@@ -49,12 +57,22 @@ export function ConnectPage({
 
 type ConnectProps = {
   readonly kind: SourceKind;
-  readonly connection: SourceConnectionState;
-  readonly remembered: ReturnType<SourceConnectionState["state"]["getState"]>["remembered"];
+  readonly connection: RunningSourceConnection;
+  readonly remembered: SourceDetails | undefined;
   readonly onConnected: () => void;
 };
 
-export function ConnectForm({ kind, connection, remembered, onConnected }: ConnectProps) {
+export function ConnectForm({
+  kind,
+  connection,
+  remembered,
+  onConnected,
+  pending,
+  setPending,
+}: ConnectProps & {
+  readonly pending: boolean;
+  readonly setPending: (pending: boolean) => void;
+}) {
   const { t } = useLingui();
   const run = useCommand();
   const [address, setAddress] = useState(remembered?.address ?? "");
@@ -62,7 +80,6 @@ export function ConnectForm({ kind, connection, remembered, onConnected }: Conne
   const [usePassword, setUsePassword] = useState(false);
   const passwordMode = kind === "books-and-shows" || usePassword;
   const [secret, setSecret] = useState("");
-  const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<SourceFailure["reason"]>();
   const [confirmedAddress, setConfirmedAddress] = useState<string>();
   const [httpsRequired, setHttpsRequired] = useState(false);

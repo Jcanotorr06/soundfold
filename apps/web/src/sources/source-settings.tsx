@@ -1,4 +1,4 @@
-﻿import { Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { SourceKind } from "@soundfold/core";
 import { useState } from "react";
 
@@ -23,6 +23,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
   if (!connection || !state) return null;
 
   const { source, remembered, storageUnavailable } = state;
@@ -48,6 +49,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
             className="mt-2"
             aria-expanded={editing}
             onClick={() => setEditing(!editing)}
+            disabled={pending}
           >
             {editing ? t`Cancel ${name} sign-in` : button}
           </Button>
@@ -56,7 +58,10 @@ function Source({ kind }: { readonly kind: SourceKind }) {
               kind={kind}
               connection={connection}
               remembered={remembered}
+              pending={pending}
+              setPending={setPending}
               onConnected={() => {
+                setPending(false);
                 setEditing(false);
                 focusPage();
               }}

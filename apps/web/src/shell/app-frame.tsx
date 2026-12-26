@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { type FocusEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { SourceKind } from "@soundfold/core";
+import { firstSourceKind, otherSourceKind, type SourceKind } from "@soundfold/core";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -58,9 +58,7 @@ function SourceGate() {
   const spoken = useSource("books-and-shows");
   const navigate = useNavigate();
   const [selection, select] = useState<SourceKind>();
-  const kind =
-    selection ??
-    (music.state?.remembered || !spoken.state?.remembered ? "music" : "books-and-shows");
+  const kind = selection ?? firstSourceKind(music.state?.remembered, spoken.state?.remembered);
   const { connection, state } = kind === "music" ? music : spoken;
   const connected = Boolean(music.state?.source || spoken.state?.source);
   const path = useRouterState({ select: (router) => router.location.pathname });
@@ -75,7 +73,7 @@ function SourceGate() {
       kind={kind}
       connection={connection}
       remembered={state?.remembered}
-      chooseOther={() => select(kind === "music" ? "books-and-shows" : "music")}
+      chooseOther={() => select(otherSourceKind(kind))}
       onConnected={() => {
         if (!state?.remembered) void navigate({ to: "/", replace: true });
       }}

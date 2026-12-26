@@ -1,4 +1,4 @@
-﻿import {
+import {
   Network,
   requestServer,
   SourceFailure,
@@ -8,9 +8,12 @@
   type SourceAccountConnection,
   type SourceSession,
 } from "@soundfold/core";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -26,7 +29,20 @@ const Account = Schema.Struct({
 });
 const TokenReply = Schema.Struct({ user: Account });
 const Authorized = Schema.Struct({ user: Schema.Struct({ username: Schema.NonEmptyString }) });
-const StoredSession = Schema.fromJsonString(Account);
+const StoredSession = Schema.fromJsonString(
+  Schema.Struct({ ...Account.fields, expiresAt: Schema.Int }),
+);
+const AccessClaims = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(Schema.fromJsonString(Schema.Struct({ exp: Schema.Int, iat: Schema.Int }))),
+);
+const accessClaims = (accessToken: string) =>
+  Schema.decodeUnknownOption(AccessClaims)(accessToken.split(".")[1]);
+
+const refreshBackoff = Schedule.exponential("1 second").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.minutes(1))),
+  ),
+);
 const readSession = (session: SourceSession) =>
   Schema.decodeOption(StoredSession)(Redacted.value(session));
 
@@ -63,21 +79,31 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         readonly address: string;
         readonly session: SourceSession;
         readonly save: SaveSourceSession;
+        readonly expiresAt: number;
       }
     | undefined;
   let state: SignInState = "signed-out";
 
-  const saveSession = Effect.fnUntraced(
-    function* (address: string, tokens: typeof Account.Type, save: SaveSourceSession) {
-      const encoded = yield* Schema.encodeEffect(StoredSession)(tokens);
-      const session = Redacted.make(encoded);
-      yield* save(session);
-      account = { address, session, save };
-      state = "signed-in";
-      return session;
-    },
-    Effect.mapError(() => fail("credential-storage")),
-  );
+  const saveSession = Effect.fnUntraced(function* (
+    address: string,
+    tokens: typeof Account.Type,
+    save: SaveSourceSession,
+  ) {
+    const claims = accessClaims(tokens.accessToken);
+    if (Option.isNone(claims)) return yield* invalidReply();
+    const { exp, iat } = claims.value;
+    if (exp <= iat) return yield* invalidReply();
+    const now = yield* Clock.currentTimeMillis;
+    const expiresAt = now + (exp - iat) * 1000;
+    const encoded = yield* Schema.encodeEffect(StoredSession)({ ...tokens, expiresAt }).pipe(
+      Effect.mapError(() => fail("credential-storage")),
+    );
+    const session = Redacted.make(encoded);
+    yield* save(session).pipe(Effect.mapError(() => fail("credential-storage")));
+    account = { address, session, save, expiresAt };
+    state = "signed-in";
+    return session;
+  });
 
   const authorize = (address: string, token: string) =>
     send(address, "/api/authorize", { Authorization: `Bearer ${token}` }).pipe(
@@ -86,7 +112,53 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       Effect.asVoid,
     );
 
+  const refresh = Effect.fnUntraced(
+    function* (current: NonNullable<typeof account>) {
+      const { address, session, save } = current;
+      const decoded = readSession(session);
+      if (Option.isNone(decoded)) return yield* fail("sign-in-required");
+      const { refreshToken, username } = decoded.value;
+      // A lost response leaves the prior saved token usable during the server's grace period.
+      const body = yield* send(address, "/auth/refresh", { "x-refresh-token": refreshToken });
+      const { user } = yield* Schema.decodeUnknownEffect(TokenReply)(body).pipe(
+        Effect.mapError(invalidReply),
+      );
+      if (user.username !== username) return yield* invalidReply();
+      yield* saveSession(address, user, save);
+      return user.accessToken;
+    },
+    Effect.tapError(({ reason }) =>
+      Effect.sync(() => {
+        if (reason === "sign-in-required") {
+          account = undefined;
+          state = "sign-in-required";
+        }
+      }),
+    ),
+  );
+
+  const refreshWhenDue = Effect.gen(function* () {
+    if (!account) return yield* fail("sign-in-required");
+    const current = account;
+    const now = yield* Clock.currentTimeMillis;
+    const wait = Math.min(current.expiresAt - now, 86_400_000);
+    if (wait > 0) yield* Effect.sleep(Duration.millis(wait));
+    yield* lock.withPermit(
+      Effect.gen(function* () {
+        const time = yield* Clock.currentTimeMillis;
+        if (account === current && current.expiresAt <= time) yield* refresh(current);
+      }),
+    );
+  }).pipe(
+    Effect.retry({
+      schedule: refreshBackoff,
+      while: ({ reason }) => reason !== "sign-in-required",
+    }),
+    Effect.forever,
+  );
+
   return {
+    maintainSession: refreshWhenDue,
     signIn: (address, credentials, save) =>
       lock.withPermit(
         Effect.gen(function* () {
@@ -118,8 +190,9 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     restore: (address, session, save) =>
       lock.withPermit(
         Effect.suspend(() => {
-          if (Option.isNone(readSession(session))) return Effect.fail(fail("sign-in-required"));
-          account = { address, session, save };
+          const tokens = readSession(session);
+          if (Option.isNone(tokens)) return Effect.fail(fail("sign-in-required"));
+          account = { address, session, save, expiresAt: tokens.value.expiresAt };
           state = "signed-in";
           return Effect.void;
         }),
@@ -131,35 +204,15 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       Effect.gen(function* () {
         if (state === "sign-in-required") return yield* fail("sign-in-required");
         if (!account) return;
-        const { address, session, save } = account;
-        const decoded = readSession(session);
+        const current = account;
+        const decoded = readSession(current.session);
         if (Option.isNone(decoded)) return yield* fail("sign-in-required");
 
-        const { accessToken, refreshToken, username } = decoded.value;
-        yield* authorize(address, accessToken).pipe(
+        yield* authorize(current.address, decoded.value.accessToken).pipe(
           Effect.catchIf(
             ({ reason }) => reason === "sign-in-required",
             () =>
-              Effect.gen(function* () {
-                // A lost response leaves the prior saved token usable during the server's grace period.
-                const body = yield* send(address, "/auth/refresh", {
-                  "x-refresh-token": refreshToken,
-                });
-                const { user } = yield* Schema.decodeUnknownEffect(TokenReply)(body).pipe(
-                  Effect.mapError(invalidReply),
-                );
-                if (user.username !== username) return yield* invalidReply();
-                yield* saveSession(address, user, save);
-                yield* authorize(address, user.accessToken);
-              }),
-          ),
-          Effect.tapError(({ reason }) =>
-            Effect.sync(() => {
-              if (reason === "sign-in-required") {
-                account = undefined;
-                state = "sign-in-required";
-              }
-            }),
+              refresh(current).pipe(Effect.flatMap((token) => authorize(current.address, token))),
           ),
         );
       }),

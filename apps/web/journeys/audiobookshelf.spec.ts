@@ -17,15 +17,22 @@ async function fillSignIn(page: Page) {
 }
 
 test("refuses Audiobookshelf before v3", async ({ page }) => {
-  await page.route(`${address}/status`, (route) =>
-    route.fulfill({
+  const respond = Promise.withResolvers<void>();
+  await page.route(`${address}/status`, async (route) => {
+    await respond.promise;
+    await route.fulfill({
       json: { app: "audiobookshelf", serverVersion: "2.33.0" },
       headers: { "access-control-allow-origin": "*" },
-    }),
-  );
+    });
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
   await fillSignIn(page);
+  try {
+    await expect(page.getByRole("button", { name: "Connect Navidrome" })).toBeDisabled();
+  } finally {
+    respond.resolve();
+  }
   await expect(page.getByRole("alert")).toContainText("Audiobookshelf v3 or later");
 });
 
@@ -65,6 +72,7 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
 
   try {
     await setAllowedOrigins(otherOrigins);
+    await page.clock.install();
     await page.goto("/");
     await page.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeFocused();
@@ -80,6 +88,13 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await expect(page.getByText("Podcasts", { exact: true })).toBeVisible();
     await expect(page.getByText("Music", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Connect Navidrome" })).toHaveCount(0);
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url() === `${address}/auth/refresh` && response.request().method() === "POST",
+    );
+    await page.clock.fastForward("01:01:00");
+    expect((await refreshed).ok()).toBe(true);
+    await expect(page.getByText("Audiobooks", { exact: true })).toBeVisible();
 
     await page.getByRole("link", { name: "Settings" }).first().press("Enter");
     await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();

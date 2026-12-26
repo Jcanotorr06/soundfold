@@ -62,3 +62,10 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
 - assertVisible: Music
 - assertVisible: Podcasts
 - takeScreenshot: both-sources
+- openLink: soundfold://settings
+- scrollUntilVisible:
+    element: "Navidrome · fixture"
+    centerElement: true
+- scrollUntilVisible:
+    element: "Audiobookshelf · fixture"
+    centerElement: true
