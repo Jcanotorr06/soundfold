@@ -52,6 +52,68 @@ On Android and in the browser, Settings also has **Check for updates**. It conta
 - The owner holds the release key and keeps two encrypted backups, one in their password manager and one offline. The release workflow signs with a protected copy that nothing else can use.
 - Soundfold Dev has its own package ID and key, so it installs beside stable. When developer verification applies to an unregistered Dev build, install it over USB with Android Debug Bridge (ADB). [Verification FAQ](https://developer.android.com/developer-verification/guides/faq)
 
+#### Create the keys
+
+The owner runs these commands in a private PowerShell window on Windows. Use `keytool` from the JDK or Android Studio. The commands use separate PKCS#12 files and certificates valid for about 50 years. Enter a different strong password for each file at the `keytool` prompts and save both passwords in the password manager. Keep the files outside the checkout and any synced folder. [JDK keytool reference](https://docs.oracle.com/en/java/javase/21/docs/specs/man/keytool.html)
+
+```powershell
+$keytool = 'C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe'
+$signingDir = Join-Path $env:LOCALAPPDATA 'Soundfold\signing'
+New-Item -ItemType Directory -Force -Path $signingDir | Out-Null
+
+$releaseStore = Join-Path $signingDir 'soundfold-release.p12'
+$devStore = Join-Path $signingDir 'soundfold-dev.p12'
+if (!(Test-Path -LiteralPath $releaseStore)) {
+    & $keytool -genkeypair -storetype PKCS12 -keystore $releaseStore `
+        -alias soundfold-release -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
+        -validity 18263 -dname 'CN=Soundfold'
+    if ($LASTEXITCODE -ne 0) { throw 'Release key generation failed.' }
+}
+if (!(Test-Path -LiteralPath $devStore)) {
+    & $keytool -genkeypair -storetype PKCS12 -keystore $devStore `
+        -alias soundfold-dev -keyalg RSA -keysize 3072 -sigalg SHA256withRSA `
+        -validity 18263 -dname 'CN=Soundfold Dev'
+    if ($LASTEXITCODE -ne 0) { throw 'Dev key generation failed.' }
+}
+
+& $keytool -list -v -storetype PKCS12 -keystore $releaseStore -alias soundfold-release
+& $keytool -list -v -storetype PKCS12 -keystore $devStore -alias soundfold-dev
+```
+
+Enter the saved password for each listing. Check that both entries say `PrivateKeyEntry`, that their SHA-256 certificate fingerprints differ, and that the expiration dates are about 50 years out. Record the **release certificate's SHA-256 fingerprint** in [the signing issue](https://github.com/Jcanotorr06/soundfold/issues/115). Compare that fingerprint with `apksigner verify --print-certs <apk>` when checking signed APKs. [Android apksigner reference](https://developer.android.com/tools/apksigner)
+
+#### Back up and check the release key
+
+Attach the encrypted `soundfold-release.p12` to the release entry in the password manager and copy it to an offline drive. Keep a separate offline recovery copy of the password so the offline backup can be opened if the vault is unavailable. Download the attachment into the private signing folder as `vault-restore.p12`. Run the block below once for that file and again for the file on the reconnected drive. Retrieve the password using the corresponding recovery method each time.
+
+```powershell
+$backup = Read-Host 'Full path to the restored vault file or offline copy'
+& $keytool -list -v -storetype PKCS12 -keystore $backup -alias soundfold-release
+if ($LASTEXITCODE -ne 0) { throw 'The backup could not be opened.' }
+
+$request = Join-Path $signingDir 'backup-check.csr'
+& $keytool -certreq -storetype PKCS12 -keystore $backup `
+    -alias soundfold-release -file $request
+if ($LASTEXITCODE -ne 0) { throw 'The backup could not sign the test request.' }
+```
+
+Check the displayed certificate fingerprint against the original for each copy. A successful request proves the restored private key can sign. Remove the test request and downloaded vault copy when finished, then disconnect the offline drive.
+
+#### Prepare the workflow copies
+
+Keep the encrypted workflow copies in the owner's custody until the [release workflow](https://github.com/Jcanotorr06/soundfold/issues/116) is ready and the repository supports protected GitHub Actions environments. A public repository or a private repository on a plan with environment secrets and branch restrictions can use this setup. [GitHub environment availability](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+- Use separate `android-release` and `android-dev` environments. Permit `main`, `release/*` and `hotfix/*` branch refs for `android-release`, and `develop` for `android-dev`. Any workflow on an allowed ref can request the environment. Use rulesets to restrict creation of those refs to the owner and give the owner control over which commits reach them. Review all workflow changes and the code they run before those changes reach an allowed ref. [GitHub deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags) · [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+- Reference the environments only from their signing jobs. Give each signing job the unsigned APK from the build job and limit the signing job to signing and verifying it. Keep the release merge as the approval to publish and run the Dev signing job only on an owner's manual dispatch. Before provisioning the keys, use throwaway signing material to check that untrusted refs are denied, the Dev job can reach only its own environment, and unreviewed workflow changes cannot reach a branch allowed to sign.
+- Store `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` as environment secrets in each environment. The owner enters the matching passwords directly in GitHub's environment settings. Run the following in the same private PowerShell window as the key creation commands to send each encrypted file straight to its environment as Base64. Keep both values out of repository-level secrets, the checkout and logs. [GitHub environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment)
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($releaseStore)) |
+    gh secret set ANDROID_KEYSTORE_BASE64 --env android-release --repo Jcanotorr06/soundfold
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($devStore)) |
+    gh secret set ANDROID_KEYSTORE_BASE64 --env android-dev --repo Jcanotorr06/soundfold
+```
+
 ## Windows
 
 - **Getting the update.** The listener downloads the official installer and runs it.
