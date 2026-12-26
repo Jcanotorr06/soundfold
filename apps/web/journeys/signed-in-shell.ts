@@ -1,22 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
+import { answerAsNavidrome } from "./made-up-library.ts";
+
 const address = "https://navidrome.test";
 
-/** The shell journeys only need a signed-in session. The sign-in journey uses the real fixture. */
+/** Most journeys use a made-up library. The sign-in journeys use the real fixtures. */
 export async function routeNavidrome(page: Page) {
-  await page.route(`${address}/rest/**`, (route) =>
-    route.fulfill({
-      json: {
-        "subsonic-response": {
-          status: "ok",
-          type: "navidrome",
-          serverVersion: "0.66.0",
-          tokenInfo: { username: "fixture" },
-        },
-      },
-      headers: { "access-control-allow-origin": "*" },
-    }),
-  );
+  await page.route(`${address}/rest/**`, answerAsNavidrome);
 }
 
 export async function signInForShell(page: Page) {

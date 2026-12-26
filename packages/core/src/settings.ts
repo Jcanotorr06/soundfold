@@ -2,16 +2,20 @@ import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
+import type { Medium } from "./player.ts";
 import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
 export interface Settings {
   readonly theme: "device" | "light" | "dark";
   readonly reduceMotion: "device" | "always";
+  /** What the Library tab opens on: the Medium that was browsed last. */
+  readonly libraryMedium: Medium;
 }
 
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
+const mediums: ReadonlyArray<Medium> = ["music", "audiobook", "podcast"];
 
 const record = (key: keyof Settings) => ({ area: "settings", key }) as const;
 
@@ -24,7 +28,7 @@ export const makeSettings = Effect.gen(function* () {
     (): Settings & {
       /** Whether what is set now will still be set after a restart. */
       readonly saved: boolean;
-    } => ({ theme: "device", reduceMotion: "device", saved: true }),
+    } => ({ theme: "device", reduceMotion: "device", libraryMedium: "music", saved: true }),
   );
   const lock = yield* Semaphore.make(1);
   let storage: StorageService | undefined;
@@ -59,10 +63,12 @@ export const makeSettings = Effect.gen(function* () {
       // A value that this version doesn't know counts as not set, and stays stored.
       const theme = yield* opened.read(record("theme"));
       const motion = yield* opened.read(record("reduceMotion"));
+      const medium = yield* opened.read(record("libraryMedium"));
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
         reduceMotion: motions.find((known) => known === motion) ?? "device",
+        libraryMedium: mediums.find((known) => known === medium) ?? "music",
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

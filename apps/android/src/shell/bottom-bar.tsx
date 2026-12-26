@@ -6,7 +6,7 @@ import { Text } from "../components/text.tsx";
 import { NoticeStrip } from "./notice-strip.tsx";
 
 /** The navigation, with the strip for notices just above it. */
-export function BottomBar({ state, navigateToTab }: BottomTabBarProps) {
+export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useLingui();
   // The other screens have no tab of their own, such as Settings.
   const names = new Map([
@@ -32,7 +32,11 @@ export function BottomBar({ state, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={label}
               accessibilityState={{ selected }}
               className={`min-h-14 min-w-12 items-center justify-center border-y-2 border-t-transparent px-2 ${selected ? "border-b-primary" : "border-b-transparent"}`}
-              onPress={() => navigateToTab(key)}
+              onPress={() => {
+                // The library hears this, and leaves an album for its list.
+                emitter.emit({ type: "tabPress", target: key, canPreventDefault: true });
+                if (!selected) navigateToTab(key);
+              }}
             >
               <Text className={`text-body text-foreground ${selected ? "font-bold" : ""}`}>
                 {label}

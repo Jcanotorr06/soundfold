@@ -14,11 +14,25 @@ Tracks, albums, Books, Shows and Episodes each keep their own types, fields and 
 
 Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-device.md), and search, sorting and home use it. It holds Episode titles, dates and durations. Episode notes load when the Episode is opened. The browser's copy survives a reload and is used again after signing in to the same account.
 
-While the app runs, the core holds the list in memory, and storage only saves and loads it. 50,000 made-up Tracks took 15 to 31 MB and under 5 ms for a plain text search on a PC. The first library ticket must measure the real thing on the Pixel 9, and the TV stage on a TV. Playback never waits for the list to load, so that the car starts quickly.
+While the app runs, the core holds the list in memory, and storage only saves and loads it. Playback never waits for the list to load, so that the car starts quickly.
+
+[Measured](testing.md#library-measurements) with 50,000 Tracks in 1,005 albums on December 26, 2026:
+
+| | Pixel 9 | Chromium on a PC |
+| --- | --- | --- |
+| Everything arrives from the server | 23 s, over Tailscale | 5 s, from the same PC |
+| The app starts | 0.14 to 0.4 s | Not measured |
+| Stored albums can be used after that | 0.2 s | Under 0.1 s after signing in |
+| Everything stored can be used | 4.9 s | Not measured |
+| Reading the stored Tracks and checking them with Schema | 2.3 s, against 0.1 s for only reading the JSON | Not measured |
+| A plain text search | 16 ms, after 0.5 s to prepare the names once | Not measured |
+| Memory | 190 MB for the whole app | 68 MB of JavaScript memory |
+
+Stored Tracks are checked with Schema even though it takes most of 2.3 seconds. The albums can already be used by then, and the check finds a damaged record before it reaches the screen. The TV stage measures a TV.
 
 On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 
-Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address.
+Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address. Covers of another account are dropped when a different one connects.
 
 ## Keeping the copy up to date
 
@@ -31,6 +45,8 @@ Show stored data at once and update it in place, without a spinner. Check when t
 | The Books and Shows lists | At most once an hour, comparing each item's `updatedAt` |
 
 While the app is open, listen to Audiobookshelf's live events and ask Navidrome every few minutes. Events can be missed, so treat them only as a prompt to check. Read a Show's Episodes again only when the Show itself has changed.
+
+Add and update items as each part of the list arrives. Remove what is missing only after reading the whole list, and only if the server finished no scan meanwhile. An item that couldn't be read keeps its last good version.
 
 Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, and its order of artist roles changes between reads, so sort those before comparing.
 
@@ -57,7 +73,9 @@ Sort by the name the server supplies for sorting, so that its own choice of igno
 
 So "La Bamba" sorts under B in music and under L in Books. Audiobookshelf may write the name as "Good Book, The". Where a server supplies none, ignore a leading "The", "A" or "An".
 
-Ignore capitals and accents, and compare numbers by value, so that "Track 2" comes before "Track 10". The order is the same on every device, whatever its language.
+Ignore capitals and accents, and compare numbers by value, so that "Track 2" comes before "Track 10". The order is the same on every device, whatever its language, because Soundfold compares names itself instead of asking the browser or phone.
+
+By year or recently added, the newest comes first, and items without a date come last. Equals are in order of name.
 
 ## Edits
 

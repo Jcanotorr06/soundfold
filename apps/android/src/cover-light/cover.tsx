@@ -9,16 +9,22 @@ export function Cover({
   source,
   name,
   className,
+  wideClassName,
 }: {
   readonly source: string;
   /** What a screen reader says, or nothing where the text beside it says the same. */
   readonly name: string;
   readonly className: string;
+  /** The size of a cover that is wider than it is tall, where the room for it is square. */
+  readonly wideClassName?: string;
 }) {
   // Square until the image says otherwise.
   const [shape, setShape] = useState(1);
   return (
-    <View className={`overflow-hidden rounded-xs ${className}`} style={{ aspectRatio: shape }}>
+    <View
+      className={`overflow-hidden rounded-xs ${shape > 1 ? (wideClassName ?? className) : className}`}
+      style={{ aspectRatio: shape }}
+    >
       <Image
         source={{ uri: source }}
         accessible={name !== ""}

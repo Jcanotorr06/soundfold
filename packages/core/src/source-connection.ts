@@ -194,6 +194,12 @@ export const firstSourceKind = (
   spoken: SourceDetails | undefined,
 ): SourceKind => (music || !spoken ? "music" : "books-and-shows");
 
+/** The library opens on the Medium last browsed, or on the first one if that is no longer connected. */
+export const mediumToBrowse = (
+  mediums: ReturnType<typeof connectedMediums>,
+  last: ReturnType<typeof connectedMediums>[number],
+) => mediums.find((connected) => connected === last) ?? mediums[0];
+
 export function connectedMediums(
   music: SourceDetails | undefined,
   spoken: SourceDetails | undefined,

@@ -523,7 +523,8 @@ beforeAll(async () => {
       results[name] = await start();
     }),
   );
-}, 120_000);
+  // About 90 seconds alone, and over two minutes beside the Android build in `pnpm verify`.
+}, 300_000);
 
 // React Native alone is tens of thousands of files.
 afterAll(() => rm(copy, { recursive: true, force: true }), 120_000);

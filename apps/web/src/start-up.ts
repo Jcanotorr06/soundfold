@@ -2,6 +2,7 @@ import {
   makeFetchNetwork,
   makeNotices,
   makeSettings,
+  startMusicLibrary,
   startSourceConnection,
   startPretendCore,
   Storage,
@@ -12,6 +13,7 @@ import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
+import { openBrowserCovers } from "./library/browser-covers.ts";
 import { showAppearance, skipMelting } from "./settings/show-appearance.ts";
 
 const parse = (address: string) => new URL(address);
@@ -52,9 +54,14 @@ export const activeTab = Effect.runSync(
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
+        const music = yield* startSourceConnection("music", navidrome, parse, { local: storage });
         return {
+          musicLibrary: yield* startMusicLibrary(navidrome, music.state, {
+            storage,
+            openCovers: openBrowserCovers,
+          }),
           sources: {
-            music: yield* startSourceConnection("music", navidrome, parse, { local: storage }),
+            music,
             "books-and-shows": yield* startSourceConnection(
               "books-and-shows",
               audiobookshelf,

@@ -13,7 +13,7 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 - Without a cover, or with one whose colors can't be read, the screen uses the [base palette](#base-palette). A cover that can't be read is still shown.
 - The blur is made once per cover and kept as a small image, for the last 200 covers until the app closes. Nothing is blurred while the screen is drawn.
 - Light or dark follows the device. Settings can force either one. TV is always dark.
-- On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing.
+- On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing. Until something plays, an album's page takes the color of its own cover.
 
 Starting values, in OKLCH:
 
@@ -43,7 +43,7 @@ Teal and blue are darker in light, because the originals are too pale to read th
 ## Covers
 
 - Always show a cover whole, on every device. Books arrive with both square and tall covers, so no fixed crop is safe.
-- Covers side by side share one height, and their width follows.
+- Covers side by side share one height, and their width follows. In the albums grid every column is as wide as the next, so a cover that is wider than it is tall fills the width instead.
 - In the player, the cover's colors glow outwards from it.
 - A faint edge keeps a white cover visible on a white screen.
 

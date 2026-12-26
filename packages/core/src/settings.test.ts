@@ -20,13 +20,20 @@ it.effect("settings are as the listener left them after a restart", () =>
     expect(first.state.getState()).toEqual({
       theme: "device",
       reduceMotion: "device",
+      libraryMedium: "music",
       saved: true,
     });
     yield* first.change({ theme: "dark" });
     yield* first.change({ reduceMotion: "always" });
+    yield* first.change({ libraryMedium: "podcast" });
 
     const second = yield* start(storage);
-    expect(second.state.getState()).toEqual({ theme: "dark", reduceMotion: "always", saved: true });
+    expect(second.state.getState()).toEqual({
+      theme: "dark",
+      reduceMotion: "always",
+      libraryMedium: "podcast",
+      saved: true,
+    });
   }),
 );
 
@@ -83,6 +90,7 @@ it.effect("settings start on their defaults when storage is refused", () =>
     expect(settings.state.getState()).toEqual({
       theme: "device",
       reduceMotion: "device",
+      libraryMedium: "music",
       saved: false,
     });
     yield* Effect.flip(settings.change({ theme: "dark" }));

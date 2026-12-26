@@ -5,6 +5,7 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import type { CoverStore } from "./covers.ts";
 import type { DownloaderService } from "./downloader.ts";
 import { PlayerFailure, type PlayerService, type RemoteCommand } from "./player.ts";
 import type {
@@ -89,6 +90,29 @@ export function checkSecureStorage(storage: SecureStorageService) {
       "keep-other-credential",
     );
   });
+}
+
+/** Opens the same disposable covers twice, as before and after a restart. */
+export function checkCovers(
+  open: Effect.Effect<CoverStore, never, Scope.Scope>,
+  addresses: { readonly picture: Redacted.Redacted; readonly notAPicture: Redacted.Redacted },
+) {
+  const beforeRestart = Effect.gen(function* () {
+    const covers = yield* open;
+    yield* check((yield* covers.find("al-1_a/b")) === undefined, "missing-cover");
+    yield* check((yield* covers.keep("al-1_a/b", addresses.picture)) !== "", "keep-cover");
+    yield* check((yield* covers.find("al-1_a/b")) !== undefined, "find-kept-cover");
+    yield* check((yield* covers.find("al-1_a:b")) === undefined, "covers-are-independent");
+    // As when Navidrome answers "200 OK" with an error document.
+    const refused = yield* Effect.result(covers.keep("al-2", addresses.notAPicture));
+    yield* check(Result.isFailure(refused), "refuse-what-is-no-picture");
+    yield* check((yield* covers.find("al-2")) === undefined, "keep-only-pictures");
+  });
+  const afterRestart = Effect.gen(function* () {
+    const covers = yield* open;
+    yield* check((yield* covers.find("al-1_a/b")) !== undefined, "keep-cover-after-restart");
+  });
+  return Effect.andThen(Effect.scoped(beforeRestart), Effect.scoped(afterRestart));
 }
 
 const fixtureFile = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };
@@ -288,6 +312,33 @@ export function checkSourceConnection<SignIn>(input: {
   });
 }
 
+/** Reads a signed-in Source's whole library, and gives one of its Tracks. */
+export function checkMusicLibrary(
+  source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover">,
+) {
+  return Effect.gen(function* () {
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const tracks = parts.flatMap((part) => part.tracks);
+    const albums = new Map(parts.flatMap((part) => part.albums).map((album) => [album.id, album]));
+    const track = tracks[0];
+    if (!track) return yield* new ContractViolation({ check: "music-fixture-has-track" });
+    yield* check(new Set(tracks.map(({ id }) => id)).size === tracks.length, "read-tracks-once");
+    yield* check(
+      tracks.every(({ albumId }) => albums.has(albumId)),
+      "read-album-of-every-track",
+    );
+    const scan = yield* source.readScan;
+    yield* check(
+      scan.finishedAt !== undefined && scan.trackCount === tracks.length,
+      "read-finished-scan",
+    );
+    const cover = albums.get(track.albumId)?.coverId;
+    if (cover)
+      yield* check(Redacted.isRedacted(yield* source.resolveCover(cover)), "resolve-music-cover");
+    return track;
+  });
+}
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
@@ -295,17 +346,7 @@ export function checkMusicSource(input: {
   const { source, signIn } = input;
   return Effect.gen(function* () {
     const session = yield* checkSourceConnection(input);
-    const { tracks, albums } = yield* source.readLibrary({
-      offset: 0,
-      limit: 1,
-      order: "recently-added",
-    });
-    const track = tracks[0];
-    if (!track) return yield* new ContractViolation({ check: "music-fixture-has-track" });
-    yield* check(tracks.length === 1, "page-music-library");
-    const cover = albums[0]?.coverId;
-    if (cover)
-      yield* check(Redacted.isRedacted(yield* source.resolveCover(cover)), "resolve-music-cover");
+    const track = yield* checkMusicLibrary(source);
     const media = yield* source.resolveTrack(track.id, []);
     yield* check(media.files.length === 1, "resolve-track-file");
     yield* source.saveQueue({

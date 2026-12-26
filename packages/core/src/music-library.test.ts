@@ -1,0 +1,394 @@
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Redacted from "effect/Redacted";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { createStore } from "zustand/vanilla";
+
+import { startMusicLibrary } from "./music-library.ts";
+import { makePretendCovers } from "./covers.ts";
+import { makePretendStorage } from "./pretend-storage.ts";
+import type { SourceDetails, SourceStatus } from "./source-connection.ts";
+import { SourceFailure, type MusicLibraryPart, type MusicScan } from "./sources.ts";
+import { StorageFailure, type StorageService } from "./storage.ts";
+
+const track = (id: string, albumId: string, trackNumber: number) => ({
+  id,
+  title: `Track ${id}`,
+  albumId,
+  artist: "Artist",
+  artistIds: ["artist"],
+  durationSeconds: 60,
+  trackNumber,
+});
+const album = (id: string, title = `Album ${id}`) => ({
+  id,
+  title,
+  artist: "Artist",
+  artistIds: ["artist"],
+});
+const part = (more: Partial<MusicLibraryPart>): MusicLibraryPart => ({
+  tracks: [],
+  albums: [],
+  artists: [],
+  unreadable: [],
+  ...more,
+});
+const first = part({ albums: [album("1"), album("2")], tracks: [track("b", "1", 2)] });
+const second = part({ tracks: [track("a", "1", 1), track("c", "2", 1)] });
+
+/** A server whose library and mishaps a test can change. */
+function makeServer() {
+  const server = {
+    parts: [first, second] as ReadonlyArray<MusicLibraryPart>,
+    /** Fails after the parts that it still sends. */
+    failure: undefined as SourceFailure["reason"] | undefined,
+    scan: { finishedAt: 1, trackCount: 3 } as MusicScan,
+    /** Happens while the library is being read. */
+    whileReading: Effect.void,
+    reads: 0,
+  };
+  const source = {
+    readScan: Effect.suspend(() => Effect.succeed(server.scan)),
+    readLibrary: Stream.suspend(() => {
+      server.reads += 1;
+      const { failure } = server;
+      const end = failure
+        ? Stream.fail(new SourceFailure({ reason: failure }))
+        : Stream.fromEffectDrain(server.whileReading);
+      return Stream.concat(Stream.fromIterable(server.parts), end);
+    }),
+    resolveCover: (id: string) => Effect.succeed(Redacted.make(`fixture://${id}`)),
+  };
+  return { server, source };
+}
+
+const account = { address: "https://music.example", username: "fixture" };
+
+/** Starts the library as an app does, signed in and with what is stored. */
+const start = Effect.fnUntraced(function* (
+  source: ReturnType<typeof makeServer>["source"],
+  storage: StorageService,
+  signedIn: SourceDetails = account,
+) {
+  const connection = createStore<SourceStatus>(() => ({
+    source: signedIn,
+    storageUnavailable: false,
+  }));
+  const library = yield* startMusicLibrary(source, connection, {
+    storage,
+    openCovers: () => makePretendCovers,
+  });
+  return { ...library, connection };
+});
+type Library = Effect.Success<ReturnType<typeof start>>;
+
+/** Lets time pass until the library, or the server, is where the test needs it. */
+const until = Effect.fnUntraced(function* (ready: () => boolean) {
+  while (!ready()) yield* TestClock.adjust("1 second");
+});
+const whole = (library: Library) => until(() => library.state.getState().status === "whole");
+
+const shown = (library: Library) => library.albums("name").map(({ title }) => title);
+const tracksOf = (library: Library, id: string) => library.album(id)?.tracks.map((each) => each.id);
+
+/** What a first run leaves in storage. */
+const makeStoredCopy = Effect.fnUntraced(function* (
+  source: ReturnType<typeof makeServer>["source"],
+) {
+  const storage = yield* makePretendStorage;
+  yield* Effect.scoped(Effect.flatMap(start(source, storage), whole));
+  return storage;
+});
+
+it.effect("albums and their Tracks arrive, and are there after a restart without the server", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makePretendStorage;
+    const library = yield* start(source, storage);
+    yield* whole(library);
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toEqual(["Album 1", "Album 2"]);
+    expect(tracksOf(again, "1")).toEqual(["a", "b"]);
+    // Nothing changed on the server, so there was nothing to read.
+    expect(server.reads).toBe(1);
+  }),
+);
+
+it.effect("what has arrived can be used while the rest is on its way, also after a restart", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makePretendStorage;
+    server.parts = [first];
+    server.whileReading = Effect.never;
+    const running = yield* Scope.make();
+    const library = yield* start(source, storage).pipe(Scope.provide(running));
+    yield* until(() => library.albums("name").length > 0);
+    expect(tracksOf(library, "1")).toEqual(["b"]);
+    expect(library.state.getState()).toMatchObject({ status: "loading", share: 1 / 3 });
+    yield* Scope.close(running, Exit.void);
+
+    server.failure = "unreachable";
+    server.parts = [];
+    const again = yield* start(source, storage);
+    yield* until(() => server.reads > 2);
+    expect(shown(again)).toEqual(["Album 1", "Album 2"]);
+    expect(again.state.getState().status).toBe("loading");
+
+    server.parts = [first, second];
+    server.failure = undefined;
+    server.whileReading = Effect.void;
+    yield* whole(again);
+    expect(tracksOf(again, "1")).toEqual(["a", "b"]);
+  }),
+);
+
+it.effect("after a new scan the copy changes in place, and what is gone leaves", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makeStoredCopy(source);
+    server.scan = { finishedAt: 2, trackCount: 1 };
+    server.parts = [part({ albums: [album("1", "Renamed")], tracks: [track("b", "1", 2)] })];
+    const statuses = new Set<string>();
+    const library = yield* start(source, storage);
+    library.state.subscribe(({ status }) => statuses.add(status));
+    yield* until(() => library.albums("name").length === 1);
+    expect(shown(library)).toEqual(["Renamed"]);
+    expect(library.album("2")).toBeUndefined();
+    expect(tracksOf(library, "1")).toEqual(["b"]);
+    // The progress line is only for the first time.
+    expect(statuses).not.toContain("loading");
+
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toEqual(["Renamed"]);
+    expect(server.reads).toBe(2);
+  }),
+);
+
+for (const [name, mishap] of [
+  ["a reply that fails halfway", { parts: [first], failure: "server-error" as const }],
+  ["an unexpectedly empty reply", { parts: [part({})] }],
+  [
+    "an item without an ID that can't be read",
+    { parts: [part({ ...first, unreadable: [undefined] })] },
+  ],
+] as const) {
+  it.effect(`${name} never removes anything`, () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      const storage = yield* makeStoredCopy(source);
+      Object.assign(server, mishap, { scan: { finishedAt: 2, trackCount: 3 } });
+      const library = yield* start(source, storage);
+      yield* until(() => server.reads > 1);
+      yield* TestClock.adjust("1 minute");
+      expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+      expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+    }),
+  );
+}
+
+it.effect(
+  "an item that can no longer be read keeps its last good copy, and others still leave",
+  () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      const storage = yield* makeStoredCopy(source);
+      server.scan = { finishedAt: 2, trackCount: 2 };
+      server.parts = [
+        part({ albums: [album("1")], tracks: [track("b", "1", 2)], unreadable: ["a"] }),
+      ];
+      const library = yield* start(source, storage);
+      yield* until(() => library.albums("name").length === 1);
+      expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+    }),
+);
+
+it.effect("a library that was scanned while it was read is read again before anything leaves", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makeStoredCopy(source);
+    // The scan moves the second page, so its Tracks are missed.
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    server.parts = [first];
+    server.whileReading = Effect.sync(() => {
+      server.scan = { trackCount: 3 };
+    });
+    const library = yield* start(source, storage);
+    yield* until(() => server.reads === 2 && server.scan.finishedAt === undefined);
+    yield* TestClock.adjust("10 minutes");
+    // It waits for the scan to end instead of reading a list that still moves.
+    expect(server.reads).toBe(2);
+    expect(tracksOf(library, "2")).toEqual(["c"]);
+
+    server.scan = { finishedAt: 3, trackCount: 2 };
+    server.whileReading = Effect.void;
+    server.parts = [part({ albums: [album("1")], tracks: [track("b", "1", 2)] })];
+    yield* until(() => library.albums("name").length === 1);
+    expect(tracksOf(library, "1")).toEqual(["b"]);
+  }),
+);
+
+it.effect(
+  "another account never sees the first one's library, and leaves nothing of it behind",
+  () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      const storage = yield* makeStoredCopy(source);
+      const written = new Map<string, string | undefined>();
+      const watched: StorageService = {
+        ...storage,
+        write: (changes) => {
+          for (const { key, value } of changes) written.set(key, value);
+          return storage.write(changes);
+        },
+      };
+      server.parts = [part({ albums: [album("3")], tracks: [track("d", "3", 1)] })];
+      const library = yield* start(source, watched, { ...account, username: "other" });
+      yield* whole(library);
+      expect(shown(library)).toEqual(["Album 3"]);
+      expect([...written.values()].join("")).not.toContain("Album 1");
+      const again = yield* start(source, storage, { ...account, username: "other" });
+      yield* whole(again);
+      expect(shown(again)).toEqual(["Album 3"]);
+    }),
+);
+
+it.effect("a damaged copy is read from the server again", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makeStoredCopy(source);
+    yield* storage.write([{ area: "library", key: "music/tracks/0", value: "[{" }]);
+    const library = yield* start(source, storage);
+    yield* whole(library);
+    expect(server.reads).toBe(2);
+    expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(tracksOf(again, "1")).toEqual(["a", "b"]);
+  }),
+);
+
+it.effect("the library works without storage", () =>
+  Effect.gen(function* () {
+    const { source } = makeServer();
+    const full: StorageService = {
+      read: () => Effect.undefined,
+      write: () => Effect.fail(new StorageFailure({ reason: "full" })),
+    };
+    const library = yield* start(source, full);
+    yield* whole(library);
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+  }),
+);
+
+it.effect("a library of many records comes back whole", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const ids = Array.from({ length: 1300 }, (_, index) => String(index));
+    server.parts = [
+      part({ albums: ids.map((id) => album(id)), tracks: ids.map((id) => track(id, id, 1)) }),
+    ];
+    const library = yield* start(source, yield* makeStoredCopy(source));
+    yield* whole(library);
+    expect(library.albums("name")).toHaveLength(1300);
+    expect(tracksOf(library, "1299")).toEqual(["1299"]);
+    expect(server.reads).toBe(1);
+  }),
+);
+
+/** Enough albums for two stored records, which hold 500 each. */
+function makeLongLibrary() {
+  const { server, source } = makeServer();
+  const ids = Array.from({ length: 700 }, (_, index) => String(index + 1));
+  server.parts = [
+    part({ albums: ids.map((id) => album(id)), tracks: ids.map((id) => track(id, id, 1)) }),
+  ];
+  server.scan = { finishedAt: 1, trackCount: ids.length };
+  return { server, source };
+}
+
+it.effect("a damaged record is repaired, so that the next start reads nothing again", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    yield* storage.write([{ area: "library", key: "music/albums/0", value: "[{" }]);
+    yield* Effect.scoped(Effect.flatMap(start(source, storage), whole));
+    expect(server.reads).toBe(2);
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(server.reads).toBe(2);
+    expect(shown(again)).toHaveLength(700);
+  }),
+);
+
+it.effect("a record that couldn't be read for a moment leaves no album twice", () =>
+  Effect.gen(function* () {
+    const { source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    const unsteady: StorageService = {
+      ...storage,
+      read: (key) =>
+        key.key === "music/albums/0"
+          ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+          : storage.read(key),
+    };
+    yield* Effect.scoped(Effect.flatMap(start(source, unsteady), whole));
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toHaveLength(700);
+  }),
+);
+
+it.effect("going back to the first account keeps what is stored for it", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeLongLibrary();
+    const storage = yield* makeStoredCopy(source);
+    const { parts } = server;
+    const library = yield* start(source, storage);
+    yield* whole(library);
+    // The other account's library never arrives.
+    server.failure = "unreachable";
+    server.parts = [];
+    library.connection.setState({ source: { ...account, username: "other" } });
+    yield* until(() => shown(library).length === 0);
+    server.failure = undefined;
+    server.scan = { finishedAt: 2, trackCount: 700 };
+    server.parts = [...parts, part({ albums: [album("1", "Renamed")] })];
+    library.connection.setState({ source: account });
+    yield* until(() => shown(library).includes("Renamed"));
+    yield* whole(library);
+
+    const reads = server.reads;
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toHaveLength(700);
+    expect(server.reads).toBe(reads);
+  }),
+);
+
+it.effect("an album knows its discs and its length", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.parts = [
+      part({
+        albums: [album("1")],
+        tracks: [{ ...track("b", "1", 1), discNumber: 2 }, track("a", "1", 1)],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    const shownAlbum = library.album("1");
+    expect(shownAlbum?.durationSeconds).toBe(120);
+    expect(shownAlbum?.discs.map(({ number, tracks }) => [number, tracks[0]?.id])).toEqual([
+      [1, "a"],
+      [2, "b"],
+    ]);
+  }),
+);

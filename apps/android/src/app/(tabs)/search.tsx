@@ -1,3 +1,3 @@
-import { SearchScreen } from "../../shell/empty-screens.tsx";
+import { SearchScreen } from "../../shell/search-screen.tsx";
 
 export default SearchScreen;

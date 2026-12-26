@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Settings } from "@soundfold/core";
-import { useId, useSyncExternalStore } from "react";
+import { useId } from "react";
 
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 
@@ -8,10 +8,7 @@ import { Page } from "../shell/page.tsx";
 import { SourceSettings } from "../sources/source-settings.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-
-type State = ReturnType<typeof settings.state.getState>;
-const useSetting = <A,>(select: (state: State) => A) =>
-  useSyncExternalStore(settings.state.subscribe, () => select(settings.state.getState()));
+import { useSetting } from "./use-setting.ts";
 
 export function SettingsPage() {
   const { t } = useLingui();

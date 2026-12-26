@@ -1,7 +1,7 @@
 // Wording that every app shares: Medium names, dates, lengths and error messages.
 import { i18n } from "@lingui/core";
-import { t } from "@lingui/core/macro";
-import type { Notice, SourceFailure, SourceKind } from "@soundfold/core";
+import { plural, t } from "@lingui/core/macro";
+import type { Medium, Notice, SourceFailure, SourceKind } from "@soundfold/core";
 
 import { messages } from "./locales/en.po";
 
@@ -11,7 +11,7 @@ export function loadText(): void {
 }
 
 /** Names a whole Medium, as in a heading. One item says what it is instead: "Book · Jane Austen". */
-export function mediumHeading(medium: "music" | "audiobook" | "podcast"): string {
+export function mediumHeading(medium: Medium): string {
   switch (medium) {
     case "music":
       return t`Music`;
@@ -20,6 +20,59 @@ export function mediumHeading(medium: "music" | "audiobook" | "podcast"): string
     case "podcast":
       return t`Podcasts`;
   }
+}
+
+/** Names what a Medium's Library holds, where the listener chooses one of them. */
+export function libraryHeading(medium: Medium): string {
+  switch (medium) {
+    case "music":
+      return t`Music`;
+    case "audiobook":
+      return t`Books`;
+    case "podcast":
+      return t`Shows`;
+  }
+}
+
+/** How long something is, as in "3 h 12 min". */
+export function lengthText(seconds: number): string {
+  const total = Math.round(seconds);
+  if (total < 60) return t`${total} s`;
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return t`${minutes} min`;
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return rest === 0 ? t`${hours} h` : t`${hours} h ${rest} min`;
+}
+
+function clockParts(seconds: number) {
+  const total = Math.floor(seconds);
+  return {
+    hours: Math.floor(total / 3600),
+    minutes: Math.floor(total / 60) % 60,
+    rest: total % 60,
+  };
+}
+
+const pad = (part: number) => String(part).padStart(2, "0");
+
+/** A position, or how long a Track is, as in "3:05" or "1:02:45". */
+export function clockText(seconds: number): string {
+  const { hours, minutes, rest } = clockParts(seconds);
+  return hours === 0 ? `${minutes}:${pad(rest)}` : `${hours}:${pad(minutes)}:${pad(rest)}`;
+}
+
+/** What a screen reader says for `clockText`, as in "1 hour 2 minutes". */
+export function spokenClock(seconds: number): string {
+  const { hours, minutes, rest } = clockParts(seconds);
+  if (hours === 0 && minutes === 0) return plural(rest, { one: "# second", other: "# seconds" });
+  // One message, so that a translator can change the order. A part that is 0 is left out.
+  const all = t`${plural(hours, { 0: "", one: "# hour", other: "# hours" })} ${plural(minutes, { 0: "", one: "# minute", other: "# minutes" })} ${plural(rest, { 0: "", one: "# second", other: "# seconds" })}`;
+  return all.replace(/\s+/gu, " ").trim();
+}
+
+/** What a screen reader says for `lengthText`, as in "3 hours 12 minutes". */
+export function spokenLength(seconds: number): string {
+  return spokenClock(seconds < 59.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60);
 }
 
 /** What a notice says, and the button for what it offers. */

@@ -70,7 +70,7 @@ A language is added only when someone who reads it has checked it. The setting t
 
 - **Dates and clock.** Words are in the app's language, while date order and the 12 or 24-hour clock follow the device's region.
 - **Recent dates** read "Today" and "Yesterday", then "12 Mar". The year appears only when it isn't this one.
-- **Lengths** read "3 h 12 min", and positions "1:02:45".
+- **Lengths** read "3 h 12 min", and positions "1:02:45". The length of a Track in a list is written like a position, "3:05".
 - **Sorting names** is covered under [Library data](library-data.md#sorting-names).
 - **Right-to-left layouts** aren't in v1. Write styles with "start" and "end" instead of "left" and "right", so that one can be added. Uniwind accepts both for margins, padding, position, borders, corners and text, and they swap sides in a right-to-left layout. Titles in Arabic or Hebrew must still display correctly inside the English layout.
 

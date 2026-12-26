@@ -1,7 +1,15 @@
-import { checkStorage, ContractViolation } from "@soundfold/core";
+import {
+  checkCovers,
+  checkStorage,
+  ContractViolation,
+  type CoverUnavailable,
+  type StorageFailure,
+} from "@soundfold/core";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 
+import { openBrowserCovers } from "../library/browser-covers.ts";
 import { openBrowserStorage } from "./browser-storage.ts";
 
 // What the browser's storage must do. The first is what every version of Storage must do.
@@ -39,7 +47,14 @@ const worksAfterClearing = Effect.fnUntraced(function* (name: string) {
   yield* expectValue(yield* read(storage), "after", "save-after-clearing");
 }, Effect.scoped);
 
-export const browserChecks = {
+type Check = Effect.Effect<void, ContractViolation | CoverUnavailable | StorageFailure>;
+export const browserChecks: Record<string, (name: string) => Check> = {
+  // The journey answers at these addresses.
+  covers: (username: string) =>
+    checkCovers(openBrowserCovers({ address: "https://covers.test", username }), {
+      picture: Redacted.make("https://covers.test/cover"),
+      notAPicture: Redacted.make("https://covers.test/error"),
+    }),
   storage: (name: string) => checkStorage(openBrowserStorage(name)),
   "only-the-newest-writes": onlyTheNewestWrites,
   "works-after-clearing": worksAfterClearing,

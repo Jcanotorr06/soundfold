@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import {
   checkBooksAndShowsSource,
+  checkCovers,
   checkDownloader,
   checkMultiFileBook,
   checkMusicSource,
@@ -10,6 +11,7 @@ import {
   checkStorage,
   type ContractViolation,
 } from "./contract-checks.ts";
+import { makePretendCovers, type CoverUnavailable } from "./covers.ts";
 import { Downloader, makePretendDownloader, type DownloadFailure } from "./downloader.ts";
 import type { PlayerFailure } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
@@ -20,6 +22,7 @@ import { SecureStorage, type SecureStorageFailure, type StorageFailure } from ".
 
 type CheckFailure =
   | ContractViolation
+  | CoverUnavailable
   | DownloadFailure
   | PlayerFailure
   | SourceFailure
@@ -64,6 +67,12 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
   storage: Effect.flatMap(makePretendStorage, (storage) => checkStorage(Effect.succeed(storage))),
   secureStorage: SecureStorage.use(checkSecureStorage).pipe(
     Effect.provideServiceEffect(SecureStorage, makePretendSecureStorage),
+  ),
+  covers: Effect.flatMap(makePretendCovers, (covers) =>
+    checkCovers(Effect.succeed(covers), {
+      picture: Redacted.make("fixture://cover.png"),
+      notAPicture: Redacted.make("fixture://error.txt"),
+    }),
   ),
   downloader: Downloader.use((service) => checkDownloader(service, 128)).pipe(
     Effect.provideServiceEffect(Downloader, makePretendDownloader(128, 128)),

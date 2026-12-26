@@ -24,6 +24,7 @@
     "@soundfold/sources": "workspace:*",
     "@soundfold/text": "workspace:*",
     "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-virtual": "3.15.4",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "effect": "catalog:",

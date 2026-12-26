@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  checkMusicLibrary,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendStorage,
@@ -9,6 +10,7 @@ import {
 import { makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
 import { navidromeFixtureKey } from "./navidrome-fixture-key.ts";
@@ -42,6 +44,7 @@ for (const credentials of signIns) {
       const source = yield* makeNavidrome(network);
       const session = yield* checkSourceConnection({ source, signIn: [address, credentials] });
       expect(source.accountName(session)).toBe("fixture");
+      yield* checkMusicLibrary(source);
     }),
   );
 }
@@ -108,5 +111,31 @@ fixture("uses a fresh salt when a listener retries a rejected password", () =>
     expect(salts[0]).toMatch(/^[0-9a-f]{32}$/u);
     expect(salts[1]).toMatch(/^[0-9a-f]{32}$/u);
     expect(salts[0]).not.toBe(salts[1]);
+  }),
+);
+
+fixture("reads the names, dates, covers and gains that Navidrome keeps", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const albums = parts.flatMap((part) => part.albums);
+    const echoes = albums.find(({ title }) => title === "The Échoes 2");
+    expect(echoes).toMatchObject({
+      sortTitle: "echoes 2",
+      artist: "Les Étincelles",
+      year: 1998,
+    });
+    expect(echoes?.addedAt).toBeGreaterThan(Date.UTC(2020, 0));
+    const tracks = parts.flatMap((part) => part.tracks);
+    expect(tracks.filter(({ albumId }) => albumId === echoes?.id)).toMatchObject([
+      { title: "The Départ 2", trackNumber: 1, trackGainDb: -6, albumGainDb: -2, trackPeak: 0.125 },
+      { title: "The Départ 10", trackNumber: 2, trackGainDb: 3, albumGainDb: -2 },
+    ]);
+
+    const cover = yield* source.resolveCover(echoes?.coverId ?? "");
+    const reply = yield* Effect.promise(() => fetch(Redacted.value(cover)));
+    expect(reply.headers.get("content-type")).toMatch(/^image\//u);
+    yield* Effect.promise(async () => reply.body?.cancel());
   }),
 );
