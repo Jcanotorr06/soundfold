@@ -12,7 +12,6 @@ import type {
   MusicSourceService,
   SourceConnection,
   SourceSession,
-  SourceSignIn,
 } from "./sources.ts";
 import type { SecureStorageService, StorageFailure, StorageService } from "./storage.ts";
 
@@ -261,26 +260,29 @@ export function checkMultiFileBook(
   });
 }
 
-export function checkMusicConnection(input: {
-  readonly source: SourceConnection<SourceSignIn>;
-  readonly signIn: readonly [string, SourceSignIn];
+export function checkSourceConnection<SignIn>(input: {
+  readonly source: SourceConnection<SignIn>;
+  readonly signIn: readonly [string, SignIn];
 }) {
   const { source, signIn } = input;
   return Effect.gen(function* () {
-    yield* check((yield* source.signInState) === "signed-out", "music-initially-signed-out");
+    yield* check((yield* source.signInState) === "signed-out", "source-initially-signed-out");
     let saved: SourceSession | undefined;
     const session = yield* source.signIn(...signIn, (value) =>
       Effect.sync(() => {
         saved = value;
       }),
     );
-    yield* check(saved === session && Redacted.isRedacted(session), "music-saves-redacted-session");
-    yield* check((yield* source.signInState) === "signed-in", "music-sign-in");
+    yield* check(
+      saved === session && Redacted.isRedacted(session),
+      "source-saves-redacted-session",
+    );
+    yield* check((yield* source.signInState) === "signed-in", "source-sign-in");
     yield* source.checkReachability;
     yield* source.disconnect;
-    yield* check((yield* source.signInState) === "signed-out", "music-sign-out");
+    yield* check((yield* source.signInState) === "signed-out", "source-sign-out");
     yield* source.restore(signIn[0], session, () => Effect.void);
-    yield* check((yield* source.signInState) === "signed-in", "restore-music-sign-in");
+    yield* check((yield* source.signInState) === "signed-in", "restore-source-sign-in");
     yield* source.checkReachability;
     return session;
   });
@@ -292,7 +294,7 @@ export function checkMusicSource(input: {
 }) {
   const { source, signIn } = input;
   return Effect.gen(function* () {
-    const session = yield* checkMusicConnection(input);
+    const session = yield* checkSourceConnection(input);
     const { tracks, albums } = yield* source.readLibrary({
       offset: 0,
       limit: 1,
@@ -343,18 +345,7 @@ export function checkBooksAndShowsSource(input: {
   const { source, signIn, changeLibrary } = input;
   return Effect.scoped(
     Effect.gen(function* () {
-      yield* source.checkReachability;
-      let saved: SourceSession | undefined;
-      const save = (session: SourceSession) =>
-        Effect.sync(() => {
-          saved = session;
-        });
-      const session = yield* source.signIn(...signIn, save);
-      yield* check(
-        saved !== undefined && Redacted.value(saved) === Redacted.value(session),
-        "save-spoken-session",
-      );
-      yield* check((yield* source.signInState) === "signed-in", "spoken-sign-in");
+      const session = yield* checkSourceConnection(input);
       if (changeLibrary) {
         const changes = yield* source.libraryChanges;
         yield* changeLibrary;
@@ -396,7 +387,7 @@ export function checkBooksAndShowsSource(input: {
         Result.isFailure(read) && read.failure.reason === "sign-in-required",
         "spoken-disconnect-requires-sign-in",
       );
-      yield* source.restore(signIn[0], session, save);
+      yield* source.restore(signIn[0], session, () => Effect.void);
       yield* check(
         (yield* source.readProgress(item))?.positionSeconds === 35,
         "restore-spoken-session",

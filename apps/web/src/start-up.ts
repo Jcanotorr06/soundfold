@@ -2,17 +2,19 @@ import {
   makeFetchNetwork,
   makeNotices,
   makeSettings,
-  startMusicConnection,
+  startSourceConnection,
   startPretendCore,
   Storage,
 } from "@soundfold/core";
-import { makeNavidrome } from "@soundfold/sources";
+import { makeAudiobookshelf, makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
 import { showAppearance, skipMelting } from "./settings/show-appearance.ts";
+
+const parse = (address: string) => new URL(address);
 
 /** Lasts as long as the page. */
 const page = Scope.makeUnsafe();
@@ -48,11 +50,18 @@ export const activeTab = Effect.runSync(
           },
           () => (navigator.onLine ? "unreachable" : "offline"),
         );
-        const source = yield* makeNavidrome(network);
+        const navidrome = yield* makeNavidrome(network);
+        const audiobookshelf = yield* makeAudiobookshelf(network);
         return {
-          connection: yield* startMusicConnection(source, (address) => new URL(address), {
-            local: storage,
-          }),
+          sources: {
+            music: yield* startSourceConnection("music", navidrome, parse, { local: storage }),
+            "books-and-shows": yield* startSourceConnection(
+              "books-and-shows",
+              audiobookshelf,
+              parse,
+              { local: storage },
+            ),
+          },
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

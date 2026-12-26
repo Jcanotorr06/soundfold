@@ -66,17 +66,17 @@ const runJourneys = (folder: string, results: string) =>
     folder,
   ]);
 
-const navidromePort = "tcp:14533";
-const before = device("reverse", "--list")
-  .toString()
-  .split(/\r?\n/u)
-  .find((line) => line.split(/\s+/u)[1] === navidromePort);
-const alreadyForwarded = before?.trim().endsWith(` ${navidromePort} ${navidromePort}`);
-if (before && !alreadyForwarded)
-  throw new Error("The test device already forwards the Navidrome port elsewhere.");
-if (!alreadyForwarded) device("reverse", "--no-rebind", navidromePort, navidromePort);
-
+const fixturePorts = ["tcp:14533", "tcp:14378"];
+const forwarded = device("reverse", "--list").toString().split(/\r?\n/u);
+const added: string[] = [];
 try {
+  for (const port of fixturePorts) {
+    const before = forwarded.find((line) => line.split(/\s+/u)[1] === port);
+    if (before?.trim().endsWith(` ${port} ${port}`)) continue;
+    if (before) throw new Error(`The test device already forwards ${port} elsewhere.`);
+    device("reverse", "--no-rebind", port, port);
+    added.push(port);
+  }
   for (const [name, night, scale] of [
     ["light", "no", "1.0"],
     ["dark", "yes", "1.0"],
@@ -99,7 +99,7 @@ try {
   }
 } finally {
   try {
-    if (!alreadyForwarded) device("reverse", "--remove", navidromePort);
+    for (const port of added) device("reverse", "--remove", port);
   } finally {
     try {
       setNightMode(nightMode);

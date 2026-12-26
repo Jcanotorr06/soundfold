@@ -7,12 +7,12 @@ import { loadText } from "@soundfold/text";
 import {
   makeNotices,
   makeSettings,
-  startMusicConnection,
+  startSourceConnection,
   noStorage,
   startPretendCore,
   Storage,
 } from "@soundfold/core";
-import { makeNavidrome } from "@soundfold/sources";
+import { makeAudiobookshelf, makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
@@ -21,6 +21,8 @@ import { Uniwind } from "uniwind";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
+
+const parse = (address: string) => new URL(address);
 
 loadText();
 
@@ -40,10 +42,18 @@ export const appOpened = Effect.runPromise(
   Effect.gen(function* () {
     const storage = yield* Effect.orElseSucceed(openDeviceStorage("soundfold.db"), () => noStorage);
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
-    const source = yield* makeNavidrome(deviceNetwork);
-    return yield* startMusicConnection(source, (address) => new URL(address), {
-      device: makeDeviceCredentials("source"),
-    });
+    const navidrome = yield* makeNavidrome(deviceNetwork);
+    const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
+    const persistence = { device: makeDeviceCredentials("source") };
+    return {
+      music: yield* startSourceConnection("music", navidrome, parse, persistence),
+      "books-and-shows": yield* startSourceConnection(
+        "books-and-shows",
+        audiobookshelf,
+        parse,
+        persistence,
+      ),
+    };
   }).pipe(Scope.provide(app)),
 );
 

@@ -1,9 +1,9 @@
 import { it } from "@effect/vitest";
 import {
-  checkMusicConnection,
+  checkSourceConnection,
   makeFetchNetwork,
   makePretendStorage,
-  startMusicConnection,
+  startSourceConnection,
   type SourceSignIn,
 } from "@soundfold/core";
 import { makeNavidrome } from "@soundfold/sources";
@@ -40,7 +40,7 @@ for (const credentials of signIns) {
   fixture(`Navidrome satisfies the Music Source connection checks with ${credentials.kind}`, () =>
     Effect.gen(function* () {
       const source = yield* makeNavidrome(network);
-      const session = yield* checkMusicConnection({ source, signIn: [address, credentials] });
+      const session = yield* checkSourceConnection({ source, signIn: [address, credentials] });
       expect(source.accountName(session)).toBe("fixture");
     }),
   );
@@ -59,7 +59,9 @@ fixture(
               sent.push(request.method);
             }).pipe(Effect.andThen(network.fetch(request))),
         });
-        return yield* startMusicConnection(source, (url) => new URL(url), { local: storage });
+        return yield* startSourceConnection("music", source, (url) => new URL(url), {
+          local: storage,
+        });
       });
       const credentials = signIns[0];
       if (!credentials) return yield* Effect.die("Missing fixture credentials");

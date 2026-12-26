@@ -5,7 +5,7 @@ import { AccessibilityInfo, Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { Screen } from "../shell/screen.tsx";
-import { ConnectedSource } from "../sources/connected-source.tsx";
+import { SourceSettings } from "../sources/source-settings.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useSetting } from "./use-setting.ts";
@@ -39,7 +39,7 @@ export function SettingsScreen() {
         ]}
         onChange={(value) => change({ reduceMotion: value })}
       />
-      <ConnectedSource />
+      <SourceSettings />
       {!saved && <NotSaved />}
     </Screen>
   );

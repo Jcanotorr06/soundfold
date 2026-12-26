@@ -119,7 +119,9 @@ export type AudioCapabilities = ReadonlyArray<{
   readonly codec?: string;
 }>;
 
-export interface MusicConnection extends SourceConnection<SourceSignIn> {
+export interface SourceAccountConnection extends SourceConnection<SourceSignIn> {
+  /** Keep a rotating session ready while the client is running. */
+  readonly maintainSession?: SourceEffect<never>;
   readonly accountName: (session: SourceSession) => string | undefined;
 }
 

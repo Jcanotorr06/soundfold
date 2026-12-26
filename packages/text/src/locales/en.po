@@ -11,6 +11,12 @@ msgstr ""
 msgid "{message}. {action}"
 msgstr "{message}. {action}"
 
+#. placeholder {0}: account.username
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "{name} · {0}"
+msgstr "{name} · {0}"
+
 #: apps/web/src/shell/page.tsx
 msgid "{name} · Soundfold"
 msgstr "{name} · Soundfold"
@@ -26,6 +32,10 @@ msgstr "{passed} of {total} interface checks passed."
 #: apps/android/src/app/playback-proof.tsx
 msgid "{position} of {duration} seconds"
 msgstr "{position} of {duration} seconds"
+
+#: packages/text/src/index.ts
+msgid "{server} returned a server error. Try again when the server is ready."
+msgstr "{server} returned a server error. Try again when the server is ready."
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -46,6 +56,25 @@ msgstr "Appearance"
 msgid "Audiobooks"
 msgstr "Audiobooks"
 
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
+msgid "Audiobookshelf"
+msgstr "Audiobookshelf"
+
+#: packages/text/src/index.ts
+msgid "Audiobookshelf rejected the sign-in. Check your username and password."
+msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
+
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Cancel {name} sign-in"
+msgstr "Cancel {name} sign-in"
+
+#: packages/text/src/index.ts
+msgid "Check the address and make sure the server runs Audiobookshelf v3 or later."
+msgstr "Check the address and make sure the server runs Audiobookshelf v3 or later."
+
 #: packages/text/src/index.ts
 msgid "Check the address and make sure the server runs Navidrome 0.65.0 or later."
 msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or later."
@@ -55,10 +84,30 @@ msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or late
 msgid "Connect"
 msgstr "Connect"
 
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Connect {name}"
+msgstr "Connect {name}"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Connect a Source"
 msgstr "Connect a Source"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect Audiobookshelf"
+msgstr "Connect Audiobookshelf"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect Navidrome"
+msgstr "Connect Navidrome"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect to your Audiobookshelf server."
+msgstr "Connect to your Audiobookshelf server."
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -164,19 +213,15 @@ msgstr "Main"
 msgid "Music"
 msgstr "Music"
 
-#. placeholder {0}: source.username
-#: apps/android/src/sources/connected-source.tsx
-#: apps/web/src/sources/connected-source.tsx
-msgid "Navidrome · {0}"
-msgstr "Navidrome · {0}"
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
+msgid "Navidrome"
+msgstr "Navidrome"
 
 #: packages/text/src/index.ts
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
-
-#: packages/text/src/index.ts
-msgid "Navidrome returned a server error. Try again when the server is ready."
-msgstr "Navidrome returned a server error. Try again when the server is ready."
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Network test Track"
@@ -319,6 +364,11 @@ msgstr "Settings"
 msgid "Sign in again"
 msgstr "Sign in again"
 
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Sign in again to {name}"
+msgstr "Sign in again to {name}"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Skip Track"
@@ -330,8 +380,8 @@ msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
 
 #: packages/text/src/index.ts
-msgid "Soundfold couldn't reach Navidrome. Check the server address and your network connection."
-msgstr "Soundfold couldn't reach Navidrome. Check the server address and your network connection."
+msgid "Soundfold couldn't reach {server}. Check the server address and your network connection."
+msgstr "Soundfold couldn't reach {server}. Check the server address and your network connection."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
@@ -342,11 +392,15 @@ msgid "Soundfold is open in another tab"
 msgstr "Soundfold is open in another tab"
 
 #: packages/text/src/index.ts
+msgid "Soundfold needs Audiobookshelf v3 or later. Update your server and try again."
+msgstr "Soundfold needs Audiobookshelf v3 or later. Update your server and try again."
+
+#: packages/text/src/index.ts
 msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 
-#: apps/android/src/sources/connected-source.tsx
-#: apps/web/src/sources/connected-source.tsx
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
 msgid "Sources"
 msgstr "Sources"
 
@@ -354,6 +408,10 @@ msgstr "Sources"
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
+msgstr "The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
 
 #: packages/text/src/index.ts
 msgid "The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests."
@@ -383,7 +441,7 @@ msgstr "There is no page here"
 msgid "There is nothing to search yet."
 msgstr "There is nothing to search yet."
 
-#: apps/web/src/sources/connected-source.tsx
+#: apps/web/src/sources/source-settings.tsx
 msgid "This browser couldn't remember the server address and account name."
 msgstr "This browser couldn't remember the server address and account name."
 
