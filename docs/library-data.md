@@ -14,7 +14,20 @@ Tracks, albums, Books, Shows and Episodes each keep their own types, fields and 
 
 Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-device.md), and search, sorting and home use it. It holds Episode titles, dates and durations. Episode notes load when the Episode is opened. The browser's copy survives a reload and is used again after signing in to the same account.
 
-While the app runs, the core holds the list in memory, and storage only saves and loads it. 50,000 made-up Tracks took 15 to 31 MB and under 5 ms for a plain text search on a PC. The first library ticket must measure the real thing on the Pixel 9, and the TV stage on a TV. Playback never waits for the list to load, so that the car starts quickly.
+While the app runs, the core holds the list in memory, and storage only saves and loads it. Playback never waits for the list to load, so that the car starts quickly.
+
+[Measured](testing.md#library-measurements) with 50,000 Tracks in 1,005 albums on December 26, 2026:
+
+| | Android emulator on a PC | Chromium on the same PC |
+| --- | --- | --- |
+| Everything arrives from a server on the same PC | 18 s | 5 s |
+| Stored albums can be used, after the app starts | 0.3 s | Under 0.1 s after signing in |
+| Everything stored can be used | 2.5 s | Not measured |
+| Of that, checking the Tracks with Schema | 1.1 s, against 0.06 s for only reading the JSON | Not measured |
+| A plain text search | 8 ms, after 0.3 s to prepare the names once | Not measured |
+| Memory | 109 MB for the whole app | 68 MB of JavaScript memory |
+
+A phone is slower than an emulator on a PC. The Pixel 9 still has to be measured, and the TV stage measures a TV.
 
 On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 

@@ -153,6 +153,13 @@ It doesn't open links to other websites, because they would fail PRs at random. 
 
 Rules that apply only to an app arrive with that app. The web and Android apps have theirs. Still to come are what `apps/desktop` may import and the check on [where an app may start an Effect](#effect).
 
-Before choosing LegendList for long lists on Android, measure it with a full library on the Pixel 9.
+Android's album list uses LegendList for now. It is chosen for good once it is [measured](testing.md#library-measurements) with a full library on the Pixel 9. On an emulator, on December 26, 2026, scrolling quickly for 14 seconds gave:
 
-The speed of checking a full library with Schema is measured on the same phone.
+| List | Late frames | 90% of frames took at most | Memory for the whole app |
+| --- | --- | --- | --- |
+| 1,005 albums, LegendList | 36 of 263 | 27 ms | 114 MB |
+| 1,005 albums, FlatList | 63 of 259 | 34 ms | 156 MB |
+| 50,000 Tracks, LegendList | 42 of 258 | 23 ms | 131 MB |
+| 50,000 Tracks, FlatList | 48 of 244 | 25 ms | 151 MB |
+
+[Checking a full library with Schema](library-data.md#the-copy-on-each-device) is measured on the same phone.
