@@ -28,6 +28,7 @@ const tracks = [
     id: "first",
     title: "First Track",
     albumId: "album",
+    artist: "Fixture Artist",
     artistIds: ["artist"],
     durationSeconds: 180,
   },
@@ -35,6 +36,7 @@ const tracks = [
     id: "second",
     title: "Second Track",
     albumId: "album",
+    artist: "Fixture Artist",
     artistIds: ["artist"],
     durationSeconds: 180,
   },
@@ -43,6 +45,7 @@ const albums: ReadonlyArray<Album> = [
   {
     id: "album",
     title: "Fixture Album",
+    artist: "Fixture Artist",
     artistIds: ["artist"],
     coverId: "album",
     year: 2025,
@@ -171,17 +174,10 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
     const { request, methods } = connection("music");
     return {
       ...methods,
-      readLibrary: (page) =>
-        request(
-          "read-library",
-          Effect.succeed({
-            tracks: pageOf(tracks, page),
-            albums: pageOf(albums, page),
-            artists: pageOf(artists, page),
-            scanFinishedAt: 1,
-          }),
-        ),
-      readScanStamp: request("read-scan-stamp", Effect.succeed(1)),
+      readLibrary: Stream.fromEffect(
+        request("read-library", Effect.succeed({ tracks, albums, artists, unreadable: [] })),
+      ),
+      readScan: request("read-scan", Effect.succeed({ finishedAt: 1, trackCount: tracks.length })),
       resolveCover: (id) =>
         request(
           "resolve-cover",

@@ -2,6 +2,7 @@ import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 import type { BookParts, PlaybackMedia } from "./player.ts";
@@ -56,41 +57,59 @@ export interface SourceConnection<SignIn> {
   readonly disconnect: SourceEffect<void>;
 }
 
-/** @public */
-export type LibraryName = {
-  readonly id: string;
-  readonly title: string;
-  readonly sortTitle?: string;
-  readonly coverId?: string;
-  readonly libraryId?: string;
-  readonly addedAt?: number;
+// Schemas, because the copy on the device is checked against them when it is read again.
+const libraryName = {
+  id: Schema.String,
+  title: Schema.String,
+  sortTitle: Schema.optionalKey(Schema.String),
+  coverId: Schema.optionalKey(Schema.String),
+  libraryId: Schema.optionalKey(Schema.String),
+  addedAt: Schema.optionalKey(Schema.Finite),
+};
+export const LibraryName = Schema.Struct(libraryName);
+export type LibraryName = typeof LibraryName.Type;
+
+const credits = {
+  /** Everyone it is by, as the server writes it. */
+  artist: Schema.String,
+  artistIds: Schema.Array(Schema.String),
 };
 
-/** @public */
-export type Track = LibraryName & {
-  readonly albumId: string;
-  readonly artistIds: ReadonlyArray<string>;
-  readonly durationSeconds: number;
-  readonly trackNumber?: number;
-  readonly discNumber?: number;
-  readonly trackGainDb?: number;
-  readonly trackPeak?: number;
-  readonly albumGainDb?: number;
-  readonly albumPeak?: number;
-};
+export const Track = Schema.Struct({
+  ...libraryName,
+  ...credits,
+  albumId: Schema.String,
+  durationSeconds: Schema.Finite,
+  trackNumber: Schema.optionalKey(Schema.Finite),
+  discNumber: Schema.optionalKey(Schema.Finite),
+  trackGainDb: Schema.optionalKey(Schema.Finite),
+  trackPeak: Schema.optionalKey(Schema.Finite),
+  albumGainDb: Schema.optionalKey(Schema.Finite),
+  albumPeak: Schema.optionalKey(Schema.Finite),
+});
+export type Track = typeof Track.Type;
 
-/** @public */
-export type MusicLibrary = {
+export const Album = Schema.Struct({
+  ...libraryName,
+  ...credits,
+  year: Schema.optionalKey(Schema.Finite),
+});
+export type Album = typeof Album.Type;
+
+/** Part of the music Library, so that the first one can be used while the rest arrive. */
+export type MusicLibraryPart = {
   readonly tracks: ReadonlyArray<Track>;
   readonly albums: ReadonlyArray<Album>;
   readonly artists: ReadonlyArray<LibraryName>;
-  readonly scanFinishedAt?: number;
+  /** What the server listed but Soundfold couldn't read, by its ID if it had one. */
+  readonly unreadable: ReadonlyArray<string | undefined>;
 };
 
-/** @public */
-export type Album = LibraryName & {
-  readonly artistIds: ReadonlyArray<string>;
-  readonly year?: number;
+export type MusicScan = {
+  /** When the server last finished looking for changed files. Missing while it is looking. */
+  readonly finishedAt?: number;
+  /** How many Tracks it has, including any that this account can't see. */
+  readonly trackCount: number;
 };
 
 export type LibraryPage = {
@@ -126,8 +145,12 @@ export interface SourceAccountConnection extends SourceConnection<SourceSignIn> 
 }
 
 export interface MusicSourceService extends SourceConnection<SourceSignIn> {
-  readonly readLibrary: (page?: LibraryPage) => SourceEffect<MusicLibrary>;
-  readonly readScanStamp: SourceEffect<number | undefined>;
+  /**
+   * Everything, in parts. It ends without a failure only when nothing was left out, so a Source must
+   * fail if it can't tell an empty reply from an error.
+   */
+  readonly readLibrary: Stream.Stream<MusicLibraryPart, SourceFailure>;
+  readonly readScan: SourceEffect<MusicScan>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   readonly readPlaylists: SourceEffect<ReadonlyArray<Playlist>>;
   readonly addPlaylistTracks: (

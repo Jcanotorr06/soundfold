@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import { startCore } from "./core.ts";
 import { Player, type PlaybackItem } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
@@ -32,7 +33,7 @@ export const startPretendCore = Effect.gen(function* () {
     Effect.provideService(MusicSource, music),
     Effect.provideService(BooksAndShowsSource, spoken),
   );
-  const { tracks } = yield* music.readLibrary();
+  const tracks = (yield* Stream.runCollect(music.readLibrary)).flatMap((part) => part.tracks);
   const items: ReadonlyArray<PlaybackItem> = tracks.map(({ id, title, durationSeconds }) => ({
     id,
     title,

@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { startCore } from "./core.ts";
 import { Player } from "./player.ts";
@@ -113,7 +114,7 @@ it.effect("stopping the core pauses what is playing", () =>
       Effect.provideService(MusicSource, source),
       Scope.provide(running),
     );
-    const track = (yield* source.readLibrary()).tracks[0];
+    const track = (yield* Stream.runCollect(source.readLibrary))[0]?.tracks[0];
     if (!track) return expect.fail("The pretend server has Tracks.");
     yield* core.commands.player.prepare(
       [{ ...track, medium: "music", gainDb: 0, speed: 1 }],

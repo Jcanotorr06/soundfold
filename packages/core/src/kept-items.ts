@@ -1,0 +1,101 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import type { StorageChange, StorageKey, StorageService } from "./storage.ts";
+
+/** Small enough that reading or writing one doesn't hold up the screen. */
+const RECORD_SIZE = 500;
+
+/**
+ * One kind of item from the library copy, in memory. In storage, the items share numbered records, so
+ * that a change to one of them rewrites only its own record.
+ */
+export function makeKeptItems<Item extends { readonly id: string }>(
+  kind: string,
+  schema: Schema.Codec<ReadonlyArray<Item>, string>,
+) {
+  const keyOf = (index: number): StorageKey => ({ area: "library", key: `music/${kind}/${index}` });
+  let records: Array<Map<string, Item>> = [];
+  const recordOf = new Map<string, Map<string, Item>>();
+  const unsaved = new Set<number>();
+
+  function add(item: Item) {
+    let record = records.at(-1);
+    if (!record || record.size >= RECORD_SIZE) {
+      record = new Map();
+      records.push(record);
+    }
+    record.set(item.id, item);
+    recordOf.set(item.id, record);
+    unsaved.add(records.length - 1);
+  }
+
+  return {
+    all: () => records.flatMap((record) => Array.from(record.values())),
+    get: (id: string) => recordOf.get(id)?.get(id),
+    recordCount: () => records.length,
+
+    /** Adds an item, or replaces the one with its ID. Says whether that changed anything. */
+    put(item: Item) {
+      const record = recordOf.get(item.id);
+      if (!record) {
+        add(item);
+        return true;
+      }
+      if (JSON.stringify(record.get(item.id)) === JSON.stringify(item)) return false;
+      record.set(item.id, item);
+      unsaved.add(records.indexOf(record));
+      return true;
+    },
+
+    /** Removes the others. Says whether there were any. */
+    keepOnly(isPresent: (id: string) => boolean) {
+      const before = recordOf.size;
+      for (const [index, record] of records.entries()) {
+        for (const id of record.keys()) {
+          if (isPresent(id)) continue;
+          record.delete(id);
+          recordOf.delete(id);
+          unsaved.add(index);
+        }
+      }
+      return recordOf.size < before;
+    },
+
+    clear() {
+      records = [];
+      recordOf.clear();
+      unsaved.clear();
+    },
+
+    /** What to write to bring storage up to date. Call `saved` with it once it is written. */
+    unsaved: (): ReadonlyMap<number, StorageChange> =>
+      new Map(
+        Array.from(unsaved, (index) => [
+          index,
+          { ...keyOf(index), value: JSON.stringify(Array.from(records[index]?.values() ?? [])) },
+        ]),
+      ),
+    saved(written: ReadonlyMap<number, StorageChange>) {
+      for (const index of written.keys()) unsaved.delete(index);
+    },
+
+    /** Reads as many records as were saved. Says whether they were all in order. */
+    load: Effect.fnUntraced(function* (storage: StorageService, count: number) {
+      let inOrder = true;
+      for (let index = 0; index < count; index += 1) {
+        const items = yield* storage.read(keyOf(index)).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+          Effect.orElseSucceed((): ReadonlyArray<Item> | undefined => undefined),
+        );
+        if (!items) inOrder = false;
+        const record = new Map(items?.map((item) => [item.id, item]));
+        records.push(record);
+        for (const id of record.keys()) recordOf.set(id, record);
+      }
+      return inOrder;
+    }),
+    /** Removes records that another account left. */
+    remove: (count: number): ReadonlyArray<StorageChange> =>
+      Array.from({ length: count }, (_, index) => ({ ...keyOf(index), value: undefined })),
+  };
+}

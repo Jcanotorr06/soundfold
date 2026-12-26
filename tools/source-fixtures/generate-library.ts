@@ -66,6 +66,7 @@ function makeAlbums(root: string) {
     for (const track of albumTracks) {
       const title = track === 1 ? "The Départ 2" : "The Départ 10";
       const trim = track === 1 ? `end_sample=${albumSplit}` : `start_sample=${albumSplit}`;
+      const date = album.year === undefined ? {} : { date: album.year };
       const gain = album.replayGain
         ? {
             REPLAYGAIN_TRACK_GAIN: track === 1 ? "-6.00 dB" : "+3.00 dB",
@@ -78,7 +79,14 @@ function makeAlbums(root: string) {
         join(directory, `${track} - ${title}.${album.format}`),
         albumSignal,
         album.codec,
-        { title, artist: "Les Étincelles", album: album.title, track: String(track), ...gain },
+        {
+          title,
+          artist: "Les Étincelles",
+          album: album.title,
+          track: String(track),
+          ...date,
+          ...gain,
+        },
         ["-af", `atrim=${trim},asetpts=PTS-STARTPTS`],
       );
     }

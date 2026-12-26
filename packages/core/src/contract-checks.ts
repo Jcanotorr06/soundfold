@@ -288,6 +288,33 @@ export function checkSourceConnection<SignIn>(input: {
   });
 }
 
+/** Reads a signed-in Source's whole library, and gives one of its Tracks. */
+export function checkMusicLibrary(
+  source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover">,
+) {
+  return Effect.gen(function* () {
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const tracks = parts.flatMap((part) => part.tracks);
+    const albums = new Map(parts.flatMap((part) => part.albums).map((album) => [album.id, album]));
+    const track = tracks[0];
+    if (!track) return yield* new ContractViolation({ check: "music-fixture-has-track" });
+    yield* check(new Set(tracks.map(({ id }) => id)).size === tracks.length, "read-tracks-once");
+    yield* check(
+      tracks.every(({ albumId }) => albums.has(albumId)),
+      "read-album-of-every-track",
+    );
+    const scan = yield* source.readScan;
+    yield* check(
+      scan.finishedAt !== undefined && scan.trackCount === tracks.length,
+      "read-finished-scan",
+    );
+    const cover = albums.get(track.albumId)?.coverId;
+    if (cover)
+      yield* check(Redacted.isRedacted(yield* source.resolveCover(cover)), "resolve-music-cover");
+    return track;
+  });
+}
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
@@ -295,17 +322,7 @@ export function checkMusicSource(input: {
   const { source, signIn } = input;
   return Effect.gen(function* () {
     const session = yield* checkSourceConnection(input);
-    const { tracks, albums } = yield* source.readLibrary({
-      offset: 0,
-      limit: 1,
-      order: "recently-added",
-    });
-    const track = tracks[0];
-    if (!track) return yield* new ContractViolation({ check: "music-fixture-has-track" });
-    yield* check(tracks.length === 1, "page-music-library");
-    const cover = albums[0]?.coverId;
-    if (cover)
-      yield* check(Redacted.isRedacted(yield* source.resolveCover(cover)), "resolve-music-cover");
+    const track = yield* checkMusicLibrary(source);
     const media = yield* source.resolveTrack(track.id, []);
     yield* check(media.files.length === 1, "resolve-track-file");
     yield* source.saveQueue({
