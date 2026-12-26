@@ -87,6 +87,19 @@ Log through Effect's logger, with a named span around each command and server re
 - The React rules on purity, refs, effects and hook dependencies are on.
 - React Compiler is on in `apps/web` and `apps/android`. It skips needless redraws, so `useMemo` and `useCallback` aren't written by hand.
 
+### Long lists
+
+Long lists on Android use LegendList. [Measured](testing.md#library-measurements) on the Pixel 9, with its screen at 60 Hz, on December 26, 2026, while scrolling quickly for 14 seconds:
+
+| List | Late frames | 90% of frames took at most | Memory for the whole app |
+| --- | --- | --- | --- |
+| 1,005 albums, LegendList | 0 of 337 | 10 ms | 192 MB |
+| 1,005 albums, FlatList | 1 of 317 | 8 ms | 249 MB |
+| 50,000 Tracks, LegendList | 0 of 352 | 7 ms | 202 MB |
+| 50,000 Tracks, FlatList | 0 of 337 | 9 ms | 258 MB |
+
+Both scroll smoothly there and showed no empty patches in the albums. LegendList uses about 55 MB less memory. The browser app uses TanStack Virtual.
+
 ## Kotlin
 
 - It does three jobs: ReplayGain, multi-file Books and car buttons. Anything new in Kotlin needs the owner's approval first.
@@ -152,14 +165,3 @@ It doesn't open links to other websites, because they would fail PRs at random. 
 ## Not built yet
 
 Rules that apply only to an app arrive with that app. The web and Android apps have theirs. Still to come are what `apps/desktop` may import and the check on [where an app may start an Effect](#effect).
-
-Android's album list uses LegendList for now. It is chosen for good once it is [measured](testing.md#library-measurements) with a full library on the Pixel 9. On an emulator, on December 26, 2026, scrolling quickly for 14 seconds gave:
-
-| List | Late frames | 90% of frames took at most | Memory for the whole app |
-| --- | --- | --- | --- |
-| 1,005 albums, LegendList | 36 of 263 | 27 ms | 114 MB |
-| 1,005 albums, FlatList | 63 of 259 | 34 ms | 156 MB |
-| 50,000 Tracks, LegendList | 42 of 258 | 23 ms | 131 MB |
-| 50,000 Tracks, FlatList | 48 of 244 | 25 ms | 151 MB |
-
-[Checking a full library with Schema](library-data.md#the-copy-on-each-device) is measured on the same phone.

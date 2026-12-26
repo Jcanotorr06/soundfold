@@ -18,16 +18,17 @@ While the app runs, the core holds the list in memory, and storage only saves an
 
 [Measured](testing.md#library-measurements) with 50,000 Tracks in 1,005 albums on December 26, 2026:
 
-| | Android emulator on a PC | Chromium on the same PC |
+| | Pixel 9 | Chromium on a PC |
 | --- | --- | --- |
-| Everything arrives from a server on the same PC | 18 s | 5 s |
-| Stored albums can be used, after the app starts | 0.3 s | Under 0.1 s after signing in |
-| Everything stored can be used | 2.5 s | Not measured |
-| Of that, checking the Tracks with Schema | 1.1 s, against 0.06 s for only reading the JSON | Not measured |
-| A plain text search | 8 ms, after 0.3 s to prepare the names once | Not measured |
-| Memory | 109 MB for the whole app | 68 MB of JavaScript memory |
+| Everything arrives from the server | 23 s, over Tailscale | 5 s, from the same PC |
+| The app starts | 0.14 to 0.4 s | Not measured |
+| Stored albums can be used after that | 0.2 s | Under 0.1 s after signing in |
+| Everything stored can be used | 4.9 s | Not measured |
+| Reading the stored Tracks and checking them with Schema | 2.3 s, against 0.1 s for only reading the JSON | Not measured |
+| A plain text search | 16 ms, after 0.5 s to prepare the names once | Not measured |
+| Memory | 190 MB for the whole app | 68 MB of JavaScript memory |
 
-A phone is slower than an emulator on a PC. The Pixel 9 still has to be measured, and the TV stage measures a TV.
+Stored Tracks are checked with Schema even though it takes most of 2.3 seconds. The albums can already be used by then, and the check finds a damaged record before it reaches the screen. The TV stage measures a TV.
 
 On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 
