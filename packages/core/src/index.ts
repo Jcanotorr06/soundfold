@@ -1,5 +1,6 @@
 // What Soundfold does on every client: the running core, the listening and library rules, and the
 // interfaces that apps and Sources fill in. Apps read its state and send it commands.
+export * from "./album-items.ts";
 export * from "./contract-checks.ts";
 export * from "./core.ts";
 export * from "./covers.ts";
@@ -11,7 +12,6 @@ export * from "./source-connection.ts";
 export * from "./notices.ts";
 export { logOperation } from "./observability.ts";
 export * from "./player.ts";
-export { replayGainDb } from "./replay-gain.ts";
 export { pretendChecks } from "./pretend-checks.ts";
 export * from "./pretend-core.ts";
 export * from "./pretend-player.ts";

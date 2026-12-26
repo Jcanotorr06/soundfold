@@ -1,5 +1,7 @@
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
@@ -8,6 +10,7 @@ import {
   Player,
   PlayerFailure,
   type PlaybackItem,
+  type PlaybackPlan,
   type PlaybackStart,
   type RemoteCommand,
 } from "./player.ts";
@@ -26,6 +29,19 @@ import type { SourceKind } from "./storage.ts";
 export class SourceMissing extends Data.TaggedError("SourceMissing")<{
   readonly source: SourceKind;
 }> {}
+
+export interface LastListeningService {
+  /**
+   * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is
+   * heard before this answers, so it can first look for a newer Place.
+   */
+  readonly find: Effect.Effect<
+    | (Pick<PlaybackPlan, "items" | "start"> & { readonly capabilities: AudioCapabilities })
+    | undefined
+  >;
+}
+
+export const LastListening = Context.Service<LastListeningService>("@soundfold/core/LastListening");
 
 function withSource<S, A>(
   source: Option.Option<S>,
@@ -70,6 +86,9 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
+  const lastListening = yield* Effect.serviceOption(LastListening);
+  /** Looks for what to carry on with, until something else is asked of the player. */
+  const carryingOn = yield* FiberHandle.make<void>();
   const updates = yield* player.observe;
   const initial = yield* player.snapshot;
   yield* Effect.addFinalizer(() => Effect.ignore(player.pause));
@@ -78,36 +97,37 @@ export const startCore = Effect.gen(function* () {
     playbackFailure: undefined as PlayerFailure | undefined,
   }));
 
+  const prepare = (
+    items: ReadonlyArray<PlaybackItem>,
+    start: PlaybackStart,
+    capabilities: AudioCapabilities,
+  ) =>
+    playerAction(
+      "prepare",
+      player.prepare({
+        items,
+        start,
+        resolve: (item) =>
+          Effect.mapError(
+            item.medium === "music"
+              ? withSource(music, "music", (source) => source.resolveTrack(item.id, capabilities))
+              : withSource(booksAndShows, "books-and-shows", (source) =>
+                  source.resolveSpoken(
+                    { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
+                    capabilities,
+                  ),
+                ),
+            mediaFailure,
+          ),
+      }),
+    );
+
   const commands = {
     player: {
-      prepare: (
-        items: ReadonlyArray<PlaybackItem>,
-        start: PlaybackStart,
-        capabilities: AudioCapabilities,
-      ) =>
-        playerAction(
-          "prepare",
-          player.prepare({
-            items,
-            start,
-            resolve: (item) =>
-              Effect.mapError(
-                item.medium === "music"
-                  ? withSource(music, "music", (source) =>
-                      source.resolveTrack(item.id, capabilities),
-                    )
-                  : withSource(booksAndShows, "books-and-shows", (source) =>
-                      source.resolveSpoken(
-                        { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
-                        capabilities,
-                      ),
-                    ),
-                mediaFailure,
-              ),
-          }),
-        ),
+      prepare: (...plan: Parameters<typeof prepare>) =>
+        Effect.andThen(FiberHandle.clear(carryingOn), prepare(...plan)),
       play: playerAction("play", player.play),
-      pause: playerAction("pause", player.pause),
+      pause: Effect.andThen(FiberHandle.clear(carryingOn), playerAction("pause", player.pause)),
       updateUpcoming: (items: ReadonlyArray<PlaybackItem>) =>
         playerAction("update-upcoming", player.updateUpcoming(items)),
       skip: (step: -1 | 1) =>
@@ -156,10 +176,25 @@ export const startCore = Effect.gen(function* () {
     },
   };
 
+  const showFailure = Effect.catch((error: PlayerFailure) =>
+    Effect.sync(() => store.setState({ playbackFailure: error })),
+  );
+  const carryOn = Effect.gen(function* () {
+    if (Option.isNone(lastListening)) return yield* commands.player.play;
+    const last = yield* lastListening.value.find;
+    if (!last) return;
+    yield* prepare(last.items, last.start, last.capabilities);
+    yield* commands.player.play;
+  }).pipe(showFailure);
+
   function remote(command: RemoteCommand) {
     switch (command.type) {
       case "play":
-        return commands.player.play;
+        return Effect.flatMap(player.snapshot, ({ status }) =>
+          status === "idle"
+            ? FiberHandle.run(carryingOn, carryOn, { onlyIfMissing: true })
+            : commands.player.play,
+        );
       case "pause":
         return commands.player.pause;
       case "next":
@@ -190,9 +225,10 @@ export const startCore = Effect.gen(function* () {
         return Effect.sync(() => store.setState({ playbackFailure: event.error }));
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
-        return Effect.catch(remote(event.command), (error) =>
-          Effect.sync(() => store.setState({ playbackFailure: error })),
-        ).pipe(Effect.forkScoped({ startImmediately: true }));
+        return remote(event.command).pipe(
+          showFailure,
+          Effect.forkScoped({ startImmediately: true }),
+        );
     }
   }).pipe(Effect.forkScoped);
   return { state: { getState: store.getState, subscribe: store.subscribe }, commands };

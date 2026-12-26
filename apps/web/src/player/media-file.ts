@@ -1,4 +1,4 @@
-import { PlayerFailure, type PlaybackFile } from "@soundfold/core";
+import { audioReplyFailure, PlayerFailure, type PlaybackFile } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
 import type { Bytes } from "./bytes.ts";
@@ -19,13 +19,8 @@ export interface OpenFile {
 }
 
 function check(reply: Response) {
-  if (reply.status === 401 || reply.status === 403) throw failure("sign-in-required");
-  if (reply.status === 404 || reply.status === 410) throw failure("media-missing");
-  if (reply.status >= 500) throw failure("connection");
-  if (!reply.ok) throw failure("unavailable");
-  // Navidrome also answers "200 OK" when something went wrong, with a document that says what.
-  if (/json|xml|^text\//u.test(reply.headers.get("content-type") ?? ""))
-    throw failure("unavailable");
+  const problem = audioReplyFailure(reply.status, reply.headers.get("content-type"));
+  if (problem) throw problem;
 }
 
 /** Fetches a file from a byte on. Each failure is a PlayerFailure, except when the signal stops it. */
