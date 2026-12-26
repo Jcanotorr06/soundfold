@@ -16,7 +16,7 @@ What is tested where, what CI runs, and what needs the owner.
 | --- | --- | --- |
 | Core | In code, against pretend players, Sources, storage and network, with a controlled clock | Every PR |
 | Sources | Against real servers in containers | PRs that change `packages/sources`, and every release |
-| Web app | The player and storage checks, and a few full journeys, in a real browser | Chromium on PRs that affect the web app. Firefox and WebKit too before a release |
+| Web app | The player and storage checks, and a few full journeys, in a real browser. Reading and repackaging FLAC is tested in code | Chromium on PRs that affect the web app. Firefox and WebKit too before a release |
 | Android app | Maestro journeys on an emulator, on the owner's PC | PRs that change Android behavior, and every release |
 | Audio output | Measuring scripts, on real output | When a player changes, and every release |
 | Listening, car and TV | [By the owner](#before-a-release) | Every release |
