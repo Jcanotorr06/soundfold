@@ -236,11 +236,15 @@ export async function startAndroidEngine(
     );
   }
 
-  /** Follows what the player does. */
-  function look() {
+  /** Follows what the player does. The caller says if it has just asked for another item itself. */
+  function look(isOurs = false) {
     // What Android kept from before it closed the app isn't ours to report.
     if (!list) return;
     const now = getActiveTrackIndex() ?? -1;
+    // Going on to the next item takes a player that plays, so a listener chose this one in the car's
+    // Queue. The library only moves there.
+    const isPicked =
+      !isOurs && now !== index && (published.status === "paused" || published.status === "failed");
     if (now !== index) {
       // Something else was chosen from the car's own list.
       if (stopped) takeOver();
@@ -261,6 +265,7 @@ export async function startAndroidEngine(
     }
     publish();
     for (const check of waiting) check();
+    if (isPicked) press({ type: "play" });
   }
 
   function fail(error: PlayerFailure) {
@@ -360,7 +365,7 @@ export async function startAndroidEngine(
   /** Makes sure that Android has done what it was asked, because play and pause don't wait for it. */
   function settle() {
     getActiveTrackIndex();
-    look();
+    look(true);
   }
 
   /**
@@ -400,11 +405,12 @@ export async function startAndroidEngine(
       appKilledPlaybackBehavior: "continue-playback",
     },
   });
+  const follow = () => look();
   const listeners = [
-    onPlaybackChanged.addListener(look),
-    onPlayWhenReadyChanged.addListener(look),
-    onActiveTrackChanged.addListener(look),
-    onProgressUpdated.addListener(look),
+    onPlaybackChanged.addListener(follow),
+    onPlayWhenReadyChanged.addListener(follow),
+    onActiveTrackChanged.addListener(follow),
+    onProgressUpdated.addListener(follow),
   ];
 
   return {
