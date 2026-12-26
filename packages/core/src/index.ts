@@ -4,6 +4,7 @@ export * from "./contract-checks.ts";
 export * from "./core.ts";
 export * from "./downloader.ts";
 export * from "./network.ts";
+export * from "./notices.ts";
 export * from "./player.ts";
 export { pretendChecks } from "./pretend-checks.ts";
 export * from "./pretend-core.ts";

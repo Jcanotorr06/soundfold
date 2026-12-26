@@ -1,0 +1,142 @@
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import { createStore } from "zustand/vanilla";
+import { logOperation } from "./observability.ts";
+
+interface Offer {
+  /** Does what the notice offers. If that can fail, it shows a notice of its own. */
+  readonly action: Effect.Effect<void>;
+}
+
+interface Failure {
+  /** Names the problem, such as one Track's file. It gives one notice until it has cleared. */
+  readonly cause: string;
+}
+
+/** What to tell the listener, as facts. The apps turn them into words. */
+export type Notice =
+  | ({ readonly type: "queue-replaced" } & Offer)
+  | ({ readonly type: "continued"; readonly device: string } & Offer)
+  | ({ readonly type: "track-skipped"; readonly title: string } & Failure);
+
+export type ShownNotice = Notice & { readonly id: number };
+
+/** Why a notice gets more time: it has focus or the pointer, or a screen reader is on. */
+type Hold = "focus" | "pointer" | "screen-reader";
+
+const UNDO_MILLIS = 10_000;
+
+interface Entry {
+  readonly notice: ShownNotice;
+  /** What is left of its time limit. Without one, it stays until dismissed or cleared. */
+  millisLeft: number | undefined;
+}
+
+const isUndo = ({ type }: Notice) => type === "queue-replaced";
+/** What isn't a failure has its type as its cause, so a second Undo takes the place of the first. */
+const causeOf = (notice: Notice) => ("cause" in notice ? notice.cause : notice.type);
+
+/**
+ * Decides which notice the strip shows, by the rules in docs/failures-and-diagnostics.md#notices. It
+ * needs nothing else, so that the strip works even when the rest of the core couldn't start.
+ */
+export const makeNotices = Effect.gen(function* () {
+  const scope = yield* Effect.scope;
+  const store = createStore(() => ({ notice: undefined as ShownNotice | undefined }));
+  const failuresTold = new Set<string>();
+  const holds = new Set<Hold>();
+  let entries: ReadonlyArray<Entry> = [];
+  let countdown: { readonly on: Entry; readonly since: number } | undefined;
+  let lastId = 0;
+
+  function choose() {
+    // A press meant for the notice in use mustn't land on another.
+    if (holds.has("focus") || holds.has("pointer")) {
+      const inUse = entries.find(({ notice }) => notice.id === store.getState().notice?.id);
+      if (inUse) return inUse;
+    }
+    const newest = entries.at(-1);
+    // With a screen reader on, an Undo doesn't count down, so waiting for it could take forever.
+    if (holds.has("screen-reader")) return newest;
+    return entries.find(({ notice }) => isUndo(notice)) ?? newest;
+  }
+
+  function change(update: () => void): Effect.Effect<void> {
+    return Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      if (countdown?.on.millisLeft !== undefined) countdown.on.millisLeft -= now - countdown.since;
+      countdown = undefined;
+      update();
+
+      const top = choose();
+      store.setState({ notice: top?.notice });
+      if (top?.millisLeft === undefined || holds.size > 0) return;
+      const started = { on: top, since: now };
+      countdown = started;
+      yield* Effect.sleep(top.millisLeft).pipe(
+        // An earlier countdown is left to run out, and then changes nothing.
+        Effect.andThen(
+          Effect.suspend(() => (countdown === started ? remove(top.notice.id) : Effect.void)),
+        ),
+        Effect.forkIn(scope),
+      );
+    });
+  }
+
+  const remove = (id: number) =>
+    change(() => {
+      entries = entries.filter(({ notice }) => notice.id !== id);
+    });
+
+  function add(notice: Notice) {
+    const cause = causeOf(notice);
+    if ("cause" in notice) {
+      if (failuresTold.has(cause)) return;
+      failuresTold.add(cause);
+    }
+    lastId += 1;
+    entries = [
+      ...entries.filter((entry) => causeOf(entry.notice) !== cause),
+      {
+        notice: { ...notice, id: lastId },
+        millisLeft: isUndo(notice) ? UNDO_MILLIS : undefined,
+      },
+    ];
+  }
+
+  return {
+    state: { getState: store.getState, subscribe: store.subscribe },
+    /** A failure is left out if its cause was told before and hasn't been cleared since. */
+    show: (notice: Notice) =>
+      logOperation(
+        "command.notices.show",
+        change(() => add(notice)),
+      ),
+    /** Call this once a cause is over. It takes the notice away, and lets a failure be told again. */
+    clear: (cause: string) =>
+      logOperation(
+        "command.notices.clear",
+        change(() => {
+          failuresTold.delete(cause);
+          entries = entries.filter(({ notice }) => causeOf(notice) !== cause);
+        }),
+      ),
+    dismiss: (id: number) => logOperation("command.notices.dismiss", remove(id)),
+    /** Does what the notice offers and takes it away, unless it has already gone. */
+    act: (id: number) =>
+      logOperation(
+        "command.notices.act",
+        Effect.suspend(() => {
+          const notice = entries.find((entry) => entry.notice.id === id)?.notice;
+          if (notice === undefined || !("action" in notice)) return Effect.void;
+          return Effect.andThen(remove(id), notice.action);
+        }),
+      ),
+    /** Stops time limits until every reason to is over. Not logged, as the pointer often passes by. */
+    hold: (why: Hold, on: boolean) =>
+      change(() => {
+        if (on) holds.add(why);
+        else holds.delete(why);
+      }).pipe(Effect.withSpan("command.notices.hold")),
+  };
+});
