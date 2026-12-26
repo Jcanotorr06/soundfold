@@ -1,0 +1,101 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { Link, Outlet, useRouter } from "@tanstack/react-router";
+import { type FocusEvent, useEffect, useRef } from "react";
+
+import { NoticeStrip } from "./notice-strip.tsx";
+import { focusPage } from "./page.tsx";
+
+const linkClassName =
+  "flex min-h-12 items-center border-y-2 border-transparent px-1 text-body focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-b-primary aria-[current=page]:font-bold";
+
+function Navigation({ withSettings }: { readonly withSettings: boolean }) {
+  const { t } = useLingui();
+  return (
+    <nav aria-label={t`Main`} className="flex flex-wrap justify-center gap-x-4 px-2 md:gap-x-8">
+      <Link to="/" activeOptions={{ exact: true }} className={linkClassName}>
+        <Trans>Home</Trans>
+      </Link>
+      <Link to="/library" className={linkClassName}>
+        <Trans>Library</Trans>
+      </Link>
+      <Link to="/search" className={linkClassName} aria-keyshortcuts="Control+K">
+        <Trans>Search</Trans>
+      </Link>
+      {withSettings && (
+        <Link to="/settings" className={linkClassName}>
+          <Trans>Settings</Trans>
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+const opensSearch = ({ key, ctrlKey, altKey, metaKey, shiftKey }: KeyboardEvent) =>
+  key.toLowerCase() === "k" && ctrlKey && !altKey && !metaKey && !shiftKey;
+
+/** Firefox leaves a control where it is if any part of it is clear, so this scrolls the rest of the way. */
+function showWhole({ target }: FocusEvent<HTMLElement>) {
+  // The page's heading takes focus without scrolling, so that going back keeps the listener's place.
+  if (target.tabIndex >= 0 && target.matches(":focus-visible")) {
+    target.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/** What every page sits in: the navigation, and the strip for notices. */
+export function AppFrame() {
+  const router = useRouter();
+  const frame = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  // styles.css keeps what has focus clear of both. They grow with the text size and with a notice.
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      frame.current?.style.setProperty("--covered-top", `${top.current?.offsetHeight ?? 0}px`);
+      frame.current?.style.setProperty(
+        "--covered-bottom",
+        `${bottom.current?.offsetHeight ?? 0}px`,
+      );
+    });
+    if (top.current) observer.observe(top.current);
+    if (bottom.current) observer.observe(bottom.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(
+    () =>
+      router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+        // When the app opens, focus stays where the browser puts it.
+        if (fromLocation && pathChanged) focusPage();
+      }),
+    [router],
+  );
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!opensSearch(event)) return;
+      event.preventDefault();
+      if (router.state.location.pathname === "/search") focusPage();
+      else void router.navigate({ to: "/search" });
+    }
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [router]);
+
+  return (
+    <div ref={frame} className="flex min-h-dvh flex-col">
+      <header ref={top} className="sticky top-0 z-10 border-b bg-background max-md:hidden">
+        <Navigation withSettings />
+      </header>
+      <div className="grow" onFocus={showWhole}>
+        <Outlet />
+      </div>
+      <div ref={bottom} className="pointer-events-none sticky bottom-0 z-10">
+        <NoticeStrip />
+        <div className="pointer-events-auto border-t bg-background md:hidden">
+          <Navigation withSettings={false} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,14 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: apps/android/src/shell/notice-strip.tsx
+msgid "{message}. {action}"
+msgstr "{message}. {action}"
+
+#: apps/web/src/shell/page.tsx
+msgid "{name} · Soundfold"
+msgstr "{name} · Soundfold"
+
 #: apps/android/src/app/core-checks.tsx
 msgid "{name} failed."
 msgstr "{name} failed."
@@ -23,6 +31,11 @@ msgstr "{position} of {duration} seconds"
 msgid "Audiobooks"
 msgstr "Audiobooks"
 
+#. placeholder {0}: notice.device
+#: packages/text/src/index.ts
+msgid "Continued from {0}"
+msgstr "Continued from {0}"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Core development"
@@ -31,6 +44,11 @@ msgstr "Core development"
 #: apps/android/src/app/core-checks.tsx
 msgid "Core interface checks"
 msgstr "Core interface checks"
+
+#: apps/android/src/shell/notice-strip.tsx
+#: apps/web/src/shell/notice-strip.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Gapless Track {index}"
@@ -44,10 +62,31 @@ msgstr "Generated Track"
 msgid "Generated Track with ReplayGain"
 msgstr "Generated Track with ReplayGain"
 
+#: packages/text/src/index.ts
+msgid "Go back"
+msgstr "Go back"
+
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "Go to Home"
 msgstr "Go to Home"
+
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "Home"
+msgstr "Home"
+
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/empty-pages.tsx
+msgid "Library"
+msgstr "Library"
+
+#: apps/web/src/shell/app-frame.tsx
+msgid "Main"
+msgstr "Main"
 
 #: packages/text/src/index.ts
 msgid "Music"
@@ -138,6 +177,10 @@ msgstr "Playing"
 msgid "Podcasts"
 msgstr "Podcasts"
 
+#: packages/text/src/index.ts
+msgid "Queue replaced"
+msgstr "Queue replaced"
+
 #: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/playback-proof.ts
 msgid "Reconnecting…"
@@ -151,14 +194,34 @@ msgstr "Run interface checks"
 msgid "Running interface checks…"
 msgstr "Running interface checks…"
 
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/empty-pages.tsx
+msgid "Search"
+msgstr "Search"
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
+
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/android/src/shell/home-screen.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/empty-pages.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "Settings"
+msgstr "Settings"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Skip Track"
 msgstr "Skip Track"
+
+#. placeholder {0}: notice.title
+#: packages/text/src/index.ts
+msgid "Skipped “{0}”: the file can't be played"
+msgstr "Skipped “{0}”: the file can't be played"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -180,6 +243,16 @@ msgstr "The playback command failed."
 msgid "There is no page here"
 msgstr "There is no page here"
 
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/shell/empty-pages.tsx
+msgid "There is nothing to search yet."
+msgstr "There is nothing to search yet."
+
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/shell/empty-pages.tsx
+msgid "There is nothing to set yet."
+msgstr "There is nothing to set yet."
+
 #: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/playback-proof.ts
 msgid "Try again"
@@ -189,7 +262,16 @@ msgstr "Try again"
 msgid "Two-file Book"
 msgstr "Two-file Book"
 
+#: packages/text/src/index.ts
+msgid "Undo"
+msgstr "Undo"
+
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "Welcome to Soundfold"
 msgstr "Welcome to Soundfold"
+
+#: apps/android/src/shell/empty-screens.tsx
+#: apps/web/src/shell/empty-pages.tsx
+msgid "What is on your servers will appear here."
+msgstr "What is on your servers will appear here."

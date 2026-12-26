@@ -11,7 +11,9 @@ export default defineConfig(({ mode }) => ({
     mode === "development-pages"
       ? {
           emptyOutDir: false,
-          rolldownOptions: { input: ["component-sheet/index.html", "cover-light/index.html"] },
+          rolldownOptions: {
+            input: ["component-sheet/index.html", "cover-light/index.html", "notices/index.html"],
+          },
         }
       : {},
   // The words live inside this package, and pnpm can install it once for the app and once for

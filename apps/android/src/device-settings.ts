@@ -3,7 +3,7 @@ import { AccessibilityInfo } from "react-native";
 
 function useDeviceSetting(
   read: () => Promise<boolean>,
-  event: "highTextContrastChanged" | "reduceMotionChanged",
+  event: "highTextContrastChanged" | "reduceMotionChanged" | "screenReaderChanged",
 ) {
   const [on, setOn] = useState<boolean>();
   useEffect(() => {
@@ -15,6 +15,7 @@ function useDeviceSetting(
 }
 
 const readMotion = () => AccessibilityInfo.isReduceMotionEnabled();
+const readScreenReader = () => AccessibilityInfo.isScreenReaderEnabled();
 const readContrast = () => AccessibilityInfo.isHighTextContrastEnabled();
 
 /** Whether the device allows motion. Until it answers, nothing moves. */
@@ -26,3 +27,6 @@ export const useMotion = () => useDeviceSetting(readMotion, "reduceMotionChanged
  */
 export const useMoreContrast = () =>
   useDeviceSetting(readContrast, "highTextContrastChanged") === true;
+
+export const useScreenReader = () =>
+  useDeviceSetting(readScreenReader, "screenReaderChanged") === true;

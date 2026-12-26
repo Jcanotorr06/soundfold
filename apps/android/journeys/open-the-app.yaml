@@ -5,12 +5,17 @@ name: Opens the app, then a wrong address, and gets home
     clearState: true
 - assertVisible: Welcome to Soundfold
 # From packages/text, so this fails if the shared words stop reaching the app.
-- assertVisible: Music
-- assertVisible: Audiobooks
-- assertVisible: Podcasts
+- scrollUntilVisible:
+    element: Music
+- scrollUntilVisible:
+    element: Audiobooks
+- scrollUntilVisible:
+    element: Podcasts
 
 - openLink: soundfold://nowhere
 - assertVisible: There is no page here
+- scrollUntilVisible:
+    element: Go to Home
 - tapOn: Go to Home
 - assertVisible: Welcome to Soundfold
 - assertNotVisible: There is no page here

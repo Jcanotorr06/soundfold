@@ -438,6 +438,8 @@ function run(command: string, input = ""): Promise<Result> {
         resolve({ code: error === null ? 0 : 1, output: stdout + stderr });
       },
     );
+    // A quick command can be gone before this writes. What it printed still says how it went.
+    child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   });
 }

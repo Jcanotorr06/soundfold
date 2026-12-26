@@ -1,10 +1,11 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { PretendCore, RunningCore } from "@soundfold/core";
 import * as Result from "effect/Result";
 import { Suspense, use, useState, useSyncExternalStore } from "react";
 import { Button } from "#components/ui/button.tsx";
+import { Page } from "../shell/page.tsx";
 import { developmentCore } from "../start-up.ts";
-import { useCommand } from "./use-command.ts";
+import { useCommand } from "../use-command.ts";
 
 export function CoreDevelopmentPage() {
   if (!developmentCore) return null;
@@ -34,6 +35,7 @@ function usePlayerState<A>(
 }
 
 function CoreControls({ demo: { core, listLength } }: { demo: PretendCore }) {
+  const { t } = useLingui();
   const title = usePlayerState(core.state, (player) => player.item?.title);
   const status = usePlayerState(core.state, (player) => player.status);
   const hasNext = usePlayerState(
@@ -49,10 +51,7 @@ function CoreControls({ demo: { core, listLength } }: { demo: PretendCore }) {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 px-6 py-16">
-      <h1 className="text-3xl">
-        <Trans>Core development</Trans>
-      </h1>
+    <Page name={t`Core development`}>
       <p className="text-xl">{title}</p>
       <p>{status === "playing" ? <Trans>Playing</Trans> : <Trans>Paused</Trans>}</p>
       <div className="flex flex-wrap gap-2">
@@ -71,6 +70,6 @@ function CoreControls({ demo: { core, listLength } }: { demo: PretendCore }) {
           <Trans>The playback command failed.</Trans>
         </p>
       )}
-    </main>
+    </Page>
   );
 }

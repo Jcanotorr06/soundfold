@@ -4,7 +4,7 @@ import * as Result from "effect/Result";
 import { Redirect } from "expo-router";
 import { Suspense, use, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
-import { useCommand } from "../core-development/use-command.ts";
+import { useCommand } from "../use-command.ts";
 import { developmentCore } from "../start-up.ts";
 
 export default function CoreDevelopmentRoute() {
