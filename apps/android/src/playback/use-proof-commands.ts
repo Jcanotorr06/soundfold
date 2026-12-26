@@ -1,6 +1,6 @@
 import * as Result from "effect/Result";
 import { useState } from "react";
-import { useCommand } from "../core-development/use-command.ts";
+import { useCommand } from "../use-command.ts";
 import { type PlaybackProofUnavailable, proofCommands } from "./playback-proof.ts";
 
 export function useProofCommands() {

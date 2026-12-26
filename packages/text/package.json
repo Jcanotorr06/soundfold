@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@lingui/core": "catalog:"
+    "@lingui/core": "catalog:",
+    "@soundfold/core": "workspace:*"
   }
 }

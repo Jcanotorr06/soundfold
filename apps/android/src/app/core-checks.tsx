@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
-import { useCommand } from "../core-development/use-command.ts";
+import { useCommand } from "../use-command.ts";
 
 export default function CoreChecksRoute() {
   return __DEV__ ? <CoreChecks /> : <Redirect href="/" />;

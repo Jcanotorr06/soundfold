@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useUniwind } from "uniwind";
 
 import { Backdrop } from "./backdrop.tsx";
-import { useMoreContrast, useMotion } from "./device-settings.ts";
+import { useMoreContrast, useMotion } from "../device-settings.ts";
 import { readPixels } from "./read-pixels.ts";
 import { changeColors } from "./theme-colors.ts";
 

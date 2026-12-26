@@ -1,0 +1,32 @@
+appId: io.github.jcanotorr06.soundfold
+name: Gets around with the bottom bar, links and the back button
+---
+- launchApp:
+    clearState: true
+- tapOn: Library
+- assertVisible: What is on your servers will appear here.
+- assertVisible:
+    text: Library
+    selected: true
+- tapOn: Search
+- assertVisible: There is nothing to search yet.
+- back
+- assertVisible: Welcome to Soundfold
+
+- scrollUntilVisible:
+    element: Settings
+    centerElement: true
+- tapOn: Settings
+- assertVisible: There is nothing to set yet.
+- back
+- assertVisible: Welcome to Soundfold
+
+- openLink: soundfold://library
+- assertVisible: What is on your servers will appear here.
+- openLink: soundfold://settings
+- assertVisible: There is nothing to set yet.
+# The topmost one, because Android can have a Home button of its own below it.
+- tapOn:
+    text: Home
+    index: 0
+- assertVisible: Welcome to Soundfold

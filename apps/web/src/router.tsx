@@ -5,31 +5,53 @@ import {
   lazyRouteComponent,
 } from "@tanstack/react-router";
 
+import { AppFrame } from "./shell/app-frame.tsx";
+import { LibraryPage, SearchPage, SettingsPage } from "./shell/empty-pages.tsx";
 import { HomePage } from "./shell/home-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
 
-const rootRoute = createRootRoute({ notFoundComponent: NotFoundPage });
+const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
+const getParentRoute = () => rootRoute;
 
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: HomePage,
-});
+const pages = [
+  createRoute({ getParentRoute, path: "/", component: HomePage }),
+  createRoute({ getParentRoute, path: "/library", component: LibraryPage }),
+  createRoute({ getParentRoute, path: "/search", component: SearchPage }),
+  createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
+] as const;
 
-const developmentRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/core-development",
-  component: lazyRouteComponent(() =>
-    import("./player/core-development-page.tsx").then(({ CoreDevelopmentPage }) => ({
-      default: CoreDevelopmentPage,
-    })),
-  ),
-});
+// Written so that the finished app leaves both out. The journeys get the second from a build of its own.
+const coreDevelopment = import.meta.env.DEV
+  ? [
+      createRoute({
+        getParentRoute,
+        path: "/core-development",
+        component: lazyRouteComponent(() =>
+          import("./player/core-development-page.tsx").then(({ CoreDevelopmentPage }) => ({
+            default: CoreDevelopmentPage,
+          })),
+        ),
+      }),
+    ]
+  : [];
+const madeUpNotices =
+  import.meta.env.DEV || import.meta.env.MODE === "development-pages"
+    ? [
+        createRoute({
+          getParentRoute,
+          path: "/notices",
+          component: lazyRouteComponent(() =>
+            import("./shell/notices-page.tsx").then(({ NoticesPage }) => ({
+              default: NoticesPage,
+            })),
+          ),
+        }),
+      ]
+    : [];
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(
-    import.meta.env.DEV ? [homeRoute, developmentRoute] : [homeRoute],
-  ),
+  routeTree: rootRoute.addChildren([...pages, ...coreDevelopment, ...madeUpNotices]),
+  scrollRestoration: true,
 });
 
 declare module "@tanstack/react-router" {

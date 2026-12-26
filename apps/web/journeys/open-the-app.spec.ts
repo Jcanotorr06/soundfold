@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { pressTimes } from "./keyboard.ts";
 
 test("opens a wrong address and gets home with only the keyboard", async ({
   browserName,
@@ -13,7 +14,8 @@ test("opens a wrong address and gets home with only the keyboard", async ({
   const home = page.getByRole("link", { name: "Go to Home" });
   // Safari reaches links with Option+Tab, but no key does in Playwright's WebKit on Windows.
   if (browserName === "webkit") await home.focus();
-  else await page.keyboard.press("Tab");
+  // After the four links at the top.
+  else await pressTimes(page, "Tab", 5);
   await expect(home).toBeFocused();
   await page.keyboard.press("Enter");
 

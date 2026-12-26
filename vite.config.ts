@@ -243,7 +243,8 @@ export default defineConfig({
               // One lowercase word is a value in code, such as "music" or "/".
               ignore: ["^(?![A-Z])\\S+$"],
               // Uniwind adds others, such as contentContainerClassName.
-              ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }],
+              // The browser reads aria-keyshortcuts, and nobody sees it.
+              ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }, "aria-keyshortcuts"],
               // cva holds lists of classes.
               ignoreFunctions: ["Error", "cva"],
             },

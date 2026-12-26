@@ -18,7 +18,10 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 
 - Show one at a time, and one per cause. A dead server that fails ten requests gives one notice.
 - Don't repeat a notice until its problem has cleared and come back.
-- A new failure waits until an **Undo** that is counting down has finished.
+- The newest shows first, but anything else waits until an **Undo** that is counting down has finished. A newer **Undo** replaces it at once. A notice that another one covered comes back after it.
+- A notice that has focus or the pointer isn't swapped for another, so that a press never lands on the wrong one.
+- With a screen reader on, an **Undo** doesn't count down, so nothing waits for it.
+- A failure has no time limit. It stays until it is dismissed or its problem clears.
 - A notice never takes focus. Whatever it offers can also be done from the item or from Settings.
 - Time limits and screen readers follow the [accessibility rules](accessibility-and-text.md#design-rules).
 - TV has no bottom bar. There, the strip sits just above the progress line in the player, and along the bottom of other screens.

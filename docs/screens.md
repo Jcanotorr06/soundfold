@@ -18,9 +18,9 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 ## Getting around
 
-On the phone, the bottom bar holds Home, Library and Search. Above them sits what is playing, with a small cover for each Parked Medium. One tap on a cover resumes it. On home, that part appears once the three lines have scrolled away.
+On the phone, the bottom bar holds Home, Library and Search. Above them sits what is playing, with a small cover for each Parked Medium. One tap on a cover resumes it. On home, that part appears once the three lines have scrolled away. Settings opens from Home.
 
-In the browser and on Windows, navigation is at the top and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing. A narrow window uses the phone's layout.
+In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size.
 
 Closing the Windows app saves the Place and quits. There is no tray icon.
 
@@ -107,7 +107,7 @@ One small strip just above the bottom bar, on every screen. In the full-screen p
 - **Undo**, after a Queue is replaced: 10 seconds.
 - **The way back**, after a jump from another device or a tap on a Chapter or bookmark: until a minute has been listened to.
 
-[Failures and diagnostics](failures-and-diagnostics.md#notices) covers failure notices and which notice waits for which. Time limits pause under the [accessibility rules](accessibility-and-text.md#design-rules).
+[Failures and diagnostics](failures-and-diagnostics.md#notices) covers failure notices and which notice waits for which. Every notice also has a button that dismisses it. Time limits pause under the [accessibility rules](accessibility-and-text.md#design-rules).
 
 ## With only one Source
 

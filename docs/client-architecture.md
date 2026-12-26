@@ -38,8 +38,9 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 [One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it follows the rules in [Listening](listening.md) and holds [edits](library-data.md#edits) until a server accepts them. It has no React in it.
 
-- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources and settings. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
+- **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources, settings and notices. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
 - **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open. On Android it can count on running in the background only while a foreground service is on, as it is during playback. Without one, its timers stopped soon after the screen locked and carried on when the app came back. With one, timers, requests, retries and time limits kept working through 10 minutes of deep sleep. These results are from the Pixel 9 and from emulators with Android 10 and 17.
+- **Notices start on their own.** They need nothing else, so the strip can still say that the rest of the core didn't start.
 - **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
 
 ### What the core needs from others

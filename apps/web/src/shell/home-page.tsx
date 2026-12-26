@@ -1,20 +1,30 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { mediumHeading } from "@soundfold/text";
+import { Link } from "@tanstack/react-router";
+
+import { buttonVariants } from "#components/ui/button.tsx";
+
+import { Page } from "./page.tsx";
 
 export function HomePage() {
+  const { t } = useLingui();
   return (
-    <main className="mx-auto max-w-3xl px-gutter py-16">
-      <h1 className="text-display text-balance">
-        <Trans>Welcome to Soundfold</Trans>
-      </h1>
-      <p className="mt-4 text-title text-muted-foreground">
-        <Trans>One place to listen to everything on your own servers.</Trans>
-      </p>
+    <Page
+      name={t`Home`}
+      heading={t`Welcome to Soundfold`}
+      intro={t`One place to listen to everything on your own servers.`}
+    >
       <ul className="mt-section flex flex-wrap gap-x-8 gap-y-2 text-2xl">
         <li>{mediumHeading("music")}</li>
         <li>{mediumHeading("audiobook")}</li>
         <li>{mediumHeading("podcast")}</li>
       </ul>
-    </main>
+      {/* The bottom bar has no room for it. In a wide window it is at the top. */}
+      <p className="mt-section md:hidden">
+        <Link to="/settings" className={buttonVariants({ variant: "secondary" })}>
+          <Trans>Settings</Trans>
+        </Link>
+      </p>
+    </Page>
   );
 }

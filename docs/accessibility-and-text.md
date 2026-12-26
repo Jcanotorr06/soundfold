@@ -29,17 +29,18 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 - **Episodes not yet Fetched.** Dim only the artwork. The text keeps its contrast, and the Fetch button shows the difference.
 - **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off.
 - **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows.
-- **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on.
+- **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on. React Native doesn't report a mouse on Android, so only focus stops the count there.
 
 ### Screen readers
 
 - Announce only notices, errors and finished actions. Track changes and progress stay silent, so that nothing talks over the music.
+- In the browser and on Windows, moving to another page puts focus on its heading, so that a screen reader says where the listener is.
 - The progress line is a slider that reads as "12 minutes of 3 hours".
 - Lengths and positions are read in full, such as "1 hour 2 minutes" for "1:02:00".
 
 ### Keyboard
 
-Space plays and pauses, unless a button or text box that uses it has focus. Ctrl+K opens search. There are no single-letter shortcuts, because they clash with typing and with screen readers.
+Space plays and pauses, unless a button or text box that uses it has focus. Ctrl+K opens search. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
 
 ## Text
 

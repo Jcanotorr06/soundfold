@@ -62,6 +62,11 @@
 }
 
 @layer base {
+  /* What gets focus scrolls clear of the navigation, and of a notice above the bottom bar. */
+  main * {
+    scroll-margin-block: calc(var(--covered-top, 0px) + 1rem)
+      calc(var(--covered-bottom, 0px) + 1rem);
+  }
   * {
     @apply border-border outline-ring;
   }
