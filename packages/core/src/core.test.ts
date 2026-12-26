@@ -224,3 +224,19 @@ it.effect("something else chosen meanwhile isn't replaced by the last Place", ()
     expect((yield* player.snapshot).item?.id).toBe("chosen");
   }),
 );
+
+it.effect("the other buttons do nothing while nothing is loaded", () =>
+  Effect.gen(function* () {
+    const { core, press, order, heard } = yield* startIdleCore(
+      Effect.as(Effect.sleep("900 millis"), lastTrack),
+    );
+    yield* press({ type: "play" });
+    yield* press({ type: "next" });
+    yield* press({ type: "jump", seconds: 30 });
+    yield* TestClock.adjust("100 millis");
+    expect(core.state.getState().playbackFailure).toBeUndefined();
+    yield* TestClock.adjust("800 millis");
+    yield* Deferred.await(heard);
+    expect(order).toEqual(["look for Place", "prepare", "play"]);
+  }),
+);

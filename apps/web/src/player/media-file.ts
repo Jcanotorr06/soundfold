@@ -1,10 +1,12 @@
-import { audioReplyFailure, PlayerFailure, type PlaybackFile } from "@soundfold/core";
+import {
+  audioReplyFailure,
+  PlayerFailure,
+  type PlaybackFile,
+  silenceLimits,
+} from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
 import type { Bytes } from "./bytes.ts";
-
-/** A server that sends nothing for this long counts as gone. */
-const SILENT_SERVER = 10_000;
 
 export const failure = (reason: PlayerFailure["reason"]) => new PlayerFailure({ reason });
 
@@ -39,7 +41,7 @@ export async function openFile(
   }
 
   async function inTime<A>(work: Promise<A>): Promise<A> {
-    const timer = setTimeout(() => request.abort(), SILENT_SERVER);
+    const timer = setTimeout(() => request.abort(), silenceLimits.server);
     try {
       return await work;
     } catch {

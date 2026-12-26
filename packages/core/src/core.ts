@@ -33,7 +33,9 @@ export class SourceMissing extends Data.TaggedError("SourceMissing")<{
 export interface LastListeningService {
   /**
    * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is
-   * heard before this answers, so it can first look for a newer Place.
+   * heard before this answers, so it can first look for a newer Place. It must answer in about a
+   * second, with the device's own Place if the server says nothing.
+   * docs/listening.md#checking-for-a-newer-place
    */
   readonly find: Effect.Effect<
     | (Pick<PlaybackPlan, "items" | "start"> & { readonly capabilities: AudioCapabilities })
@@ -87,7 +89,7 @@ export const startCore = Effect.gen(function* () {
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
   const lastListening = yield* Effect.serviceOption(LastListening);
-  /** Looks for what to carry on with, until something else is asked of the player. */
+  /** Looks for what to carry on with, until a pause or another list. */
   const carryingOn = yield* FiberHandle.make<void>();
   const updates = yield* player.observe;
   const initial = yield* player.snapshot;
@@ -187,14 +189,16 @@ export const startCore = Effect.gen(function* () {
     yield* commands.player.play;
   }).pipe(showFailure);
 
+  function remoteWhileIdle({ type }: RemoteCommand) {
+    if (type === "play") return FiberHandle.run(carryingOn, carryOn, { onlyIfMissing: true });
+    // There is nothing to skip or seek in.
+    return type === "pause" ? commands.player.pause : Effect.void;
+  }
+
   function remote(command: RemoteCommand) {
     switch (command.type) {
       case "play":
-        return Effect.flatMap(player.snapshot, ({ status }) =>
-          status === "idle"
-            ? FiberHandle.run(carryingOn, carryOn, { onlyIfMissing: true })
-            : commands.player.play,
-        );
+        return commands.player.play;
       case "pause":
         return commands.player.pause;
       case "next":
@@ -225,7 +229,10 @@ export const startCore = Effect.gen(function* () {
         return Effect.sync(() => store.setState({ playbackFailure: event.error }));
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
-        return remote(event.command).pipe(
+        return player.snapshot.pipe(
+          Effect.flatMap(({ status }) =>
+            status === "idle" ? remoteWhileIdle(event.command) : remote(event.command),
+          ),
           showFailure,
           Effect.forkScoped({ startImmediately: true }),
         );
