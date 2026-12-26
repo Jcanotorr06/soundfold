@@ -34,13 +34,13 @@ function tone(frequency: number, seconds: number) {
   return pcm;
 }
 
-const withPlaybackProof: ConfigPlugin = (config) => {
-  if (process.env.EXPO_PUBLIC_PLAYBACK_PROOF !== "1") return config;
+const isOn = (flag: string) => process.env[`EXPO_PUBLIC_${flag}`] === "1";
 
-  return withDangerousMod(
+/** Lets Android Auto list the app, which it only does for one that can be used there. */
+const withCar: ConfigPlugin = (config) =>
+  withDangerousMod(
     withAndroidManifest(config, (manifest) => {
       const app = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest.modResults);
-      app.$["android:networkSecurityConfig"] = "@xml/playback_proof_network";
       AndroidConfig.Manifest.addMetaDataItemToMainApplication(
         app,
         "com.google.android.gms.car.application",
@@ -52,26 +52,41 @@ const withPlaybackProof: ConfigPlugin = (config) => {
     [
       "android",
       (project) => {
-        const main = path.join(project.modRequest.platformProjectRoot, "app/src/main");
-        const resources = path.join(main, "res/xml");
-        const assets = path.join(main, "assets/playback-proof");
-        mkdirSync(resources, { recursive: true });
-        mkdirSync(assets, { recursive: true });
+        const folder = path.join(project.modRequest.platformProjectRoot, "app/src/main/res/xml");
+        mkdirSync(folder, { recursive: true });
         writeFileSync(
-          path.join(resources, "playback_proof.xml"),
+          path.join(folder, "playback_proof.xml"),
           '<automotiveApp><uses name="media"/></automotiveApp>\n',
         );
-        writeFileSync(
-          path.join(resources, "playback_proof_network.xml"),
-          '<network-security-config><domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">localhost</domain></domain-config></network-security-config>\n',
-        );
-        for (const { file, frequency, seconds } of [proofMedia.track, ...proofMedia.book]) {
-          writeFileSync(path.join(assets, file), tone(frequency, seconds));
-        }
         return project;
       },
     ],
   );
+
+const withTones = (
+  config: Parameters<ConfigPlugin>[0],
+  tones: ReadonlyArray<{ file: string; frequency: number; seconds: number }>,
+) =>
+  withDangerousMod(config, [
+    "android",
+    (project) => {
+      const { platformProjectRoot } = project.modRequest;
+      const folder = path.join(platformProjectRoot, "app/src/main/assets/playback-proof");
+      mkdirSync(folder, { recursive: true });
+      for (const { file, frequency, seconds } of tones)
+        writeFileSync(path.join(folder, file), tone(frequency, seconds));
+      return project;
+    },
+  ]);
+
+/** What only the builds for trying out and checking playback have. */
+const withPlaybackProof: ConfigPlugin = (config) => {
+  const isProof = isOn("PLAYBACK_PROOF");
+  const withAudio = withTones(config, [
+    ...(isProof ? proofMedia.book : []),
+    ...(isOn("CORE_CHECKS") ? [proofMedia.check] : []),
+  ]);
+  return isProof || isOn("PLAYER_DEVELOPMENT") ? withCar(withAudio) : withAudio;
 };
 
 export default withPlaybackProof;

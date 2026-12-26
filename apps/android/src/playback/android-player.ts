@@ -1,0 +1,92 @@
+import {
+  type AudioCapabilities,
+  type PlayerEvent,
+  PlayerFailure,
+  type PlayerService,
+  type RemoteCommand,
+} from "@soundfold/core";
+import * as Effect from "effect/Effect";
+import * as FiberSet from "effect/FiberSet";
+import * as PubSub from "effect/PubSub";
+import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
+
+import { startAndroidEngine } from "./android-engine.ts";
+
+/**
+ * What Soundfold plays as it is. A Source converts anything else. Every phone has these decoders:
+ * https://developer.android.com/media/platform/supported-formats
+ */
+export const androidCapabilities: AudioCapabilities = [
+  { contentType: "audio/flac", codec: "flac" },
+  { contentType: "audio/mpeg", codec: "mp3" },
+  { contentType: "audio/mp4", codec: "aac" },
+  { contentType: "audio/ogg", codec: "opus" },
+  { contentType: "audio/ogg", codec: "vorbis" },
+  { contentType: "audio/wav", codec: "pcm" },
+];
+
+/** Runs a command. Anything it throws but a PlayerFailure is a mistake of our own. */
+const command = (work: () => Promise<void> | void) =>
+  Effect.promise(async () => {
+    try {
+      await work();
+      return undefined;
+    } catch (error) {
+      if (error instanceof PlayerFailure) return error;
+      throw error;
+    }
+  }).pipe(Effect.flatMap((error) => (error ? Effect.fail(error) : Effect.void)));
+
+/** Plays music on Android. Books and Episodes come later. Start it once, because Android has one player. */
+export const makeAndroidPlayer = Effect.fnUntraced(function* (
+  car: Parameters<typeof startAndroidEngine>[2],
+) {
+  const events = yield* PubSub.unbounded<PlayerEvent>();
+  yield* Effect.addFinalizer(() => PubSub.shutdown(events));
+  const run = yield* FiberSet.makeRuntimePromise();
+  const send = (event: PlayerEvent) => void PubSub.publishUnsafe(events, event);
+  /**
+   * The press that made Android start the app comes before anyone can observe, so it waits here. Missing
+   * once someone does.
+   */
+  let early: Array<RemoteCommand> | undefined = [];
+  function press(remote: RemoteCommand) {
+    if (early) early.push(remote);
+    else send({ type: "remote", command: remote });
+  }
+  const engine = yield* Effect.acquireRelease(
+    Effect.promise(() => startAndroidEngine(send, press, car)),
+    ({ close }) => Effect.sync(close),
+  );
+
+  const player: PlayerService = {
+    prepare: (plan) =>
+      command(() =>
+        engine.prepare({
+          ...plan,
+          resolve: async (item, signal) => {
+            const result = await run(Effect.result(plan.resolve(item)), { signal });
+            if (Result.isFailure(result)) throw result.failure;
+            return result.success;
+          },
+        }),
+      ),
+    updateUpcoming: (items) => command(() => engine.updateUpcoming(items)),
+    play: command(engine.play),
+    pause: command(engine.pause),
+    seek: (positionSeconds) => command(() => engine.seek(positionSeconds)),
+    skipTo: (index) => command(() => engine.skipTo(index)),
+    setSpeed: (speed) => command(() => engine.setSpeed(speed)),
+    setVolume: (volume) => command(() => engine.setVolume(volume)),
+    snapshot: Effect.sync(engine.snapshot),
+    observe: Effect.map(PubSub.subscribe(events), (subscription) => {
+      const waiting = early ?? [];
+      early = undefined;
+      waiting.forEach(press);
+      return Stream.fromSubscription(subscription);
+    }),
+  };
+  /** Does what a headset button does, for the checks. */
+  return { player, press };
+});

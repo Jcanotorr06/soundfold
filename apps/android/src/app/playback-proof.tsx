@@ -15,22 +15,10 @@ function PlaybackProofScreen() {
   const { t } = useLingui();
   const playback = usePlaybackProof();
   const commands = useProofCommands();
-  const localActions = [
-    { label: t`Play generated Track`, run: commands.playPlain },
-    { label: t`Play Track with ReplayGain`, run: commands.playWithGain },
-    { label: t`Play two-file Book`, run: commands.playBook },
-    ...(playback.isBook
-      ? [{ label: t`Seek into the second file`, run: commands.seekIntoBook }]
-      : []),
+  const actions = [
+    { label: t`Play two-file Book`, run: commands.play },
+    { label: t`Seek into the second file`, run: commands.seek },
     { label: t`Pause`, run: commands.pause },
-  ];
-  const networkActions = [
-    { label: t`Play network test Track`, run: commands.playNetwork },
-    { label: t`Play gapless FLAC`, run: () => commands.playGapless("flac") },
-    { label: t`Play gapless MP3`, run: () => commands.playGapless("mp3") },
-    { label: t`Play gapless Opus`, run: () => commands.playGapless("opus") },
-    { label: t`Play gapless AAC`, run: () => commands.playGapless("m4a") },
-    ...(playback.failed ? [{ label: t`Try again`, run: commands.retry }] : []),
   ];
   const position = Math.floor(playback.position);
   const duration = Math.round(playback.duration);
@@ -43,7 +31,7 @@ function PlaybackProofScreen() {
       <Text accessibilityRole="header" className="text-heading text-foreground">
         <Trans>Playback proof</Trans>
       </Text>
-      <ProofActions actions={localActions} />
+      <ProofActions actions={actions} />
       {playback.title && (
         <>
           <Text className="text-xl text-foreground">{playback.title}</Text>
@@ -57,17 +45,11 @@ function PlaybackProofScreen() {
           </Text>
         </>
       )}
-      {(commands.failed || playback.failed) && (
+      {commands.failed && (
         <Text accessibilityRole="alert" className="text-lg text-foreground">
           <Trans>Playback could not start or continue.</Trans>
         </Text>
       )}
-      {playback.reconnecting && (
-        <Text accessibilityRole="alert" className="text-lg text-foreground">
-          <Trans>Reconnecting…</Trans>
-        </Text>
-      )}
-      <ProofActions actions={networkActions} />
     </ScrollView>
   );
 }

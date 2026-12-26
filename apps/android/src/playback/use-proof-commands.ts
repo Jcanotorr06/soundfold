@@ -15,14 +15,8 @@ export function useProofCommands() {
 
   return {
     failed: failure !== undefined,
-    playPlain: () => run(proofCommands.play("plain")),
-    playWithGain: () => run(proofCommands.play("replayGain")),
-    playBook: () => run(proofCommands.play("book")),
-    playNetwork: () => run(proofCommands.play("network")),
-    playGapless: (format: Parameters<typeof proofCommands.playGapless>[0]) =>
-      run(proofCommands.playGapless(format)),
-    retry: () => run(proofCommands.retry),
-    seekIntoBook: () => run(proofCommands.seekIntoBook),
+    play: () => run(proofCommands.play),
+    seek: () => run(proofCommands.seek),
     pause: () => run(proofCommands.pause),
   };
 }
