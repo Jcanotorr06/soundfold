@@ -1,17 +1,44 @@
 /**
- * How far a browser's playback time can be from what is heard, measured with
- * `measure:web`. Around a join, the quieter of the two gains counts for this long on each side, so
- * that a Track is never played with the gain of a quieter one.
+ * How far the clock below can be from what is heard, measured with
+ * `pnpm --filter @soundfold/web measure`. Around a join, the quieter of the two gains counts for this
+ * long on each side, so that a Track is never played with the gain of a quieter one.
  */
-const UNCERTAIN_SECONDS = 0.04;
+const UNCERTAIN_SECONDS = 0.02;
 const FADE_SECONDS = 0.005;
 /** Firefox says that a Track has ended up to 43 ms before the last of it is heard. */
 const REST_AFTER = 500;
+/** A browser that refuses to play never opens the output. Playing then gives the refusal. */
+const OPENS_WITHIN = 1000;
 
 export interface Level {
   /** Seconds in the element's own time. */
   readonly from: number;
   readonly gain: number;
+}
+
+/** For how many seconds a sample of an element's time counts. */
+const SAMPLE_SECONDS = 1;
+/** A bigger difference means that playback jumped or stopped for a moment. */
+const JUMP_SECONDS = 0.1;
+
+/**
+ * Where an element is, on the clock of the sound. Firefox's playback time can be up to 60 ms old, and is
+ * never ahead of the sound. So the sample that is furthest ahead is the right one.
+ */
+function makeClock(element: HTMLAudioElement) {
+  let samples: ReadonlyArray<{ readonly now: number; readonly offset: number }> = [];
+  let last = 0;
+  return (now: number) => {
+    const { currentTime, playbackRate, paused } = element;
+    const offset = currentTime - now * playbackRate;
+    const highest = () => Math.max(...samples.map((sample) => sample.offset));
+    if (paused || Math.abs(highest() - offset) > JUMP_SECONDS) samples = [];
+    samples = samples.filter((sample) => now - sample.now < SAMPLE_SECONDS);
+    // Until it moves, it says nothing about the sound.
+    if (!paused && currentTime !== last) samples = [...samples, { now, offset }];
+    last = currentTime;
+    return samples.length > 0 ? now * playbackRate + highest() : currentTime;
+  };
 }
 
 const setAt = (param: AudioParam, value: number, now: number) => {
@@ -25,6 +52,7 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
   const context = "AudioContext" in globalThis ? new AudioContext() : undefined;
   const master = context?.createGain();
   if (context) master?.connect(context.destination);
+  const clocks = new Map(elements.map((element) => [element, makeClock(element)]));
   const gains = new Map(
     elements.map((element) => {
       const gain = context?.createGain();
@@ -34,18 +62,25 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
     }),
   );
   let volume = 1;
-  let resting: ReturnType<typeof setTimeout> | undefined;
+  let closing: ReturnType<typeof setTimeout> | undefined;
+  let opened = Promise.resolve();
 
   return {
     /** Call this in the listener's own tap or key press, or the browser may refuse to play. */
     open: () => {
-      clearTimeout(resting);
-      void context?.resume();
+      clearTimeout(closing);
+      if (!context) return;
+      const tooLong = new Promise<void>((done) => {
+        setTimeout(done, OPENS_WITHIN);
+      });
+      opened = Promise.race([context.resume(), tooLong]).catch(() => {});
     },
+    /** Wait for this before playing. Firefox drops what an element plays until the output is open. */
+    opened: () => opened,
     /** An open output can keep a computer awake. */
     rest: () => {
-      clearTimeout(resting);
-      resting = setTimeout(() => void context?.suspend(), REST_AFTER);
+      clearTimeout(closing);
+      closing = setTimeout(() => void context?.suspend(), REST_AFTER);
     },
     setVolume: (value: number) => {
       volume = value;
@@ -56,7 +91,8 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
      * as after a pause, a jump or a stall, because the browser can't tie a gain to a moment in the audio.
      */
     follow: (element: HTMLAudioElement, levels: ReadonlyArray<Level>) => {
-      const time = element.currentTime;
+      const now = context?.currentTime ?? 0;
+      const time = clocks.get(element)?.(now) ?? element.currentTime;
       const heard = levels.findLast(({ from }) => from <= time) ?? levels[0];
       if (!heard) return;
       const param = gains.get(element);
@@ -69,7 +105,6 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
         ({ from }) => from > time - UNCERTAIN_SECONDS && from <= time + UNCERTAIN_SECONDS,
       );
       const before = levels.findLast(({ from }) => from <= time - UNCERTAIN_SECONDS);
-      const now = context.currentTime;
       let gain = Math.min((before ?? heard).gain, ...near.map((level) => level.gain));
       setAt(param, gain, now);
       if (element.paused) return;
@@ -84,7 +119,7 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       }
     },
     close: () => {
-      clearTimeout(resting);
+      clearTimeout(closing);
       void context?.close();
     },
   };

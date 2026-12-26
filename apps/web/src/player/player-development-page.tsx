@@ -73,10 +73,9 @@ function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopm
   const run = useCommand();
   const albums = useMusicLibrary((library) => library.albums("name")) ?? noAlbums;
   const library = useMusicLibrary((running) => running);
-  const { player, playbackFailure } = useSyncExternalStore(
-    core.state.subscribe,
-    core.state.getState,
-  );
+  const { subscribe, getState } = core.state;
+  const player = useSyncExternalStore(subscribe, () => getState().player);
+  const failure = useSyncExternalStore(subscribe, () => getState().playbackFailure?.reason);
   const [chosen, choose] = useState<string>();
   const [gain, setGain] = useState(texts.album);
   const { play, pause, skip, jump, prepare } = core.commands.player;
@@ -121,7 +120,7 @@ function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopm
         <dd data-testid="title">{player.item?.title}</dd>
         <dd data-testid="status">{player.status}</dd>
         <dd data-testid="position">{player.positionSeconds.toFixed(1)}</dd>
-        <dd data-testid="failure">{playbackFailure?.reason}</dd>
+        <dd data-testid="failure">{failure}</dd>
       </dl>
       <div className="mt-4 flex flex-wrap gap-4">
         {Object.entries({

@@ -8,15 +8,14 @@ import * as Redacted from "effect/Redacted";
 export function openMediaControls(press: (command: RemoteCommand) => void) {
   // Playwright's WebKit for Windows has none.
   const session = "mediaSession" in navigator ? navigator.mediaSession : undefined;
-  const handlers = {
-    play: () => press({ type: "play" }),
-    pause: () => press({ type: "pause" }),
-    nexttrack: () => press({ type: "next" }),
-    previoustrack: () => press({ type: "previous" }),
-    seekto: ({ seekTime }) => press({ type: "seek", positionSeconds: seekTime ?? 0 }),
-  } satisfies Partial<Record<MediaSessionAction, MediaSessionActionHandler>>;
-  const actions = ["play", "pause", "nexttrack", "previoustrack", "seekto"] as const;
-  for (const action of actions) session?.setActionHandler(action, handlers[action]);
+  const buttons: ReadonlyArray<readonly [MediaSessionAction, MediaSessionActionHandler]> = [
+    ["play", () => press({ type: "play" })],
+    ["pause", () => press({ type: "pause" })],
+    ["nexttrack", () => press({ type: "next" })],
+    ["previoustrack", () => press({ type: "previous" })],
+    ["seekto", ({ seekTime }) => press({ type: "seek", positionSeconds: seekTime ?? 0 })],
+  ];
+  for (const [action, handler] of buttons) session?.setActionHandler(action, handler);
   let shown: PlayerSnapshot | undefined;
 
   return {
@@ -44,7 +43,7 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
       if (!session) return;
       session.metadata = null;
       session.playbackState = "none";
-      for (const action of actions) session.setActionHandler(action, null);
+      for (const [action] of buttons) session.setActionHandler(action, null);
     },
   };
 }

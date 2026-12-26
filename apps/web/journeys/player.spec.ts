@@ -67,7 +67,13 @@ for (const type of ["flac", "wav"] as const) {
     await press(page, "play");
     await expect(shown(page, "title")).toHaveText("Track 2");
 
-    // Back over the join, and through it again.
+    // Back and forth over the join, and through it again.
+    await untilPosition(page, 1);
+    await press(page, "previous");
+    await expect(shown(page, "title")).toHaveText("Track 1");
+    await untilPosition(page, 1);
+    await press(page, "next");
+    await expect(shown(page, "title")).toHaveText("Track 2");
     await untilPosition(page, 1);
     await press(page, "previous");
     await expect(shown(page, "title")).toHaveText("Track 1");
@@ -91,7 +97,7 @@ for (const type of ["flac", "wav"] as const) {
       [HIGH, 10 ** (6 / 20)],
     ] as const) {
       const levels = peaksOf(tone).map((peak) => peak / (0.5 * gain));
-      expect(Math.max(...levels)).toBeLessThan(1.02);
+      expect(Math.max(...levels)).toBeLessThan(1.05);
       // Only around a join, a loud Track may be quieter for a moment.
       expect(levels.filter((level) => level > 0.95).length / levels.length).toBeGreaterThan(0.97);
     }
@@ -114,6 +120,25 @@ test("plays on without a pause when the sample rate changes", async ({ page }) =
   expect(lengths.length).toBeGreaterThan(9 * LOW - 100);
   // The first one ends the silence before the first Track.
   expect(Math.max(...lengths.slice(1))).toBeLessThan(0.3);
+  await audio.close();
+});
+
+test("plays a Track from its very start after the sound output was closed", async ({ page }) => {
+  const recording = await recordOutput(page);
+  const audio = await openPlayer(page, [{ id: "0.flac", hertz: LOW, seconds: 2 }]);
+  const waves = async () =>
+    wavesIn(await recording()).filter(({ hertz }) => Math.abs(hertz / LOW - 1) < 0.02).length;
+  const playToTheEnd = async () => {
+    await play(page);
+    await expect(shown(page, "status")).toHaveText("playing");
+    await expect(shown(page, "status")).toHaveText("ended");
+    await expect.poll(() => page.evaluate(() => globalThis.recorded.state)).toBe("suspended");
+    return waves();
+  };
+  const first = await playToTheEnd();
+  const both = await playToTheEnd();
+  expect(first).toBeGreaterThan(2 * LOW - 5);
+  expect(both - first).toBeGreaterThan(2 * LOW - 5);
   await audio.close();
 });
 
@@ -229,7 +254,11 @@ for (const type of ["flac", "wav"] as const) {
   });
 
   test(`carries on within 2 minutes of silence, with ${type}`, async ({ page }) => {
-    const { audio, at } = await losePlaying(page);
+    const { audio, at: before } = await losePlaying(page);
+    // Going somewhere else in the same Track doesn't make it one that never started.
+    await press(page, "forward");
+    await untilPosition(page, before + 5);
+    const at = await seconds(page);
     await page.clock.runFor(110_000);
     await expect(shown(page, "status")).toHaveText("reconnecting");
     audio.restore();

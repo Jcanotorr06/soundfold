@@ -15,6 +15,11 @@ interface Spot {
 const CLOSE_ENOUGH = 3;
 const MOST_SEARCHES = 8;
 
+function* partOf(format: FlacFormat, frames: ReadonlyArray<FlacFrame>): Generator<FlacPart> {
+  const [first, ...others] = frames;
+  if (first) yield { format, frames: [first, ...others] };
+}
+
 /**
  * Reads a FLAC file from a position on. `open` opens it at a byte. `reach` goes on trying while the
  * connection is down, so that a dropped connection carries on from the byte it stopped at.
@@ -70,12 +75,12 @@ export async function* readFlacTrack(
   /** Looks for a position by where it should be if every second took as many bytes. */
   async function search(
     format: FlacFormat,
-    wanted: number,
+    target: number,
     low: Spot,
     high: Spot,
     tries: number,
   ): Promise<{ reader: ReturnType<typeof makeFlacReader>; frames: ReadonlyArray<FlacFrame> }> {
-    const share = (wanted - 1 - low.seconds) / (high.seconds - low.seconds);
+    const share = (target - 1 - low.seconds) / (high.seconds - low.seconds);
     const byte = Math.floor(low.byte + Math.max(0, share) * (high.byte - low.byte));
     const reader = makeFlacReader(format);
     if (tries === 0 || byte <= low.byte) {
@@ -89,11 +94,11 @@ export async function* readFlacTrack(
       if (frames.length > 0) break;
     }
     const [first] = frames;
-    if (!first) return search(format, wanted, low, { ...high, byte }, tries - 1);
+    if (!first) return search(format, target, low, { ...high, byte }, tries - 1);
     const spot = { byte, seconds: first.firstSample / format.sampleRate };
-    if (spot.seconds > wanted) return search(format, wanted, low, spot, tries - 1);
-    if (wanted - spot.seconds <= CLOSE_ENOUGH) return { reader, frames };
-    return search(format, wanted, spot, high, tries - 1);
+    if (spot.seconds > target) return search(format, target, low, spot, tries - 1);
+    if (target - spot.seconds <= CLOSE_ENOUGH) return { reader, frames };
+    return search(format, target, spot, high, tries - 1);
   }
 
   try {
@@ -107,25 +112,21 @@ export async function* readFlacTrack(
     if (!format) throw failure("unsupported-media");
     const length = format.totalSamples / format.sampleRate;
     // At the very end there would be nothing left to play.
-    const wanted = length > 0 ? Math.min(positionSeconds, length - 0.1) : positionSeconds;
+    const target = length > 0 ? Math.min(positionSeconds, length - 0.1) : positionSeconds;
     const read = frames.at(-1);
-    const isNear = wanted - (read?.firstSample ?? 0) / format.sampleRate <= CLOSE_ENOUGH;
+    const isNear = target - (read?.firstSample ?? 0) / format.sampleRate <= CLOSE_ENOUGH;
     if (size !== undefined && length > 0 && !isNear) {
       const low = { byte: reader.audioStart, seconds: 0 };
       const high = { byte: size, seconds: length };
-      ({ reader, frames } = await search(format, wanted, low, high, MOST_SEARCHES));
+      ({ reader, frames } = await search(format, target, low, high, MOST_SEARCHES));
     }
 
-    const isWanted = ({ firstSample, samples }: FlacFrame) =>
-      firstSample + samples > wanted * format.sampleRate;
-    const [first, ...others] = frames.filter(isWanted);
-    if (first) yield { format, frames: [first, ...others] };
-    for await (const bytes of rest()) {
-      const [next, ...following] = reader.push(bytes).filter(isWanted);
-      if (next) yield { format, frames: [next, ...following] };
-    }
-    const [last, ...remaining] = reader.end();
-    if (last) yield { format, frames: [last, ...remaining] };
+    const isAfterTarget = ({ firstSample, samples }: FlacFrame) =>
+      firstSample + samples > target * format.sampleRate;
+    yield* partOf(format, frames.filter(isAfterTarget));
+    for await (const bytes of rest())
+      yield* partOf(format, reader.push(bytes).filter(isAfterTarget));
+    yield* partOf(format, reader.end());
   } finally {
     file?.close();
   }

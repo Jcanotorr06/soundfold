@@ -149,6 +149,10 @@ for (const [name, disturb] of Object.entries({
     await expect(shown(page, "status")).toHaveText("paused");
     await press(page, "play");
   },
+  "Gain: a jump ahead to a louder Track": async (page: Page) => {
+    await untilPosition(page, 1);
+    await press(page, "next");
+  },
   "Gain: a jump back over the join": async (page: Page) => {
     await expect(shown(page, "title")).toHaveText("Track 2");
     await untilPosition(page, 0.5);
@@ -235,6 +239,7 @@ for (const target of [605, 125, 336, 46]) {
     };
     const audio = await startAudioServer({ "book.mpeg": await longBook() }, library);
     await openDevelopmentPage(page, audio.address);
+    await expect(page.getByLabel("album")).toHaveValue("album");
     await load(page);
     await pressKey("seekto", target);
     await expect(shown(page, "position")).toHaveText(`${target}.0`);

@@ -1,8 +1,8 @@
 import {
   type AudioCapabilities,
+  logOperation,
   type PlayerEvent,
   PlayerFailure,
-  type PlaybackPlan,
   type PlayerService,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
@@ -12,7 +12,6 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import { openMediaControls } from "./media-controls.ts";
-import { failure } from "./media-file.ts";
 import { startWebEngine } from "./web-engine.ts";
 
 /** Each with the name that browsers know it by. */
@@ -52,7 +51,6 @@ export const makeWebPlayer = Effect.gen(function* () {
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
   const run = yield* FiberSet.makeRuntimePromise();
   const send = (event: PlayerEvent) => PubSub.publishUnsafe(events, event);
-  let resolve: PlaybackPlan["resolve"] | undefined;
 
   const controls = yield* Effect.acquireRelease(
     Effect.sync(() => openMediaControls((pressed) => send({ type: "remote", command: pressed }))),
@@ -65,11 +63,12 @@ export const makeWebPlayer = Effect.gen(function* () {
           if (event.type === "state") controls.show(event.state);
           send(event);
         },
-        async (item, signal) => {
-          if (!resolve) throw failure("unavailable");
-          const result = await run(Effect.result(resolve(item)), { signal });
-          if (Result.isFailure(result)) throw result.failure;
-          return result.success;
+        (request) => {
+          const waiting = command(async () => {
+            await request;
+          });
+          // One that was stopped leaves no entry. The engine handles every error itself.
+          void run(Effect.exit(logOperation("server.audio", waiting)));
         },
       ),
     ),
@@ -78,10 +77,16 @@ export const makeWebPlayer = Effect.gen(function* () {
 
   return {
     prepare: (plan) =>
-      command(() => {
-        ({ resolve } = plan);
-        return engine.prepare(plan);
-      }),
+      command(() =>
+        engine.prepare({
+          ...plan,
+          resolve: async (item, signal) => {
+            const result = await run(Effect.result(plan.resolve(item)), { signal });
+            if (Result.isFailure(result)) throw result.failure;
+            return result.success;
+          },
+        }),
+      ),
     updateUpcoming: (items) => command(() => engine.updateUpcoming(items)),
     play: command(engine.play),
     pause: command(engine.pause),

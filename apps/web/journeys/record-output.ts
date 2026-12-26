@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
 
 declare global {
-  var recorded: { rate: number; readonly blocks: Array<Float32Array<ArrayBuffer>> };
+  var recorded: {
+    rate: number;
+    state?: AudioContextState;
+    readonly blocks: Array<Float32Array<ArrayBuffer>>;
+  };
 }
 
 /** Keeps every sample that the page sends to the speakers. Call it before opening the page. */
@@ -18,6 +22,9 @@ export async function recordOutput(page: Page) {
     const listen = async (node: AudioNode) => {
       const { context } = node;
       globalThis.recorded.rate = context.sampleRate;
+      context.addEventListener("statechange", () => {
+        globalThis.recorded.state = context.state;
+      });
       const code = URL.createObjectURL(new Blob([processor], { type: "text/javascript" }));
       await context.audioWorklet.addModule(code);
       const recorder = new AudioWorkletNode(context, "recorder", {

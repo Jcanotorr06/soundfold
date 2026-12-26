@@ -44,7 +44,7 @@ const clamp = (value: number, highest: number) => Math.min(Math.max(value, 0), h
 /** A Track that an element holds. */
 interface Section {
   readonly index: number;
-  readonly item: PlaybackItem;
+  item: PlaybackItem;
   /** Where it starts in the element's own time. */
   readonly start: number;
   /** Known once all of it has arrived. */
@@ -60,13 +60,18 @@ interface Deck {
   buffer?: GaplessBuffer | undefined;
 }
 
+type JoiningDeck = Pick<Required<Deck>, "element"> & { readonly buffer: GaplessBuffer };
+
 interface List {
   readonly items: ReadonlyArray<PlaybackItem>;
   readonly start: PlaybackStart;
+  readonly resolve: (item: PlaybackItem, signal: AbortSignal) => Promise<PlaybackMedia>;
 }
 
 interface Loader {
   readonly stop: AbortController;
+  /** Lets a command go on once the first try found no connection. */
+  readonly onLost: () => void;
   index: number;
   item: PlaybackItem | undefined;
 }
@@ -81,7 +86,8 @@ function makeDeck(): Deck {
 
 export function startWebEngine(
   emit: (event: PlayerEvent) => void,
-  resolve: (item: PlaybackItem, signal: AbortSignal) => Promise<PlaybackMedia>,
+  /** Keeps a record of each request for audio. */
+  log: (request: Promise<unknown>) => void,
 ) {
   const decks = [makeDeck(), makeDeck()] as const;
   const output = makeOutput(decks.map(({ element }) => element));
@@ -93,6 +99,8 @@ export function startWebEngine(
   let resting: number | undefined;
   /** Whether the listener wants to hear something. */
   let wanted = false;
+  /** Whether the element is still paused because the sound output is opening. */
+  let opening = false;
   let finished: "ended" | "failed" | undefined;
   /** Whether the last request failed because of the connection. */
   let lost = false;
@@ -116,6 +124,8 @@ export function startWebEngine(
   let answerPlay: ((error?: PlayerFailure) => void) | undefined;
 
   const otherDeck = () => (active === decks[0] ? decks[1] : decks[0]);
+  /** The one that was loaded last. */
+  const lastDeck = () => [otherDeck(), active].find((deck) => deck.sections.length > 0);
   const item = () => list?.items[index];
   const isMoving = () => performance.now() - movedAt < STILL;
   const sectionAt = (deck: Deck, time: number) =>
@@ -210,8 +220,8 @@ export function startWebEngine(
   }
 
   function setIndex(next: number) {
+    if (next !== index) started = false;
     index = next;
-    started = false;
     silentSince = undefined;
     movedAt = performance.now();
     setSpeed(item()?.speed ?? 1);
@@ -227,7 +237,10 @@ export function startWebEngine(
     );
   }
 
-  function playElement() {
+  async function playElement() {
+    opening = true;
+    await output.opened();
+    opening = false;
     const deck = active;
     if (!wanted || !sectionAt(deck, deck.element.currentTime)?.ready || !deck.element.paused)
       return;
@@ -335,11 +348,8 @@ export function startWebEngine(
   }
 
   /** Goes on trying while the connection is down. The silence limit ends it. */
-  async function reach<A>(
-    signal: AbortSignal,
-    onLost: () => void,
-    work: () => Promise<A>,
-  ): Promise<A> {
+  async function reach<A>(self: Loader, work: () => Promise<A>): Promise<A> {
+    const { signal } = self.stop;
     try {
       const result = await work();
       signal.throwIfAborted();
@@ -356,9 +366,9 @@ export function startWebEngine(
     }
     lost = true;
     tick();
-    onLost();
+    self.onLost();
     await untilRetry(signal);
-    return reach(signal, onLost, work);
+    return reach(self, work);
   }
 
   /** Makes a Track that just became ready heard, if it is its turn. */
@@ -367,7 +377,7 @@ export function startWebEngine(
     servedAt = performance.now();
     if (section.index === index) {
       if (deck !== active) switchTo(deck);
-      playElement();
+      void playElement();
     }
     tick();
   }
@@ -377,6 +387,18 @@ export function startWebEngine(
     active = deck;
     lastTime = deck.element.currentTime;
     empty(old);
+  }
+
+  async function lookUp(next: PlaybackItem, signal: AbortSignal): Promise<PlaybackFile> {
+    if (!list) throw failure("unavailable");
+    const [file] = (await list.resolve(next, signal)).files;
+    return file;
+  }
+
+  function open(file: PlaybackFile, from: number, signal: AbortSignal) {
+    const request = openFile(file, from, signal);
+    log(request);
+    return request;
   }
 
   async function loadDirectly(
@@ -396,14 +418,14 @@ export function startWebEngine(
       if (from > 0) element.currentTime = from;
     };
     let quiet = setTimeout(bad, SILENT_ELEMENT);
-    const heard = () => {
+    const onProgress = () => {
       clearTimeout(quiet);
       quiet = setTimeout(bad, SILENT_ELEMENT);
     };
     element.addEventListener("loadedmetadata", place, { once: true });
     element.addEventListener("canplay", good);
     element.addEventListener("error", bad);
-    element.addEventListener("progress", heard);
+    element.addEventListener("progress", onProgress);
     signal.addEventListener("abort", bad);
     element.src = Redacted.value(file.url);
     try {
@@ -413,13 +435,13 @@ export function startWebEngine(
       element.removeEventListener("loadedmetadata", place);
       element.removeEventListener("canplay", good);
       element.removeEventListener("error", bad);
-      element.removeEventListener("progress", heard);
+      element.removeEventListener("progress", onProgress);
       signal.removeEventListener("abort", bad);
     }
     signal.throwIfAborted();
     // The element doesn't say what the server answered.
     const code = element.error?.code;
-    const answer = await openFile(file, 0, signal);
+    const answer = await open(file, 0, signal);
     answer.close();
     if (code === undefined || code === MediaError.MEDIA_ERR_NETWORK) throw failure("connection");
     // A connection that drops early looks like a broken file.
@@ -433,14 +455,13 @@ export function startWebEngine(
     const isStuck = brokenOff?.index === index && Math.abs(brokenOff.from - from) < 1;
     brokenOff = { index, from };
     if (isStuck && isBroken) return fail(failure("unsupported-media"));
-    const kept = { started, silentSince };
+    const kept = silentSince;
     startAgain(index, from, isStuck);
-    ({ started, silentSince } = kept);
+    silentSince = kept;
   }
 
   async function append(
-    buffer: GaplessBuffer,
-    element: HTMLAudioElement,
+    { buffer, element }: JoiningDeck,
     bytes: ReadonlyArray<Bytes>,
     startSeconds: number,
     signal: AbortSignal,
@@ -456,40 +477,46 @@ export function startWebEngine(
     // The browser's memory for this is full. It makes room as it plays.
     const { currentTime } = element;
     await until(() => Math.abs(element.currentTime - currentTime) > 1, signal);
-    return append(buffer, element, bytes, startSeconds, signal);
+    return append({ buffer, element }, bytes, startSeconds, signal);
   }
 
   /** Adds a FLAC Track behind the one before it, or answers that it needs an element of its own. */
   async function joinTrack(
     deck: Deck,
-    buffer: GaplessBuffer,
+    { element, buffer }: JoiningDeck,
     section: Section,
     file: PlaybackFile,
     from: number,
-    signal: AbortSignal,
-    onLost: () => void,
+    self: Loader,
   ): Promise<boolean> {
-    const { element } = deck;
+    const { signal } = self.stop;
     let current = file;
     let format: unknown;
     let end = 0;
-    const open = async (byte: number) => {
+    const openAtByte = async (byte: number) => {
       // The address may have changed since, as after a renewed sign-in.
-      if (lost) [current] = (await resolve(section.item, signal)).files;
-      return openFile(current, byte, signal);
+      if (lost) current = await lookUp(section.item, signal);
+      return open(current, byte, signal);
     };
-    const parts = readFlacTrack(open, (work) => reach(signal, onLost, work), from);
+    const parts = readFlacTrack(openAtByte, (work) => reach(self, work), from);
     for await (const part of parts) {
       const { frames } = part;
       if (!buffer.takes(part.format.sampleRate)) return false;
       const beginning = format === part.format ? [] : [flacStart(part.format)];
       ({ format } = part);
-      await append(buffer, element, [...beginning, flacFragment(frames)], section.start, signal);
+      await append(
+        { element, buffer },
+        [...beginning, flacFragment(frames)],
+        section.start,
+        signal,
+      );
       signal.throwIfAborted();
       const last = frames.at(-1) ?? frames[0];
       end = (last.firstSample + last.samples) / part.format.sampleRate;
       if (!section.ready) {
-        if (from > 0) element.currentTime = section.start + Math.min(from, end);
+        const target = section.start + Math.min(from, end);
+        // Even at 0: without a seek, Firefox now and then plays the first FLAC frame twice.
+        if (from > 0 || target === 0) element.currentTime = target;
         arrive(deck, section);
       }
       await until(() => !isFarAhead(section.index, end), signal);
@@ -513,7 +540,6 @@ export function startWebEngine(
     seconds: number,
     last: Deck | undefined,
     self: Loader,
-    onLost: () => void,
   ): Promise<Deck | undefined> {
     const { signal } = self.stop;
     self.index = at;
@@ -521,51 +547,55 @@ export function startWebEngine(
     const previous = last?.sections.at(-1);
     if (previous) await until(() => !isFarAhead(at, 0), signal);
     const next = list?.items[at];
-    if (!next) return undefined;
+    if (!next) return last;
     self.item = next;
-    let [file] = (await reach(signal, onLost, () => resolve(next, signal))).files;
+    const find = () => reach(self, () => lookUp(next, signal));
+    let file = await find();
     const joins = file.contentType === "audio/flac" && canJoinFlac() && !notJoined.has(next.id);
     const hold = (deck: Deck): Section => {
       const start = deck.sections.at(-1)?.end ?? 0;
-      const section = { index: at, item: next, start, ready: false };
+      const section = { index: at, item: list?.items[at] ?? next, start, ready: false };
       deck.sections.push(section);
       return section;
     };
+    /** Waits for the other element. By then the address may be old. */
+    const change = async () => {
+      const other = await nextDeck(last, signal);
+      file = await find();
+      return other;
+    };
     const canFollow = last && (!previous || (joins && last.buffer));
-    const deck = canFollow ? last : await nextDeck(last, signal);
+    const deck = canFollow ? last : await change();
     if (joins) {
       const join = (target: Deck) => {
-        target.buffer ??= openGaplessBuffer(target.element);
-        return joinTrack(target, target.buffer, hold(target), file, seconds, signal, onLost);
+        const { element } = target;
+        const buffer = (target.buffer ??= openGaplessBuffer(element));
+        return joinTrack(target, { element, buffer }, hold(target), file, seconds, self);
       };
       if (await join(deck)) return deck;
       deck.sections.pop();
-      const other = await nextDeck(deck, signal);
+      const other = await change();
       await join(other);
       return other;
     }
     const section = hold(deck);
-    await reach(signal, onLost, async () => {
-      if (lost) [file] = (await resolve(next, signal)).files;
-      await loadDirectly(deck, file, seconds, signal);
+    await reach(self, async () => {
+      if (lost) file = await lookUp(next, signal);
+      const loading = loadDirectly(deck, file, seconds, signal);
+      log(loading);
+      await loading;
     });
     arrive(deck, section);
     return deck;
   }
 
   /** Loads the list from one item on, each a little before it is needed. */
-  async function load(
-    from: number,
-    seconds: number,
-    first: Deck | undefined,
-    self: Loader,
-    onLost: () => void,
-  ) {
+  async function load(from: number, seconds: number, first: Deck | undefined, self: Loader) {
     if (lost) await untilRetry(self.stop.signal);
     let deck = first;
     for (let at = from; list?.items[at]; at++) {
       // oxlint-disable-next-line no-await-in-loop -- Each item waits until the one before it is loaded.
-      deck = await loadItem(at, at === from ? seconds : 0, deck, self, onLost);
+      deck = await loadItem(at, at === from ? seconds : 0, deck, self);
     }
     await deck?.buffer?.finish();
   }
@@ -573,9 +603,14 @@ export function startWebEngine(
   /** Answers once the first item can be played, or the first try found no connection. */
   function startLoading(from: number, seconds: number, first?: Deck): Promise<void> {
     stopLoading();
-    const self: Loader = { stop: new AbortController(), index: from, item: undefined };
-    loader = self;
     const outcome = Promise.withResolvers<void>();
+    const self: Loader = {
+      stop: new AbortController(),
+      onLost: outcome.resolve,
+      index: from,
+      item: undefined,
+    };
+    loader = self;
     const { signal } = self.stop;
     void until(
       () => decks.some((deck) => deck.sections.some((s) => s.index >= from && s.ready)),
@@ -583,7 +618,7 @@ export function startWebEngine(
     )
       // Another command took over.
       .then(outcome.resolve, outcome.resolve);
-    load(from, seconds, first, self, outcome.resolve).then(
+    load(from, seconds, first, self).then(
       () => {
         if (loader === self) loader = undefined;
         outcome.resolve();
@@ -601,9 +636,9 @@ export function startWebEngine(
         // It is tried again when its turn comes.
         const broken = decks.find((deck) => deck.sections.at(-1)?.index === self.index);
         const section = broken?.sections.pop();
-        if (broken && broken !== active) empty(broken);
-        else if (section) void active.buffer?.cut(section.start);
-        void active.buffer?.finish();
+        if (broken?.sections.length === 0) empty(broken);
+        else if (section) void broken?.buffer?.cut(section.start);
+        void lastDeck()?.buffer?.finish();
       },
     );
     return outcome.promise;
@@ -649,7 +684,7 @@ export function startWebEngine(
     const other = otherDeck();
     if (other.sections[0]?.index === next) {
       switchTo(other);
-      playElement();
+      void playElement();
       tick();
     } else if (loader?.index === next) tick();
     else startAgain(next, 0);
@@ -661,8 +696,13 @@ export function startWebEngine(
     const { error } = deck.element;
     if (!section?.ready || !error) return;
     if (deck.buffer) notJoined.add(section.item.id);
-    if (deck === active) reload(!deck.buffer && error.code !== MediaError.MEDIA_ERR_NETWORK);
-    else empty(deck);
+    if (deck === active) return reload(!deck.buffer && error.code !== MediaError.MEDIA_ERR_NETWORK);
+    // Load it again, a moment later and before anything else.
+    const [first] = deck.sections;
+    stopLoading();
+    empty(deck);
+    lost = true;
+    if (first) startLoading(first.index, 0, active).catch(() => {});
   }
 
   for (const deck of decks) {
@@ -678,7 +718,7 @@ export function startWebEngine(
     element.addEventListener("error", () => onError(deck));
     element.addEventListener("pause", () => {
       // The browser pauses too, such as when headphones are unplugged on a phone.
-      if (deck !== active || !wanted || element.ended || !element.paused) return;
+      if (deck !== active || !wanted || opening || element.ended || !element.paused) return;
       if (sectionAt(deck, element.currentTime)?.ready) pause();
     });
   }
@@ -692,7 +732,7 @@ export function startWebEngine(
     const { currentTime } = element;
     // Firefox starts again with the whole FLAC frame that it stopped in. The sound would then be late,
     // and the next Track's gain early. A seek takes it to the exact place.
-    element.currentTime = currentTime;
+    if (active.buffer) element.currentTime = currentTime;
     output.rest();
     tick();
   }
@@ -731,7 +771,7 @@ export function startWebEngine(
     deck.element.currentTime = target;
     lastTime = deck.element.currentTime;
     movedAt = 0;
-    playElement();
+    void playElement();
     tick();
   }
 
@@ -745,6 +785,7 @@ export function startWebEngine(
         throw failure("invalid-position");
       }
       wanted = false;
+      started = false;
       answerPlay?.();
       active.element.pause();
       output.rest();
@@ -773,10 +814,15 @@ export function startWebEngine(
           }
         }
       }
+      // What stays may have another gain now, as when the Queue no longer plays an album in order.
+      for (const section of decks.flatMap((deck) => deck.sections))
+        section.item = all[section.index] ?? section.item;
+      if (active.sections.length > 0) followGain();
       if (loader || finished) return;
-      const last = [otherDeck(), active].find((deck) => deck.sections.length > 0);
+      const last = lastDeck();
       const next = (last?.sections.at(-1)?.index ?? index) + 1;
       if (all[next]) startLoading(next, 0, last).catch(() => {});
+      else void last?.buffer?.finish();
     },
     play: async (): Promise<void> => {
       if (!list) throw failure("invalid-position");
@@ -795,7 +841,7 @@ export function startWebEngine(
       if (finished === "ended") startAgain(list.start.index, list.start.positionSeconds);
       else if (finished) startAgain(index, position());
       else {
-        playElement();
+        void playElement();
         tick();
       }
       return promise;
