@@ -16,12 +16,7 @@ import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
 import { makePretendSecureStorage, makePretendStorage } from "./pretend-storage.ts";
 import type { SourceFailure } from "./sources.ts";
-import {
-  SecureStorage,
-  Storage,
-  type SecureStorageFailure,
-  type StorageFailure,
-} from "./storage.ts";
+import { SecureStorage, type SecureStorageFailure, type StorageFailure } from "./storage.ts";
 
 type CheckFailure =
   | ContractViolation
@@ -66,7 +61,7 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
       ],
     }),
   ),
-  storage: Storage.use(checkStorage).pipe(Effect.provideServiceEffect(Storage, makePretendStorage)),
+  storage: Effect.flatMap(makePretendStorage, (storage) => checkStorage(Effect.succeed(storage))),
   secureStorage: SecureStorage.use(checkSecureStorage).pipe(
     Effect.provideServiceEffect(SecureStorage, makePretendSecureStorage),
   ),

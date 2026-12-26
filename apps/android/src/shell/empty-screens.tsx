@@ -13,8 +13,3 @@ export function SearchScreen() {
   const { t } = useLingui();
   return <Screen heading={t`Search`} intro={t`There is nothing to search yet.`} />;
 }
-
-export function SettingsScreen() {
-  const { t } = useLingui();
-  return <Screen heading={t`Settings`} intro={t`There is nothing to set yet.`} />;
-}

@@ -33,7 +33,9 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It currently runs the six pretend adapters through the same checks as the core suite. Each run creates disposable fixture data.
+The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the six pretend adapters through the same checks as the core suite, and then the device's own storage. Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
+
+The browser's own storage runs from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
 ### Sources
 
@@ -65,7 +67,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 ### Web app
 
-Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). None of the five is there yet. The journeys so far open the app at a wrong address and get home, and move between the pages with links, reload, the back button and Ctrl+K.
+Playwright runs about five journeys: sign in, play an album, resume a Book, search, and edit a playlist. They use [only the keyboard](#accessibility). None of the five is there yet. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage.
 
 They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. At `/notices/`, a page in the app's own frame, they show made-up notices and control the clock. A last check loads every icon that the page and its manifest name.
 
@@ -73,7 +75,7 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ### Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, and another moves between the screens.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, and a third changes settings and kills the app.
 
 With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
 

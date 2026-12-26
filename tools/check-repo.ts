@@ -51,6 +51,7 @@ const NATIVE_CODE = new Set([
   "expo-linking",
   "expo-modules-core",
   "expo-router",
+  "expo-sqlite",
   "expo-status-bar",
   "react-native-audio-browser",
   "react-native-nitro-modules",

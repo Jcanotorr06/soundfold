@@ -6,8 +6,12 @@
       "ignoreDependencies": ["@effect/language-service"],
     },
     "apps/web": {
-      // component-sheet/index.html and cover-light/index.html load them.
-      "entry": ["src/component-sheet.tsx", "src/cover-light/page.tsx"],
+      // component-sheet/index.html, core-checks/index.html and cover-light/index.html load them.
+      "entry": [
+        "src/component-sheet.tsx",
+        "src/cover-light/page.tsx",
+        "src/storage/checks-page.tsx",
+      ],
       // shadcn adds a component with all its parts, and screens may use only some.
       "ignoreIssues": { "src/components/ui/**": ["exports"] },
     },

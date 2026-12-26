@@ -1,10 +1,10 @@
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 
 export class StorageFailure extends Data.TaggedError("StorageFailure")<{
-  readonly reason: "unavailable" | "full" | "damaged";
+  readonly reason: "unavailable" | "full" | "damaged" | "newer-version";
 }> {}
 
 export class SecureStorageFailure extends Data.TaggedError("SecureStorageFailure")<{
@@ -12,7 +12,13 @@ export class SecureStorageFailure extends Data.TaggedError("SecureStorageFailure
 }> {}
 
 /** @public */
-export type StorageArea = "library" | "places" | "pending-edits" | "settings" | "diagnostics";
+export type StorageArea =
+  | "library"
+  | "places"
+  | "pending-edits"
+  | "settings"
+  | "diagnostics"
+  | "format";
 export type StorageKey = { readonly area: StorageArea; readonly key: string };
 /** @public */
 export type StorageChange = StorageKey & { readonly value: string | undefined };
@@ -22,6 +28,11 @@ export interface StorageService {
   /** Apply the entire batch atomically. Undefined removes a record. */
   readonly write: (changes: ReadonlyArray<StorageChange>) => Effect.Effect<void, StorageFailure>;
 }
+/** For when the device or browser refuses storage. The app still opens, and says what isn't saved. */
+export const noStorage: StorageService = {
+  read: () => Effect.fail(new StorageFailure({ reason: "unavailable" })),
+  write: () => Effect.fail(new StorageFailure({ reason: "unavailable" })),
+};
 export const Storage = Context.Service<StorageService>("@soundfold/core/Storage");
 
 export type SourceKind = "music" | "books-and-shows";

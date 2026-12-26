@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 
 import { Button } from "#components/ui/button.tsx";
 
+import { settings } from "../start-up.ts";
+import { useCommand } from "../use-command.ts";
 import { CoverLight } from "./cover-light.tsx";
 import { Cover } from "./cover.tsx";
 
@@ -17,9 +19,10 @@ const covers = new Map<string, string>(
 const added = new URLSearchParams(location.search).get("cover");
 if (added !== null) covers.set("added", added);
 
-const texts = { noCover: "none", playing: "drifting", link: "link" };
+const texts = { noCover: "none", playing: "drifting", dark: "dark", still: "still", link: "link" };
 
 function CoverLightPage() {
+  const run = useCommand();
   const [name, setName] = useState<string>("busy");
   const [playing, setPlaying] = useState(true);
   const cover = covers.get(name);
@@ -43,6 +46,18 @@ function CoverLightPage() {
             </Button>
             <Button variant="secondary" onClick={() => setName(texts.noCover)}>
               {texts.noCover}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void run(settings.change({ theme: "dark" }))}
+            >
+              {texts.dark}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void run(settings.change({ reduceMotion: "always" }))}
+            >
+              {texts.still}
             </Button>
           </div>
         </div>

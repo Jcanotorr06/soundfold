@@ -5,13 +5,15 @@ import * as Effect from "effect/Effect";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
+import { deviceChecks } from "../storage/device-checks.ts";
 import { useCommand } from "../use-command.ts";
 
 export default function CoreChecksRoute() {
-  return __DEV__ ? <CoreChecks /> : <Redirect href="/" />;
+  if (!__DEV__ && process.env.EXPO_PUBLIC_CORE_CHECKS !== "1") return <Redirect href="/" />;
+  return <CoreChecks />;
 }
 
-const checks = Object.entries(pretendChecks);
+const checks = Object.entries({ ...pretendChecks, ...deviceChecks });
 const runChecks = Effect.forEach(checks, ([name, check]) =>
   Effect.map(Effect.result(Effect.timeout(check, 15_000)), (result) => ({ name, result })),
 );

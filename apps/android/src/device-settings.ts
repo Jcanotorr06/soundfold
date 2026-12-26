@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 
+import { useSetting } from "./settings/use-setting.ts";
+
 function useDeviceSetting(
   read: () => Promise<boolean>,
   event: "highTextContrastChanged" | "reduceMotionChanged" | "screenReaderChanged",
@@ -18,8 +20,12 @@ const readMotion = () => AccessibilityInfo.isReduceMotionEnabled();
 const readScreenReader = () => AccessibilityInfo.isScreenReaderEnabled();
 const readContrast = () => AccessibilityInfo.isHighTextContrastEnabled();
 
-/** Whether the device allows motion. Until it answers, nothing moves. */
-export const useMotion = () => useDeviceSetting(readMotion, "reduceMotionChanged") === false;
+/** Whether the device and the listener's settings allow motion. Until the device answers, nothing moves. */
+export function useMotion() {
+  const device = useDeviceSetting(readMotion, "reduceMotionChanged");
+  const setting = useSetting((state) => state.reduceMotion);
+  return device === false && setting === "device";
+}
 
 /**
  * Whether the device asks for high-contrast text. Android 14's separate contrast level can't be read

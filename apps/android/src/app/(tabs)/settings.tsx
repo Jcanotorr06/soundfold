@@ -1,3 +1,3 @@
-import { SettingsScreen } from "../../shell/empty-screens.tsx";
+import { SettingsScreen } from "../../settings/settings-screen.tsx";
 
 export default SettingsScreen;

@@ -40,8 +40,8 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 - **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources, settings and notices. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
 - **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open. On Android it can count on running in the background only while a foreground service is on, as it is during playback. Without one, its timers stopped soon after the screen locked and carried on when the app came back. With one, timers, requests, retries and time limits kept working through 10 minutes of deep sleep. These results are from the Pixel 9 and from emulators with Android 10 and 17.
-- **Notices start on their own.** They need nothing else, so the strip can still say that the rest of the core didn't start.
-- **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over.
+- **Notices and settings start on their own.** Notices need nothing else, so the strip can still say that the rest of the core didn't start. Settings need only Storage, and are read before the first screen is drawn, so that the app opens in the listener's theme.
+- **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over. That tab only reads the settings, to follow the listener's theme. Stopping the core pauses its player. A tab knows whose turn it is from a [web lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and every write also checks it inside the database, because a tab can be taken over before it notices.
 
 ### What the core needs from others
 
@@ -64,6 +64,15 @@ Clocks and network access are passed in too. That keeps the shared packages free
 The Player's start and seek positions are measured in seconds from the beginning of the logical item. The plan carries gain and speed for each item and the ordered part lengths for a multi-file Book. That lets Android build one native timeline using placeholder addresses, then resolve the actual addresses and headers as the media requests open. The browser can map a logical position to a file or its MSE timeline and resolve addresses when preloading. Item and position changes, pauses, reconnecting, limited seeking and list completion are reported through player state. Failures and remote requests are events.
 
 The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+
+### Stored data
+
+[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none.
+
+- **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
+- **An upgrade that is cut off** carries on from its last finished step.
+- **An older Soundfold leaves newer data alone.** It runs without storage instead.
+- **Without storage,** as when a browser refuses it, the app still opens. [Settings says](failures-and-diagnostics.md#soundfold-itself-breaks) that nothing is saved.
 
 ### Native code
 

@@ -13,6 +13,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-link: var(--link);
   --color-cover-edge: var(--cover-edge);
   --font-sans: "Mona Sans";
