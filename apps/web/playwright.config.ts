@@ -33,5 +33,10 @@ export default defineConfig({
     { name: "firefox", use: devices["Desktop Firefox"] },
     { name: "webkit", use: devices["Desktop Safari"] },
   ],
-  webServer: { command: `vp preview --port ${PORT} --strictPort`, url: BASE_URL },
+  webServer: {
+    command: `vp preview --port ${PORT} --strictPort`,
+    // The measurements start it from their own folder.
+    cwd: import.meta.dirname,
+    url: BASE_URL,
+  },
 });

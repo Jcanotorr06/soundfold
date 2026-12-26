@@ -69,6 +69,15 @@ export const activeTab = Effect.runSync(
               { local: storage },
             ),
           },
+          // Starts when its page opens. The finished app leaves it out.
+          playerDevelopment:
+            import.meta.env.DEV || import.meta.env.MODE === "development-pages"
+              ? yield* Effect.promise(() => import("./player/player-development.ts")).pipe(
+                  Effect.flatMap(({ startPlayerDevelopment }) => startPlayerDevelopment(navidrome)),
+                  Scope.provide(yield* Effect.scope),
+                  Effect.cached,
+                )
+              : undefined,
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

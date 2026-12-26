@@ -27,6 +27,11 @@ const songs = albums.flatMap((album) =>
 
 const artists = [{ id: "artist", name: "Made Up" }];
 
+export interface Library {
+  readonly albums: ReadonlyArray<{ readonly id: string }>;
+  readonly songs: ReadonlyArray<{ readonly id: string }>;
+}
+
 /** A picture of one color, which is small enough to write by hand. */
 export function madeUpCover() {
   const bitmap = Buffer.alloc(58);
@@ -42,11 +47,25 @@ export function madeUpCover() {
   return bitmap;
 }
 
-function replyTo({ pathname }: URL, asked: URLSearchParams) {
+function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, library: Library) {
   if (pathname.includes("/getScanStatus"))
     return {
-      scanStatus: { scanning: false, count: songs.length, lastScan: "2026-01-01T00:00:00Z" },
+      scanStatus: {
+        scanning: false,
+        count: library.songs.length,
+        lastScan: "2026-01-01T00:00:00Z",
+      },
     };
+  if (pathname.includes("/getSong")) {
+    const song = library.songs.find(({ id }) => id === asked.get("id"));
+    return { song: { ...song, contentType: `audio/${song?.id.split(".").at(-1)}` } };
+  }
+  if (pathname.includes("/getTranscodeDecision")) {
+    // The type of the made-up audio is at the end of its ID.
+    const codec = searchParams.get("mediaId")?.split(".").at(-1) ?? "";
+    const sourceStream = { container: codec, codec: codec === "wav" ? "pcm" : codec };
+    return { transcodeDecision: { canDirectPlay: true, canTranscode: false, sourceStream } };
+  }
   if (!pathname.includes("/search3")) return {};
   const page = <Item>(items: ReadonlyArray<Item>, kind: string) => {
     const offset = Number(asked.get(`${kind}Offset`) ?? 0);
@@ -55,11 +74,22 @@ function replyTo({ pathname }: URL, asked: URLSearchParams) {
   return {
     searchResult3: {
       artist: page(artists, "artist"),
-      album: page(albums, "album"),
-      song: page(songs, "song"),
+      album: page(library.albums, "album"),
+      song: page(library.songs, "song"),
     },
   };
 }
+
+/** What Navidrome says to a request with these parameters in its body. */
+export const navidromeReply = (url: URL, body: string, library: Library) => ({
+  "subsonic-response": {
+    status: "ok",
+    type: "navidrome",
+    serverVersion: "0.66.0",
+    tokenInfo: { username: "fixture" },
+    ...replyTo(url, new URLSearchParams(body), library),
+  },
+});
 
 /** Answers as Navidrome does, with a small library. */
 export function answerAsNavidrome(route: Route) {
@@ -67,18 +97,8 @@ export function answerAsNavidrome(route: Route) {
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))
     return route.fulfill({ body: madeUpCover(), contentType: "image/bmp", headers });
-  return route.fulfill({
-    json: {
-      "subsonic-response": {
-        status: "ok",
-        type: "navidrome",
-        serverVersion: "0.66.0",
-        tokenInfo: { username: "fixture" },
-        ...replyTo(url, new URLSearchParams(route.request().postData() ?? "")),
-      },
-    },
-    headers,
-  });
+  const json = navidromeReply(url, route.request().postData() ?? "", { albums, songs });
+  return route.fulfill({ json, headers });
 }
 
 /** Holds back the replies that have the library until the returned function runs. */

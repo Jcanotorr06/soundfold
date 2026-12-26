@@ -6,30 +6,44 @@ import { createRoot } from "react-dom/client";
 
 import { Button } from "#components/ui/button.tsx";
 
+import { checkWebPlayer } from "../player/player-checks.ts";
 import { useCommand } from "../use-command.ts";
 import { browserChecks } from "./browser-checks.ts";
 
-// Runs the checks of the browser's own storage, at /core-checks/ in development. The journeys press the
-// button, and it isn't part of the app.
+// Runs the checks of the browser's own storage and player, at /core-checks/ in development. The journeys
+// press the buttons, and it isn't part of the app. The player takes its sound from ?audio=<server>.
 
 const texts = { name: "checks", run: "run", passed: "passed" };
+const audio = new URLSearchParams(location.search).get("audio");
 
-const runChecks = Effect.forEach(Object.entries(browserChecks), ([name, check]) =>
-  Effect.map(Effect.result(check(`checks-${crypto.randomUUID()}`)), (result) => ({
+const report = <Failure,>(name: string, check: Effect.Effect<void, Failure>) =>
+  Effect.map(Effect.result(check), (result) => ({
     name,
     outcome: Result.isSuccess(result) ? texts.passed : JSON.stringify(result.failure),
-  })),
+  }));
+
+const runChecks = Effect.forEach(Object.entries(browserChecks), ([name, check]) =>
+  report(name, check(`checks-${crypto.randomUUID()}`)),
 );
 
 function ChecksPage() {
   const run = useCommand();
   const [results, setResults] = useState<Effect.Success<typeof runChecks>>([]);
+  const show = (checks: typeof runChecks) =>
+    void run(checks).then((all) => setResults(Result.getOrThrow(all)));
   return (
     <main className="p-gutter">
       <h1 className="text-heading">{texts.name}</h1>
-      <Button onClick={() => void run(runChecks).then((all) => setResults(Result.getOrThrow(all)))}>
-        {texts.run}
-      </Button>
+      <Button onClick={() => show(runChecks)}>{texts.run}</Button>
+      {audio !== null &&
+        (["flac", "wav"] as const).map((type) => (
+          <Button
+            key={type}
+            onClick={() => show(Effect.all([report(type, checkWebPlayer(audio, type))]))}
+          >
+            {type}
+          </Button>
+        ))}
       <ul>
         {results.map(({ name, outcome }) => (
           <li key={name}>{`${name}: ${outcome}`}</li>

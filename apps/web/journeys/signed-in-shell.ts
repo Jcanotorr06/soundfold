@@ -9,11 +9,24 @@ export async function routeNavidrome(page: Page) {
   await page.route(`${address}/rest/**`, answerAsNavidrome);
 }
 
-export async function signInForShell(page: Page) {
-  await page.getByRole("textbox", { name: "Server address" }).fill(address);
-  await page.getByLabel("API key (recommended)").fill("made-up-key");
+export async function signInForShell(page: Page, server = address, key = "made-up-key") {
+  await page.getByRole("textbox", { name: "Server address" }).fill(server);
+  await page.getByLabel("API key (recommended)").fill(key);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
+  if (server.startsWith("http:")) {
+    await page.getByRole("checkbox", { name: "my local server" }).check();
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+  }
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+/** Opens a page that nothing links to within this document, so its in-memory credentials still exist. */
+export async function followAddress(page: Page, path: string) {
+  await page.evaluate((target) => {
+    const state: unknown = history.state;
+    history.pushState(state, "", target);
+    dispatchEvent(new PopStateEvent("popstate", { state }));
+  }, path);
 }
 
 export async function openShell(page: Page, path = "/") {
@@ -21,12 +34,7 @@ export async function openShell(page: Page, path = "/") {
   await page.goto("/");
   await signInForShell(page);
   if (path === "/nowhere") {
-    // Follow an invalid URL within this document, so its in-memory credentials still exist.
-    await page.evaluate(() => {
-      const state: unknown = history.state;
-      history.pushState(state, "", "/nowhere");
-      dispatchEvent(new PopStateEvent("popstate", { state }));
-    });
+    await followAddress(page, path);
   } else if (path !== "/") {
     await page.getByRole("navigation", { name: "Main" }).locator(`a[href="${path}"]`).click();
   }

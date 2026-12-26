@@ -17,10 +17,13 @@ export default defineConfig(({ mode }) => ({
               "core-checks/index.html",
               "cover-light/index.html",
               "notices/index.html",
+              "player-development/index.html",
             ],
           },
         }
       : {},
+  // Playwright runs the journeys.
+  test: { include: ["tests/*.test.ts"] },
   // The words live inside this package, and pnpm can install it once for the app and once for
   // packages/text. With two copies in the build, the page stays blank.
   resolve: { dedupe: ["@lingui/core"] },
