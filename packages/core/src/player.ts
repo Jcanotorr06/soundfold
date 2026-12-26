@@ -81,6 +81,10 @@ export type PlayerEvent =
   | { readonly type: "failure"; readonly error: PlayerFailure }
   | { readonly type: "remote"; readonly command: RemoteCommand };
 
+/**
+ * Commands take effect in the order they are given, and never wait for an earlier one. Playing can take
+ * minutes while the connection is down, and the listener must be able to pause or choose something else.
+ */
 export interface PlayerService {
   /** Replace the current list and load its starting Place, paused. */
   readonly prepare: (plan: PlaybackPlan) => Effect.Effect<void, PlayerFailure>;
@@ -88,6 +92,7 @@ export interface PlayerService {
   readonly updateUpcoming: (
     items: ReadonlyArray<PlaybackItem>,
   ) => Effect.Effect<void, PlayerFailure>;
+  /** Ends once something is heard, it gives up, or another command takes over. */
   readonly play: Effect.Effect<void, PlayerFailure>;
   readonly pause: Effect.Effect<void, PlayerFailure>;
   readonly seek: (positionSeconds: number) => Effect.Effect<void, PlayerFailure>;
