@@ -4,6 +4,7 @@ import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 
 // Every component in every look, at /component-sheet/ in development. The journeys check it, and
 // it isn't part of the app. The records fail to compile when a variant or size is missing.
@@ -62,11 +63,28 @@ const buttons: Record<Variant, ReactNode> = {
   link: <ButtonsInEverySize key="link" variant="link" />,
 };
 
+const radioStates = {
+  chosen: {},
+  other: {},
+  invalid: { "aria-invalid": true },
+  off: { disabled: true },
+};
+const radios = (
+  <RadioGroup aria-label={Object.keys(radioStates).join(" ")} defaultValue="chosen">
+    {Object.entries(radioStates).map(([name, state]) => (
+      <RadioGroupItem key={name} value={name} aria-label={name} {...state} />
+    ))}
+  </RadioGroup>
+);
+
 const root = document.getElementById("root");
 if (!root) throw new Error("component-sheet/index.html has no #root.");
 
 createRoot(root).render(
   <StrictMode>
-    <div className="flex flex-col gap-4 p-6">{Object.values(buttons)}</div>
+    <div className="flex flex-col gap-4 p-6">
+      {Object.values(buttons)}
+      {radios}
+    </div>
   </StrictMode>,
 );

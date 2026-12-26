@@ -17,14 +17,14 @@ name: Gets around with the bottom bar, links and the back button
     element: Settings
     centerElement: true
 - tapOn: Settings
-- assertVisible: There is nothing to set yet.
+- assertVisible: Appearance
 - back
 - assertVisible: Welcome to Soundfold
 
 - openLink: soundfold://library
 - assertVisible: What is on your servers will appear here.
 - openLink: soundfold://settings
-- assertVisible: There is nothing to set yet.
+- assertVisible: Appearance
 # The topmost one, because Android can have a Home button of its own below it.
 - tapOn:
     text: Home

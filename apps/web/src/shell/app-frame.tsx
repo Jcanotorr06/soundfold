@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { type FocusEvent, useEffect, useRef } from "react";
 
+import { activeTab } from "../start-up.ts";
 import { NoticeStrip } from "./notice-strip.tsx";
 import { focusPage } from "./page.tsx";
 
@@ -60,6 +61,12 @@ export function AppFrame() {
     if (top.current) observer.observe(top.current);
     if (bottom.current) observer.observe(bottom.current);
     return () => observer.disconnect();
+  }, []);
+
+  // The button that brought the app to this tab has gone, and focus with it.
+  useEffect(() => {
+    const tab = activeTab.state.getState();
+    if (tab.status === "active" && tab.tookOver) focusPage();
   }, []);
 
   useEffect(

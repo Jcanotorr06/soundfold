@@ -1,0 +1,58 @@
+appId: io.github.jcanotorr06.soundfold
+name: Keeps settings after the app is stopped or killed
+---
+- launchApp:
+    clearState: true
+# Android drops a link that arrives while the app is still starting.
+- assertVisible: Welcome to Soundfold
+- openLink: soundfold://settings
+- tapOn: Dark
+- assertVisible:
+    text: Dark
+    checked: true
+- scrollUntilVisible:
+    element: Always on
+    centerElement: true
+- tapOn: Always on
+- assertVisible:
+    text: Always on
+    checked: true
+- takeScreenshot: settings
+
+- killApp
+- openLink: soundfold://settings
+- assertVisible:
+    text: Dark
+    checked: true
+- scrollUntilVisible:
+    element: Always on
+    centerElement: true
+- assertVisible:
+    text: Always on
+    checked: true
+
+- scrollUntilVisible:
+    element: Light
+    direction: UP
+    centerElement: true
+- tapOn: Light
+- stopApp
+- openLink: soundfold://settings
+- assertVisible:
+    text: Light
+    checked: true
+- takeScreenshot: settings-light
+
+- tapOn:
+    text: Follow the device
+    index: 0
+- stopApp
+- openLink: soundfold://settings
+- assertVisible:
+    text: Follow the device
+    checked: true
+    index: 0
+- assertNotVisible:
+    text: Light|Dark
+    checked: true
+- takeScreenshot: settings-device

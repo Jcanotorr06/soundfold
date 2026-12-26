@@ -27,7 +27,8 @@
     "cn": "0.5.2",
     "effect": "catalog:",
     "react": "catalog:",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zustand": "catalog:"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

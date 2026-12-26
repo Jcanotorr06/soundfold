@@ -13,8 +13,3 @@ export function SearchPage() {
   const { t } = useLingui();
   return <Page name={t`Search`} intro={t`There is nothing to search yet.`} />;
 }
-
-export function SettingsPage() {
-  const { t } = useLingui();
-  return <Page name={t`Settings`} intro={t`There is nothing to set yet.`} />;
-}

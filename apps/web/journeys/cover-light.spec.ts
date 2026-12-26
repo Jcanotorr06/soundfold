@@ -128,6 +128,26 @@ test("nothing moves when the device asks for reduced motion", async ({ page }) =
   ).toEqual([]);
 });
 
+test("a cover follows the theme and motion chosen in Settings", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await page.goto("/cover-light/");
+  await expect.poll(() => moving(page)).toEqual(["drift"]);
+  await choose(page, "still");
+  await expect.poll(() => moving(page)).toEqual([]);
+
+  const light = await image(page).getAttribute("src");
+  await choose(page, "dark");
+  await expect(image(page)).toHaveCount(1);
+  await expect(image(page)).not.toHaveAttribute("src", light ?? "");
+  expect(await moving(page)).toEqual([]);
+  // Light text, as on a dark device.
+  const chosen = await textColor(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await textColor(page)).toBe(chosen);
+  await page.reload();
+  await expect.poll(() => textColor(page)).toBe(chosen);
+});
+
 test("the background is plain when the device asks for more contrast", async ({ page }) => {
   await page.goto("/cover-light/");
   await expect(image(page)).toHaveCount(1);

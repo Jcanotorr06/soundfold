@@ -18,9 +18,30 @@
   /* The theme colors melt when the cover changes. */
   transition: all 1s;
 }
+/* Here and not on the element, because the build rewrites light-dark() for older browsers, and what it
+   writes follows only this file. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     transition: none;
+  }
+}
+:root[data-reduce-motion] {
+  transition: none;
+}
+
+/* Tailwind's own follows only the device. Settings can ask for less motion too. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  :where([data-reduce-motion] *)& {
+    @slot;
   }
 }
 

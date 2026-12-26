@@ -5,6 +5,8 @@ import { useCSSVariable } from "uniwind";
 
 import icon from "../../icons/foreground.png";
 import { Text } from "../components/text.tsx";
+import { settings } from "../start-up.ts";
+import { useCommand } from "../use-command.ts";
 import { CoverLight } from "./cover-light.tsx";
 import { Cover } from "./cover.tsx";
 
@@ -17,9 +19,10 @@ function madeUp(): ReadonlyArray<readonly [name: string, address: string]> {
   return [["unreadable", Image.resolveAssetSource(icon)?.uri ?? ""], ...drawn];
 }
 
-const texts = { noCover: "none", playing: "drifting" };
+const texts = { noCover: "none", playing: "drifting", dark: "dark", still: "still" };
 
 export function CoverLightScreen() {
+  const run = useCommand();
   const [covers] = useState(madeUp);
   const [name, setName] = useState<string>("busy");
   const [playing, setPlaying] = useState(true);
@@ -53,6 +56,20 @@ export function CoverLightScreen() {
               onPress={() => setName(texts.noCover)}
             >
               <Text className="text-body text-foreground">{texts.noCover}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              className="min-h-12 justify-center rounded-full bg-secondary px-6"
+              onPress={() => void run(settings.change({ theme: "dark" }))}
+            >
+              <Text className="text-body text-foreground">{texts.dark}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              className="min-h-12 justify-center rounded-full bg-secondary px-6"
+              onPress={() => void run(settings.change({ reduceMotion: "always" }))}
+            >
+              <Text className="text-body text-foreground">{texts.still}</Text>
             </Pressable>
           </View>
         </View>

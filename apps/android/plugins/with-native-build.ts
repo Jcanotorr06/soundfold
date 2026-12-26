@@ -44,6 +44,8 @@ tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
   inputs.files(fileTree("$rootDir/../../../packages") { exclude "**/node_modules/**" })
   inputs.property("playbackProof", System.getenv("EXPO_PUBLIC_PLAYBACK_PROOF") ?: "")
   inputs.property("coverLight", System.getenv("EXPO_PUBLIC_COVER_LIGHT") ?: "")
+  inputs.property("notices", System.getenv("EXPO_PUBLIC_NOTICES") ?: "")
+  inputs.property("coreChecks", System.getenv("EXPO_PUBLIC_CORE_CHECKS") ?: "")
 }
 `;
 

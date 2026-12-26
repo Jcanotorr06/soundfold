@@ -1,23 +1,18 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PretendCore, RunningCore } from "@soundfold/core";
 import * as Result from "effect/Result";
-import { Suspense, use, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "#components/ui/button.tsx";
 import { Page } from "../shell/page.tsx";
-import { developmentCore } from "../start-up.ts";
+import { activeTab } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 
 export function CoreDevelopmentPage() {
-  if (!developmentCore) return null;
-  return (
-    <Suspense>
-      <CoreDevelopment coreResult={developmentCore} />
-    </Suspense>
-  );
-}
-
-function CoreDevelopment({ coreResult }: { coreResult: NonNullable<typeof developmentCore> }) {
-  const result = use(coreResult);
+  const result = useSyncExternalStore(activeTab.state.subscribe, () => {
+    const tab = activeTab.state.getState();
+    return tab.status === "active" ? tab.running.developmentCore : undefined;
+  });
+  if (!result) return null;
   return Result.isSuccess(result) ? (
     <CoreControls demo={result.success} />
   ) : (

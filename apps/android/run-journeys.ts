@@ -80,6 +80,9 @@ try {
       runJourneys("cover-light-journeys", `cover-light-${name}`);
     }
     if (process.env.EXPO_PUBLIC_NOTICES === "1") runJourneys("notices-journeys", `notices-${name}`);
+    if (name === "light" && process.env.EXPO_PUBLIC_CORE_CHECKS === "1") {
+      runJourneys("core-checks-journeys", "core-checks");
+    }
     if (name === "light" && process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1") {
       runJourneys("playback-journeys", "playback-proof");
     }

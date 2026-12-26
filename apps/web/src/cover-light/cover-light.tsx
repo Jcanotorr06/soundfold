@@ -6,27 +6,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 
+import { useTheme } from "../settings/use-theme.ts";
 import { readPixels } from "./read-pixels.ts";
 
 const litBy = litScreens(readPixels);
 
-// Settings can't force a theme yet. Once it can, this has to follow it too.
-const DARK = "(prefers-color-scheme:dark)";
-function watchTheme(onChange: () => void) {
-  const query = matchMedia(DARK);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** Keeps the last cover's light until the next one is ready, so that one melts into the other. */
 function useLitScreen(cover: CoverSource | undefined) {
   const { id, address } = cover ?? {};
-  const theme = useSyncExternalStore(watchTheme, () =>
-    matchMedia(DARK).matches ? "dark" : "light",
-  );
+  const theme = useTheme();
   const [screens, setScreens] = useState(unlit);
   useEffect(() => {
     let current = true;

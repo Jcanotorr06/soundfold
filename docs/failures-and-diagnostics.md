@@ -87,6 +87,7 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 
 - **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**. Playback carries on where it can.
 - **The whole app closed unexpectedly:** note it in the record at the next start, and show nothing.
+- **Settings can't be saved:** they still take effect, and Settings says that they last until Soundfold closes. The message goes once a later change is saved, and that change takes the unsaved ones with it.
 - **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those.
 
 ## The diagnostics record

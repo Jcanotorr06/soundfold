@@ -5,8 +5,9 @@ import {
   lazyRouteComponent,
 } from "@tanstack/react-router";
 
+import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
-import { LibraryPage, SearchPage, SettingsPage } from "./shell/empty-pages.tsx";
+import { LibraryPage, SearchPage } from "./shell/empty-pages.tsx";
 import { HomePage } from "./shell/home-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
 

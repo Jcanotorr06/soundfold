@@ -245,8 +245,8 @@ export default defineConfig({
               // Uniwind adds others, such as contentContainerClassName.
               // The browser reads aria-keyshortcuts, and nobody sees it.
               ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }, "aria-keyshortcuts"],
-              // cva holds lists of classes.
-              ignoreFunctions: ["Error", "cva"],
+              // cva holds lists of classes, and the last three take SQL.
+              ignoreFunctions: ["Error", "cva", "*.execAsync", "*.getFirstAsync", "*.runAsync"],
             },
           ],
         },

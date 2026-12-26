@@ -12,7 +12,12 @@ export default defineConfig(({ mode }) => ({
       ? {
           emptyOutDir: false,
           rolldownOptions: {
-            input: ["component-sheet/index.html", "cover-light/index.html", "notices/index.html"],
+            input: [
+              "component-sheet/index.html",
+              "core-checks/index.html",
+              "cover-light/index.html",
+              "notices/index.html",
+            ],
           },
         }
       : {},

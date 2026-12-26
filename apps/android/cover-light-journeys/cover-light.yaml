@@ -25,3 +25,13 @@ name: Lights the screen from made-up covers
     visible: "#101923|#edf5f7"
     timeout: 5000
 - takeScreenshot: unreadable
+
+# Settings can force dark.
+- scrollUntilVisible:
+    element: dark
+    centerElement: true
+- tapOn: dark
+- tapOn: none
+- extendedWaitUntil:
+    visible: "#edf5f7"
+    timeout: 5000

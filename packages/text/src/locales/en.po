@@ -27,6 +27,16 @@ msgstr "{passed} of {total} interface checks passed."
 msgid "{position} of {duration} seconds"
 msgstr "{position} of {duration} seconds"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always on"
+msgstr "Always on"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Appearance"
+msgstr "Appearance"
+
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"
@@ -45,10 +55,20 @@ msgstr "Core development"
 msgid "Core interface checks"
 msgstr "Core interface checks"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Dark"
+msgstr "Dark"
+
 #: apps/android/src/shell/notice-strip.tsx
 #: apps/web/src/shell/notice-strip.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Follow the device"
+msgstr "Follow the device"
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Gapless Track {index}"
@@ -77,12 +97,21 @@ msgstr "Go to Home"
 msgid "Home"
 msgstr "Home"
 
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "It can run in only one tab at a time."
+msgstr "It can run in only one tab at a time."
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/android/src/shell/empty-screens.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/empty-pages.tsx
 msgid "Library"
 msgstr "Library"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Light"
+msgstr "Light"
 
 #: apps/web/src/shell/app-frame.tsx
 msgid "Main"
@@ -186,6 +215,11 @@ msgstr "Queue replaced"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Reduce motion"
+msgstr "Reduce motion"
+
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
 msgstr "Run interface checks"
@@ -205,10 +239,10 @@ msgstr "Search"
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
 
-#: apps/android/src/shell/empty-screens.tsx
+#: apps/android/src/settings/settings-screen.tsx
 #: apps/android/src/shell/home-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
 #: apps/web/src/shell/app-frame.tsx
-#: apps/web/src/shell/empty-pages.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "Settings"
 msgstr "Settings"
@@ -222,6 +256,10 @@ msgstr "Skip Track"
 #: packages/text/src/index.ts
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
+
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "Soundfold is open in another tab"
+msgstr "Soundfold is open in another tab"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -248,11 +286,6 @@ msgstr "There is no page here"
 msgid "There is nothing to search yet."
 msgstr "There is nothing to search yet."
 
-#: apps/android/src/shell/empty-screens.tsx
-#: apps/web/src/shell/empty-pages.tsx
-msgid "There is nothing to set yet."
-msgstr "There is nothing to set yet."
-
 #: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/playback-proof.ts
 msgid "Try again"
@@ -266,6 +299,10 @@ msgstr "Two-file Book"
 msgid "Undo"
 msgstr "Undo"
 
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "Use it here"
+msgstr "Use it here"
+
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "Welcome to Soundfold"
@@ -275,3 +312,8 @@ msgstr "Welcome to Soundfold"
 #: apps/web/src/shell/empty-pages.tsx
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Your settings couldn't be saved. They last until you close Soundfold."
+msgstr "Your settings couldn't be saved. They last until you close Soundfold."
