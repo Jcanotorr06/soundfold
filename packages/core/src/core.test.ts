@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
@@ -125,5 +126,23 @@ it.effect("stopping the core pauses what is playing", () =>
     expect((yield* player.snapshot).status).toBe("playing");
     yield* Scope.close(running, Exit.void);
     expect((yield* player.snapshot).status).toBe("paused");
+  }),
+);
+
+it.effect("a headset can pause while playing still waits for the connection", () =>
+  Effect.gen(function* () {
+    const { player, press } = yield* makePretendPlayer;
+    const pausedAt = yield* Deferred.make<void>();
+    const core = yield* startCore.pipe(
+      Effect.provideService(Player, {
+        ...player,
+        play: Effect.never,
+        pause: Effect.asVoid(Deferred.succeed(pausedAt, undefined)),
+      }),
+    );
+    yield* Effect.forkScoped(core.commands.player.play);
+    yield* press({ type: "play" });
+    yield* press({ type: "pause" });
+    yield* Deferred.await(pausedAt);
   }),
 );

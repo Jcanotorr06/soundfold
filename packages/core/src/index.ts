@@ -11,6 +11,7 @@ export * from "./source-connection.ts";
 export * from "./notices.ts";
 export { logOperation } from "./observability.ts";
 export * from "./player.ts";
+export { replayGainDb } from "./replay-gain.ts";
 export { pretendChecks } from "./pretend-checks.ts";
 export * from "./pretend-core.ts";
 export * from "./pretend-player.ts";

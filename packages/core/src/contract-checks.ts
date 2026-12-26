@@ -7,7 +7,12 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type { CoverStore } from "./covers.ts";
 import type { DownloaderService } from "./downloader.ts";
-import { PlayerFailure, type PlayerService, type RemoteCommand } from "./player.ts";
+import {
+  type PlaybackItem,
+  PlayerFailure,
+  type PlayerService,
+  type RemoteCommand,
+} from "./player.ts";
 import type {
   BooksAndShowsSourceService,
   MusicSourceService,
@@ -249,6 +254,25 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
         Stream.filter(afterError, (event) => event.type === "remote"),
       );
       yield* check(Option.isSome(afterFailure), "events-continue-after-failure");
+
+      const resolve = (item: PlaybackItem) => Effect.succeed(fixture.media(item.id));
+      const beginning = { index: 0, positionSeconds: 0 };
+      yield* player.prepare({ items: [first, next], start: beginning, resolve });
+      yield* player.play;
+      yield* player.updateUpcoming([]);
+      yield* fixture.finishItem;
+      yield* check((yield* player.snapshot).status === "ended", "end-a-list-that-got-shorter");
+
+      yield* player
+        .prepare({ items: [first], start: beginning, resolve: () => Effect.never })
+        .pipe(Effect.ignore, Effect.forkScoped({ startImmediately: true }));
+      // A player that makes this wait for the address never gets past here.
+      yield* player.pause;
+      yield* player.prepare({ items: [last], start: beginning, resolve });
+      yield* check(
+        (yield* player.snapshot).item?.id === last.id,
+        "replace-a-list-that-still-loads",
+      );
     }),
   );
 }

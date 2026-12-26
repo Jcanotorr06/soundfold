@@ -1,7 +1,6 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
@@ -60,6 +59,9 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
   }
 }
 
+const playerAction = (name: string, action: Effect.Effect<void, PlayerFailure>) =>
+  logOperation(`command.player.${name}`, action);
+
 /**
  * Start once in the app's scope. Either Source may be absent at startup. Closing the scope pauses what is
  * playing, as when another browser tab takes over.
@@ -68,7 +70,6 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
-  const lock = yield* Semaphore.make(1);
   const updates = yield* player.observe;
   const initial = yield* player.snapshot;
   yield* Effect.addFinalizer(() => Effect.ignore(player.pause));
@@ -76,10 +77,6 @@ export const startCore = Effect.gen(function* () {
     player: initial,
     playbackFailure: undefined as PlayerFailure | undefined,
   }));
-
-  function playerAction(name: string, action: Effect.Effect<void, PlayerFailure>) {
-    return logOperation(`command.player.${name}`, lock.withPermit(action));
-  }
 
   const commands = {
     player: {
@@ -192,9 +189,10 @@ export const startCore = Effect.gen(function* () {
       case "failure":
         return Effect.sync(() => store.setState({ playbackFailure: event.error }));
       case "remote":
+        // Playing can wait for a connection, and the state must go on changing meanwhile.
         return Effect.catch(remote(event.command), (error) =>
           Effect.sync(() => store.setState({ playbackFailure: error })),
-        );
+        ).pipe(Effect.forkScoped({ startImmediately: true }));
     }
   }).pipe(Effect.forkScoped);
   return { state: { getState: store.getState, subscribe: store.subscribe }, commands };

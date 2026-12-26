@@ -1,7 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
   idlePlayer,
@@ -17,7 +16,8 @@ import {
 export const makePretendPlayer = Effect.gen(function* () {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
-  const lock = yield* Semaphore.make(1);
+  /** Counts loads, because a newer one takes over from one that is still waiting. */
+  let loads = 0;
   let plan: PlaybackPlan | undefined;
   let state = idlePlayer;
   let speed = 1;
@@ -46,7 +46,9 @@ export const makePretendPlayer = Effect.gen(function* () {
     ) {
       return yield* invalidPosition;
     }
+    const turn = ++loads;
     yield* next.resolve(item);
+    if (turn !== loads) return;
     plan = next;
     speed = item.speed;
     yield* publish({ status, index, item, positionSeconds, seekingLimited: false });
@@ -78,62 +80,49 @@ export const makePretendPlayer = Effect.gen(function* () {
   });
 
   const player: PlayerService = {
-    prepare: (next) =>
-      lock.withPermit(load(next, next.start.index, next.start.positionSeconds, "paused")),
+    prepare: (next) => load(next, next.start.index, next.start.positionSeconds, "paused"),
     updateUpcoming: (items) =>
-      lock.withPermit(
-        Effect.suspend(() => {
-          if (!plan) return invalidPosition;
-          plan = { ...plan, items: [...plan.items.slice(0, state.index + 1), ...items] };
-          return Effect.void;
-        }),
-      ),
-    play: lock.withPermit(
       Effect.suspend(() => {
         if (!plan) return invalidPosition;
-        if (state.status === "ended")
-          return load(plan, plan.start.index, plan.start.positionSeconds, "playing");
-        if (state.status === "failed") return load(plan, state.index + 1, 0, "playing");
-        return state.status === "playing" ? Effect.void : publish({ ...state, status: "playing" });
+        plan = { ...plan, items: [...plan.items.slice(0, state.index + 1), ...items] };
+        return Effect.void;
       }),
-    ),
-    pause: lock.withPermit(
-      Effect.suspend(() =>
-        state.status === "playing" ? publish({ ...state, status: "paused" }) : Effect.void,
-      ),
+    play: Effect.suspend(() => {
+      if (!plan) return invalidPosition;
+      if (state.status === "ended")
+        return load(plan, plan.start.index, plan.start.positionSeconds, "playing");
+      if (state.status === "failed") return load(plan, state.index + 1, 0, "playing");
+      return state.status === "playing" ? Effect.void : publish({ ...state, status: "playing" });
+    }),
+    pause: Effect.suspend(() =>
+      state.status === "playing" ? publish({ ...state, status: "paused" }) : Effect.void,
     ),
     seek: (positionSeconds) =>
-      lock.withPermit(
-        Effect.suspend(() =>
-          !state.item ||
-          !Number.isFinite(positionSeconds) ||
-          positionSeconds < 0 ||
-          positionSeconds > state.item.durationSeconds
-            ? invalidPosition
-            : publish({
-                ...state,
-                positionSeconds,
-                status: state.status === "ended" ? "paused" : state.status,
-              }),
-        ),
+      Effect.suspend(() =>
+        !state.item ||
+        !Number.isFinite(positionSeconds) ||
+        positionSeconds < 0 ||
+        positionSeconds > state.item.durationSeconds
+          ? invalidPosition
+          : publish({
+              ...state,
+              positionSeconds,
+              status: state.status === "ended" ? "paused" : state.status,
+            }),
       ),
     skipTo: (index) =>
-      lock.withPermit(
-        Effect.suspend(() =>
-          plan
-            ? load(plan, index, 0, state.status === "playing" ? "playing" : "paused")
-            : invalidPosition,
-        ),
+      Effect.suspend(() =>
+        plan
+          ? load(plan, index, 0, state.status === "playing" ? "playing" : "paused")
+          : invalidPosition,
       ),
     setSpeed: (value) =>
-      lock.withPermit(
-        Effect.suspend(() =>
-          Number.isFinite(value) && value > 0
-            ? Effect.sync(() => {
-                speed = value;
-              })
-            : invalidPosition,
-        ),
+      Effect.suspend(() =>
+        Number.isFinite(value) && value > 0
+          ? Effect.sync(() => {
+              speed = value;
+            })
+          : invalidPosition,
       ),
     // A silent player has no audible output to attenuate.
     setVolume: (volume) => (volume >= 0 && volume <= 1 ? Effect.void : invalidPosition),
@@ -142,7 +131,7 @@ export const makePretendPlayer = Effect.gen(function* () {
   };
   return {
     player,
-    advance: (seconds: number) => lock.withPermit(advance(seconds)),
+    advance,
     press: (command: RemoteCommand) =>
       Effect.asVoid(PubSub.publish(events, { type: "remote", command })),
   };

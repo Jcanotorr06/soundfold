@@ -10,9 +10,11 @@
     "dev": "vp dev",
     "build": "vp build",
     "build:journeys": "vp build && vp build --mode development-pages",
+    "test": "vp test run",
     "journeys": "pnpm build:journeys && playwright test --project=chromium",
     "journeys:ci": "playwright install --with-deps --only-shell chromium && pnpm journeys",
-    "journeys:every-browser": "pnpm build:journeys && playwright test"
+    "journeys:every-browser": "pnpm build:journeys && playwright test",
+    "measure": "pnpm build:journeys && playwright test --config measurements"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

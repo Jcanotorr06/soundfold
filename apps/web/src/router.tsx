@@ -30,7 +30,7 @@ const pages = [
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
 ] as const;
 
-// Written so that the finished app leaves both out. The journeys get the second from a build of its own.
+// Written so that the finished app leaves them out. The journeys get the last two from a build of its own.
 const coreDevelopment = import.meta.env.DEV
   ? [
       createRoute({
@@ -44,6 +44,20 @@ const coreDevelopment = import.meta.env.DEV
       }),
     ]
   : [];
+const playerDevelopment =
+  import.meta.env.DEV || import.meta.env.MODE === "development-pages"
+    ? [
+        createRoute({
+          getParentRoute,
+          path: "/player-development",
+          component: lazyRouteComponent(() =>
+            import("./player/player-development-page.tsx").then(({ PlayerDevelopmentPage }) => ({
+              default: PlayerDevelopmentPage,
+            })),
+          ),
+        }),
+      ]
+    : [];
 const madeUpNotices =
   import.meta.env.DEV || import.meta.env.MODE === "development-pages"
     ? [
@@ -60,7 +74,12 @@ const madeUpNotices =
     : [];
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([...pages, ...coreDevelopment, ...madeUpNotices]),
+  routeTree: rootRoute.addChildren([
+    ...pages,
+    ...coreDevelopment,
+    ...playerDevelopment,
+    ...madeUpNotices,
+  ]),
   scrollRestoration: true,
 });
 
