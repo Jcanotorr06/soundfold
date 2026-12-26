@@ -179,7 +179,7 @@ Every PR runs the [checks in the code rules](code-rules.md#checks) and the core 
 
 While the repo is private, GitHub includes [$12 of build time a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 Linux minutes. Without a payment method, builds stop when it runs out.
 
-- Aim for under 10 Linux minutes per PR. That is about 6 cents, or roughly 200 runs a month.
+- Aim for under 10 Linux minutes per PR. That is about 6 cents, or roughly 200 runs a month. One that compiles Kotlin takes longer, so a run is stopped only after 30 minutes.
 - A new push cancels the PR's older run.
 - Windows builds run only for a release.
 - If the allowance runs out, an agent runs the same checks on the owner's PC and posts the result in the PR.
