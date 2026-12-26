@@ -11,7 +11,8 @@ import {
   shown,
   untilPosition,
 } from "./player-page.ts";
-import { recordOutput, wavesIn } from "./record-output.ts";
+import { wavesIn } from "./recorded-sound.ts";
+import { recordOutput } from "./record-output.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
