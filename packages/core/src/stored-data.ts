@@ -1,0 +1,41 @@
+import * as Effect from "effect/Effect";
+import { Storage, StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
+
+/** Says what to change in data that one version left, so that the next one can use it. */
+export type Upgrade = (
+  read: StorageService["read"],
+) => Effect.Effect<ReadonlyArray<StorageChange>, StorageFailure>;
+
+/**
+ * From version 1 to 2, from 2 to 3, and so on. When a new version of Soundfold stores something another
+ * way, add a step at the end. Never change one that was released.
+ */
+const upgrades: ReadonlyArray<Upgrade> = [];
+
+const VERSION = { area: "format", key: "version" } as const;
+
+/** Upgrades what an older version of Soundfold stored, then gives the storage to use. */
+export const openStoredData = Effect.fnUntraced(function* (
+  steps: ReadonlyArray<Upgrade> = upgrades,
+) {
+  const storage = yield* Storage;
+  const newest = steps.length + 1;
+  // Goes along with every write. A browser can clear its storage at any time, and what is written after
+  // that needs a version too.
+  const writeAs = (version: number, changes: ReadonlyArray<StorageChange>) =>
+    storage.write([...changes, { ...VERSION, value: String(version) }]);
+
+  const stored = yield* storage.read(VERSION);
+  const version = stored === undefined ? newest : Number(stored);
+  if (!Number.isInteger(version) || version < 1)
+    return yield* new StorageFailure({ reason: "damaged" });
+  if (version > newest) return yield* new StorageFailure({ reason: "newer-version" });
+  for (const [index, step] of steps.slice(version - 1).entries()) {
+    // Each step and its version are saved together, so an app that is killed carries on from there.
+    yield* writeAs(version + index + 1, yield* step(storage.read));
+  }
+  return {
+    read: storage.read,
+    write: (changes) => writeAs(newest, changes),
+  } satisfies StorageService;
+});

@@ -58,7 +58,10 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
   }
 }
 
-/** Start once in the app's scope. Either Source may be absent at startup. */
+/**
+ * Start once in the app's scope. Either Source may be absent at startup. Closing the scope pauses what is
+ * playing, as when another browser tab takes over.
+ */
 export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
@@ -66,6 +69,7 @@ export const startCore = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const updates = yield* player.observe;
   const initial = yield* player.snapshot;
+  yield* Effect.addFinalizer(() => Effect.ignore(player.pause));
   const store = createStore(() => ({
     player: initial,
     playbackFailure: undefined as PlayerFailure | undefined,

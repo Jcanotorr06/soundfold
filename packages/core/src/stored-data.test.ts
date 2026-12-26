@@ -1,0 +1,86 @@
+import { expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import { makePretendStorage } from "./pretend-storage.ts";
+import { Storage, StorageFailure, type StorageService } from "./storage.ts";
+import { openStoredData, type Upgrade } from "./stored-data.ts";
+
+// Made-up versions, because nothing has been released yet. In the first, one record held both names.
+const names = { area: "settings", key: "names" } as const;
+const first = { area: "settings", key: "first" } as const;
+const last = { area: "settings", key: "last" } as const;
+
+const splitNames: Upgrade = (read) =>
+  Effect.map(read(names), (both) => [
+    { ...first, value: both?.split(" ")[0] },
+    { ...last, value: both?.split(" ")[1] },
+    { ...names, value: undefined },
+  ]);
+const shoutFirst: Upgrade = (read) =>
+  Effect.map(read(first), (name) => [{ ...first, value: name?.toUpperCase() }]);
+
+const open = (storage: StorageService, upgrades: ReadonlyArray<Upgrade>) =>
+  openStoredData(upgrades).pipe(Effect.provideService(Storage, storage));
+
+/** What version 1 leaves behind. */
+const makeOldData = Effect.gen(function* () {
+  const storage = yield* makePretendStorage;
+  const version1 = yield* open(storage, []);
+  yield* version1.write([
+    { ...names, value: "Jane Austen" },
+    { area: "places", key: "book", value: "42" },
+  ]);
+  return storage;
+});
+
+it.effect("data from an older version is upgraded once, and none of it is lost", () =>
+  Effect.gen(function* () {
+    const storage = yield* makeOldData;
+    for (const upgrades of [[splitNames], [splitNames], [splitNames, shoutFirst]]) {
+      yield* open(storage, upgrades);
+    }
+    const newest = yield* open(storage, [splitNames, shoutFirst]);
+    expect(yield* newest.read(first)).toBe("JANE");
+    expect(yield* newest.read(last)).toBe("Austen");
+    expect(yield* newest.read(names)).toBeUndefined();
+    expect(yield* newest.read({ area: "places", key: "book" })).toBe("42");
+  }),
+);
+
+it.effect("an app killed during an upgrade carries on from the last finished step", () =>
+  Effect.gen(function* () {
+    const storage = yield* makeOldData;
+    let writes = 0;
+    const killedOnSecondWrite: StorageService = {
+      ...storage,
+      write: (changes) =>
+        Effect.suspend(() => {
+          writes += 1;
+          return writes === 2
+            ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+            : storage.write(changes);
+        }),
+    };
+    yield* Effect.flip(open(killedOnSecondWrite, [splitNames, shoutFirst]));
+
+    const again = yield* open(storage, [splitNames, shoutFirst]);
+    expect(yield* again.read(first)).toBe("JANE");
+    expect(yield* again.read(last)).toBe("Austen");
+  }),
+);
+
+it.effect("new data starts at the newest version, so no upgrade touches it", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const newest = yield* open(storage, [shoutFirst]);
+    yield* newest.write([{ ...first, value: "Jane" }]);
+    expect(yield* (yield* open(storage, [shoutFirst])).read(first)).toBe("Jane");
+  }),
+);
+
+it.effect("an older app leaves a newer version's data alone", () =>
+  Effect.gen(function* () {
+    const storage = yield* makeOldData;
+    yield* open(storage, [splitNames]);
+    expect(yield* Effect.flip(open(storage, []))).toMatchObject({ reason: "newer-version" });
+  }),
+);

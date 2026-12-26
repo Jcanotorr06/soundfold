@@ -3,11 +3,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type { DownloaderService } from "./downloader.ts";
 import { PlayerFailure, type PlayerService, type RemoteCommand } from "./player.ts";
 import type { BooksAndShowsSourceService, MusicSourceService, SourceSession } from "./sources.ts";
-import type { SecureStorageService, StorageService } from "./storage.ts";
+import type { SecureStorageService, StorageFailure, StorageService } from "./storage.ts";
 
 export class ContractViolation extends Data.TaggedError("ContractViolation")<{
   readonly check: string;
@@ -17,11 +18,15 @@ function check(passed: boolean, name: string) {
   return passed ? Effect.void : Effect.fail(new ContractViolation({ check: name }));
 }
 
-/** Run with a fresh instance backed by disposable data. */
-export function checkStorage(storage: StorageService) {
-  return Effect.gen(function* () {
-    const place = { area: "places", key: "fixture" } as const;
-    const edit = { area: "pending-edits", key: "fixture" } as const;
+/** With quotes, an accent, an emoji and a null character, which text in a database can lose. */
+const LONG_TEXT = `"Émile's" \u{1F3A7}\0 ${"x".repeat(100_000)}`;
+
+/** Opens the same disposable data twice, as an app does before and after a restart. */
+export function checkStorage(open: Effect.Effect<StorageService, StorageFailure, Scope.Scope>) {
+  const place = { area: "places", key: "fixture" } as const;
+  const edit = { area: "pending-edits", key: "fixture" } as const;
+  const beforeRestart = Effect.gen(function* () {
+    const storage = yield* open;
     yield* check((yield* storage.read(place)) === undefined, "missing-storage-record");
     yield* storage.write([
       { ...place, value: "42" },
@@ -32,7 +37,36 @@ export function checkStorage(storage: StorageService) {
     yield* storage.write([{ ...place, value: undefined }]);
     yield* check((yield* storage.read(place)) === undefined, "remove-storage-record");
     yield* check((yield* storage.read(edit)) === "pending", "remove-only-target-record");
+    yield* storage.write([]);
+    yield* storage.write([
+      { ...place, value: "50" },
+      { ...place, value: LONG_TEXT },
+    ]);
+    yield* check((yield* storage.read(place)) === LONG_TEXT, "last-change-to-a-record-wins");
+    // Neither waits for the other here, as when a setting changes while a Place is saved.
+    yield* Effect.all(
+      Array.from({ length: 20 }, (_, index) =>
+        storage.write([{ area: "library", key: String(index), value: String(index) }]),
+      ),
+      { concurrency: "unbounded" },
+    );
   });
+  const afterRestart = Effect.gen(function* () {
+    const storage = yield* open;
+    yield* check((yield* storage.read(place)) === LONG_TEXT, "keep-record-after-restart");
+    yield* check((yield* storage.read(edit)) === "pending", "keep-every-area-after-restart");
+    const all = yield* Effect.all(
+      Array.from({ length: 20 }, (_, index) =>
+        storage.read({ area: "library", key: String(index) }),
+      ),
+      { concurrency: "unbounded" },
+    );
+    yield* check(
+      all.every((value, index) => value === String(index)),
+      "keep-writes-made-at-once",
+    );
+  });
+  return Effect.andThen(Effect.scoped(beforeRestart), Effect.scoped(afterRestart));
 }
 
 export function checkSecureStorage(storage: SecureStorageService) {

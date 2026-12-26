@@ -1,0 +1,88 @@
+import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
+import { createStore } from "zustand/vanilla";
+import { logOperation } from "./observability.ts";
+import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
+import { openStoredData } from "./stored-data.ts";
+
+export interface Settings {
+  readonly theme: "device" | "light" | "dark";
+  readonly reduceMotion: "device" | "always";
+}
+
+const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
+const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
+
+const record = (key: keyof Settings) => ({ area: "settings", key }) as const;
+
+/**
+ * What the listener has set. It needs nothing but Storage, so that the first screen can follow it, and
+ * works without that too: a setting then lasts until the app closes.
+ */
+export const makeSettings = Effect.gen(function* () {
+  const store = createStore(
+    (): Settings & {
+      /** Whether what is set now will still be set after a restart. */
+      readonly saved: boolean;
+    } => ({ theme: "device", reduceMotion: "device", saved: true }),
+  );
+  const lock = yield* Semaphore.make(1);
+  let storage: StorageService | undefined;
+  /** What couldn't be saved yet. */
+  let unsaved: Partial<Settings> = {};
+
+  const save = Effect.suspend(() => {
+    if (!storage) return Effect.fail(new StorageFailure({ reason: "unavailable" }));
+    const saving = unsaved;
+    unsaved = {};
+    return storage
+      .write(
+        Object.entries(saving).map(([key, value]): StorageChange => ({
+          area: "settings",
+          key,
+          value,
+        })),
+      )
+      .pipe(
+        // One made in the meantime is newer.
+        Effect.tapError(() => Effect.sync(() => (unsaved = { ...saving, ...unsaved }))),
+      );
+  });
+
+  return {
+    state: { getState: store.getState, subscribe: store.subscribe },
+    /** Reads what was saved. Changes are saved there from now on. It can be opened again. */
+    open: Effect.gen(function* () {
+      // An old change that couldn't be saved gives way to what is stored, which may be newer.
+      unsaved = {};
+      const opened = yield* openStoredData();
+      // A value that this version doesn't know counts as not set, and stays stored.
+      const theme = yield* opened.read(record("theme"));
+      const motion = yield* opened.read(record("reduceMotion"));
+      storage = opened;
+      store.setState({
+        theme: themes.find((known) => known === theme) ?? "device",
+        reduceMotion: motions.find((known) => known === motion) ?? "device",
+        saved: true,
+        // Made while this was reading. They are about to be saved.
+        ...unsaved,
+      });
+    }).pipe(
+      (open) => logOperation("command.settings.open", lock.withPermit(open)),
+      Effect.catch(() => Effect.sync(() => store.setState({ saved: false }))),
+    ),
+    /** Takes effect at once, even if it then can't be saved. */
+    change: (change: Partial<Settings>) =>
+      logOperation(
+        "command.settings.change",
+        Effect.suspend(() => {
+          store.setState(change);
+          unsaved = { ...unsaved, ...change };
+          return lock.withPermit(save);
+        }).pipe(
+          Effect.tap(() => Effect.sync(() => store.setState({ saved: true }))),
+          Effect.tapError(() => Effect.sync(() => store.setState({ saved: false }))),
+        ),
+      ),
+  };
+});

@@ -1,6 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
+import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { startCore } from "./core.ts";
 import { Player } from "./player.ts";
@@ -92,5 +94,35 @@ it.effect("a core with only the Books and Shows Source can prepare a Book", () =
     expect(yield* Effect.flip(core.commands.music.readQueue)).toMatchObject({
       _tag: "SourceMissing",
     });
+  }),
+);
+
+it.effect("stopping the core pauses what is playing", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const source = server.music();
+    yield* source.signIn(
+      "fixture://music",
+      { kind: "api-key", key: Redacted.make("fixture-key") },
+      () => Effect.void,
+    );
+    const { player } = yield* makePretendPlayer;
+    const running = yield* Scope.make();
+    const core = yield* startCore.pipe(
+      Effect.provideService(Player, player),
+      Effect.provideService(MusicSource, source),
+      Scope.provide(running),
+    );
+    const track = (yield* source.readLibrary()).tracks[0];
+    if (!track) return expect.fail("The pretend server has Tracks.");
+    yield* core.commands.player.prepare(
+      [{ ...track, medium: "music", gainDb: 0, speed: 1 }],
+      { index: 0, positionSeconds: 0 },
+      [],
+    );
+    yield* core.commands.player.play;
+    expect((yield* player.snapshot).status).toBe("playing");
+    yield* Scope.close(running, Exit.void);
+    expect((yield* player.snapshot).status).toBe("paused");
   }),
 );
