@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-const Stream = Schema.Struct({ container: Schema.String, codec: Schema.String });
+const AudioStream = Schema.Struct({ container: Schema.String, codec: Schema.String });
 
 /** The parts of a reply that say what a Track is and how it can be played. */
 export const streamReply = {
@@ -21,13 +21,14 @@ export const streamReply = {
   transcodeDecision: Schema.optional(
     Schema.Struct({
       canDirectPlay: Schema.Boolean,
-      canTranscode: Schema.Boolean,
-      sourceStream: Stream,
-      transcodeStream: Schema.optional(Stream),
+      sourceStream: AudioStream,
+      transcodeStream: Schema.optional(AudioStream),
     }),
   ),
 };
 const Reply = Schema.Struct(streamReply);
+
+export type StreamEndpoint = "getSong" | "getTranscodeDecision";
 
 /** What Navidrome calls the files of each type. */
 const CONTAINERS: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -67,7 +68,7 @@ const describe = (capabilities: AudioCapabilities) =>
  */
 export const resolveTrack = (
   ask: (
-    endpoint: "getSong" | "getTranscodeDecision",
+    endpoint: StreamEndpoint,
     params: Readonly<Record<string, string>>,
     body?: string,
   ) => SourceEffect<typeof Reply.Type>,

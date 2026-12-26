@@ -16,7 +16,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { libraryReply, readLibrary, readScan } from "./navidrome-library.ts";
-import { resolveTrack, streamReply } from "./navidrome-stream.ts";
+import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
@@ -100,8 +100,7 @@ const request = Effect.fnUntraced(function* (
     | "tokenInfo"
     | "search3"
     | "getScanStatus"
-    | "getSong"
-    | "getTranscodeDecision",
+    | StreamEndpoint,
   credentials?: Credentials,
   params: Readonly<Record<string, string>> = {},
   body?: string,
@@ -160,7 +159,7 @@ export const makeNavidrome = (network: NetworkService) => {
         : Effect.fail(fail("sign-in-required"));
     });
     const ask = (
-      endpoint: "search3" | "getScanStatus" | "getSong" | "getTranscodeDecision",
+      endpoint: "search3" | "getScanStatus" | StreamEndpoint,
       params?: Readonly<Record<string, string>>,
       body?: string,
     ) =>
