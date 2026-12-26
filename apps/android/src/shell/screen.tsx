@@ -16,6 +16,7 @@ export function Screen({
   return (
     <ScrollView
       className="flex-1 bg-background"
+      keyboardShouldPersistTaps="handled"
       contentContainerClassName="px-gutter pt-safe-offset-16 pb-16"
     >
       <Text accessibilityRole="header" className="text-display text-foreground">

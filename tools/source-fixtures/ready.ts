@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 
+import { navidromeFixtureKey } from "./navidrome-fixture-key.ts";
 import { trackCounts } from "./music-fixtures.ts";
 
 // Docker's service names are the only destinations for fixture setup.
@@ -96,6 +97,28 @@ async function subsonic(endpoint: string, params: Record<string, string> = {}) {
   return record(response["subsonic-response"]);
 }
 
+async function prepareNavidromeKey() {
+  const tokenInfo = await request(
+    `${navidrome}/rest/tokenInfo?f=json&v=1.16.1&c=soundfold-fixtures&apiKey=${navidromeFixtureKey}`,
+  );
+  const response = record((await json(tokenInfo))["subsonic-response"]);
+  if (response.status === "ok") {
+    assert.equal(record(response.tokenInfo).username, listener.username);
+    return;
+  }
+  // The native admin routes are only used to prepare the disposable server, never by Soundfold.
+  const { token } = await json(await request(`${navidrome}/auth/login`, listener));
+  assert(typeof token === "string", "Navidrome fixture login did not return a token");
+  const created = await check(
+    await request(
+      `${navidrome}/api/player`,
+      { name: "Soundfold contract checks", apiKey: navidromeFixtureKey },
+      { "X-ND-Authorization": `Bearer ${token}` },
+    ),
+  );
+  await created.body?.cancel();
+}
+
 async function prepareNavidrome() {
   await online(`${navidrome}/ping`);
   let response = await request(`${navidrome}/auth/login`, admin);
@@ -123,6 +146,7 @@ async function prepareNavidrome() {
     await created.body?.cancel();
   }
   assert.equal((await subsonic("ping")).status, "ok", "Navidrome fixture account cannot sign in");
+  await prepareNavidromeKey();
   await until(`Navidrome to index ${trackCount} Tracks`, async () => {
     const status = await subsonic("getScanStatus");
     assert.equal(status.status, "ok", "Navidrome getScanStatus failed");

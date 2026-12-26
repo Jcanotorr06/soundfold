@@ -16,8 +16,6 @@ export function HomePage() {
     >
       <ul className="mt-section flex flex-wrap gap-x-8 gap-y-2 text-2xl">
         <li>{mediumHeading("music")}</li>
-        <li>{mediumHeading("audiobook")}</li>
-        <li>{mediumHeading("podcast")}</li>
       </ul>
       {/* The bottom bar has no room for it. In a wide window it is at the top. */}
       <p className="mt-section md:hidden">

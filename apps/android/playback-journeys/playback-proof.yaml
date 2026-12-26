@@ -3,6 +3,7 @@ name: Plays a Track and seeks across the files of one Book
 ---
 - launchApp:
     clearState: true
+- runFlow: ../journeys/flows/connect-navidrome.yaml
 - tapOn: Open playback proof
 - assertVisible: Playback proof
 - tapOn: Play generated Track

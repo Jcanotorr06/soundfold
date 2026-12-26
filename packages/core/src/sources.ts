@@ -9,6 +9,8 @@ import type { SecureStorageFailure } from "./storage.ts";
 
 export class SourceFailure extends Data.TaggedError("SourceFailure")<{
   readonly reason:
+    | "invalid-address"
+    | "http-confirmation-required"
     | "offline"
     | "unreachable"
     | "untrusted-certificate"
@@ -37,7 +39,7 @@ export type SaveSourceSession = (
 /** @public */
 export type SignInState = "signed-out" | "signed-in" | "sign-in-required";
 
-interface Connection<SignIn> {
+export interface SourceConnection<SignIn> {
   /** Store new credentials through the core's callback before using them, including on refresh. */
   readonly signIn: (
     address: string,
@@ -117,7 +119,11 @@ export type AudioCapabilities = ReadonlyArray<{
   readonly codec?: string;
 }>;
 
-export interface MusicSourceService extends Connection<SourceSignIn> {
+export interface MusicConnection extends SourceConnection<SourceSignIn> {
+  readonly accountName: (session: SourceSession) => string | undefined;
+}
+
+export interface MusicSourceService extends SourceConnection<SourceSignIn> {
   readonly readLibrary: (page?: LibraryPage) => SourceEffect<MusicLibrary>;
   readonly readScanStamp: SourceEffect<number | undefined>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
@@ -180,7 +186,7 @@ export type UpNextEdit =
       readonly beforeEpisodeId?: string;
     };
 
-export interface BooksAndShowsSourceService extends Connection<
+export interface BooksAndShowsSourceService extends SourceConnection<
   Extract<SourceSignIn, { kind: "password" }>
 > {
   readonly readBooks: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Book>>;

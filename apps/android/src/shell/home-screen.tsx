@@ -15,8 +15,6 @@ export function HomeScreen() {
     >
       <View className="mt-section flex-row flex-wrap gap-x-8 gap-y-2">
         <Text className="text-2xl text-foreground">{mediumHeading("music")}</Text>
-        <Text className="text-2xl text-foreground">{mediumHeading("audiobook")}</Text>
-        <Text className="text-2xl text-foreground">{mediumHeading("podcast")}</Text>
       </View>
       <View className="mt-section gap-4">
         {/* The bottom bar has no room for it. */}

@@ -13,8 +13,9 @@ export default function CoreChecksRoute() {
   return <CoreChecks />;
 }
 
-const checks = Object.entries({ ...pretendChecks, ...deviceChecks });
-const runChecks = Effect.forEach(checks, ([name, check]) =>
+const checks: typeof pretendChecks = { ...pretendChecks, ...deviceChecks };
+const entries = Object.entries(checks);
+const runChecks = Effect.forEach(entries, ([name, check]) =>
   Effect.map(Effect.result(Effect.timeout(check, 15_000)), (result) => ({ name, result })),
 );
 
@@ -33,7 +34,7 @@ function CoreChecks() {
   }
 
   const passed = results.filter(({ result }) => Result.isSuccess(result)).length;
-  const total = checks.length;
+  const total = entries.length;
   return (
     <ScrollView
       className="flex-1 bg-background"

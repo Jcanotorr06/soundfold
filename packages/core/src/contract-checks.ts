@@ -7,7 +7,13 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type { DownloaderService } from "./downloader.ts";
 import { PlayerFailure, type PlayerService, type RemoteCommand } from "./player.ts";
-import type { BooksAndShowsSourceService, MusicSourceService, SourceSession } from "./sources.ts";
+import type {
+  BooksAndShowsSourceService,
+  MusicSourceService,
+  SourceConnection,
+  SourceSession,
+  SourceSignIn,
+} from "./sources.ts";
 import type { SecureStorageService, StorageFailure, StorageService } from "./storage.ts";
 
 export class ContractViolation extends Data.TaggedError("ContractViolation")<{
@@ -255,15 +261,38 @@ export function checkMultiFileBook(
   });
 }
 
+export function checkMusicConnection(input: {
+  readonly source: SourceConnection<SourceSignIn>;
+  readonly signIn: readonly [string, SourceSignIn];
+}) {
+  const { source, signIn } = input;
+  return Effect.gen(function* () {
+    yield* check((yield* source.signInState) === "signed-out", "music-initially-signed-out");
+    let saved: SourceSession | undefined;
+    const session = yield* source.signIn(...signIn, (value) =>
+      Effect.sync(() => {
+        saved = value;
+      }),
+    );
+    yield* check(saved === session && Redacted.isRedacted(session), "music-saves-redacted-session");
+    yield* check((yield* source.signInState) === "signed-in", "music-sign-in");
+    yield* source.checkReachability;
+    yield* source.disconnect;
+    yield* check((yield* source.signInState) === "signed-out", "music-sign-out");
+    yield* source.restore(signIn[0], session, () => Effect.void);
+    yield* check((yield* source.signInState) === "signed-in", "restore-music-sign-in");
+    yield* source.checkReachability;
+    return session;
+  });
+}
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
 }) {
   const { source, signIn } = input;
   return Effect.gen(function* () {
-    yield* source.checkReachability;
-    const session = yield* source.signIn(...signIn, () => Effect.void);
-    yield* check((yield* source.signInState) === "signed-in", "music-sign-in");
+    const session = yield* checkMusicConnection(input);
     const { tracks, albums } = yield* source.readLibrary({
       offset: 0,
       limit: 1,

@@ -3,14 +3,11 @@ name: Opens the app, then a wrong address, and gets home
 ---
 - launchApp:
     clearState: true
+- runFlow: flows/connect-navidrome.yaml
 - assertVisible: Welcome to Soundfold
 # From packages/text, so this fails if the shared words stop reaching the app.
 - scrollUntilVisible:
     element: Music
-- scrollUntilVisible:
-    element: Audiobooks
-- scrollUntilVisible:
-    element: Podcasts
 
 - openLink: soundfold://nowhere
 - assertVisible: There is no page here

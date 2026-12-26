@@ -21,6 +21,7 @@
     "@lingui/react": "catalog:",
     "@soundfold/core": "workspace:*",
     "@soundfold/design": "workspace:*",
+    "@soundfold/sources": "workspace:*",
     "@soundfold/text": "workspace:*",
     "@tanstack/react-router": "1.171.0",
     "class-variance-authority": "0.7.1",

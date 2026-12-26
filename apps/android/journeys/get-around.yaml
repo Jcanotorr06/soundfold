@@ -3,6 +3,7 @@ name: Gets around with the bottom bar, links and the back button
 ---
 - launchApp:
     clearState: true
+- runFlow: flows/connect-navidrome.yaml
 - tapOn: Library
 - assertVisible: What is on your servers will appear here.
 - assertVisible:

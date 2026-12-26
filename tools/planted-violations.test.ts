@@ -496,7 +496,12 @@ beforeAll(async () => {
   await write("apps/android/modules/planted/android/build.gradle", "\n");
   await change("apps/android/src/tokens.css", "#edf5f7", "light-dark(white, black)");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
-  await change("tools/package.json", '"yaml": "2.9.1"', '"yaml": "^2.9.1", "effect": "4.2.1"');
+  await change(
+    "tools/package.json",
+    '"yaml": "2.9.1"',
+    '"yaml": "^2.9.1", "@formatjs/intl-pluralrules": "7.2.2"',
+  );
+  await change("tools/package.json", '"effect": "catalog:"', '"effect": "4.2.1"');
 
   const commands: Record<string, () => Promise<Result>> = {
     format: () => run("pnpm exec effect-tsgo vp fmt --check"),
@@ -571,7 +576,7 @@ it("has a case for each rule that vite.config.ts turns on", () => {
 it.each([
   ["format", "unformatted.ts"],
   ["unused", "packages/design/src/unformatted.ts"],
-  ["unused", "effect  tools/package.json"],
+  ["unused", "@formatjs/intl-pluralrules  tools/package.json"],
   ["unused", "nobodyUsesThis"],
   ["docs", "docs/no-row.md has no row"],
   ["docs", "links to gone.md, which doesn't exist"],

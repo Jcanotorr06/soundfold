@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openShell, signInForShell } from "./signed-in-shell.ts";
+
 import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { pressTimes } from "./keyboard.ts";
@@ -21,7 +23,7 @@ const middleOf = async (page: Page) => {
 
 for (const { link, address, heading: name } of pages) {
   test(`${link} opens from its link, after a reload, and with text at 200%`, async ({ page }) => {
-    await page.goto(link === "Home" ? "/library" : "/");
+    await openShell(page, link === "Home" ? "/library" : "/");
     const current = navigation(page).locator("[aria-current]");
     await navigation(page).getByRole("link", { name: link }).click();
     await expect(page).toHaveURL(address);
@@ -31,6 +33,7 @@ for (const { link, address, heading: name } of pages) {
     await expect(heading(page, name)).toBeFocused();
 
     await page.reload();
+    await signInForShell(page);
     await expect(current).toHaveText(link);
     await expect(heading(page, name)).toBeVisible();
     await expectNoAxeViolations(page);
@@ -45,7 +48,7 @@ for (const { link, address, heading: name } of pages) {
 }
 
 test("the back and forward buttons work", async ({ page }) => {
-  await page.goto("/");
+  await openShell(page, "/");
   await navigation(page).getByRole("link", { name: "Library" }).click();
   await expect(heading(page, "Library")).toBeFocused();
   await navigation(page).getByRole("link", { name: "Search" }).click();
@@ -59,7 +62,7 @@ test("the back and forward buttons work", async ({ page }) => {
 });
 
 test("navigation is at the top, or at the bottom of a narrow window", async ({ page }) => {
-  await page.goto("/");
+  await openShell(page, "/");
   expect(await middleOf(page)).toBeLessThan(100);
 
   await page.setViewportSize(NARROW);
@@ -71,7 +74,7 @@ test("navigation is at the top, or at the bottom of a narrow window", async ({ p
 });
 
 test("Ctrl+K opens Search, and only the keyboard gets around", async ({ browserName, page }) => {
-  await page.goto("/library");
+  await openShell(page, "/library");
   await expect(heading(page, "Library")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page).toHaveURL("/search");

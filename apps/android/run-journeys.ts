@@ -66,6 +66,16 @@ const runJourneys = (folder: string, results: string) =>
     folder,
   ]);
 
+const navidromePort = "tcp:14533";
+const before = device("reverse", "--list")
+  .toString()
+  .split(/\r?\n/u)
+  .find((line) => line.split(/\s+/u)[1] === navidromePort);
+const alreadyForwarded = before?.trim().endsWith(` ${navidromePort} ${navidromePort}`);
+if (before && !alreadyForwarded)
+  throw new Error("The test device already forwards the Navidrome port elsewhere.");
+if (!alreadyForwarded) device("reverse", "--no-rebind", navidromePort, navidromePort);
+
 try {
   for (const [name, night, scale] of [
     ["light", "no", "1.0"],
@@ -89,10 +99,14 @@ try {
   }
 } finally {
   try {
-    setNightMode(nightMode);
+    if (!alreadyForwarded) device("reverse", "--remove", navidromePort);
   } finally {
-    if (fontScale === "null")
-      device("shell", "settings", "--user", "current", "delete", "system", "font_scale");
-    else setFontScale(fontScale);
+    try {
+      setNightMode(nightMode);
+    } finally {
+      if (fontScale === "null")
+        device("shell", "settings", "--user", "current", "delete", "system", "font_scale");
+      else setFontScale(fontScale);
+    }
   }
 }

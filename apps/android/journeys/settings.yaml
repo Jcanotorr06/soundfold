@@ -3,6 +3,7 @@ name: Keeps settings after the app is stopped or killed
 ---
 - launchApp:
     clearState: true
+- runFlow: flows/connect-navidrome.yaml
 # Android drops a link that arrives while the app is still starting.
 - assertVisible: Welcome to Soundfold
 - openLink: soundfold://settings
