@@ -121,7 +121,7 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 
 | Word | What it measures |
 | --- | --- |
-| `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own, and asks you to unlock the phone in between |
+| `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own |
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
 | `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |

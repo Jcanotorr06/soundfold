@@ -126,27 +126,43 @@ async function open(request: Readonly<Record<string, string>>) {
   const params = new URLSearchParams({ ...request, run: String(Date.now()) });
   // URLSearchParams writes a space as "+", which the app would show.
   const link = `${SCREEN}?${params.toString().replaceAll("+", "%20")}`;
+  // Android can lose a link to an app that it closed but still lists. A running one may have
+  // connections that go around a cut. The app loads the album only while the display is on.
+  await phone(`input keyevent KEYCODE_WAKEUP; am force-stop ${APP}`);
   await phone(`am start -W -a android.intent.action.VIEW -d '${link}' ${APP}`);
 }
 
-const isLocked = async () => (await phone("dumpsys window")).includes("mDreamingLockscreen=true");
+/** As a headset sends it. */
+const pressPlay = () => phone("cmd media_session dispatch play");
 async function lock() {
   await phone("input keyevent KEYCODE_SLEEP");
-  await until("locking the phone", 10, async () =>
-    (await phone("dumpsys power")).includes("mWakefulness=Asleep"),
+  await until(
+    "locking the phone",
+    10,
+    async () => !(await phone("dumpsys power")).includes("mWakefulness=Awake"),
   );
 }
 
-/** Plays every album in one list, because a locked phone can't open another. */
+/**
+ * Plays with the phone locked. Only a headset or the lock screen may start sound then, and not a link, so
+ * the album is loaded first.
+ */
+async function playLocked(request: Readonly<Record<string, string>>) {
+  await open({ ...request, paused: "1" });
+  await untilState("PAUSED", 15);
+  await lock();
+  await pressPlay();
+  await untilState("PLAYING", 15);
+}
+
+/** Plays every album in one list, so that a recording has all the joins. */
 async function measureJoins() {
   const names = Object.keys(ALBUMS);
   const total = names.length * ALBUM_SECONDS;
   for (const gain of ["album", "track"]) {
     // oxlint-disable-next-line no-await-in-loop -- The phone has one player.
     const recording = await record(total + 12, async () => {
-      await open({ album: Object.values(ALBUMS).join("|"), gain });
-      await untilState("PLAYING", 15);
-      await lock();
+      await playLocked({ album: Object.values(ALBUMS).join("|"), gain });
     });
     const { rate } = recording;
     const { first, last } = findSound(recording);
@@ -163,13 +179,6 @@ async function measureJoins() {
       console.log(
         `| ${name} | ${milliseconds(join.quietSeconds)} | ${join.slipSamples.toFixed(2)} samples | ${level} |`,
       );
-    }
-    if (gain === "album") {
-      console.log("\nUnlock the phone for the second half.");
-      // oxlint-disable-next-line no-await-in-loop -- As above.
-      await phone("input keyevent KEYCODE_WAKEUP");
-      // oxlint-disable-next-line no-await-in-loop -- As above.
-      await until("unlocking the phone", 120, async () => !(await isLocked()));
     }
   }
 }
@@ -217,8 +226,6 @@ async function startConnection(isSilent: boolean) {
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("No port to listen on.");
   await adb("reverse", `tcp:${NAVIDROME}`, `tcp:${address.port}`);
-  // The app may still have connections that go around this one.
-  await phone(`am force-stop ${APP}`);
   return {
     cut: () => {
       isCut = true;
@@ -260,10 +267,10 @@ async function measureCut(seconds: number, isBeforeStart: boolean, isSilent: boo
   const connection = await startConnection(isSilent);
   try {
     if (isBeforeStart) connection.cut();
-    await open({ album: ALBUMS.FLAC });
-    if (!isBeforeStart) {
-      await untilState("PLAYING", 15);
-      await lock();
+    if (isBeforeStart) {
+      await open({ album: ALBUMS.FLAC });
+    } else {
+      await playLocked({ album: ALBUMS.FLAC });
       connection.cut();
     }
     console.log(`Cut for ${seconds} seconds`);
@@ -273,7 +280,7 @@ async function measureCut(seconds: number, isBeforeStart: boolean, isSilent: boo
     await watch(8, () => false);
     if ((await readSession()).state === "PLAYING") return;
     console.log("Play, as a headset sends it");
-    await phone("cmd media_session dispatch play");
+    await pressPlay();
     await watch(15, (state) => state === "PLAYING");
   } finally {
     await connection.close();
@@ -303,7 +310,7 @@ async function measureColdStart() {
     if ((await phone(`pidof ${APP} || true`)).trim() !== "") throw new Error("It still runs.");
     const recording = await record(20, async () => {
       pressedAt = Date.now();
-      await phone("cmd media_session dispatch play");
+      await pressPlay();
       await untilState("PLAYING", 15);
       console.log(`${since()}: it plays ${(await readSession()).words}`);
     });
