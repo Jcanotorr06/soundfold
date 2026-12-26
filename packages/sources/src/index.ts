@@ -51,10 +51,10 @@ const fail = (reason: SourceFailure["reason"]) => new SourceFailure({ reason });
 
 function unwrap(credentials: SourceSignIn): Credentials {
   return credentials.kind === "api-key"
-    ? { kind: credentials.kind, key: Redacted.value(credentials.key) }
+    ? { kind: credentials.kind, key: Redacted.value(credentials.key).trim() }
     : {
         kind: credentials.kind,
-        username: credentials.username,
+        username: credentials.username.trim(),
         password: Redacted.value(credentials.password),
       };
 }
@@ -100,7 +100,9 @@ const request = Effect.fnUntraced(function* (
         }
       : { url: Redacted.make(`${path}?${form(client)}`), method: "GET" },
   ).pipe(Effect.mapError(({ reason }) => fail(reason)));
-  if (status === 401 || status === 403) return yield* fail("sign-in-required");
+  if (status === 401 || status === 403) {
+    return yield* fail(credentials ? "sign-in-required" : "refused");
+  }
   if (status >= 500) return yield* fail("server-error");
   if (status !== 200) return yield* fail("invalid-reply");
   const reply = yield* Schema.decodeUnknownEffect(Reply)(body).pipe(
@@ -162,11 +164,13 @@ export const makeNavidrome = (network: NetworkService) => {
         return Option.isSome(decoded) ? decoded.value.username : undefined;
       },
       signInState: Effect.sync(() => (connected ? "signed-in" : "signed-out")),
-      checkReachability: Effect.suspend(() =>
-        connected
-          ? send(connected.address, "getOpenSubsonicExtensions").pipe(Effect.asVoid)
-          : Effect.void,
-      ),
+      checkReachability: Effect.suspend(() => {
+        if (!connected) return Effect.void;
+        const session = readSession(connected.session);
+        return Option.isSome(session)
+          ? send(connected.address, "ping", session.value.credentials).pipe(Effect.asVoid)
+          : Effect.fail(fail("sign-in-required"));
+      }),
       disconnect: Effect.sync(() => {
         connected = undefined;
       }),

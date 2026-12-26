@@ -34,6 +34,6 @@ name: Connects Navidrome with an API key and remembers the Source after a restar
     timeout: 15000
 - openLink: soundfold://settings
 - scrollUntilVisible:
-    element: "Navidrome ? fixture"
+    element: "Navidrome · fixture"
     centerElement: true
 - assertVisible: http://localhost:14533

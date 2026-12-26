@@ -53,8 +53,8 @@ export function ConnectScreen({
       connection.signIn(
         address,
         passwordMode
-          ? { kind: "password", username: username.trim(), password: Redacted.make(secret) }
-          : { kind: "api-key", key: Redacted.make(secret.trim()) },
+          ? { kind: "password", username, password: Redacted.make(secret) }
+          : { kind: "api-key", key: Redacted.make(secret) },
         confirmedAddress,
       ),
     );
@@ -181,13 +181,9 @@ function Choice({
       onPress={onPress}
       className="min-h-12 flex-row items-center gap-3 py-2 active:opacity-80"
     >
-      <View
-        className={
-          checked
-            ? "size-6 shrink-0 rounded-md border-2 border-primary bg-primary"
-            : "size-6 shrink-0 rounded-md border-2 border-input"
-        }
-      />
+      <View className="size-6 shrink-0 items-center justify-center rounded-md border-2 border-input">
+        {checked && <View className="size-3 rounded-sm bg-primary" />}
+      </View>
       <Text className="shrink text-body text-foreground">{label}</Text>
     </Pressable>
   );

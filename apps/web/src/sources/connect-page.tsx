@@ -51,8 +51,8 @@ export function ConnectPage({
       connection.signIn(
         address,
         passwordMode
-          ? { kind: "password", username: username.trim(), password: Redacted.make(secret) }
-          : { kind: "api-key", key: Redacted.make(secret.trim()) },
+          ? { kind: "password", username, password: Redacted.make(secret) }
+          : { kind: "api-key", key: Redacted.make(secret) },
         confirmedAddress,
       ),
     );

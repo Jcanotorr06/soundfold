@@ -33,7 +33,7 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the six pretend adapters through the same checks as the core suite, and then the device's own storage. Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
+The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the six pretend adapters through the same checks as the core suite, and then the device's own SQLite and secure storage. Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
 
 The browser's own storage runs from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 

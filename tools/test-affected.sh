@@ -6,6 +6,11 @@ set -eu
 base=$1
 script=$2
 
+# The PR workflow and local verify both start the fixtures for this change.
+if ! git diff --quiet "$base...HEAD" -- packages/sources tools/source-fixtures .github/workflows/pr.yml; then
+  export SOUNDFOLD_SOURCE_FIXTURES=1
+fi
+
 # Without this, a renamed script would pass by running nothing.
 if ! grep -q "\"$script\":" apps/*/package.json packages/*/package.json; then
   echo "No app or package has a script called $script." >&2

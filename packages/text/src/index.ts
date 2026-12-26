@@ -60,9 +60,10 @@ export function sourceSignInError(
       return t`Navidrome rejected the sign-in. Check your API key or username and password.`;
     case "credential-storage":
       return t`Soundfold couldn't save your sign-in. Check device storage and try again.`;
-    case "missing":
     case "refused":
+      return t`The server refused the connection. Check the address and the server's access settings.`;
+    case "missing":
     case "invalid-reply":
-      return t`This address didn't return a Navidrome response. Check the server address.`;
+      return t`Check the address and make sure the server runs Navidrome 0.65.0 or later.`;
   }
 }

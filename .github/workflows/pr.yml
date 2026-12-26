@@ -61,7 +61,6 @@ jobs:
             docker compose -f tools/source-fixtures/compose.yaml logs --tail 80
             exit 1
           fi
-          echo SOUNDFOLD_SOURCE_FIXTURES=1 >> "$GITHUB_ENV"
       - name: Tests
         if: ${{ !cancelled() }}
         run: sh tools/test-affected.sh "$BASE" test

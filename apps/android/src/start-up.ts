@@ -19,7 +19,7 @@ import * as Scope from "effect/Scope";
 import { Uniwind } from "uniwind";
 
 import { deviceNetwork } from "./sources/device-network.ts";
-import { deviceCredentials } from "./storage/device-credentials.ts";
+import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
 
 loadText();
@@ -42,7 +42,7 @@ export const appOpened = Effect.runPromise(
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
     const source = yield* makeNavidrome(deviceNetwork);
     return yield* startMusicConnection(source, (address) => new URL(address), {
-      device: deviceCredentials,
+      device: makeDeviceCredentials("source"),
     });
   }).pipe(Scope.provide(app)),
 );
