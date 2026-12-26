@@ -14,7 +14,7 @@ import {
   milliseconds,
   type Recording,
   soundEnds,
-} from "../apps/web/journeys/recorded-sound.ts";
+} from "@soundfold/web/recorded-sound";
 
 // Measures the Android player on a connected phone, and prints tables to paste into the PR.
 // docs/testing.md#audio-output
@@ -174,12 +174,21 @@ async function measureJoins() {
   }
 }
 
-/** Stands between the phone and Navidrome, sends sound no faster than it plays, and can be cut. */
-async function startConnection() {
+/**
+ * Stands between the phone and Navidrome, sends sound no faster than it plays, and can be cut. Then it
+ * either refuses every request at once, or takes them and stays silent.
+ */
+async function startConnection(isSilent: boolean) {
   const sockets = new Set<Socket>();
   let isCut = false;
   const server = createServer((socket) => {
-    if (isCut) return void socket.destroy();
+    if (isCut && !isSilent) return void socket.destroy();
+    if (isCut) {
+      sockets.add(socket);
+      socket.on("error", () => {});
+      socket.on("close", () => sockets.delete(socket));
+      return undefined;
+    }
     const upstream = connect(NAVIDROME, "127.0.0.1");
     for (const end of [socket, upstream]) {
       sockets.add(end);
@@ -196,9 +205,9 @@ async function startConnection() {
       upstream.write(chunk);
     });
     upstream.on("data", (chunk) => {
+      if (isCut) return;
       socket.write(chunk);
       if (!isSound) return;
-      // A little more than FLAC needs, so that a cut is soon heard.
       upstream.pause();
       setTimeout(() => upstream.resume(), (chunk.length / PACE) * 1000);
     });
@@ -208,13 +217,17 @@ async function startConnection() {
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("No port to listen on.");
   await adb("reverse", `tcp:${NAVIDROME}`, `tcp:${address.port}`);
+  // The app may still have connections that go around this one.
+  await phone(`am force-stop ${APP}`);
   return {
     cut: () => {
       isCut = true;
-      for (const socket of sockets) socket.destroy();
+      if (!isSilent) for (const socket of sockets) socket.destroy();
     },
     restore: () => {
       isCut = false;
+      // Those that were left waiting would never get an answer.
+      for (const socket of sockets) socket.destroy();
     },
     close: async () => {
       await adb("reverse", `tcp:${NAVIDROME}`, `tcp:${NAVIDROME}`);
@@ -223,8 +236,8 @@ async function startConnection() {
     },
   };
 }
-/** Bytes in a second. */
-const PACE = 60_000;
+/** Bytes in a second. It is a little more than the FLAC album needs, so that a cut is soon heard. */
+const PACE = 25_000;
 
 /** Prints what the lock screen shows each time it changes. */
 async function watch(seconds: number, isDone: (state: string) => boolean) {
@@ -243,8 +256,8 @@ async function watch(seconds: number, isDone: (state: string) => boolean) {
 }
 
 /** Cuts the connection for a while, during playback or before the first sound. */
-async function measureCut(seconds: number, isBeforeStart: boolean) {
-  const connection = await startConnection();
+async function measureCut(seconds: number, isBeforeStart: boolean, isSilent: boolean) {
+  const connection = await startConnection(isSilent);
   try {
     if (isBeforeStart) connection.cut();
     await open({ album: ALBUMS.FLAC });
@@ -261,7 +274,7 @@ async function measureCut(seconds: number, isBeforeStart: boolean) {
     if ((await readSession()).state === "PLAYING") return;
     console.log("Play, as a headset sends it");
     await phone("cmd media_session dispatch play");
-    await watch(5, () => false);
+    await watch(15, (state) => state === "PLAYING");
   } finally {
     await connection.close();
   }
@@ -270,7 +283,7 @@ async function measureCut(seconds: number, isBeforeStart: boolean) {
 /** Presses Play on a headset after Android has closed the app. */
 async function measureColdStart() {
   const place = { album: ALBUMS.FLAC, index: 1, positionSeconds: 1 };
-  const answerAfter = 1500;
+  const answerAfter = 700;
   let pressedAt = 0;
   const since = () => `${((Date.now() - pressedAt) / 1000).toFixed(2)} s`;
   const server = createHttpServer((_, response) => {
@@ -285,7 +298,7 @@ async function measureColdStart() {
   try {
     // Something else to go back to, if the app wrongly starts there.
     await open({ album: ALBUMS.MP3, at: "2", paused: "1" });
-    await sleep(3000);
+    await untilState("PAUSED", 15);
     await phone(`input keyevent KEYCODE_HOME; cmd activity stop-app ${APP}`);
     if ((await phone(`pidof ${APP} || true`)).trim() !== "") throw new Error("It still runs.");
     const recording = await record(20, async () => {
@@ -306,21 +319,23 @@ async function measureColdStart() {
   }
 }
 
-const [what, seconds] = process.argv.slice(2);
+const [what, seconds, silent] = process.argv.slice(2);
 switch (what) {
   case "joins":
     await measureJoins();
     break;
   case "cut":
-    await measureCut(Number(seconds ?? 60), false);
+    await measureCut(Number(seconds ?? 60), false, silent === "silent");
     break;
   case "cut-before-start":
-    await measureCut(Number(seconds ?? 20), true);
+    await measureCut(Number(seconds ?? 20), true, silent === "silent");
     break;
   case "cold-start":
     await measureColdStart();
     break;
   case undefined:
   default:
-    throw new Error("Pass joins, cut [seconds], cut-before-start [seconds] or cold-start.");
+    throw new Error(
+      "Pass joins, cut [seconds] [silent], cut-before-start [seconds] [silent] or cold-start.",
+    );
 }

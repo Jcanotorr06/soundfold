@@ -33,7 +33,7 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about half a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
+The Android versions need a device, so they run from a hidden screen in development builds. Build with `EXPO_PUBLIC_CORE_CHECKS=1`, which adds a test tone, open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about half a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`.
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
@@ -123,7 +123,7 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 | --- | --- |
 | `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own, and asks you to unlock the phone in between |
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
-| `cut-before-start 20` | The same, with the connection cut before the first sound |
+| `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
 
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.

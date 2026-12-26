@@ -566,6 +566,9 @@ importers:
       '@soundfold/sources':
         specifier: workspace:*
         version: link:../packages/sources
+      '@soundfold/web':
+        specifier: workspace:*
+        version: link:../apps/web
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5

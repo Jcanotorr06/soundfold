@@ -15,6 +15,7 @@
     "@soundfold/core": "workspace:*",
     "@soundfold/design": "workspace:*",
     "@soundfold/sources": "workspace:*",
+    "@soundfold/web": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "github-slugger": "2.0.0",

@@ -11,9 +11,9 @@ import { useCommand } from "../use-command.ts";
 import { androidCapabilities } from "./android-player.ts";
 import { loadAlbum, type PlayerDevelopment } from "./player-development.ts";
 
-// Plays an album of the connected Navidrome at soundfold://player-development?album=<title>&run=<number>. A "|"
-// between titles puts several in one list. Add &gain=track for each Track's own gain, &index= and &at= for another start, and &paused=1 to only load
-// it. tools/measure-android-player.ts opens it, and it isn't part of the app.
+// Plays an album of the connected Navidrome at soundfold://player-development?album=<title>&run=<number>.
+// docs/testing.md#android-player has the other parameters. tools/measure-android-player.ts opens it, and
+// it isn't part of the app.
 
 const names = {
   previous: "previous",
