@@ -45,6 +45,7 @@ const command = (work: () => Promise<void> | void) =>
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
   car: Parameters<typeof startAndroidEngine>[3],
   favourites?: RunningMusicLibrary["favourites"],
+  refreshEdits?: Effect.Effect<void>,
 ) {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -98,10 +99,12 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
       Effect.sync(() => favourites.state.subscribe(syncFavourites)),
       (unsubscribe) => Effect.sync(unsubscribe),
     );
+  }
+  if (refreshEdits) {
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         onOnlineChanged.addListener((online) => {
-          if (online) void run(favourites.refresh);
+          if (online) void run(refreshEdits);
         }),
       ),
       (unsubscribe) => Effect.sync(unsubscribe),

@@ -109,6 +109,7 @@ export function startWebEngine(
   let loader: Loader | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let published = idlePlayer;
+  let positionRevision = 0;
   /** Where the element last had to load its file again. */
   let brokenOff: { readonly index: number; readonly from: number } | undefined;
   /** Tracks that the browser couldn't play from our own buffer. */
@@ -154,6 +155,7 @@ export function startWebEngine(
       index,
       item: current,
       positionSeconds: position(),
+      positionRevision,
       seekingLimited: direct && reachable < current.durationSeconds - 1,
     };
   }
@@ -165,10 +167,24 @@ export function startWebEngine(
       state.item === published.item &&
       state.index === published.index &&
       state.positionSeconds === published.positionSeconds &&
+      state.positionRevision === published.positionRevision &&
       state.seekingLimited === published.seekingLimited;
     if (same) return;
     published = state;
     emit({ type: "state", state });
+  }
+
+  /** Keep the last fraction heard before the next Track takes over the media position. */
+  function publishEndOfTrack() {
+    const current = item();
+    if (
+      !current ||
+      published.index !== index ||
+      published.positionRevision !== positionRevision ||
+      resting !== undefined
+    )
+      return;
+    emit({ type: "state", state: { ...published, positionSeconds: current.durationSeconds } });
   }
 
   /** Waits until something is true. Ticks and commands make it look again. */
@@ -279,6 +295,7 @@ export function startWebEngine(
     lastTime = time;
     const section = sectionAt(active, time);
     if (section && section.index > index) {
+      publishEndOfTrack();
       setIndex(section.index);
       resting = undefined;
     }
@@ -294,6 +311,7 @@ export function startWebEngine(
     const isAtEnd = section?.index === index && time >= (section.end ?? Infinity) - END_SECONDS;
     if (isAtEnd && !isMoving() && list?.items[index + 1]) {
       // Heard to the end, and the next one hasn't arrived.
+      publish();
       setIndex(index + 1);
       resting = 0;
     } else if (silent > (started ? silenceLimits.stopped : silenceLimits.neverStarted)) {
@@ -641,6 +659,7 @@ export function startWebEngine(
   }
 
   function openAt(next: number, seconds: number, isRetry = false): Promise<void> {
+    positionRevision += 1;
     stopLoading();
     decks.forEach(empty);
     [active] = decks;
@@ -675,7 +694,10 @@ export function startWebEngine(
       tick();
       return;
     }
-    if (index !== next) setIndex(next);
+    if (index !== next) {
+      publishEndOfTrack();
+      setIndex(next);
+    }
     resting = 0;
     const other = otherDeck();
     if (other.sections[0]?.index === next) {
@@ -746,6 +768,7 @@ export function startWebEngine(
   /** Moves within what is loaded when possible, because that is immediate. */
   async function jump(next: number, seconds: number): Promise<void> {
     if (!isPosition(next, seconds)) throw failure("invalid-position");
+    publish();
     if (finished) {
       if (finished === "ended") wanted = false;
       return openAt(next, seconds);
@@ -763,6 +786,7 @@ export function startWebEngine(
     if (deck !== active) switchTo(deck);
     else if (deck.buffer) output.limitDuringSeek(deck.element, levelsOf(deck), target);
     if (next !== index) setIndex(next);
+    positionRevision += 1;
     resting = target - section.start;
     silentSince = undefined;
     deck.element.currentTime = target;

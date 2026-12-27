@@ -93,6 +93,7 @@ export const Album = Schema.Struct({
   ...libraryName,
   ...credits,
   year: Schema.optionalKey(Schema.Finite),
+  playedAt: Schema.optionalKey(Schema.Finite),
 });
 export type Album = typeof Album.Type;
 

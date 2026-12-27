@@ -182,7 +182,8 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* player.play;
       yield* check((yield* player.snapshot).status === "playing", "play-prepared-item");
       yield* player.pause;
-      yield* check((yield* player.snapshot).status === "paused", "pause-playing-item");
+      const paused = yield* player.snapshot;
+      yield* check(paused.status === "paused", "pause-playing-item");
       yield* player.seek(42);
       yield* check((yield* player.snapshot).positionSeconds === 42, "seek-within-track");
       yield* player.play;
@@ -210,7 +211,12 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       );
       yield* check(
         states.some(({ state }) => state.status === "playing" && state.item?.id === first.id) &&
-          states.some(({ state }) => state.status === "paused" && state.positionSeconds === 42) &&
+          states.some(
+            ({ state }) =>
+              state.status === "paused" &&
+              state.positionSeconds === 42 &&
+              state.positionRevision !== paused.positionRevision,
+          ) &&
           states.some(
             ({ state }) => state.status === "playing" && state.item?.id === replacement.id,
           ),
@@ -406,6 +412,19 @@ export const checkMusicFavourites = Effect.fnUntraced(function* (
   }
 });
 
+/** Runs against both the pretend Music Source and Navidrome's disposable fixture account. */
+export const checkMusicPlays = Effect.fnUntraced(function* (
+  source: Pick<MusicSourceService, "reportPlay" | "readLastPlayedAt">,
+  trackId: string,
+) {
+  const last = yield* source.readLastPlayedAt(trackId);
+  const playedAt = Math.max(1_700_000_000_123, (last ?? 0) + 1);
+  yield* source.reportPlay(trackId, playedAt);
+  yield* check((yield* source.readLastPlayedAt(trackId)) === playedAt, "read-original-play-time");
+  yield* source.reportPlay(trackId, playedAt - 1);
+  yield* check((yield* source.readLastPlayedAt(trackId)) === playedAt, "keep-newest-play-time");
+});
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
@@ -430,6 +449,7 @@ export function checkMusicSource(input: {
       "read-written-queue",
     );
     yield* checkMusicFavourites(source, track);
+    yield* checkMusicPlays(source, track.id);
     yield* source.disconnect;
     const read = yield* Effect.result(source.readQueue);
     yield* check(

@@ -1,13 +1,20 @@
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
 import { toMusicItem } from "./album-items.ts";
-import { isSameAccount, type KeptQueue, MusicOnDevice, openKeptQueue } from "./music-queue.ts";
+import {
+  type KeptQueue,
+  MusicOnDevice,
+  openKeptQueue,
+  type TrackListening,
+} from "./music-queue.ts";
 import {
   idlePlayer,
   type PlaybackItem,
@@ -17,7 +24,7 @@ import {
   PlayerFailure,
   type PlayerSnapshot,
 } from "./player.ts";
-import { accountsOf, type SourceDetails } from "./source-connection.ts";
+import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
 import type { Track } from "./sources.ts";
 
 export interface LastListeningService {
@@ -88,6 +95,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   let isLoaded = false;
   let inAlbumOrder = true;
   let owner: SourceDetails | undefined;
+  let pass: TrackListening | undefined;
+  let previous = initial;
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
 
@@ -115,6 +124,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       tracks: queue,
       inAlbumOrder,
       place: now.status === "ended" ? beginning : { index, positionSeconds },
+      ...(now.status === "ended" || !pass ? {} : { listening: pass }),
     };
   }
 
@@ -126,7 +136,16 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       if (lastKept?.tracks === next.tracks && lastKept.place.index === next.place.index) {
         const moved = Math.abs(next.place.positionSeconds - lastKept.place.positionSeconds);
         const isProgress = isPlaying(store.getState()) && !afterSeek;
-        if (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0) return Effect.void;
+        const oldListening = lastKept.listening;
+        const heard = next.listening;
+        const listened = Math.abs((heard?.seconds ?? 0) - (oldListening?.seconds ?? 0));
+        if (
+          heard?.playedAt === oldListening?.playedAt &&
+          (isProgress
+            ? Math.max(moved, listened) < SAVE_EVERY_SECONDS
+            : moved === 0 && listened === 0)
+        )
+          return Effect.void;
       }
       lastKept = next;
       const save = Effect.catch(kept.save(next), () => {
@@ -145,6 +164,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     albumOrder = true,
   ) {
     inAlbumOrder = albumOrder;
+    pass = undefined;
     items = tracks.map(itemOf);
     isLoaded = false;
     store.setState({
@@ -171,6 +191,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       const { index, positionSeconds } = store.getState().player;
       items = next;
       isLoaded = true;
+      previous = { ...idlePlayer, index, positionSeconds, item: next[index] };
       return player.prepare({ items: next, start: { index, positionSeconds }, resolve });
     });
     // Playing doesn't wait for the list to load. A browser wants to hear soon after the tap, and the
@@ -180,6 +201,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   const playList = (list: Pick<PlaybackPlan, "items" | "start">) =>
     Effect.suspend(() => {
+      owner = device?.connection.getState().source;
+      pass = undefined;
       items = undefined;
       isLoaded = false;
       store.setState({ queue: undefined });
@@ -213,12 +236,18 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     owner = account;
     lastKept = found;
     choose(found.tracks, found.place, "paused", found.inAlbumOrder);
+    pass = found.listening;
+    const track = found.tracks[found.place.index];
+    if (device?.plays && track && pass?.playedAt !== undefined) {
+      yield* Effect.forkIn(device.plays.record(account, track, pass.playedAt, pass.id), scope);
+    }
   });
 
   /** Another account's Queue can't be played. */
   const forget = Effect.gen(function* () {
     yield* FiberHandle.clear(starting);
     items = [];
+    pass = undefined;
     isLoaded = false;
     owner = undefined;
     store.setState({ queue: undefined, player: idlePlayer, playbackFailure: undefined });
@@ -260,6 +289,55 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* keep(true);
   });
 
+  // Use the last real player event. The visible Place can change ahead of the player, as on a seek.
+  const countPlay = Effect.fnUntraced(function* (now: PlayerSnapshot) {
+    const before = previous;
+    previous = now;
+    const { item } = now;
+    const signedIn = device?.connection.getState().source;
+    if (item !== before.item || now.index !== before.index || before.status === "ended") {
+      pass = undefined;
+    }
+    if (
+      !device?.plays ||
+      !signedIn ||
+      !owner ||
+      !isSameAccount(signedIn, owner) ||
+      item?.medium !== "music" ||
+      !(item.durationSeconds > 0) ||
+      pass?.playedAt !== undefined ||
+      item !== before.item ||
+      now.index !== before.index ||
+      now.positionRevision !== before.positionRevision ||
+      (before.status !== "playing" && before.status !== "reconnecting")
+    )
+      return;
+
+    const elapsed = now.positionSeconds - before.positionSeconds;
+    if (elapsed <= 0) return;
+    if (!pass) {
+      const time = yield* Clock.currentTimeMillis;
+      const suffix = yield* Random.nextIntBetween(0, 2 ** 32);
+      pass = { id: `${time}-${suffix}`, seconds: 0 };
+    }
+    const seconds = pass.seconds + elapsed;
+    pass = { ...pass, seconds };
+    if (seconds + 0.000001 < Math.min(item.durationSeconds / 2, 240)) return;
+    const playedAt = yield* Clock.currentTimeMillis;
+    const { id } = pass;
+    pass = { ...pass, playedAt };
+    const saving = toKeep();
+    // Give a resumed Queue the same play identity even if the app is killed just after enqueuing.
+    const savePass = kept && saving ? Effect.ignore(kept.save(saving)) : Effect.void;
+    yield* Effect.forkIn(
+      Effect.andThen(savePass, device.plays.record(signedIn, item, playedAt, id)),
+      scope,
+      {
+        startImmediately: true,
+      },
+    );
+  });
+
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     fail: (error: PlayerFailure) => store.setState({ playbackFailure: error }),
@@ -272,7 +350,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
         });
-        return keep();
+        return Effect.andThen(countPlay(state), keep());
       }),
     commands: {
       /** Makes an album the Queue and plays it, from the first Track or another one. */
@@ -308,6 +386,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         if (!now.item || (queue && index >= queue.length)) return;
         if (index < 0) return yield* seek(0);
         if (!isWaiting()) return yield* player.skipTo(index);
+        pass = undefined;
         show({ index, item: items?.[index], positionSeconds: 0 });
         yield* keep();
       }),

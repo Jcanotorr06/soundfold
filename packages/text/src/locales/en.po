@@ -425,6 +425,11 @@ msgstr "Queue replaced"
 msgid "Recently added"
 msgstr "Recently added"
 
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Recently played"
+msgstr "Recently played"
+
 #: apps/android/src/playback/android-engine.ts
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
@@ -445,6 +450,10 @@ msgstr "Running interface checks…"
 #: packages/text/src/index.ts
 msgid "Saved favourites were damaged. Some unsent changes may have been lost."
 msgstr "Saved favourites were damaged. Some unsent changes may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved plays were damaged. Some unsent plays may have been lost."
+msgstr "Saved plays were damaged. Some unsent plays may have been lost."
 
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/android/src/shell/search-screen.tsx
@@ -546,6 +555,10 @@ msgstr "The development core could not start."
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
 
+#: packages/text/src/index.ts
+msgid "The play could not be saved on this device."
+msgstr "The play could not be saved on this device."
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "The playback command failed."
@@ -640,6 +653,10 @@ msgstr "What is on your servers will appear here."
 #: apps/web/src/library/library-page.tsx
 msgid "Year"
 msgstr "Year"
+
+#: packages/text/src/index.ts
+msgid "Your server could not record the play."
+msgstr "Your server could not record the play."
 
 #: packages/text/src/index.ts
 msgid "Your server refused the favourite change."

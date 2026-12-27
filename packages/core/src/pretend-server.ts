@@ -246,7 +246,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         request(
           "report-play",
           Effect.sync(() => {
-            lastPlayed.set(trackId, playedAt);
+            lastPlayed.set(trackId, Math.max(lastPlayed.get(trackId) ?? 0, playedAt));
           }),
         ),
       readLastPlayedAt: (trackId) =>

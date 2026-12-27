@@ -6,7 +6,7 @@ import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { PlaybackStart } from "./player.ts";
-import type { SourceDetails, SourceStatus } from "./source-connection.ts";
+import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -16,6 +16,7 @@ export interface MusicOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly covers: RunningMusicLibrary["covers"];
   readonly storage: StorageService;
+  readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
 }
 
 export const MusicOnDevice = Context.Service<MusicOnDeviceService>("@soundfold/core/MusicOnDevice");
@@ -26,7 +27,15 @@ export interface KeptQueue {
   readonly tracks: ReadonlyArray<Track>;
   readonly place: PlaybackStart;
   readonly inAlbumOrder?: boolean;
+  readonly listening?: TrackListening;
 }
+
+const TrackListening = Schema.Struct({
+  id: Schema.String,
+  seconds: Schema.Finite,
+  playedAt: Schema.optionalKey(Schema.Finite),
+});
+export type TrackListening = typeof TrackListening.Type;
 
 const QUEUE = { area: "places", key: "music/queue" } as const;
 /** Apart from the Queue, because it changes every few seconds and a Queue can be long. */
@@ -40,11 +49,12 @@ const QueueRecord = Schema.fromJsonString(
   }),
 );
 const PlaceRecord = Schema.fromJsonString(
-  Schema.Struct({ index: Schema.Int, positionSeconds: Schema.Finite }),
+  Schema.Struct({
+    index: Schema.Int,
+    positionSeconds: Schema.Finite,
+    listening: Schema.optionalKey(TrackListening),
+  }),
 );
-
-export const isSameAccount = (one: SourceDetails, other: SourceDetails) =>
-  one.address === other.address && one.username === other.username;
 
 /** Saves the Queue and the Place in it, and finds them again after a restart. */
 export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService) {
@@ -72,7 +82,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         ...(tracks === saved?.tracks && saving.inAlbumOrder === saved.inAlbumOrder
           ? []
           : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-        { ...PLACE, value: JSON.stringify(place) },
+        { ...PLACE, value: JSON.stringify({ ...place, listening: saving.listening }) },
       ])
       .pipe(Effect.tap(() => Effect.sync(() => (saved = saving))));
   });
@@ -98,6 +108,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         tracks,
         inAlbumOrder: inAlbumOrder ?? true,
         place: { index: place.value.index, positionSeconds },
+        ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
       };
       return saved;
     }),

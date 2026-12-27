@@ -14,6 +14,7 @@ export const toMusicItem = (
 ): PlaybackItem => ({
   ...(cover === undefined ? {} : { cover: Redacted.make(cover) }),
   id: track.id,
+  albumId: track.albumId,
   medium: "music",
   title: track.title,
   secondLine: track.artist,

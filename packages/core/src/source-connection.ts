@@ -26,6 +26,8 @@ const DeviceRecord = Schema.fromJsonString(
   Schema.Struct({ ...AddressRecord.fields, session: Schema.String }),
 );
 export type SourceDetails = typeof AddressRecord.Type;
+export const isSameAccount = (one: SourceDetails, other: SourceDetails) =>
+  one.address === other.address && one.username === other.username;
 export type SourceStatus = {
   readonly source?: SourceDetails | undefined;
   readonly remembered?: SourceDetails;

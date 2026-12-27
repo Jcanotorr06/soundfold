@@ -85,6 +85,7 @@ function Albums({ children }: { readonly children: React.ReactNode }) {
                 { value: "name", label: t`Name` },
                 { value: "year", label: t`Year` },
                 { value: "recently-added", label: t`Recently added` },
+                { value: "recently-played", label: t`Recently played` },
               ]}
               onChange={setOrder}
             />

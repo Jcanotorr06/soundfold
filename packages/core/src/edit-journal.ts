@@ -53,6 +53,13 @@ export const openEditJournal = Effect.fnUntraced(function* <Confirmed, Edit>(
         const confirmed = update(before.confirmed);
         return confirmed === before.confirmed ? before : { ...before, confirmed };
       }, false),
+    updateFirst: (update: (edit: Edit) => Edit) =>
+      change((before) => {
+        const first = before.pending[0];
+        return first === undefined
+          ? before
+          : { ...before, pending: [update(first), ...before.pending.slice(1)] };
+      }, true),
     /** Once the server answers, a failed save retries this commit of the result. */
     finish: (confirmed: Confirmed) =>
       change((before) => ({ confirmed, pending: before.pending.slice(1) }), true).pipe(

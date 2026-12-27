@@ -1,6 +1,6 @@
 import type { Album, LibraryName, Track } from "./sources.ts";
 
-export type AlbumOrder = "name" | "year" | "recently-added";
+export type AlbumOrder = "name" | "year" | "recently-added" | "recently-played";
 
 // Intl's collators differ between Android and browsers, so names are turned into keys that compare the
 // same everywhere.
@@ -68,7 +68,11 @@ function sortBy<Item extends LibraryName>(
 const descending = (one: number | undefined, other: number | undefined) =>
   compare(other ?? Number.NEGATIVE_INFINITY, one ?? Number.NEGATIVE_INFINITY);
 
-export function sortAlbums(albums: Iterable<Album>, order: AlbumOrder) {
+export function sortAlbums(
+  albums: Iterable<Album>,
+  order: AlbumOrder,
+  played?: ReadonlyMap<string, number>,
+) {
   switch (order) {
     case "name":
       return sortBy(albums, () => 0);
@@ -76,6 +80,13 @@ export function sortAlbums(albums: Iterable<Album>, order: AlbumOrder) {
       return sortBy(albums, (one, other) => descending(one.item.year, other.item.year));
     case "recently-added":
       return sortBy(albums, (one, other) => descending(one.item.addedAt, other.item.addedAt));
+    case "recently-played":
+      const time = (album: Album) =>
+        Math.max(
+          played?.get(album.id) ?? Number.NEGATIVE_INFINITY,
+          album.playedAt ?? Number.NEGATIVE_INFINITY,
+        );
+      return sortBy(albums, (one, other) => descending(time(one.item), time(other.item)));
   }
 }
 

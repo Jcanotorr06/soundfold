@@ -61,27 +61,25 @@ export const activeTab = Effect.runSync(
           storage,
           openCovers: openBrowserCovers,
           tell: notices.show,
+          clearNotice: notices.clear,
         });
-        const favourites = musicLibrary.favourites;
-        if (favourites) {
-          const run = yield* FiberSet.makeRuntime();
-          const visibility = () => void run(favourites.setForeground(!document.hidden));
-          const online = () => void run(favourites.refresh);
-          yield* Effect.acquireRelease(
+        const runLibrary = yield* FiberSet.makeRuntime();
+        const visibility = () => void runLibrary(musicLibrary.setForeground(!document.hidden));
+        const refresh = () => void runLibrary(musicLibrary.refreshEdits);
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            document.addEventListener("visibilitychange", visibility);
+            window.addEventListener("online", refresh);
+            window.addEventListener("focus", refresh);
+          }),
+          () =>
             Effect.sync(() => {
-              document.addEventListener("visibilitychange", visibility);
-              window.addEventListener("online", online);
-              window.addEventListener("focus", online);
+              document.removeEventListener("visibilitychange", visibility);
+              window.removeEventListener("online", refresh);
+              window.removeEventListener("focus", refresh);
             }),
-            () =>
-              Effect.sync(() => {
-                document.removeEventListener("visibilitychange", visibility);
-                window.removeEventListener("online", online);
-                window.removeEventListener("focus", online);
-              }),
-          );
-          yield* favourites.setForeground(!document.hidden);
-        }
+        );
+        yield* musicLibrary.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
         const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
         const setVolume = ({ volume }: { readonly volume: number }) =>
@@ -99,6 +97,7 @@ export const activeTab = Effect.runSync(
               connection: music.state,
               covers: musicLibrary.covers,
               storage,
+              ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
             }),
           ),
           musicLibrary,

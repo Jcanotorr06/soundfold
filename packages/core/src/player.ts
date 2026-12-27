@@ -15,6 +15,7 @@ export type PlaybackItem = {
   readonly secondLine?: string;
   readonly cover?: Redacted.Redacted;
   readonly durationSeconds: number;
+  readonly albumId?: string;
   /** Layout for a multi-file Book, available before any media addresses are resolved. */
   readonly parts?: BookParts;
   readonly gainDb: number;
@@ -69,6 +70,8 @@ export type PlayerSnapshot = {
   readonly item: PlaybackItem | undefined;
   readonly positionSeconds: number;
   readonly seekingLimited: boolean;
+  /** A new value marks a discontinuous position, such as a seek or a reload. */
+  readonly positionRevision?: number;
 };
 
 export type RemoteCommand =
