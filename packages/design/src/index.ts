@@ -1,7 +1,13 @@
 // Design tokens and the cover color calculation, as plain functions and values.
 export { mix } from "./color.ts";
 export { COVER_SAMPLE, type CoverPixels, GLOW_REACH } from "./cover-light.ts";
-export { type CoverSource, type LitScreens, litScreens, pngAddress, unlit } from "./lit-screens.ts";
+export {
+  type CoverSource,
+  lightReader,
+  pngAddress,
+  type ShownLights,
+  unlit,
+} from "./light-reader.ts";
 export { madeUpCover, madeUpCovers } from "./made-up-covers.ts";
 export {
   basePalette,

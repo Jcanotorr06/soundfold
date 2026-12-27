@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { LIGHT } from "./base-colors.ts";
 
 // The colors themselves are checked in packages/design. This checks that a page uses them.
 
@@ -12,8 +13,6 @@ const textColor = (page: Page) =>
   page.getByRole("heading").evaluate((heading) => getComputedStyle(heading).color);
 const plainColor = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const BASE_TEXT = "rgb(16, 25, 35)";
-const BASE_BACKGROUND = "rgb(237, 245, 247)";
 
 /** Waits until a cover's own background is the only one, and gives its address. */
 async function lightOf(page: Page, name: string) {
@@ -28,14 +27,14 @@ test("a cover lights the page, and without one it is plain", async ({ page }) =>
   await page.goto("/cover-light/");
   await expect(image(page)).toHaveCount(1);
   await lightOf(page, "red");
-  expect(await textColor(page)).not.toBe(BASE_TEXT);
+  expect(await textColor(page)).not.toBe(LIGHT.text);
   await expectNoAxeViolations(page);
 
   await page.emulateMedia({ colorScheme: "light" });
   await choose(page, "none");
   await expect(image(page)).toHaveCount(0);
-  expect(await textColor(page)).toBe(BASE_TEXT);
-  expect(await plainColor(page)).toBe(BASE_BACKGROUND);
+  expect(await textColor(page)).toBe(LIGHT.text);
+  expect(await plainColor(page)).toBe(LIGHT.background);
 });
 
 test("covers side by side are whole and share one height", async ({ page }) => {
@@ -74,7 +73,7 @@ test("a cover whose colors can't be read is still shown", async ({ page }) => {
   await choose(page, "added");
 
   await expect(image(page)).toHaveCount(0);
-  expect(await textColor(page)).toBe(BASE_TEXT);
+  expect(await textColor(page)).toBe(LIGHT.text);
   const shown = page.getByRole("img", { name: "added" });
   expect(await shown.evaluate((cover: HTMLImageElement) => cover.naturalWidth)).toBe(80);
   await expect(shown).toBeVisible();

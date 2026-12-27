@@ -10,12 +10,22 @@ export interface CoverPixels {
   readonly data: ArrayLike<number>;
 }
 
+/** What a cover gives the page about its item, which otherwise keeps the base palette. */
+export interface ItemColors {
+  /** The color at the top of the page, which fades into the background before the list. */
+  readonly fade: string;
+  /** The colors of the page's main button. */
+  readonly button: Pick<Palette, "primary" | "primaryHover" | "primaryForeground">;
+}
+
 export interface Light {
   readonly colors: Palette;
   /** A small PNG to stretch over the whole screen. Without one, the screen is plain. */
   readonly backdrop: Uint8Array<ArrayBuffer> | undefined;
   /** A small PNG to stretch behind the cover, and past its edges by `GLOW_REACH`. */
   readonly glow: Uint8Array<ArrayBuffer> | undefined;
+  /** A grey cover gives none, so its page is neutral. */
+  readonly item: ItemColors | undefined;
 }
 
 /** How many pixels across and down an app needs to read from a cover. */
@@ -28,6 +38,11 @@ export const GLOW_REACH = 0.16;
 const BANDS = {
   light: { darkest: 0.74, lightest: 0.98, mostChroma: 0.12, towards: "black" },
   dark: { darkest: 0.16, lightest: 0.46, mostChroma: 0.13, towards: "white" },
+} as const;
+/** Any lower in light or higher in dark, and quieter text can't be read on some hue. */
+const FADES = {
+  light: { lightness: 0.86, chroma: 0.085 },
+  dark: { lightness: 0.36, chroma: 0.105 },
 } as const;
 const COLORED = 0.03;
 const LEAST_COLORED_PIXELS = 0.08;
@@ -142,6 +157,9 @@ function glowFrom(cells: ReadonlyArray<Oklab>) {
   return toPng(4, picture);
 }
 
+/** The color at the top of an item's page. The hue is in radians. */
+export const itemFade = (hue: number, theme: Theme) => toHex(toRgb({ ...FADES[theme], hue }));
+
 function lightFor(
   theme: Theme,
   cells: ReadonlyArray<Oklab>,
@@ -180,15 +198,18 @@ function lightFor(
     readable(color(theme === "light" ? light : dark, most), grounds, least, towards);
 
   const foreground = toHex(readableOnAll(0.27, 0.97, theme === "light" ? 0.06 : 0.01, 7));
+  const button = {
+    primary: toHex(readableOnAll(0.42, 0.86, 0.11, 4.6)),
+    primaryHover: toHex(readableOnAll(0.3, 0.94, 0.08, 4.6)),
+    primaryForeground: toHex(background),
+  };
   return {
     colors: {
       background: toHex(background),
       foreground,
       mutedForeground: toHex(readableOnAll(0.42, 0.84, 0.05, 4.6)),
       card: toHex(card),
-      primary: toHex(readableOnAll(0.42, 0.86, 0.11, 4.6)),
-      primaryHover: toHex(readableOnAll(0.3, 0.94, 0.08, 4.6)),
-      primaryForeground: toHex(background),
+      ...button,
       secondary: toHex(secondary),
       link: toHex(readableOnAll(0.42, 0.84, 0.14, 4.6)),
       // Red on every cover, whatever its main hue.
@@ -205,12 +226,13 @@ function lightFor(
       coverEdge: `${foreground}29`,
     },
     backdrop: toPng(3, picture),
+    item: main && { fade: itemFade(main.hue, theme), button },
   };
 }
 
 const plain: Record<Theme, Light> = {
-  light: { colors: basePalette.light, backdrop: undefined, glow: undefined },
-  dark: { colors: basePalette.dark, backdrop: undefined, glow: undefined },
+  light: { colors: basePalette.light, backdrop: undefined, glow: undefined, item: undefined },
+  dark: { colors: basePalette.dark, backdrop: undefined, glow: undefined, item: undefined },
 };
 
 /**

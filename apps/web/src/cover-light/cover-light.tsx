@@ -1,4 +1,10 @@
-import { colorVariables, type CoverSource, GLOW_REACH, litScreens, unlit } from "@soundfold/design";
+import {
+  colorVariables,
+  type CoverSource,
+  GLOW_REACH,
+  lightReader,
+  unlit,
+} from "@soundfold/design";
 import {
   type Dispatch,
   type SetStateAction,
@@ -11,7 +17,7 @@ import {
 import { useTheme } from "../settings/use-theme.ts";
 import { readPixels } from "./read-pixels.ts";
 
-const litBy = litScreens(readPixels);
+const lightOf = lightReader(readPixels);
 
 /** Keeps the last cover's light until the next one is ready, so that one melts into the other. */
 function useLitScreen(cover: CoverSource | undefined) {
@@ -20,7 +26,7 @@ function useLitScreen(cover: CoverSource | undefined) {
   const [screens, setScreens] = useState(unlit);
   useEffect(() => {
     let current = true;
-    const lit = id === undefined || address === undefined ? unlit : litBy({ id, address });
+    const lit = id === undefined || address === undefined ? unlit : lightOf({ id, address });
     void Promise.resolve(lit).then((next) => {
       if (current) setScreens(next);
     });

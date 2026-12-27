@@ -2,34 +2,34 @@
 @layer theme {
   :root {
     @variant light {
-      --background: #edf5f7;
-      --foreground: #101923;
-      --muted-foreground: #465a69;
+      --background: #f3f4f5;
+      --foreground: #16181b;
+      --muted-foreground: #53585e;
       --card: #ffffff;
       --primary: #12695f;
       --primary-hover: #1c2c3a;
       --primary-foreground: #edf5f7;
-      --secondary: #d9e6ea;
+      --secondary: #e2e4e7;
       --link: #2b5db0;
       --destructive: #a8201f;
-      --border: #bfd0d7;
-      --input: #6c8395;
-      --cover-edge: #10192329;
+      --border: #c9ccd0;
+      --input: #767c83;
+      --cover-edge: #16181b29;
     }
     @variant dark {
-      --background: #101923;
-      --foreground: #edf5f7;
-      --muted-foreground: #a9bac6;
-      --card: #1c2c3a;
+      --background: #16181b;
+      --foreground: #f1f2f3;
+      --muted-foreground: #adb2b8;
+      --card: #23262a;
       --primary: #83ded0;
       --primary-hover: #a5eadf;
-      --primary-foreground: #101923;
-      --secondary: #263a4b;
+      --primary-foreground: #16181b;
+      --secondary: #2d3136;
       --link: #6699ef;
       --destructive: #ff9c98;
-      --border: #34495a;
-      --input: #728a9c;
-      --cover-edge: #edf5f729;
+      --border: #3c4147;
+      --input: #7d848c;
+      --cover-edge: #f1f2f329;
     }
   }
 }

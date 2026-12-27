@@ -24,37 +24,37 @@ export interface Palette {
   readonly coverEdge: string;
 }
 
-/** For screens with no cover to take color from: docs/visual-design.md#base-palette. */
+/** Wherever no cover gives any color: docs/visual-design.md#base-palette. */
 export const basePalette: Record<Theme, Palette> = {
   light: {
-    background: "#edf5f7",
-    foreground: "#101923",
-    mutedForeground: "#465a69",
+    background: "#f3f4f5",
+    foreground: "#16181b",
+    mutedForeground: "#53585e",
     card: "#ffffff",
     primary: "#12695f",
     primaryHover: "#1c2c3a",
     primaryForeground: "#edf5f7",
-    secondary: "#d9e6ea",
+    secondary: "#e2e4e7",
     link: "#2b5db0",
     destructive: "#a8201f",
-    border: "#bfd0d7",
-    input: "#6c8395",
-    coverEdge: "#10192329",
+    border: "#c9ccd0",
+    input: "#767c83",
+    coverEdge: "#16181b29",
   },
   dark: {
-    background: "#101923",
-    foreground: "#edf5f7",
-    mutedForeground: "#a9bac6",
-    card: "#1c2c3a",
+    background: "#16181b",
+    foreground: "#f1f2f3",
+    mutedForeground: "#adb2b8",
+    card: "#23262a",
     primary: "#83ded0",
     primaryHover: "#a5eadf",
-    primaryForeground: "#101923",
-    secondary: "#263a4b",
+    primaryForeground: "#16181b",
+    secondary: "#2d3136",
     link: "#6699ef",
     destructive: "#ff9c98",
-    border: "#34495a",
-    input: "#728a9c",
-    coverEdge: "#edf5f729",
+    border: "#3c4147",
+    input: "#7d848c",
+    coverEdge: "#f1f2f329",
   },
 };
 
@@ -83,8 +83,8 @@ export const spacing = {
   section: 40,
 } as const;
 
-/** A palette as theme variables, such as `--muted-foreground`, which both apps name the same way. */
-export function colorVariables(palette: Palette): Record<string, string> {
+/** Colors as theme variables, such as `--muted-foreground`, which both apps name the same way. */
+export function colorVariables(palette: Partial<Palette>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(palette).map(([role, color]: [string, string]) => [
       `--${role.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`,

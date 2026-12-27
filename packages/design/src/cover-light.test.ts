@@ -1,8 +1,9 @@
 import { decode } from "fast-png";
 import { describe, expect, it } from "vite-plus/test";
 
-import { lightFromCover } from "./cover-light.ts";
+import { itemFade, lightFromCover } from "./cover-light.ts";
 import { madeUpCover, madeUpCovers } from "./made-up-covers.ts";
+import { basePalette } from "./tokens.ts";
 
 // Written from the WCAG definition, apart from the code under test.
 function luminance(red: number, green: number, blue: number) {
@@ -92,8 +93,60 @@ it.each(cases)("destructive stays red: $name cover, $theme", ({ name, theme }) =
   expect(red - Math.max(green, blue)).toBeGreaterThanOrEqual(40);
 });
 
+const greyCovers = ["white", "black", "grey", "labelled"] as const;
+
+/** What text can sit on: the cover's color, the plain background, and every blend of the two. */
+const spotsOf = (fade: string, background: string) =>
+  Array.from({ length: 21 }, (_, step) =>
+    luminance(...mixed(rgbOf(fade), rgbOf(background), step / 20)),
+  );
+
+describe("the page of an item", () => {
+  it.each(["light", "dark"] as const)("is readable on the fade, for every hue: %s", (theme) => {
+    const { foreground, mutedForeground, link, background } = basePalette[theme];
+    for (let tenths = 0; tenths < 3600; tenths++) {
+      const spots = spotsOf(itemFade((tenths * Math.PI) / 1800, theme), background);
+      const worst = (color: string) =>
+        Math.min(...spots.map((spot) => contrast(luminanceOf(color), spot)));
+      expect(worst(foreground), `text at ${tenths / 10}°`).toBeGreaterThanOrEqual(4.5);
+      expect(worst(mutedForeground), `quieter text at ${tenths / 10}°`).toBeGreaterThanOrEqual(4.5);
+      // The focus outline.
+      expect(worst(link), `outline at ${tenths / 10}°`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  const colored = cases.filter(({ name }) => !(greyCovers as readonly string[]).includes(name));
+  it.each(colored)("has a main button that stands out: $name cover, $theme", ({ name, theme }) => {
+    const { item } = lightFromCover(madeUpCover(name))[theme];
+    if (!item) throw new Error("The cover gave no color.");
+    for (const spot of spotsOf(item.fade, basePalette[theme].background)) {
+      expect(contrast(luminanceOf(item.button.primary), spot)).toBeGreaterThanOrEqual(3);
+    }
+    for (const ground of [item.button.primary, item.button.primaryHover]) {
+      expect(on(item.button.primaryForeground, ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("takes the cover's main hue", () => {
+    const { light, dark } = lightFromCover(madeUpCover("red"));
+    for (const { item } of [light, dark]) {
+      if (!item) throw new Error("The cover gave no color.");
+      for (const color of [item.fade, item.button.primary]) {
+        const [red, green, blue] = rgbOf(color);
+        expect(red - Math.max(green, blue)).toBeGreaterThanOrEqual(30);
+      }
+    }
+  });
+});
+
 describe("a grey cover", () => {
-  it.each(["white", "black", "grey", "labelled"] as const)("gives no tint: %s", (name) => {
+  it.each(greyCovers)("gives a neutral page: %s", (name) => {
+    const { light, dark } = lightFromCover(madeUpCover(name));
+    expect(light.item).toBeUndefined();
+    expect(dark.item).toBeUndefined();
+  });
+
+  it.each(greyCovers)("gives no tint: %s", (name) => {
     for (const { backdrop, colors } of Object.values(lightFromCover(madeUpCover(name)))) {
       if (!backdrop) throw new Error("The cover gave no background.");
       // One step of difference is only rounding.
@@ -148,8 +201,20 @@ it("glows in the cover's own colors, and fades out before the edge", () => {
 
 // Typed from docs/visual-design.md#base-palette.
 const base = {
-  light: { background: "#edf5f7", foreground: "#101923", primary: "#12695f", link: "#2b5db0" },
-  dark: { background: "#101923", foreground: "#edf5f7", primary: "#83ded0", link: "#6699ef" },
+  light: {
+    background: "#f3f4f5",
+    card: "#ffffff",
+    foreground: "#16181b",
+    primary: "#12695f",
+    link: "#2b5db0",
+  },
+  dark: {
+    background: "#16181b",
+    card: "#23262a",
+    foreground: "#f1f2f3",
+    primary: "#83ded0",
+    link: "#6699ef",
+  },
 };
 
 it.each([
@@ -162,6 +227,7 @@ it.each([
   expect(light.light.backdrop).toBeUndefined();
   expect(light.dark.backdrop).toBeUndefined();
   expect(light.light.glow).toBeUndefined();
+  expect(light.light.item).toBeUndefined();
 });
 
 it("ignores the see-through parts of a cover", () => {

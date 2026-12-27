@@ -65,19 +65,19 @@
   initial-value: transparent;
 }
 :root {
-  --background: light-dark(#edf5f7, #101923);
-  --foreground: light-dark(#101923, #edf5f7);
-  --muted-foreground: light-dark(#465a69, #a9bac6);
-  --card: light-dark(#ffffff, #1c2c3a);
+  --background: light-dark(#f3f4f5, #16181b);
+  --foreground: light-dark(#16181b, #f1f2f3);
+  --muted-foreground: light-dark(#53585e, #adb2b8);
+  --card: light-dark(#ffffff, #23262a);
   --primary: light-dark(#12695f, #83ded0);
   --primary-hover: light-dark(#1c2c3a, #a5eadf);
-  --primary-foreground: light-dark(#edf5f7, #101923);
-  --secondary: light-dark(#d9e6ea, #263a4b);
+  --primary-foreground: light-dark(#edf5f7, #16181b);
+  --secondary: light-dark(#e2e4e7, #2d3136);
   --link: light-dark(#2b5db0, #6699ef);
   --destructive: light-dark(#a8201f, #ff9c98);
-  --border: light-dark(#bfd0d7, #34495a);
-  --input: light-dark(#6c8395, #728a9c);
-  --cover-edge: light-dark(#10192329, #edf5f729);
+  --border: light-dark(#c9ccd0, #3c4147);
+  --input: light-dark(#767c83, #7d848c);
+  --cover-edge: light-dark(#16181b29, #f1f2f329);
   --font-width: 125%;
 }
 @theme {
