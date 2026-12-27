@@ -41,6 +41,13 @@ function makeClock(element: HTMLAudioElement) {
   };
 }
 
+/** The lowest gain across the Tracks that could be playing during this stretch. */
+function quietestBetween(levels: ReadonlyArray<Level>, from: number, through: number) {
+  const first = levels.findLast((level) => level.from <= from) ?? levels[0];
+  const later = levels.filter((level) => level.from > from && level.from <= through);
+  return Math.min(first?.gain ?? Infinity, ...later.map(({ gain }) => gain));
+}
+
 const setAt = (param: AudioParam, value: number, now: number) => {
   param.cancelScheduledValues(now);
   param.setValueAtTime(value, now);
@@ -90,12 +97,18 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       if (context && param) setAt(param, 0, context.currentTime);
     },
     /** Holds the lower gain while a jump can still play samples from either side. */
-    limitDuringSeek: (element: HTMLAudioElement, gain: number) => {
+    limitDuringSeek: (element: HTMLAudioElement, levels: ReadonlyArray<Level>, target: number) => {
       const param = gains.get(element);
       if (!context || !param) return;
-      const limit = Math.min(gain, seeks.get(element)?.gain ?? gain);
-      seeks.set(element, { gain: limit });
-      setAt(param, limit, context.currentTime);
+      const now = context.currentTime;
+      const from = clocks.get(element)?.(now) ?? element.currentTime;
+      const rate = Math.max(1, element.playbackRate);
+      const around = (time: number) =>
+        quietestBetween(levels, time - UNCERTAIN_SECONDS, time + UNCERTAIN_SECONDS * rate);
+      const gain = Math.min(around(from), around(target), seeks.get(element)?.gain ?? Infinity);
+      seeks.set(element, { gain });
+      clocks.set(element, makeClock(element));
+      setAt(param, gain, now);
     },
     setVolume: (value: number) => {
       volume = value;
@@ -116,38 +129,38 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
         element.volume = Math.min(1, heard.gain * volume);
         return;
       }
-      const near = levels.filter(
-        ({ from }) => from > time - UNCERTAIN_SECONDS && from <= time + UNCERTAIN_SECONDS,
-      );
-      const before = levels.findLast(({ from }) => from <= time - UNCERTAIN_SECONDS);
-      let gain = Math.min((before ?? heard).gain, ...near.map((level) => level.gain));
+      const rate = element.playbackRate;
       const seek = seeks.get(element);
       if (seek && element.seeking) {
         delete seek.liftAt;
-        setAt(param, Math.min(seek.gain, gain), now);
+        setAt(param, seek.gain, now);
         return;
       }
-      let liftAt = now;
-      if (seek) {
-        // The reported seek can finish before the old samples have left the element.
-        seek.liftAt ??= now + UNCERTAIN_SECONDS;
-        liftAt = seek.liftAt;
-        if (now >= liftAt) seeks.delete(element);
-      }
-      const immediate = seek && now < liftAt ? Math.min(seek.gain, gain) : gain;
+      // The reported seek can finish before the old samples have left the element.
+      const liftAt = seek ? (seek.liftAt ??= now + UNCERTAIN_SECONDS) : now;
+      const holding = seek && now < liftAt;
+      if (seek && !holding) seeks.delete(element);
+
+      const planAt = holding ? liftAt + FADE_SECONDS : now;
+      const planTime = element.paused ? time : time + (planAt - now) * rate;
+      // When lifting a seek limit, look through the fade and any imminent downward guard.
+      const through = planTime + UNCERTAIN_SECONDS * (holding ? Math.max(1, rate) : 1);
+      let gain = quietestBetween(levels, planTime - UNCERTAIN_SECONDS, through);
+      const immediate = holding
+        ? Math.min(seek.gain, quietestBetween(levels, time - UNCERTAIN_SECONDS, through))
+        : gain;
       setAt(param, immediate, now);
       if (element.paused) return;
-      let scheduleFrom = now;
       if (immediate < gain) {
         param.setValueAtTime(immediate, liftAt);
-        scheduleFrom = liftAt + FADE_SECONDS;
-        param.linearRampToValueAtTime(gain, scheduleFrom);
+        param.linearRampToValueAtTime(gain, planAt);
       }
       for (const next of levels) {
-        if (next.from <= time - UNCERTAIN_SECONDS) continue;
-        const join = now + (next.from - time) / element.playbackRate;
+        if (next.from <= planTime - UNCERTAIN_SECONDS) continue;
+        const join = planAt + (next.from - planTime) / rate;
         const at = next.gain < gain ? join - UNCERTAIN_SECONDS : join + UNCERTAIN_SECONDS;
-        const start = Math.max(scheduleFrom, at);
+        if (holding && at < planAt && next.gain > gain) continue;
+        const start = Math.max(planAt, at);
         param.setValueAtTime(gain, start);
         param.linearRampToValueAtTime(next.gain, start + FADE_SECONDS);
         ({ gain } = next);
