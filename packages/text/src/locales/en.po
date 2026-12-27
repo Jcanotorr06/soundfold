@@ -315,7 +315,7 @@ msgstr "One place to listen to everything on your own servers."
 msgid "Open playback proof"
 msgstr "Open playback proof"
 
-#: apps/android/src/playback/now-playing.tsx
+#: apps/android/src/playback/player-bar.tsx
 #: apps/web/src/player/bottom-bar.tsx
 msgid "Open the player"
 msgstr "Open the player"
