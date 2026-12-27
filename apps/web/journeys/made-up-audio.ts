@@ -115,7 +115,9 @@ export async function startAudioServer(
         "content-type": isCover ? "image/bmp" : "application/json",
       });
       void text(request).then((body) =>
-        response.end(isCover ? madeUpCover() : JSON.stringify(navidromeReply(url, body, library))),
+        response.end(
+          isCover ? madeUpCover(name) : JSON.stringify(navidromeReply(url, body, library)),
+        ),
       );
       return;
     }

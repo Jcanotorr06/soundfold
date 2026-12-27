@@ -12,7 +12,7 @@ const choose = (page: Page, name: string) =>
 const textColor = (page: Page) =>
   page.getByRole("heading").evaluate((heading) => getComputedStyle(heading).color);
 const plainColor = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  page.locator("[data-colors]").evaluate((colors) => getComputedStyle(colors).backgroundColor);
 
 /** Waits until a cover's own background is the only one, and gives its address. */
 async function lightOf(page: Page, name: string) {
@@ -104,6 +104,19 @@ test("the background drifts while playing, and colors melt", async ({ page }) =>
   // A plain background looks the same wherever it is, so moving it would only use power.
   await choose(page, "none");
   await expect.poll(() => moving(page)).toEqual([]);
+});
+
+test("light turns to dark at once", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await page.goto("/cover-light/");
+  await expect.poll(() => moving(page)).toEqual(["drift"]);
+  const light = await image(page).getAttribute("src");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(image(page).last()).not.toHaveAttribute("src", light ?? "");
+  const [text, animations] = await Promise.all([textColor(page), moving(page)]);
+  expect(animations).not.toContain("enter");
+  await expect.poll(() => moving(page)).toEqual(["drift"]);
+  expect(await textColor(page)).toBe(text);
 });
 
 test("nothing moves when the device asks for reduced motion", async ({ page }) => {

@@ -19,7 +19,7 @@ import * as Scope from "effect/Scope";
 import { makeActiveTab } from "./active-tab.ts";
 import { openBrowserCovers } from "./library/browser-covers.ts";
 import { makeWebPlayer } from "./player/web-player.ts";
-import { showAppearance, skipMelting } from "./settings/show-appearance.ts";
+import { showAppearance } from "./settings/show-appearance.ts";
 
 const parse = (address: string) => new URL(address);
 
@@ -36,11 +36,7 @@ settings.state.subscribe(showAppearance);
 /** Whether the app runs in this tab, and what runs only while it does. */
 export const activeTab = Effect.runSync(
   makeActiveTab(
-    (storage) =>
-      settings.open.pipe(
-        Effect.provideService(Storage, storage),
-        Effect.andThen(Effect.sync(skipMelting)),
-      ),
+    (storage) => settings.open.pipe(Effect.provideService(Storage, storage)),
     (storage) =>
       Effect.gen(function* () {
         const network = makeFetchNetwork(

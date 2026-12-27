@@ -6,3 +6,5 @@ export const LIGHT = {
   mainAction: "rgb(18, 105, 95)",
 };
 export const DARK = { background: "rgb(22, 24, 27)", text: "rgb(241, 242, 243)" };
+/** What a browser says for `transparent`, as at the top of an item's page without a color. */
+export const NO_COLOR = "rgba(0, 0, 0, 0)";

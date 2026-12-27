@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { holdBackLibrary } from "./made-up-library.ts";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
@@ -86,8 +87,8 @@ test("the pages read well in light and dark, and at 200% text", async ({ page })
   expect(await tooWide(page)).toBe(0);
   await album(page, "01").click();
   await expect(heading(page, "Album 01")).toBeVisible();
-  // The cover lights its own page.
-  await expect(page.locator("[data-slot=backdrop] img")).toHaveCount(1);
+  // The page takes the color of its own cover.
+  await expect(page.locator("[data-slot=fade]")).not.toHaveCSS("--fade", NO_COLOR);
   expect(await tooWide(page)).toBe(0);
   for (const colorScheme of ["dark", "light"] as const) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Each check needs its own colors.

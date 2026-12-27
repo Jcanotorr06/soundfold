@@ -32,8 +32,14 @@ export interface Library {
   readonly songs: ReadonlyArray<{ readonly id: string }>;
 }
 
+/** Blue, green and red, as a bitmap has them. Every other cover is red. */
+const coverColors: Readonly<Record<string, readonly [number, number, number]>> = {
+  "blue-cover": [200, 60, 30],
+  "grey-cover": [120, 120, 120],
+};
+
 /** A picture of one color, which is small enough to write by hand. */
-export function madeUpCover() {
+export function madeUpCover(id: string | null) {
   const bitmap = Buffer.alloc(58);
   bitmap.write("BM");
   bitmap.writeUInt32LE(58, 2);
@@ -43,7 +49,7 @@ export function madeUpCover() {
   bitmap.writeInt32LE(1, 22);
   bitmap.writeUInt16LE(1, 26);
   bitmap.writeUInt16LE(24, 28);
-  bitmap.set([30, 30, 200], 54);
+  bitmap.set(coverColors[id ?? ""] ?? [30, 30, 200], 54);
   return bitmap;
 }
 
@@ -96,7 +102,11 @@ export function answerAsNavidrome(route: Route) {
   const url = new URL(route.request().url());
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))
-    return route.fulfill({ body: madeUpCover(), contentType: "image/bmp", headers });
+    return route.fulfill({
+      body: madeUpCover(url.searchParams.get("id")),
+      contentType: "image/bmp",
+      headers,
+    });
   const json = navidromeReply(url, route.request().postData() ?? "", { albums, songs });
   return route.fulfill({ json, headers });
 }

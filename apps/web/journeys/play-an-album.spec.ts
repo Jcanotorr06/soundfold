@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { DARK, LIGHT, NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
 import { followAddress, signInForShell } from "./signed-in-shell.ts";
@@ -15,7 +16,11 @@ test.skip(
 );
 
 const lengths = [65, 40, 3];
-const album = { id: "album", name: "Cold Harbour", artist: "Made Up", coverArt: "cover" };
+const albums = [
+  { id: "album", name: "Cold Harbour", artist: "Made Up", coverArt: "cover" },
+  { id: "blue", name: "Long Wave", artist: "Made Up", coverArt: "blue-cover" },
+  { id: "grey", name: "Fog Signal", artist: "Made Up", coverArt: "grey-cover" },
+];
 const songs = ["Slipway", "Undertow", "Ebb"].map((title, index) => ({
   id: `${title}.flac`,
   title,
@@ -25,13 +30,22 @@ const songs = ["Slipway", "Undertow", "Ebb"].map((title, index) => ({
   duration: lengths[index],
   track: index + 1,
 }));
+const otherSongs = ["blue", "grey"].map((albumId) => ({
+  id: `${albumId}.flac`,
+  title: "Undertow",
+  artist: "Made Up",
+  albumId,
+  coverArt: `${albumId}-cover`,
+  duration: 40,
+  track: 1,
+}));
 const files = Object.fromEntries(
-  songs.map(({ id }, index) => [id, madeUpFlac(440, lengths[index] ?? 0)]),
+  [...songs, ...otherSongs].map(({ id, duration }) => [id, madeUpFlac(440, duration ?? 0)]),
 );
 
 let server: AudioServer;
 test.beforeEach(async () => {
-  server = await startAudioServer(files, { albums: [album], songs });
+  server = await startAudioServer(files, { albums, songs: [...songs, ...otherSongs] });
 });
 test.afterEach(() => server.close());
 
@@ -54,6 +68,12 @@ const wave = (page: Page) => page.locator("[data-slot=wave]").first();
 const position = async (page: Page) => Number(await line(page).inputValue());
 const untilPosition = (page: Page, from: number) =>
   expect.poll(() => position(page), { intervals: [100] }).toBeGreaterThanOrEqual(from);
+const styleOf = (part: Locator, name: string) =>
+  part.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), name);
+/** Its red, green and blue. */
+const colorOf = async (part: Locator, name: string) =>
+  (await styleOf(part, name)).match(/[\d.]+/gu)?.map(Number) ?? [];
+const fade = (page: Page) => page.locator("[data-slot=fade]");
 const tooWide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -189,6 +209,136 @@ test("the wave ripples only while playing, and never with reduced motion", async
   await expect(wave(page)).toHaveCSS("animation-play-state", "running");
   await button(page, "Pause").click();
   await expect(wave(page)).toHaveCSS("animation-play-state", "paused");
+});
+
+test("only the player takes the color of what is playing", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openAlbum(page);
+  await button(page, "Play").click();
+  await untilPosition(page, 1);
+
+  const lit = bar(page).locator("xpath=..");
+  await expect(lit.locator("[data-slot=backdrop] img")).toHaveCount(1);
+  expect(await styleOf(lit, "background-color")).not.toBe(LIGHT.background);
+  const pause = bar(page).getByRole("button", { name: "Pause" });
+  const [red = 0, green = 0, blue = 0] = await colorOf(pause, "background-color");
+  expect(red - Math.max(green, blue)).toBeGreaterThan(30);
+
+  for (const name of ["Home", "Library", "Search", "Settings"]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- One page at a time.
+    await goTo(page, name);
+    const heading = page.getByRole("heading", { level: 1 });
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expect(heading).toBeFocused();
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expect(heading).toHaveCSS("color", LIGHT.text);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expect(page.locator("body")).toHaveCSS("background-color", LIGHT.background);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expect(page.getByRole("link", { name })).toHaveCSS(
+      "border-bottom-color",
+      LIGHT.mainAction,
+    );
+  }
+});
+
+test("an album's page fades from its own cover, whatever is playing", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openAlbum(page);
+  await button(page, "Play").click();
+  await untilPosition(page, 1);
+
+  await goTo(page, "Library");
+  await page.getByRole("link", { name: "Long Wave" }).click();
+  await expect(fade(page)).not.toHaveCSS("--fade", NO_COLOR);
+  const play = page.getByRole("main").getByRole("button", { name: "Play" });
+  await expect(play).not.toHaveCSS("background-color", LIGHT.mainAction);
+  for (const [part, property] of [
+    [fade(page), "--fade"],
+    [play, "background-color"],
+  ] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Read one after the other.
+    const [red = 0, green = 0, blue = 0] = await colorOf(part, property);
+    expect(blue - Math.max(red, green)).toBeGreaterThan(30);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("color", LIGHT.text);
+  // It is gone before the list.
+  const [faded, list] = await Promise.all([
+    fade(page).boundingBox(),
+    page.getByRole("main").getByRole("list").boundingBox(),
+  ]);
+  if (!faded || !list) throw new Error("Both are on the page.");
+  expect(faded.y + faded.height).toBeLessThanOrEqual(list.y);
+
+  await page.emulateMedia({ contrast: "more" });
+  await expect(fade(page)).toBeHidden();
+  await expect(page.locator("[data-slot=backdrop]")).toBeHidden();
+});
+
+test("an album's page turns from light to dark at once", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await openAlbum(page);
+  await expect(fade(page)).not.toHaveCSS("--fade", NO_COLOR);
+  const light = await fade(page).getAttribute("style");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(fade(page)).not.toHaveAttribute("style", light ?? "");
+  const [text, shown, chosen] = await page.evaluate(() => {
+    const [heading, top] = [
+      document.querySelector("h1"),
+      document.querySelector("[data-slot=fade]"),
+    ];
+    if (!heading || !(top instanceof HTMLElement)) throw new Error("Both are on the page.");
+    // As the page writes it, a browser may spell the same color in another way.
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = top.style.getPropertyValue("--fade");
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return [
+      getComputedStyle(heading).color,
+      getComputedStyle(top).getPropertyValue("--fade"),
+      color,
+    ];
+  });
+  expect(text).toBe(DARK.text);
+  expect(shown).toBe(chosen);
+});
+
+test("the page of an album with a grey cover is neutral", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openAlbum(page);
+  await goTo(page, "Library");
+  await page.getByRole("link", { name: "Fog Signal" }).click();
+  // The bar is lit from the same cover, so once it is, the page has its colors too.
+  const play = page.getByRole("main").getByRole("button", { name: "Play" });
+  await play.press("Enter");
+  await expect(page.locator("[data-slot=backdrop] img")).toHaveCount(1);
+  await expect(play).toHaveCSS("background-color", LIGHT.mainAction);
+  await expect(fade(page)).toHaveCSS("--fade", NO_COLOR);
+});
+
+test("the open player's background is there at once and drifts, and the bar's never does", async ({
+  page,
+}) => {
+  await openAlbum(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button(page, "Play").click();
+  await untilPosition(page, 1);
+  // Without the wave, which moves in both.
+  const moving = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .flatMap((one) => (one instanceof CSSAnimation ? [one.animationName] : []))
+        .filter((name) => name !== "ripple"),
+    );
+  await expect(page.locator("[data-slot=backdrop] img")).toHaveCount(1);
+  await expect.poll(moving).toEqual([]);
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await expect(line(page)).toBeVisible();
+  expect(await moving()).toEqual(["drift"]);
+  await button(page, "Close the player").click();
+  await expect(bar(page)).toBeVisible();
+  expect(await moving()).toEqual([]);
 });
 
 test("the bottom bar and the player read well, also at 200% text", async ({ page }) => {
