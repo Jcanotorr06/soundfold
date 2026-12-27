@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { AlbumWithTracks, Track } from "@soundfold/core";
+import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core";
 import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -9,12 +9,12 @@ import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
 import { usePageCover } from "../cover-light/page-cover.ts";
 import { PlayIcon } from "../playback/player-icons.tsx";
-import { useCore, useCurrentTrack } from "../playback/use-player.ts";
+import { useCore, useListening } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { LibraryCover } from "./library-cover.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { useCover, useMusicLibrary } from "./use-music-library.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 export function AlbumScreen() {
   const { t } = useLingui();
@@ -40,7 +40,7 @@ export function AlbumScreen() {
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
   const { t } = useLingui();
-  usePageCover(album.coverId, useCover(album.coverId));
+  usePageCover(album.coverId);
   const run = useCommand();
   const core = useCore();
   const playFrom = (index: number) => {
@@ -113,7 +113,7 @@ function TrackRow({
   readonly albumArtist: string;
   readonly onPlay: () => void;
 }) {
-  const isCurrent = useCurrentTrack()?.id === track.id;
+  const isCurrent = useListening((listening) => currentTrack(listening)?.id === track.id);
   const { title, trackNumber, durationSeconds } = track;
   const artist = track.artist === albumArtist ? "" : track.artist;
   const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);

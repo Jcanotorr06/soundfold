@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { AlbumWithTracks, Track } from "@soundfold/core";
+import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core";
 import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
@@ -7,12 +7,12 @@ import { Button, buttonVariants } from "#components/ui/button.tsx";
 
 import { usePageCover } from "../cover-light/page-cover.ts";
 import { playIcon } from "../player/icons.tsx";
-import { useCore, useCurrentTrack } from "../player/use-player.ts";
+import { useCore, useListening } from "../player/use-player.ts";
 import { Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { LibraryCover } from "./library-cover.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { useCover, useMusicLibrary } from "./use-music-library.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 export function AlbumPage() {
   const { t } = useLingui();
@@ -39,8 +39,7 @@ export function AlbumPage() {
 }
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
-  const address = useCover(album.coverId);
-  usePageCover(album.coverId, address);
+  usePageCover(album.coverId);
   const run = useCommand();
   const core = useCore();
   const playFrom = (index: number) => {
@@ -112,7 +111,7 @@ function TrackRow({
   readonly onPlay: () => void;
 }) {
   const { id, title, artist, trackNumber, durationSeconds } = track;
-  const isCurrent = useCurrentTrack()?.id === id;
+  const isCurrent = useListening((listening) => currentTrack(listening)?.id === id);
   return (
     <li className="border-b last:border-0">
       <button

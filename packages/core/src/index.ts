@@ -5,7 +5,13 @@ export * from "./contract-checks.ts";
 export * from "./core.ts";
 export * from "./covers.ts";
 export * from "./downloader.ts";
-export { LastListening, type ListeningState } from "./listening.ts";
+export {
+  currentTrack,
+  isLastTrack,
+  isPlaying,
+  LastListening,
+  type ListeningState,
+} from "./listening.ts";
 export { type AlbumOrder } from "./sorting.ts";
 export * from "./music-library.ts";
 export { MusicOnDevice } from "./music-queue.ts";

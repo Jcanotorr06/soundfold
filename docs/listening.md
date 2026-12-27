@@ -20,7 +20,7 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
 - The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place.
 - A Queue that has ended is kept too, and Play starts it over.
-- The Queue belongs to one account. It goes when another one signs in.
+- The Queue belongs to one account. Another one doesn't see it, and playing something there replaces it.
 
 ### What goes in the Queue
 

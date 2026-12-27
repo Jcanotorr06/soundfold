@@ -130,6 +130,9 @@ test("a screen reader isn't told of each second", async ({ page }) => {
   await expect(line(page)).toHaveAttribute("aria-valuetext", said ?? "");
   await line(page).blur();
   await expect(line(page)).not.toHaveAttribute("aria-valuetext", said ?? "");
+  // The next Track's own Place, while the slider still has focus.
+  await line(page).press("End");
+  await expect(line(page)).toHaveAttribute("aria-valuetext", /^0 seconds of /u);
 });
 
 test("the Queue, its Place and the volume are there after a restart, paused", async ({ page }) => {

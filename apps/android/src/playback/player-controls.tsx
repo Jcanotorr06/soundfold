@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
+import { isLastTrack, isPlaying } from "@soundfold/core";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { useCommand } from "../use-command.ts";
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from "./player-icons.tsx";
-import { isPlaying, useCore, useListening } from "./use-player.ts";
+import { useCore, useListening } from "./use-player.ts";
 
 /** Previous, play or pause, and next. */
 export function PlayerControls({ large = false }: { readonly large?: boolean }) {
@@ -12,7 +13,7 @@ export function PlayerControls({ large = false }: { readonly large?: boolean }) 
   const run = useCommand();
   const core = useCore();
   const playing = useListening(isPlaying);
-  const isLast = useListening(({ queue, player }) => player.index + 1 === queue?.length) ?? true;
+  const isLast = useListening(isLastTrack) ?? true;
   if (!core) return null;
   const { play, pause, skip } = core.commands.player;
   return (

@@ -3,7 +3,7 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
-import { NowPlaying } from "../playback/now-playing.tsx";
+import { PlayerBar } from "../playback/player-bar.tsx";
 import { NoticeStrip } from "./notice-strip.tsx";
 
 /** The navigation, with what is played and the strip for notices above it. */
@@ -18,7 +18,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
   return (
     <View className="bg-background">
       <NoticeStrip />
-      <NowPlaying />
+      <PlayerBar />
       <View
         accessibilityRole="tablist"
         className="flex-row flex-wrap justify-center gap-x-6 border-t border-border px-gutter pb-safe"

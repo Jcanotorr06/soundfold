@@ -9,13 +9,13 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { firstSourceKind, otherSourceKind, type SourceKind } from "@soundfold/core";
+import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
 import type { CoverSource } from "@soundfold/design";
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { PageCover } from "../cover-light/page-cover.ts";
-import { useCover } from "../library/use-music-library.ts";
+import { useCoverSource } from "../library/use-music-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
-import { isPlaying, useCore, useCurrentTrack, useListening } from "../player/use-player.ts";
+import { useCore, useCurrentTrack, useListening } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -142,12 +142,8 @@ function Covering({
 /** Lights every page from what is played, or else from the cover that the page is about. */
 function FrameLight({ pageCover }: { readonly pageCover: CoverSource | undefined }) {
   const track = useCurrentTrack();
-  const address = useCover(track?.coverId);
+  const cover = useCoverSource(track?.coverId);
   const playing = useListening(isPlaying) ?? false;
-  const cover =
-    track?.coverId !== undefined && address !== undefined
-      ? { id: track.coverId, address }
-      : undefined;
   return <CoverLight cover={track ? cover : pageCover} drifting={playing} />;
 }
 

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Track } from "@soundfold/core";
+import { GLOW_REACH } from "@soundfold/design";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
@@ -12,6 +13,8 @@ import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { useCurrentTrack } from "./use-player.ts";
+
+const GUTTER = 24;
 
 /** The full-screen player. */
 export function PlayerScreen() {
@@ -45,15 +48,13 @@ export function PlayerScreen() {
 
 function Playing({ track }: { readonly track: Track }) {
   const address = useCover(track.coverId);
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const size = Math.min(width - 2 * GUTTER, height * 0.42);
   return (
     <>
-      {/* The glow reaches 16% past the cover, and text is only readable beside it. */}
-      <View className="my-16">
-        <View
-          className="aspect-square items-center self-center"
-          style={{ width: "100%", maxWidth: height * 0.42 }}
-        >
+      {/* Text is only readable beside the glow. */}
+      <View style={{ marginVertical: size * (GLOW_REACH + 0.01) }}>
+        <View className="aspect-square items-center self-center" style={{ width: size }}>
           {address === undefined ? (
             <View className="size-full rounded-xs bg-secondary" />
           ) : (

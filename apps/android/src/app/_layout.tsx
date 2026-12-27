@@ -1,6 +1,7 @@
 import "../styles.css";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { isPlaying } from "@soundfold/core";
 import type { CoverSource } from "@soundfold/design";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -10,8 +11,8 @@ import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { PageCover } from "../cover-light/page-cover.ts";
-import { MusicLibraryContext, useCover } from "../library/use-music-library.ts";
-import { CoreContext, isPlaying, useCurrentTrack, useListening } from "../playback/use-player.ts";
+import { MusicLibraryContext, useCoverSource } from "../library/use-music-library.ts";
+import { CoreContext, useCurrentTrack, useListening } from "../playback/use-player.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
 
@@ -40,12 +41,8 @@ export default function RootLayout() {
 function LitScreens() {
   const [pageCover, setPageCover] = useState<CoverSource>();
   const track = useCurrentTrack();
-  const address = useCover(track?.coverId);
+  const cover = useCoverSource(track?.coverId);
   const playing = useListening(isPlaying) ?? false;
-  const cover =
-    track?.coverId !== undefined && address !== undefined
-      ? { id: track.coverId, address }
-      : undefined;
   return (
     <CoverLight cover={track ? cover : pageCover} drifting={playing}>
       <PageCover value={setPageCover}>

@@ -1,4 +1,4 @@
-import type { ListeningState } from "@soundfold/core";
+import { currentTrack, type ListeningState } from "@soundfold/core";
 import { useSyncExternalStore } from "react";
 
 import { activeTab } from "../start-up.ts";
@@ -19,9 +19,4 @@ export function useListening<Value>(select: (state: ListeningState) => Value) {
   );
 }
 
-/** The current Track of the Queue, or nothing while there is no Queue. */
-export const useCurrentTrack = () => useListening(({ queue, player }) => queue?.[player.index]);
-
-/** Whether something is meant to be heard, also while the connection is down. */
-export const isPlaying = ({ player: { status } }: ListeningState) =>
-  status === "playing" || status === "reconnecting";
+export const useCurrentTrack = () => useListening(currentTrack);

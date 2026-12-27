@@ -40,6 +40,17 @@ export type ListeningState = {
   readonly playbackFailure: PlayerFailure | undefined;
 };
 
+/** The current Track of the Queue, or nothing while there is no Queue. */
+export const currentTrack = ({ queue, player }: ListeningState) => queue?.[player.index];
+
+/** Whether Next has nowhere to go. */
+export const isLastTrack = ({ queue, player }: ListeningState) =>
+  queue === undefined || player.index + 1 >= queue.length;
+
+/** Whether something is meant to be heard, also while the connection is down. */
+export const isPlaying = ({ player: { status } }: Pick<ListeningState, "player">) =>
+  status === "playing" || status === "reconnecting";
+
 /** While something plays, its Place is saved each time it has moved this far. */
 const SAVE_EVERY_SECONDS = 5;
 /** A cover for the lock screen isn't worth a longer silence. */
@@ -100,18 +111,23 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   }
 
   /** Saves the Queue if enough has changed, without making anyone wait. */
-  const keep = Effect.suspend(() => {
-    const next = toKeep();
-    if (!kept || !next) return Effect.void;
-    if (lastKept?.tracks === next.tracks && lastKept.place.index === next.place.index) {
-      const { status } = store.getState().player;
-      const isMoving = status === "playing" || status === "reconnecting";
-      const moved = Math.abs(next.place.positionSeconds - lastKept.place.positionSeconds);
-      if (isMoving ? moved < SAVE_EVERY_SECONDS : moved === 0) return Effect.void;
-    }
-    lastKept = next;
-    return Effect.asVoid(Effect.forkIn(kept.save(next), scope, { startImmediately: true }));
-  });
+  const keep = (afterSeek = false) =>
+    Effect.suspend(() => {
+      const next = toKeep();
+      if (!kept || !next) return Effect.void;
+      if (lastKept?.tracks === next.tracks && lastKept.place.index === next.place.index) {
+        const moved = Math.abs(next.place.positionSeconds - lastKept.place.positionSeconds);
+        const isProgress = isPlaying(store.getState()) && !afterSeek;
+        if (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0) return Effect.void;
+      }
+      lastKept = next;
+      const save = Effect.catch(kept.save(next), () => {
+        // So that the next change is saved, however small it is.
+        if (lastKept === next) lastKept = undefined;
+        return Effect.logError("queue.save");
+      });
+      return Effect.asVoid(Effect.forkIn(save, scope, { startImmediately: true }));
+    });
 
   /** Shows a Queue that the player doesn't have yet. */
   function choose(
@@ -135,9 +151,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   /** Hands the Queue to the player and plays it from its Place. */
   const playQueue = Effect.gen(function* () {
-    show({ status: "playing" });
     const { queue: tracks, player: before } = store.getState();
     if (!tracks) return;
+    show({ status: "playing" });
     yield* awaitCover(tracks[before.index]);
     const next = tracks.map(itemOf);
     const prepare = Effect.suspend(() => {
@@ -212,7 +228,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       yield* Effect.ignore(player.pause);
       if (isLoaded) show(yield* player.snapshot);
       const last = toKeep();
-      if (kept && last) yield* kept.save(last);
+      if (kept && last) yield* Effect.ignore(kept.save(last));
     }),
   );
   if (device) {
@@ -226,11 +242,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   const seek = Effect.fnUntraced(function* (positionSeconds: number) {
     const { item } = yield* here;
     if (!item) return;
-    if (!isWaiting()) return yield* player.seek(positionSeconds);
-    if (!(positionSeconds >= 0 && positionSeconds <= item.durationSeconds))
+    if (!isWaiting()) yield* player.seek(positionSeconds);
+    else if (!(positionSeconds >= 0 && positionSeconds <= item.durationSeconds))
       return yield* invalidPosition;
-    show({ positionSeconds });
-    yield* keep;
+    // The player soon says so too, but only this knows that it was a seek.
+    if (items) show({ positionSeconds });
+    yield* keep(true);
   });
 
   return {
@@ -245,7 +262,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
         });
-        return keep;
+        return keep();
       }),
     commands: {
       /** Makes an album the Queue and plays it, from the first Track or another one. */
@@ -255,7 +272,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           yield* FiberHandle.clear(finding);
           owner = device?.connection.getState().source;
           choose(tracks, { index, positionSeconds: 0 }, "playing");
-          yield* keep;
+          yield* keep();
           yield* start(playQueue);
         }),
       /** Loads a list that isn't the Queue and isn't kept. */
@@ -282,7 +299,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         if (index < 0) return yield* seek(0);
         if (!isWaiting()) return yield* player.skipTo(index);
         show({ index, item: items?.[index], positionSeconds: 0 });
-        yield* keep;
+        yield* keep();
       }),
       seek,
       jump: Effect.fnUntraced(function* (seconds: number) {

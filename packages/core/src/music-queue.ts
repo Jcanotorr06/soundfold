@@ -87,14 +87,11 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       saved = { owner, tracks, place: { index: place.value.index, positionSeconds } };
       return saved;
     }),
-    /**
-     * Saves one at a time, and always the latest. One that fails isn't tried again, because the next is
-     * at most seconds away.
-     */
+    /** Saves one at a time, and always the latest. */
     save: (queue: KeptQueue) =>
       Effect.suspend(() => {
         latest = queue;
-        return Effect.ignore(turn.withPermit(write));
+        return turn.withPermit(write);
       }),
   };
 });

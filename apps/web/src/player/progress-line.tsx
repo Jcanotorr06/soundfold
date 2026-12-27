@@ -19,22 +19,24 @@ export function ProgressLine({ withTimes }: { readonly withTimes: "always" | "wh
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const total = useListening(({ player }) => player.item?.durationSeconds) ?? 0;
+  const item = useListening(({ player }) => player.item);
+  const total = item?.durationSeconds ?? 0;
   const position = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
   /** Where the listener is taking it, until the player is there. */
   const [target, setTarget] = useState<number>();
   /**
-   * Holds still while the slider has focus. A screen reader would otherwise read every second of the
-   * progress over the music.
+   * Holds still while the slider has focus, until a seek or another Track. A screen reader would
+   * otherwise read every second of the progress over the music.
    */
-  const [said, setSaid] = useState<string>();
+  const [said, setSaid] = useState<{ readonly text: string; readonly item: typeof item }>();
   const slider = useRef<HTMLInputElement>(null);
 
   const shown = Math.min(target ?? position, total);
+  const say = (seconds: number) => setSaid({ text: spokenPosition(seconds, total), item });
   function preview(seconds: number) {
     setTarget(seconds);
-    setSaid(spokenPosition(seconds, total));
+    say(seconds);
   }
   function seek(seconds: number) {
     if (!core) return;
@@ -88,10 +90,10 @@ export function ProgressLine({ withTimes }: { readonly withTimes: "always" | "wh
           step={1}
           value={Math.round(shown)}
           aria-label={t`Position`}
-          aria-valuetext={said ?? spokenPosition(shown, total)}
+          aria-valuetext={said && said.item === item ? said.text : spokenPosition(shown, total)}
           onChange={({ target: { valueAsNumber } }) => preview(valueAsNumber)}
           onKeyDown={onKeyDown}
-          onFocus={() => setSaid(spokenPosition(shown, total))}
+          onFocus={() => say(shown)}
           onBlur={() => setSaid(undefined)}
           className="peer absolute inset-y-0 -start-2 m-0 w-[calc(100%+1rem)] cursor-pointer appearance-none opacity-0 [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
         />

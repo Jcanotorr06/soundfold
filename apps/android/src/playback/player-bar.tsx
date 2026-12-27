@@ -9,7 +9,7 @@ import { ProgressLine } from "./progress-line.tsx";
 import { useCurrentTrack } from "./use-player.ts";
 
 /** What is played, above the navigation. It is there once there is a Queue. */
-export function NowPlaying() {
+export function PlayerBar() {
   const { t } = useLingui();
   const router = useRouter();
   const track = useCurrentTrack();

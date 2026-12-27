@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "#components/ui/button.tsx";
 
 import { CoverGlow } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
-import { useCover } from "../library/use-music-library.ts";
+import { useCoverSource } from "../library/use-music-library.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
@@ -55,11 +55,7 @@ export function PlayerPage() {
 }
 
 function Playing({ track }: { readonly track: Track }) {
-  const address = useCover(track.coverId);
-  const source =
-    address !== undefined && track.coverId !== undefined
-      ? { id: track.coverId, address }
-      : undefined;
+  const source = useCoverSource(track.coverId);
   return (
     // The glow reaches 16% past the cover, and text is only readable beside it.
     <div className="[--cover:min(42dvh,26rem,calc(100vw-2*var(--spacing-gutter)))]">

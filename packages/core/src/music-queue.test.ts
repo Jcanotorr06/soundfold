@@ -14,7 +14,7 @@ import { makePretendServer } from "./pretend-server.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { MusicSource, type Track } from "./sources.ts";
-import type { StorageService } from "./storage.ts";
+import { StorageFailure, type StorageService } from "./storage.ts";
 
 const track = (id: string): Track => ({
   id,
@@ -88,10 +88,13 @@ const saves = [
   { why: "a tap on the second Track", index: 1, positionSeconds: 0 },
   { why: "five seconds of it", index: 1, positionSeconds: 5 },
   { why: "a seek while it plays", index: 1, positionSeconds: 40 },
-  { why: "a pause", index: 1, positionSeconds: 42 },
+  { why: "a short seek while it plays", index: 1, positionSeconds: 38 },
+  { why: "a pause", index: 1, positionSeconds: 40 },
   { why: "a seek while paused", index: 1, positionSeconds: 57 },
   { why: "the next Track beginning by itself", index: 2, positionSeconds: 0 },
   { why: "going back a Track", index: 1, positionSeconds: 0 },
+  { why: "the last Track beginning", index: 2, positionSeconds: 0 },
+  { why: "the end of the Queue", index: 0, positionSeconds: 0 },
 ];
 
 /** Storage of an app that is killed after so many saves. Whatever it does then never happens. */
@@ -116,10 +119,21 @@ for (const [at, { why, ...place }] of saves.entries()) {
       const settle = TestClock.adjust(0);
       yield* playAlbum(album, 1);
       yield* settle;
-      for (const step of [advance(3), advance(2), seek(40), advance(2), pause, seek(57), play])
+      for (const step of [
+        advance(3),
+        advance(2),
+        seek(40),
+        seek(38),
+        advance(2),
+        pause,
+        seek(57),
+        play,
+      ])
         yield* Effect.andThen(step, settle);
       yield* Effect.andThen(advance(4), settle);
       yield* Effect.andThen(skip(-1), settle);
+      yield* Effect.andThen(skip(1), settle);
+      yield* Effect.andThen(advance(60), settle);
 
       const { state, player } = yield* openApp(storage);
       yield* settle;
@@ -133,6 +147,37 @@ for (const [at, { why, ...place }] of saves.entries()) {
     }),
   );
 }
+
+it.effect("a save that failed is made up for by the next one", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    let isFull = true;
+    const { core, advance } = yield* openApp({
+      read: storage.read,
+      write: (changes) =>
+        Effect.suspend(() =>
+          isFull ? Effect.fail(new StorageFailure({ reason: "full" })) : storage.write(changes),
+        ),
+    }).pipe(Scope.provide(Scope.makeUnsafe()));
+    yield* core.commands.player.playAlbum(album, 1);
+    yield* TestClock.adjust(0);
+    isFull = false;
+    yield* advance(1);
+    yield* TestClock.adjust(0);
+
+    const { state } = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(state()).toMatchObject({ queue: album, player: { index: 1, positionSeconds: 1 } });
+  }),
+);
+
+it.effect("Play without a Queue doesn't look like playing", () =>
+  Effect.gen(function* () {
+    const { core, state } = yield* openApp(yield* makePretendStorage);
+    yield* core.commands.player.play;
+    expect(state().player.status).toBe("idle");
+  }),
+);
 
 it.effect("Play after a restart carries on from the Place", () =>
   Effect.gen(function* () {
