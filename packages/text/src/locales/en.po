@@ -39,6 +39,7 @@ msgstr "{minutes} min"
 msgid "{name} · {0}"
 msgstr "{name} · {0}"
 
+#: apps/web/src/player/player-page.tsx
 #: apps/web/src/shell/page.tsx
 msgid "{name} · Soundfold"
 msgstr "{name} · Soundfold"
@@ -51,9 +52,17 @@ msgstr "{name} failed."
 msgid "{passed} of {total} interface checks passed."
 msgstr "{passed} of {total} interface checks passed."
 
+#: apps/web/src/player/volume.tsx
+msgid "{percent}%"
+msgstr "{percent}%"
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "{position} of {duration} seconds"
 msgstr "{position} of {duration} seconds"
+
+#: packages/text/src/index.ts
+msgid "{position} of {whole}"
+msgstr "{position} of {whole}"
 
 #: packages/text/src/index.ts
 msgid "{rest, plural, one {# second} other {# seconds}}"
@@ -122,6 +131,11 @@ msgstr "Check the address and make sure the server runs Audiobookshelf v3 or lat
 #: packages/text/src/index.ts
 msgid "Check the address and make sure the server runs Navidrome 0.65.0 or later."
 msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or later."
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Close the player"
+msgstr "Close the player"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -216,7 +230,9 @@ msgid "Go to Home"
 msgstr "Go to Home"
 
 #: apps/android/src/library/album-screen.tsx
+#: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/player/player-page.tsx
 msgid "Go to Library"
 msgstr "Go to Library"
 
@@ -280,6 +296,16 @@ msgstr "Navidrome"
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
 
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/player/player-controls.tsx
+msgid "Next"
+msgstr "Next"
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Nothing has been played yet."
+msgstr "Nothing has been played yet."
+
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "One place to listen to everything on your own servers."
@@ -289,6 +315,11 @@ msgstr "One place to listen to everything on your own servers."
 msgid "Open playback proof"
 msgstr "Open playback proof"
 
+#: apps/android/src/playback/now-playing.tsx
+#: apps/web/src/player/bottom-bar.tsx
+msgid "Open the player"
+msgstr "Open the player"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Password"
@@ -296,7 +327,9 @@ msgstr "Password"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
+#: apps/android/src/playback/player-controls.tsx
 #: apps/web/src/player/core-development-page.tsx
+#: apps/web/src/player/player-controls.tsx
 msgid "Pause"
 msgstr "Pause"
 
@@ -307,7 +340,11 @@ msgid "Paused"
 msgstr "Paused"
 
 #: apps/android/src/app/core-development.tsx
+#: apps/android/src/library/album-screen.tsx
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/library/album-page.tsx
 #: apps/web/src/player/core-development-page.tsx
+#: apps/web/src/player/player-controls.tsx
 msgid "Play"
 msgstr "Play"
 
@@ -328,6 +365,11 @@ msgstr "Playback proof"
 msgid "Playback speed"
 msgstr "Playback speed"
 
+#: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Player"
+msgstr "Player"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/app/playback-proof.tsx
 #: apps/web/src/player/core-development-page.tsx
@@ -337,6 +379,16 @@ msgstr "Playing"
 #: packages/text/src/index.ts
 msgid "Podcasts"
 msgstr "Podcasts"
+
+#: apps/android/src/playback/progress-line.tsx
+#: apps/web/src/player/progress-line.tsx
+msgid "Position"
+msgstr "Position"
+
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/player/player-controls.tsx
+msgid "Previous"
+msgstr "Previous"
 
 #: packages/text/src/index.ts
 msgid "Queue replaced"
@@ -530,6 +582,10 @@ msgstr "Use it here"
 #: apps/web/src/sources/connect-page.tsx
 msgid "Username"
 msgstr "Username"
+
+#: apps/web/src/player/volume.tsx
+msgid "Volume"
+msgstr "Volume"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
