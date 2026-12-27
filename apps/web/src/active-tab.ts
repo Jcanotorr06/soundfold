@@ -87,10 +87,12 @@ export const makeActiveTab = Effect.fnUntraced(function* <Running>(
     const others = yield* takeLock(`${NAME}-turns`, {});
     if (typeof others === "object") yield* Effect.addFinalizer(() => Effect.sync(others.release));
 
-    const turn = yield* takeLock(
-      NAME,
-      steal ? { steal } : { signal: AbortSignal.timeout(CLOSE_GRACE_MS) },
-    );
+    let turn = yield* takeLock(NAME, steal ? { steal } : { ifAvailable: true });
+    // Start the grace period only after finding a holder. A busy browser can take longer to
+    // answer even when the lock is free.
+    if (turn === "elsewhere") {
+      turn = yield* takeLock(NAME, { signal: AbortSignal.timeout(CLOSE_GRACE_MS) });
+    }
     if (turn === "refused") return { storage: noStorage, turn: undefined };
     if (turn !== "elsewhere") yield* Scope.addFinalizer(scope, Effect.sync(turn.release));
     const open = turn === "elsewhere" ? readBrowserStorage : openBrowserStorage;
