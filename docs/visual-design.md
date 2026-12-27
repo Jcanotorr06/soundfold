@@ -1,19 +1,31 @@
 # Visual design
 
-How Soundfold looks. The direction is called **Fluid**: the cover is the light source for the whole screen, and one line carries progress everywhere. The [prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/visual-direction/prototypes/visual-direction) shows it, beside two directions that weren't chosen.
+How Soundfold looks. The direction is called **Fluid**: the cover is the light source for the player, the rest of the app stays neutral, and one line carries progress. The [calmer color prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/calmer-color/prototypes/calmer-color) shows it. The [first one](https://github.com/Jcanotorr06/soundfold/tree/prototype/visual-direction/prototypes/visual-direction) lit every screen from the cover, and holds two directions that weren't chosen.
 
 [Accessibility and text](accessibility-and-text.md#design-rules) sets the contrast, motion, text size and button size that every screen must meet.
 
 ## Color
 
+Color from a cover means one of two things: this is playing, or this page is about this item.
+
+| Where | Color |
+| --- | --- |
+| The open player, with the lists inside it | Lit by the cover of what is playing: background, text, buttons and borders |
+| The collapsed player, and the bar in a wide browser | The same, but the background never moves |
+| The page of an album, Book, Show or Episode, or of an artist or author with a picture | A [fade](#item-pages) from its own cover, whatever is playing |
+| Everything else, such as Home, the library, search, Settings, the navigation, notices, and the browser's side panel | The [base palette](#base-palette) |
+
+On TV, the color follows the cover in focus on every screen. Whether TV should be calmer too is decided when its stage starts.
+
+### Lit by a cover
+
 - The background is a tiny, blurred copy of the cover. Its hues are kept, but its lightness is squeezed into a band that text can sit on.
 - Text is then darkened or lightened until it is readable on the worst spot of that background.
-- A cover with almost no color gives a neutral screen, never an invented tint. A small colored label on it doesn't count.
+- A cover with almost no color gives a neutral player or page, never an invented tint. A small colored label on it doesn't count.
 - Buttons, links and surfaces take the cover's main hue. Red for anything destructive stays red on every cover.
-- Without a cover, or with one whose colors can't be read, the screen uses the [base palette](#base-palette). A cover that can't be read is still shown.
+- Without a cover, or with one whose colors can't be read, the player or page uses the [base palette](#base-palette). A cover that can't be read is still shown.
 - The blur is made once per cover and kept as a small image, for the last 200 covers until the app closes. Nothing is blurred while the screen is drawn.
 - Light or dark follows the device. Settings can force either one. TV is always dark.
-- On home and on TV, the color follows the cover in focus. Elsewhere it follows what is playing. Until something plays, an album's page takes the color of its own cover.
 
 Starting values, in OKLCH:
 
@@ -26,15 +38,23 @@ A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
 
 One shared calculation in `packages/design` works out the background, every color and the neutral fallback. Each app shrinks the cover to 32 by 32 pixels, hands them over, and shows the result with its own `CoverLight`. The browser reads the pixels from a canvas, which works only when the cover's server allows it. Android uses `expo-image-manipulator`.
 
+### Item pages
+
+- The color is the cover's main hue at one strength: in OKLCH, lightness 0.86 and chroma 0.085 in light, 0.36 and 0.105 in dark.
+- It is strongest behind the cover and title, and has faded into the background before the list starts. It scrolls with the page and never moves by itself.
+- The main button takes the cover's color too. Text, links, borders, the other buttons and the list keep the base palette.
+- A page made of several covers, such as a playlist, genre, series or collection, stays neutral, because no single color is right.
+- When the device asks for more contrast, the page is plain.
+
 ### Base palette
 
-These colors fill a screen that has no cover to take color from, such as sign-in, or whose cover can't be read. The app icon uses the dark set.
+These are the colors of the app wherever no cover gives any. The greys have almost no hue, so that they don't tint the covers beside them.
 
 | | Light | Dark |
 | --- | --- | --- |
-| Background | `#EDF5F7` | `#101923` |
-| Raised surface | `#FFFFFF` | `#1C2C3A` |
-| Text | `#101923` | `#EDF5F7` |
+| Background | `#F3F4F5` | `#16181B` |
+| Raised surface | `#FFFFFF` | `#23262A` |
+| Text | `#16181B` | `#F1F2F3` |
 | Main action | `#12695F` | `#83DED0` |
 | Link and focus outline | `#2B5DB0` | `#6699EF` |
 
@@ -53,18 +73,27 @@ Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Bo
 
 ## App icon
 
-The icon is the progress line: one ripple and one arch, in the dark [base palette](#base-palette). Teal is what has been played, blue is what is left, and the pale marker is the Place.
+The icon is the progress line: one ripple and one arch, on its own dark navy, `#101923`. Teal is what has been played, blue is what is left, and the pale marker is the Place.
 
 - `packages/design/icon/icon.svg` is the source. After changing it, run `pnpm icons` to draw every other form, and commit them.
 - **Android** has a color icon, a one-color one for themed icons, and a one-color drawable for the playback notification. The app starts on the icon's dark ground. In one color, what is left is fainter.
 - **Browser** has a tab icon, and icons for when a listener adds Soundfold to a home screen. Its manifest doesn't ask to open as an app, so most browsers open an ordinary page.
 - **Soundfold Dev** has a pale ground and a blue band that says DEV, also in one color. The build uses `dev-foreground.png` and `dev-monochrome.png` from `apps/android/icons`, on `#EDF5F7`.
 
+## Icons
+
+Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the MIT licence: the outline version, and the filled one for the current tab and for play, pause and skip. Android draws them with `react-native-svg`. An icon without a word beside it needs an accessible name.
+
 ## Type
 
-Mona Sans, from its Fontsource package, wide and in regular weight, with large headings. The light weight is too thin for small captions, for text over color and for TV.
+| Font | Used for |
+| --- | --- |
+| Mona Sans, wide | Headings: the `display` and `heading` sizes |
+| Commissioner | Everything smaller: lists, buttons, navigation, captions and the collapsed player |
 
-Android can't read the font format in that package, so `apps/android/fonts` holds the original file. On Android, write text with the app's own `Text`, which sets the typeface.
+Both are in regular weight. The light weight is too thin for small captions, for text over color and for TV. Commissioner takes less room than wide Mona Sans, which matters most in titles and lists. It also has Greek and Cyrillic. Mona Sans lacks them, so a heading in either uses the device's own font.
+
+Both come from their Fontsource packages. Android can't read the font format in those, so `apps/android/fonts` holds the original files. On Android, write text with the app's own `Text`, which sets the typeface.
 
 ## Density
 
@@ -72,7 +101,7 @@ The library starts airy, with the author or artist under each title. **Compact**
 
 ## Motion
 
-- The background drifts slowly while playing, except on TV, where it stays still.
+- The open player's background drifts slowly while playing. Nothing else does, and on TV it stays still too.
 - It holds still when paused, and when there is no cover to take a picture from, so that nothing is drawn for no reason.
 - Colors melt over about a second when the cover changes.
 - The Track wave ripples while playing and settles when paused. Book and Episode lines keep their shape.
@@ -80,7 +109,7 @@ The library starts airy, with the author or artist under each title. **Compact**
 
 On Android, the background moves on Android's own thread, so it stays smooth while TypeScript is busy. Text and surfaces melt in steps of about 60 ms, because Uniwind redraws every component that uses a theme color.
 
-On a Pixel 9 with its screen at 60 Hz, [measured](testing.md#cover-light) for 20 seconds each on December 25, 2026:
+On a Pixel 9 with its screen at 60 Hz, [measured](testing.md#cover-light) for 20 seconds each on December 25, 2026, with the whole screen lit:
 
 | Background | Frames a second | Frames that came late | 99% of frames took at most |
 | --- | --- | --- | --- |
