@@ -2,6 +2,10 @@ import {
   makeFetchNetwork,
   makeNotices,
   makeSettings,
+  MusicOnDevice,
+  MusicSource,
+  Player,
+  startCore,
   startMusicLibrary,
   startSourceConnection,
   startPretendCore,
@@ -14,6 +18,7 @@ import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
 import { openBrowserCovers } from "./library/browser-covers.ts";
+import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance, skipMelting } from "./settings/show-appearance.ts";
 
 const parse = (address: string) => new URL(address);
@@ -55,11 +60,30 @@ export const activeTab = Effect.runSync(
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
         const music = yield* startSourceConnection("music", navidrome, parse, { local: storage });
+        const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
+          storage,
+          openCovers: openBrowserCovers,
+        });
+        const player = yield* makeWebPlayer;
+        const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
+        const setVolume = ({ volume }: { readonly volume: number }) =>
+          void run(Effect.ignore(player.setVolume(volume)));
+        setVolume(settings.state.getState());
+        yield* Effect.acquireRelease(
+          Effect.sync(() => settings.state.subscribe(setVolume)),
+          (unsubscribe) => Effect.sync(unsubscribe),
+        );
         return {
-          musicLibrary: yield* startMusicLibrary(navidrome, music.state, {
-            storage,
-            openCovers: openBrowserCovers,
-          }),
+          core: yield* startCore.pipe(
+            Effect.provideService(Player, player),
+            Effect.provideService(MusicSource, navidrome),
+            Effect.provideService(MusicOnDevice, {
+              connection: music.state,
+              covers: musicLibrary.covers,
+              storage,
+            }),
+          ),
+          musicLibrary,
           sources: {
             music,
             "books-and-shows": yield* startSourceConnection(
@@ -69,15 +93,6 @@ export const activeTab = Effect.runSync(
               { local: storage },
             ),
           },
-          // Starts when its page opens. The finished app leaves it out.
-          playerDevelopment:
-            import.meta.env.DEV || import.meta.env.MODE === "development-pages"
-              ? yield* Effect.promise(() => import("./player/player-development.ts")).pipe(
-                  Effect.flatMap(({ startPlayerDevelopment }) => startPlayerDevelopment(navidrome)),
-                  Scope.provide(yield* Effect.scope),
-                  Effect.cached,
-                )
-              : undefined,
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

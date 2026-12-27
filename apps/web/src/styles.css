@@ -52,6 +52,12 @@
       transform: scale(1.18) translate(5%, -4%) rotate(5deg);
     }
   }
+  --animate-ripple: ripple 3s linear infinite;
+  @keyframes ripple {
+    to {
+      transform: translateX(40px);
+    }
+  }
 }
 
 @theme inline {

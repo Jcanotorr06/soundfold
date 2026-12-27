@@ -26,7 +26,7 @@ const TYPES = [
 ];
 
 /** What this browser can play as it is. A Source converts anything else. */
-export function browserCapabilities(): AudioCapabilities {
+function browserCapabilities(): AudioCapabilities {
   const element = new Audio();
   return TYPES.filter(({ type }) => element.canPlayType(type) !== "").map(
     ({ contentType, codec }) => ({ contentType, codec }),
@@ -76,6 +76,7 @@ export const makeWebPlayer = Effect.gen(function* () {
   );
 
   return {
+    capabilities: browserCapabilities(),
     prepare: (plan) =>
       command(() =>
         engine.prepare({

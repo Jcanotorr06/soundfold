@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
+import { Slider } from "#components/ui/slider.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 // Every component in every look, at /component-sheet/ in development. The journeys check it, and
@@ -103,6 +104,16 @@ const selects = [false, true].map((disabled) => (
   </NativeSelect>
 ));
 
+const sliders = [false, true].map((disabled) => (
+  <Slider
+    key={String(disabled)}
+    aria-label={String(disabled)}
+    defaultValue={40}
+    disabled={disabled}
+    valueText={String}
+  />
+));
+
 const root = document.getElementById("root");
 if (!root) throw new Error("component-sheet/index.html has no #root.");
 
@@ -113,6 +124,7 @@ createRoot(root).render(
       {radios}
       {tabs}
       {selects}
+      {sliders}
     </div>
   </StrictMode>,
 );

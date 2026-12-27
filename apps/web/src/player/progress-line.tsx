@@ -1,0 +1,106 @@
+import { useLingui } from "@lingui/react/macro";
+import { clockText, spokenPosition } from "@soundfold/text";
+import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+
+import { useCommand } from "../use-command.ts";
+import { useCore, useListening } from "./use-player.ts";
+import { Wave } from "./wave.tsx";
+
+const ARROW_SECONDS = 5;
+const arrows: Readonly<Record<string, number>> = {
+  ArrowRight: ARROW_SECONDS,
+  ArrowUp: ARROW_SECONDS,
+  ArrowLeft: -ARROW_SECONDS,
+  ArrowDown: -ARROW_SECONDS,
+};
+
+/** Where the Track is, as its wave. It is a slider to seek with. */
+export function ProgressLine({ withTimes }: { readonly withTimes: "always" | "when-wide" }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const total = useListening(({ player }) => player.item?.durationSeconds) ?? 0;
+  const position = useListening(({ player }) => player.positionSeconds) ?? 0;
+  const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
+  /** Where the listener is taking it, until the player is there. */
+  const [target, setTarget] = useState<number>();
+  /**
+   * Holds still while the slider has focus. A screen reader would otherwise read every second of the
+   * progress over the music.
+   */
+  const [said, setSaid] = useState<string>();
+  const slider = useRef<HTMLInputElement>(null);
+
+  const shown = Math.min(target ?? position, total);
+  function preview(seconds: number) {
+    setTarget(seconds);
+    setSaid(spokenPosition(seconds, total));
+  }
+  function seek(seconds: number) {
+    if (!core) return;
+    preview(seconds);
+    void run(core.commands.player.seek(seconds)).then(() =>
+      setTarget((latest) => (latest === seconds ? undefined : latest)),
+    );
+  }
+
+  // React calls the input event "change". The browser's own change event comes when it is let go.
+  const onLetGo = useEffectEvent(() => {
+    if (slider.current) seek(slider.current.valueAsNumber);
+  });
+  useEffect(() => {
+    const element = slider.current;
+    element?.addEventListener("change", onLetGo);
+    return () => element?.removeEventListener("change", onLetGo);
+  }, []);
+
+  function onKeyDown(event: KeyboardEvent) {
+    const step = arrows[event.key];
+    if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    // One second at a time, as the browser would do it, takes too long.
+    event.preventDefault();
+    seek(Math.min(total, Math.max(0, shown + step)));
+  }
+
+  const timeClassName = `min-w-[5ch] text-caption text-muted-foreground tabular-nums ${withTimes === "when-wide" ? "max-md:hidden" : ""}`;
+  return (
+    <div className="flex items-center gap-3">
+      {/* The slider says both. */}
+      <span aria-hidden className={`text-end ${timeClassName}`}>
+        {clockText(shown)}
+      </span>
+      <div
+        // As far in as the middle of the slider's thumb is at each end.
+        className="relative mx-2 h-6 min-w-0 grow"
+        style={{ "--played": `${total > 0 ? (shown / total) * 100 : 0}%` }}
+      >
+        <div className="absolute inset-0 overflow-hidden text-input [clip-path:inset(0_0_0_var(--played))]">
+          <Wave playing={isMoving} className="stroke-2" />
+        </div>
+        <div className="absolute inset-0 overflow-hidden text-primary [clip-path:inset(0_calc(100%-var(--played))_0_0)]">
+          <Wave playing={isMoving} className="stroke-4" />
+        </div>
+        <input
+          ref={slider}
+          type="range"
+          min={0}
+          max={total}
+          step={1}
+          value={Math.round(shown)}
+          aria-label={t`Position`}
+          aria-valuetext={said ?? spokenPosition(shown, total)}
+          onChange={({ target: { valueAsNumber } }) => preview(valueAsNumber)}
+          onKeyDown={onKeyDown}
+          onFocus={() => setSaid(spokenPosition(shown, total))}
+          onBlur={() => setSaid(undefined)}
+          className="peer absolute inset-y-0 -start-2 m-0 w-[calc(100%+1rem)] cursor-pointer appearance-none opacity-0 [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none"
+        />
+        {/* The Place. */}
+        <div className="pointer-events-none absolute inset-y-0.5 start-(--played) w-1 -translate-x-1/2 rounded-full bg-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" />
+      </div>
+      <span aria-hidden className={timeClassName}>
+        {clockText(total)}
+      </span>
+    </div>
+  );
+}
