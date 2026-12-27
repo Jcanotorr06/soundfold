@@ -18,9 +18,11 @@ tags:
 - scrollUntilVisible:
     element: ^Play$
     centerElement: true
-- tapOn: ^Play$
-- assertVisible: The Départ 2, Les Étincelles
-# It goes on by itself, and stops at the end of the Queue.
+# Maestro would wait for the wave to hold still, and these Tracks are over by then.
+- tapOn:
+    text: ^Play$
+    waitToSettleTimeoutMs: 500
+# It goes on to the last Track by itself, and stops at its end.
 - extendedWaitUntil:
     visible: The Départ 10, Les Étincelles
     timeout: 15000
