@@ -8,6 +8,8 @@ import { createStore } from "zustand/vanilla";
 import { openBrowserStorage, readBrowserStorage } from "./storage/browser-storage.ts";
 
 const NAME = "soundfold";
+/** The browser can still be releasing a closing tab's lock when the next one opens. */
+const CLOSE_GRACE_MS = 200;
 
 interface Turn {
   /** Waits until another tab takes over. */
@@ -21,9 +23,10 @@ const takeLock = (name: string, options: LockOptions) =>
     const lost = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     // It ends here when the browser refuses, and also when another tab steals the lock later.
-    const end = () => {
+    const end = (error: unknown) => {
       lost.resolve();
-      resume(Effect.succeed("refused"));
+      const occupied = options.signal?.aborted && error === options.signal.reason;
+      resume(Effect.succeed(occupied ? "elsewhere" : "refused"));
     };
     // Browsers have locks only on localhost and over HTTPS. Elsewhere this throws.
     try {
@@ -39,8 +42,8 @@ const takeLock = (name: string, options: LockOptions) =>
           return released.promise;
         })
         .catch(end);
-    } catch {
-      end();
+    } catch (error) {
+      end(error);
     }
   });
 
@@ -84,7 +87,10 @@ export const makeActiveTab = Effect.fnUntraced(function* <Running>(
     const others = yield* takeLock(`${NAME}-turns`, {});
     if (typeof others === "object") yield* Effect.addFinalizer(() => Effect.sync(others.release));
 
-    const turn = yield* takeLock(NAME, steal ? { steal } : { ifAvailable: true });
+    const turn = yield* takeLock(
+      NAME,
+      steal ? { steal } : { signal: AbortSignal.timeout(CLOSE_GRACE_MS) },
+    );
     if (turn === "refused") return { storage: noStorage, turn: undefined };
     if (turn !== "elsewhere") yield* Scope.addFinalizer(scope, Effect.sync(turn.release));
     const open = turn === "elsewhere" ? readBrowserStorage : openBrowserStorage;
