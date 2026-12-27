@@ -18,9 +18,19 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 ## Getting around
 
-On the phone, the bottom bar holds Home, Library and Search. Above them sits what is playing, with a small cover for each Parked Medium. One tap on a cover resumes it. On home, that part appears once the three lines have scrolled away. Settings opens from Home.
+On the phone, the bottom bar holds Home, Library and Search, each an icon with its name below. It is attached to the edge, and the collapsed player floats just above it as a card. The page shows around the card. Neither hides on scrolling. Settings opens from Home.
 
-In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size.
+### Collapsed player
+
+One row, 64 dp high: the cover, title and artist, play, next, and a small cover for each Parked Medium. A Book or Episode has forward in place of next, and a Book shows its Chapter in place of the artist.
+
+- Tapping the cover or the title opens the player. One tap on a Parked cover resumes it.
+- With two Mediums Parked, next gives way, so that the title keeps its room.
+- Progress is a thin, straight line along the card's edge. It can't be dragged, and screen readers skip it. Moving through a recording, and previous, are in the player.
+- Title and artist get one line each, and a long one is cut off. [At larger text sizes](accessibility-and-text.md#design-rules) they wrap and the card grows.
+- On home, the card appears once the three lines have scrolled away.
+
+In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control, with the [progress line](visual-design.md#progress-line) and the Parked covers. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size.
 
 Closing the Windows app saves the Place and quits. There is no tray icon.
 
@@ -102,7 +112,7 @@ The ended item steps aside, and what to carry on with is offered in [the agreed 
 
 ## Notices
 
-One small strip just above the bottom bar, on every screen. In the full-screen player it sits across the bottom edge of the cover.
+One small strip just above the bottom bar, or above the collapsed player when there is one, on every screen. In the full-screen player it sits across the bottom edge of the cover.
 
 - **Undo**, after a Queue is replaced: 10 seconds.
 - **The way back**, after a jump from another device or a tap on a Chapter or bookmark: until a minute has been listened to.

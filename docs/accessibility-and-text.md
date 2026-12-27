@@ -23,11 +23,11 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 
 ## Design rules
 
-- **Contrast.** Main text is at least 4.5:1, and icons and focus outlines at least 3:1, on the worst spot of the cover-lit background. When the device asks for more contrast, including a Windows contrast theme, the background becomes plain. On Android that means the high-contrast text setting. The separate contrast level in Android 14 and later can't be read without Kotlin of our own, so it has no effect yet.
+- **Contrast.** Main text is at least 4.5:1, and icons and focus outlines at least 3:1, on the worst spot of a cover-lit background or an [item page's color](visual-design.md#item-pages). When the device asks for more contrast, including a Windows contrast theme, the background becomes plain. On Android that means the high-contrast text setting. The separate contrast level in Android 14 and later can't be read without Kotlin of our own, so it has no effect yet.
 - **Motion.** Settings has **Reduce motion**: follow the device, which is the default, or always on. It stops the drifting background, the rippling line and color fades.
 - **Naming the Medium.** Search, Pick up again and Just added say the Medium in words below the title, as in "Book · Jane Austen". Screen readers read the word and skip the small progress shape.
 - **Episodes not yet Fetched.** Dim only the artwork. The text keeps its contrast, and the Fetch button shows the difference.
-- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off.
+- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off. The one exception is the [collapsed player](screens.md#collapsed-player), which cuts them to one line at the normal text size. Screen readers still read them whole, and the open player shows them.
 - **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows.
 - **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on. React Native doesn't report a mouse on Android, so only focus stops the count there.
 
