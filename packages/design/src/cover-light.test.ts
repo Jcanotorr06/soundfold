@@ -122,6 +122,30 @@ it("keeps the cover's hues, where they are on the cover", () => {
   }
 });
 
+it("glows in the cover's own colors, and fades out before the edge", () => {
+  const { light, dark } = lightFromCover(madeUpCover("clash"));
+  expect(light.glow).toEqual(dark.glow);
+  if (!light.glow) throw new Error("The cover gave no glow.");
+  const { width, height, channels, data } = decode(light.glow);
+  expect(channels).toBe(4);
+  const at = (x: number, y: number) =>
+    Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 4));
+  const middle = height / 2;
+  const [red = 0, green = 0, , opacity] = at(width / 4, middle);
+  // Red and green on the cover, and much stronger than on the background.
+  expect(red - green).toBeGreaterThan(100);
+  expect(opacity).toBe(255);
+  const [otherRed = 0, otherGreen = 0] = at((width * 3) / 4, middle);
+  expect(otherGreen - otherRed).toBeGreaterThan(100);
+  for (const [x, y] of [
+    [0, middle],
+    [width - 1, middle],
+    [width / 2, 0],
+    [width / 2, height - 1],
+  ] as const)
+    expect(at(x, y)[3]).toBeLessThan(10);
+});
+
 // Typed from docs/visual-design.md#base-palette.
 const base = {
   light: { background: "#edf5f7", foreground: "#101923", primary: "#12695f", link: "#2b5db0" },
@@ -137,6 +161,7 @@ it.each([
   expect(light.dark.colors).toMatchObject(base.dark);
   expect(light.light.backdrop).toBeUndefined();
   expect(light.dark.backdrop).toBeUndefined();
+  expect(light.light.glow).toBeUndefined();
 });
 
 it("ignores the see-through parts of a cover", () => {

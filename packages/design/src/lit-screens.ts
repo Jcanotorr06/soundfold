@@ -7,10 +7,11 @@ export interface CoverSource {
   readonly address: string;
 }
 
-/** What a cover gives a screen, with the address of its background image. */
+/** What a cover gives a screen, with the addresses of its background and of the glow behind it. */
 interface LitScreen {
   readonly colors: Palette;
   readonly backdrop: string | undefined;
+  readonly glow: string | undefined;
 }
 export type LitScreens = Record<Theme, LitScreen>;
 
@@ -21,9 +22,10 @@ declare const btoa: (bytes: string) => string;
 export const pngAddress = (png: Uint8Array) =>
   `data:image/png;base64,${btoa(Array.from(png, (byte) => String.fromCharCode(byte)).join(""))}`;
 
-const toScreen = ({ colors, backdrop }: Light): LitScreen => ({
+const toScreen = ({ colors, backdrop, glow }: Light): LitScreen => ({
   colors,
   backdrop: backdrop && pngAddress(backdrop),
+  glow: glow && pngAddress(glow),
 });
 const toScreens = ({ light, dark }: Record<Theme, Light>): LitScreens => ({
   light: toScreen(light),
