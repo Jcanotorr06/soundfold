@@ -77,9 +77,13 @@ test("an album opens from the keyboard, and Back returns to its place", async ({
   await expect(album(page, "01")).toHaveCount(0);
   await expect(page.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "60");
   await page.keyboard.press("End");
-  await expect(album(page, "01")).toBeInViewport();
-  const place = await album(page, "01").boundingBox();
-  await album(page, "01").press("Enter");
+  const link = album(page, "01");
+  await expect(link).toBeInViewport();
+  // Focusing a partly visible link can scroll it before Enter navigates.
+  await link.focus();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  const place = await link.boundingBox();
+  await page.keyboard.press("Enter");
 
   await expect(heading(page, "Album 01")).toBeFocused();
   await expect(page).toHaveTitle("Album 01 · Soundfold");
@@ -89,9 +93,9 @@ test("an album opens from the keyboard, and Back returns to its place", async ({
   await expect(page.getByRole("navigation").locator("[aria-current]")).toHaveText("Library");
 
   await page.goBack();
-  await expect(album(page, "01")).toBeInViewport();
+  await expect(link).toBeInViewport();
   await expect(sortBy(page)).toHaveValue("recently-added");
-  expect(await album(page, "01").boundingBox()).toEqual(place);
+  await expect.poll(() => link.boundingBox()).toEqual(place);
 });
 
 test("the pages read well in light and dark, and at 200% text", async ({ page }) => {
