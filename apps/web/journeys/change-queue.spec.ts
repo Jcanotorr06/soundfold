@@ -86,6 +86,15 @@ async function middleOf(page: Page, title: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, height: box.height };
 }
 
+async function dragToBottom(page: Page, title: string) {
+  const from = await middleOf(page, title);
+  const { height } = page.viewportSize() ?? { height: 0 };
+  const barTop = (await bar(page).boundingBox())?.y ?? height;
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, barTop - 10, { steps: 5 });
+}
+
 test("with no Queue, an album and a Track make a paused one", async ({ page }) => {
   await openLibrary(page);
   await page.getByRole("link", { name: "Long Wave" }).click({ button: "right" });
@@ -210,13 +219,8 @@ test("a long Queue opens at its current Track, and scrolls while one is dragged"
   await expect(queued(page).filter({ has: current })).toHaveAttribute("aria-posinset", "60");
   expect(await queued(page).count()).toBeLessThan(40);
 
-  const from = await middleOf(page, "Buoy 62");
-  const { height } = page.viewportSize() ?? { height: 0 };
-  const barTop = (await bar(page).boundingBox())?.y ?? height;
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x, barTop - 10, { steps: 5 });
-  await expect(queued(page).filter({ hasText: "Buoy 90" })).toBeInViewport();
+  await dragToBottom(page, "Buoy 62");
+  await expect(queued(page).filter({ hasText: "Buoy 120" })).toBeInViewport({ timeout: 15_000 });
   await page.mouse.up();
   const moved = queued(page).filter({ hasText: "Buoy 62" });
   await expect(moved).toBeInViewport();
@@ -226,12 +230,28 @@ test("a long Queue opens at its current Track, and scrolls while one is dragged"
   await expect(bar(page)).toContainText("Buoy 60");
 
   // One that moves out of sight takes the focus along.
-  const menu = queue(page).getByRole("button", { name: "More for Buoy 90", exact: true });
+  const menu = queue(page).getByRole("button", { name: "More for Buoy 115", exact: true });
   await menu.press("Enter");
   await page.getByRole("menuitem", { name: "Play next" }).press("Enter");
   await expect(page.getByText(/^Moved to 61 of 120$/u)).toBeAttached();
   await expect(menu).toBeFocused();
   await expect(menu).toBeInViewport();
+});
+
+test("a drag scrolls as fast on a computer that draws slowly", async ({ page }) => {
+  await page.addInitScript(() => {
+    const request = globalThis.requestAnimationFrame.bind(globalThis);
+    const after = (frames: number, draw: FrameRequestCallback): number =>
+      request((now) => (frames > 1 ? after(frames - 1, draw) : draw(now)));
+    globalThis.requestAnimationFrame = (draw) => after(6, draw);
+  });
+  await openAlbum(page, "Mooring");
+  await button(page, "Play").click();
+  await button(page, "Queue").click();
+  await dragToBottom(page, "Buoy 2");
+  // 60 rows away, which takes 4 seconds at full speed and 25 at one step for each drawing.
+  await expect(queued(page).filter({ hasText: "Buoy 120" })).toBeInViewport({ timeout: 15_000 });
+  await page.mouse.up();
 });
 
 test("shuffle and repeat belong to the Queue", async ({ page }) => {
@@ -275,6 +295,21 @@ test("a narrow window has the Queue in the open player", async ({ page }) => {
   await expectQueue(page, ["Slipway", "Ebb", "Shoal"]);
   await button(page, "Queue").click();
   await expect(queue(page)).toHaveCount(0);
+});
+
+test("a drag at the bottom of a narrow window scrolls the Queue", async ({ page }) => {
+  await openAlbum(page, "Mooring");
+  await button(page, "Play").click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await button(page, "Queue").click();
+  const handle = await middleOf(page, "Buoy 2");
+  // The list goes on below the window.
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x, 690, { steps: 5 });
+  await expect(queued(page).filter({ hasText: "Buoy 120" })).toBeAttached({ timeout: 15_000 });
+  await page.mouse.up();
 });
 
 test("changing the Queue leaves the current Track without a gap or a restart", async ({ page }) => {

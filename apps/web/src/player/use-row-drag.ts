@@ -4,8 +4,10 @@ import { type PointerEvent, useEffect, useEffectEvent, useRef } from "react";
 
 /** Closer to an end of the list than this, in pixels, it scrolls. */
 const EDGE = 56;
-/** How far it then scrolls in each frame, at most. */
-const STEP = 14;
+/** How far it then scrolls in a second, at most, however often the screen is drawn. */
+const SPEED = 840;
+/** In milliseconds. After a longer wait, the list doesn't jump ahead. */
+const LONGEST_FRAME = 100;
 
 /**
  * Moves a row of a long list by its handle. A drag near an end scrolls the list, and Escape cancels
@@ -19,14 +21,17 @@ export function useRowDrag(
   onMove: (from: number, to: number) => void,
 ) {
   const pointerY = useRef(0);
-  const follow = useEffectEvent(() => {
+  const follow = useEffectEvent((seconds: number) => {
     const list = virtualizer.scrollElement;
     if (!list || !drag) return;
-    const { top, bottom } = list.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    // In the open player, the list can go on beyond the window.
+    const top = Math.max(0, bounds.top);
+    const bottom = Math.min(innerHeight, bounds.bottom);
     const y = pointerY.current;
     const over = Math.max(0, y - (bottom - EDGE)) - Math.max(0, top + EDGE - y);
-    if (over !== 0) list.scrollBy(0, Math.max(-1, Math.min(1, over / EDGE)) * STEP);
-    const offset = Math.max(0, Math.min(y, bottom) - top) + list.scrollTop;
+    if (over !== 0) list.scrollBy(0, Math.max(-1, Math.min(1, over / EDGE)) * SPEED * seconds);
+    const offset = Math.max(top, Math.min(y, bottom)) - bounds.top + list.scrollTop;
     const row = virtualizer.getVirtualItemForOffset(offset);
     if (!row) return;
     const gap = offset > row.start + row.size / 2 ? row.index + 1 : row.index;
@@ -45,8 +50,10 @@ export function useRowDrag(
     if (!isDragging) return undefined;
     const stop = new AbortController();
     const { signal } = stop;
-    let frame = requestAnimationFrame(function next() {
-      follow();
+    let before: number | undefined;
+    let frame = requestAnimationFrame(function next(now) {
+      follow(Math.min(now - (before ?? now), LONGEST_FRAME) / 1000);
+      before = now;
       frame = requestAnimationFrame(next);
     });
     addEventListener("pointermove", ({ clientY }) => (pointerY.current = clientY), { signal });
