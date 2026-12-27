@@ -68,24 +68,3 @@ export async function recordOutput(page: Page) {
     };
   };
 }
-
-export type Recording = Awaited<ReturnType<Awaited<ReturnType<typeof recordOutput>>>>;
-
-/** Each wave of a recorded tone: when it began, how high it sounds, and its loudest sample. */
-export function wavesIn({ rate, samples }: Recording) {
-  const waves: Array<{ readonly at: number; readonly hertz: number; readonly peak: number }> = [];
-  let start = 0;
-  let peak = 0;
-  samples.forEach((sample, index) => {
-    const before = samples[index - 1] ?? 0;
-    if (before < 0 && sample >= 0) {
-      // Between two samples, where the line crosses zero.
-      const crossing = index - sample / (sample - before);
-      waves.push({ at: start / rate, hertz: rate / (crossing - start), peak });
-      start = crossing;
-      peak = 0;
-    }
-    peak = Math.max(peak, Math.abs(sample));
-  });
-  return waves;
-}

@@ -1,12 +1,5 @@
-import {
-  type Album,
-  type AlbumWithTracks,
-  type PlaybackItem,
-  replayGainDb,
-  type RunningMusicLibrary,
-} from "@soundfold/core";
+import { type Album, albumItems } from "@soundfold/core";
 import * as Effect from "effect/Effect";
-import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -46,29 +39,6 @@ export function PlayerDevelopmentPage() {
   return <Page name={texts.name}>{demo && <Controls demo={demo} />}</Page>;
 }
 
-/** What to play, with the album's gain or each Track's own. */
-const itemsOf = (
-  { album, tracks }: AlbumWithTracks,
-  covers: RunningMusicLibrary["covers"],
-  inAlbumOrder: boolean,
-) =>
-  Effect.map(
-    album.coverId === undefined
-      ? Effect.undefined
-      : Effect.orElseSucceed(covers.load(album.coverId), () => undefined),
-    (cover) =>
-      tracks.map((track): PlaybackItem => ({
-        id: track.id,
-        medium: "music",
-        title: track.title,
-        secondLine: track.artist,
-        ...(cover === undefined ? {} : { cover: Redacted.make(cover) }),
-        durationSeconds: track.durationSeconds,
-        gainDb: replayGainDb(track, inAlbumOrder),
-        speed: 1,
-      })),
-  );
-
 function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopment }) {
   const run = useCommand();
   const albums = useMusicLibrary((library) => library.albums("name")) ?? noAlbums;
@@ -86,9 +56,9 @@ function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopm
     () =>
       void run(command);
   const load = Effect.gen(function* () {
-    const album = library?.album(albumId);
-    if (!library || !album) return;
-    const items = yield* itemsOf(album, library.covers, gain === texts.album);
+    if (!library) return;
+    const items = yield* albumItems(library, albumId, gain === texts.album);
+    if (!items) return;
     yield* prepare(items, { index: 0, positionSeconds: 0 }, browserCapabilities());
   });
 

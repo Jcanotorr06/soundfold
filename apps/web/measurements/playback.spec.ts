@@ -11,7 +11,16 @@ import {
   shown,
   untilPosition,
 } from "../journeys/player-page.ts";
-import { recordOutput, type Recording, wavesIn } from "../journeys/record-output.ts";
+import { recordOutput } from "../journeys/record-output.ts";
+import {
+  decibels,
+  longestQuietInside,
+  measureJoin,
+  milliseconds,
+  type Recording,
+  soundEnds,
+  wavesIn,
+} from "../journeys/recorded-sound.ts";
 
 // Measures what the browser sends to the speakers. Start the Source fixtures first.
 
@@ -23,55 +32,24 @@ const NAVIDROME_KEY = "nds_0123456789ABCDabcdefgh";
 const report = (description: string) => {
   test.info().annotations.push({ type: "result", description });
 };
-const milliseconds = (seconds: number) => `${(seconds * 1000).toFixed(1)} ms`;
-const decibels = (ratio: number) => `${(20 * Math.log10(ratio)).toFixed(2)} dB`;
-
-/** The longest quiet stretch, in seconds. */
-function longestQuiet(samples: Float32Array, rate: number, level: number) {
-  let run = 0;
-  let longest = 0;
-  for (const sample of samples) {
-    run = Math.abs(sample) < level ? run + 1 : 0;
-    longest = Math.max(longest, run);
-  }
-  return longest / rate;
-}
-
-/** Where a steady tone is in its wave, in radians. */
-function phaseOf(samples: Float32Array, radians: number) {
-  let sine = 0;
-  let cosine = 0;
-  samples.forEach((sample, index) => {
-    sine += sample * Math.sin(index * radians);
-    cosine += sample * Math.cos(index * radians);
-  });
-  return Math.atan2(cosine, sine);
-}
 
 /** Compares a tone that was cut into Tracks with the original. */
 function reportJoin(
-  { rate, samples }: Recording,
+  recording: Recording,
   { hertz, joinSeconds, seconds }: { hertz: number; joinSeconds: number; seconds: number },
 ) {
-  const level = 0.005;
-  const first = samples.findIndex((sample) => Math.abs(sample) > level);
-  const last = samples.findLastIndex((sample) => Math.abs(sample) > level);
-  const join = first + Math.round(joinSeconds * rate);
-  const quiet = longestQuiet(samples.subarray(join - rate / 2, join + rate / 2), rate, level);
-  const anywhere = longestQuiet(samples.subarray(first, last), rate, level);
-  const radians = (2 * Math.PI * hertz) / rate;
-  const size = Math.round(rate / 10);
-  const [before, after] = [join - 3 * size, join + 2 * size];
-  const change =
-    phaseOf(samples.subarray(after, after + size), radians) -
-    phaseOf(samples.subarray(before, before + size), radians) -
-    (after - before) * radians;
-  const slip = Math.atan2(Math.sin(change), Math.cos(change)) / radians;
+  const { rate } = recording;
+  const { first, last } = soundEnds(recording);
+  const { quietSeconds, slipSamples } = measureJoin(recording, {
+    hertz,
+    joinSeconds: first / rate + joinSeconds,
+  });
   report(
-    `${milliseconds(quiet)} quiet at the join, ${slip.toFixed(2)} samples of phase slip, ` +
+    `${milliseconds(quietSeconds)} quiet at the join, ${slipSamples.toFixed(2)} samples of phase slip, ` +
       `${milliseconds((last - first) / rate)} long instead of ${seconds} s`,
   );
-  if (anywhere > quiet) report(`${milliseconds(anywhere)} quiet elsewhere`);
+  const anywhere = longestQuietInside(recording);
+  if (anywhere > quietSeconds) report(`${milliseconds(anywhere)} quiet elsewhere`);
 }
 
 for (const [format, album] of Object.entries({

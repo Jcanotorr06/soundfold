@@ -47,9 +47,11 @@ A browser hides the reason for a failed request. There, Settings lists the likel
 
 The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
 
-On Android, `react-native-audio-browser` does this with [those limits](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), but its retry is off until turned on in `setupPlayer`. It retries nothing in a browser, so the web playback engine has its own version.
+Both players also show "Reconnecting…" after 3 seconds of silence, even if no request has failed yet.
 
-In the Pixel 9 proof, a failed first start stopped after about 13 seconds. A short cut resumed from 5.4 seconds when the connection returned. During a longer cut, the player paused at 5.2 seconds about 119 seconds after showing “Reconnecting…”. The lock screen and Google's Desktop Head Unit showed “Reconnecting…” and then “Try again”. Restoring the connection kept playback paused. Pressing Play in the car resumed at 5.2 seconds. [Playback proof](testing.md#android-playback-proof)
+On Android, `react-native-audio-browser` [tries again by itself](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), and our player keeps the limits. The library's own 12 seconds start only at the first failure, so a server that never answers got about 22. They don't count while the phone is offline, and it waits 2 minutes for the next Track after the current one has ended, which here counts as never started. The library retries nothing in a browser, so the web playback engine has its own version.
+
+On the Pixel 9 with the screen locked, music that couldn't start offered “Try again” after 12 to 13 seconds, also with a server that never answered. After a cut of 25 seconds, it carried on by itself about 4 seconds after the connection returned. During a cut of 126 seconds, it paused after about 2 minutes. It stayed paused when the connection returned, and Play carried on in 2 seconds. The lock screen and Google's Desktop Head Unit showed “Reconnecting…” and then “Try again”. The [measuring tool](testing.md#android-player) repeats this.
 
 In Chromium and Firefox, a cut of 100 seconds during playback carried on from the same place about a second after the connection returned. After a cut of 130 seconds, the player had stopped at 122 seconds and stayed stopped. Pressing Play carried on from the same place. The [journeys](testing.md#web-app) repeat this with a controlled clock, for both limits.
 

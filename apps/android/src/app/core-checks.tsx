@@ -1,10 +1,11 @@
 import { Trans } from "@lingui/react/macro";
-import { pretendChecks } from "@soundfold/core";
+import { ContractViolation, pretendChecks } from "@soundfold/core";
 import * as Result from "effect/Result";
 import * as Effect from "effect/Effect";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
+import { checkAndroidPlayer } from "../playback/player-checks.ts";
 import { deviceChecks } from "../storage/device-checks.ts";
 import { useCommand } from "../use-command.ts";
 
@@ -13,10 +14,21 @@ export default function CoreChecksRoute() {
   return <CoreChecks />;
 }
 
-const checks: typeof pretendChecks = { ...pretendChecks, ...deviceChecks };
+const checks: typeof pretendChecks = {
+  ...pretendChecks,
+  ...deviceChecks,
+  "device player": checkAndroidPlayer,
+};
 const entries = Object.entries(checks);
+// The player waits twice until it gives up a lost connection.
+const TIME_LIMIT = 60_000;
+const describe = (name: string, error: unknown) =>
+  error instanceof ContractViolation ? `${name}, ${error.check},` : name;
 const runChecks = Effect.forEach(entries, ([name, check]) =>
-  Effect.map(Effect.result(Effect.timeout(check, 15_000)), (result) => ({ name, result })),
+  Effect.map(Effect.result(Effect.timeout(check, TIME_LIMIT)), (result) => ({
+    name: Result.isFailure(result) ? describe(name, result.failure) : name,
+    result,
+  })),
 );
 
 function CoreChecks() {

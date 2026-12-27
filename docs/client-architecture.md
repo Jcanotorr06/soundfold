@@ -48,6 +48,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Interface | Filled in by | Responsible for |
 | --- | --- | --- |
 | Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens |
+| Last listening | The core, once it keeps Places. A development page until then | What Play carries on with after Android closed the app, once it has [checked for a newer Place](listening.md#checking-for-a-newer-place) |
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
@@ -67,7 +68,7 @@ The Player's start and seek positions are measured in seconds from the beginning
 
 Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it.
 
-The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. Android has [the same for its own player](testing.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data
 

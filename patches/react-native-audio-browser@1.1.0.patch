@@ -1,3 +1,27 @@
+diff --git a/android/src/main/java/com/audiobrowser/AudioBrowser.kt b/android/src/main/java/com/audiobrowser/AudioBrowser.kt
+index e1b742e855cf69f903cc465d1334422b89ff0e25..f4d49722654f87986bc2acecd59dc88e2b27ee74 100644
+--- a/android/src/main/java/com/audiobrowser/AudioBrowser.kt
++++ b/android/src/main/java/com/audiobrowser/AudioBrowser.kt
+@@ -351,6 +351,10 @@ class AudioBrowser : HybridAudioBrowserSpec(), ServiceConnection {
+       }
+     }
+ 
++  // Before init, which starts wiring the player on the main thread. Set later, the player could get
++  // null, and would then drop every event and button press.
++  val callbacks = createCallbacks()
++
+   init {
+     current.set(this)
+     startReadSnapshots()
+@@ -1422,8 +1426,6 @@ class AudioBrowser : HybridAudioBrowserSpec(), ServiceConnection {
+   // MARK: Player Callbacks
+   // ============================================================================
+ 
+-  val callbacks = createCallbacks()
+-
+   internal fun createCallbacks(): Callbacks =
+     object : Callbacks {
+       override fun onPlaybackChanged(playback: Playback) {
 diff --git a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f63be5706e 100644
 --- a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	

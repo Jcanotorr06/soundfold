@@ -6,6 +6,9 @@
   "imports": {
     "#*": "./src/*"
   },
+  "exports": {
+    "./recorded-sound": "./journeys/recorded-sound.ts"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",

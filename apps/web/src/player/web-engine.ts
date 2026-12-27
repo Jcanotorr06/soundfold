@@ -7,6 +7,7 @@ import {
   PlayerFailure,
   type PlayerEvent,
   type PlayerSnapshot,
+  silenceLimits,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
@@ -22,18 +23,12 @@ import { makeOutput } from "./output.ts";
 // Everything is decided again on each tick from what the element says, so a missed event can't leave
 // the wrong gain, item or status behind.
 
-/** How long to go on trying in silence. docs/failures-and-diagnostics.md#the-connection-drops */
-const NEVER_STARTED_LIMIT = 12_000;
-const STOPPED_LIMIT = 120_000;
-
 /** How much to load before it is needed. */
 const AHEAD_SECONDS = 60;
 const RETRY = 2000;
 const TICK = 250;
 /** An element whose time stands still for this long is silent. */
 const STILL = 400;
-/** Silence for this long shows as "Reconnecting…", even if no request has failed yet. */
-const NOTICEABLE = 3000;
 /** An element that loads its own file says nothing when the server stops sending. */
 const SILENT_ELEMENT = 10_000;
 /** How close to the end of a Track counts as its end, when the next one hasn't arrived. */
@@ -144,7 +139,7 @@ export function startWebEngine(
     if (finished) return finished;
     if (!wanted) return "paused";
     const silent = silentSince === undefined ? 0 : performance.now() - silentSince;
-    return (lost && !isMoving()) || silent > NOTICEABLE ? "reconnecting" : "playing";
+    return (lost && !isMoving()) || silent > silenceLimits.noticeable ? "reconnecting" : "playing";
   }
 
   function snapshot(): PlayerSnapshot {
@@ -300,7 +295,7 @@ export function startWebEngine(
       // Heard to the end, and the next one hasn't arrived.
       setIndex(index + 1);
       resting = 0;
-    } else if (silent > (started ? STOPPED_LIMIT : NEVER_STARTED_LIMIT)) {
+    } else if (silent > (started ? silenceLimits.stopped : silenceLimits.neverStarted)) {
       fail(failure("connection"));
     } else if (
       !active.buffer &&

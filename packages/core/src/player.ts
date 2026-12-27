@@ -114,3 +114,33 @@ export const idlePlayer: PlayerSnapshot = {
   positionSeconds: 0,
   seekingLimited: false,
 };
+
+/** How long every player goes on trying in silence. docs/failures-and-diagnostics.md#the-connection-drops */
+export const silenceLimits = {
+  /** For an item that never started. */
+  neverStarted: 12_000,
+  /** For one that had been playing. */
+  stopped: 120_000,
+  /** This much shows as "Reconnecting…", even if no request has failed yet. */
+  noticeable: 3000,
+  /** A server that sends nothing for this long counts as gone. */
+  server: 10_000,
+} as const;
+
+/**
+ * Why a server's reply to a request for audio is no audio, if it isn't. Every player and download has to
+ * ask this, because Navidrome also answers "200 OK" when something went wrong, with a document that says
+ * what.
+ */
+export function audioReplyFailure(
+  status: number,
+  contentType: string | null | undefined,
+): PlayerFailure | undefined {
+  const failure = (reason: PlayerFailure["reason"]) => new PlayerFailure({ reason });
+  if (status === 401 || status === 403) return failure("sign-in-required");
+  if (status === 404 || status === 410) return failure("media-missing");
+  if (status >= 500) return failure("connection");
+  if (status < 200 || status > 299 || /json|xml|^text\//u.test(contentType ?? ""))
+    return failure("unavailable");
+  return undefined;
+}

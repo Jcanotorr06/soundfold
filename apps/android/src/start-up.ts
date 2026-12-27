@@ -51,11 +51,22 @@ export const appOpened = Effect.runPromise(
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
     const persistence = { device: makeDeviceCredentials("source") };
     const music = yield* startSourceConnection("music", navidrome, parse, persistence);
+    const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
+      storage,
+      openCovers: openDeviceCovers,
+    });
     return {
-      musicLibrary: yield* startMusicLibrary(navidrome, music.state, {
-        storage,
-        openCovers: openDeviceCovers,
-      }),
+      musicLibrary,
+      // Starts with the app and not with its screen, so that a headset can wake it. The finished app
+      // leaves it out.
+      playerDevelopment:
+        process.env.EXPO_PUBLIC_PLAYER_DEVELOPMENT === "1"
+          ? yield* Effect.promise(() => import("./playback/player-development.ts")).pipe(
+              Effect.flatMap(({ startPlayerDevelopment }) =>
+                startPlayerDevelopment(navidrome, musicLibrary),
+              ),
+            )
+          : undefined,
       sources: {
         music,
         "books-and-shows": yield* startSourceConnection(

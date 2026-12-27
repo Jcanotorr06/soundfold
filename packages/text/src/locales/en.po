@@ -206,18 +206,6 @@ msgstr "Enter a server address that starts with https:// or http://."
 msgid "Follow the device"
 msgstr "Follow the device"
 
-#: apps/android/src/playback/playback-proof.ts
-msgid "Gapless Track {index}"
-msgstr "Gapless Track {index}"
-
-#: apps/android/src/playback/playback-proof.ts
-msgid "Generated Track"
-msgstr "Generated Track"
-
-#: apps/android/src/playback/playback-proof.ts
-msgid "Generated Track with ReplayGain"
-msgstr "Generated Track with ReplayGain"
-
 #: packages/text/src/index.ts
 msgid "Go back"
 msgstr "Go back"
@@ -292,10 +280,6 @@ msgstr "Navidrome"
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
 
-#: apps/android/src/playback/playback-proof.ts
-msgid "Network test Track"
-msgstr "Network test Track"
-
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "One place to listen to everything on your own servers."
@@ -326,34 +310,6 @@ msgstr "Paused"
 #: apps/web/src/player/core-development-page.tsx
 msgid "Play"
 msgstr "Play"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play gapless AAC"
-msgstr "Play gapless AAC"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play gapless FLAC"
-msgstr "Play gapless FLAC"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play gapless MP3"
-msgstr "Play gapless MP3"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play gapless Opus"
-msgstr "Play gapless Opus"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play generated Track"
-msgstr "Play generated Track"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play network test Track"
-msgstr "Play network test Track"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play Track with ReplayGain"
-msgstr "Play Track with ReplayGain"
 
 #: apps/android/src/app/playback-proof.tsx
 msgid "Play two-file Book"
@@ -391,8 +347,7 @@ msgstr "Queue replaced"
 msgid "Recently added"
 msgstr "Recently added"
 
-#: apps/android/src/app/playback-proof.tsx
-#: apps/android/src/playback/playback-proof.ts
+#: apps/android/src/playback/android-engine.ts
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
@@ -546,8 +501,7 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
 
-#: apps/android/src/app/playback-proof.tsx
-#: apps/android/src/playback/playback-proof.ts
+#: apps/android/src/playback/android-engine.ts
 msgid "Try again"
 msgstr "Try again"
 
