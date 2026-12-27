@@ -6,8 +6,8 @@ import { useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
+import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
-import { PlayIcon } from "../playback/player-icons.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
@@ -71,7 +71,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
               className="mt-6 min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
               onPress={() => playFrom(0)}
             >
-              <PlayIcon />
+              <Icon name="playFill" color="--primary-foreground" />
               <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
             </Pressable>
           )}

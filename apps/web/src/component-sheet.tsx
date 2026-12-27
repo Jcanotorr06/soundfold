@@ -3,6 +3,7 @@ import type { VariantProps } from "class-variance-authority";
 import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
@@ -15,11 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.ts
 type Variant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 type Size = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
-const icon = (
-  <svg viewBox="0 0 24 24" fill="currentColor" data-icon="inline-start" aria-hidden>
-    <path d="M6 4l14 8-14 8z" />
-  </svg>
-);
+const icon = <Icon name="playFill" data-icon="inline-start" />;
 
 function ButtonsInEverySize({ variant }: { variant: Variant }) {
   const text = (size: Size) => (

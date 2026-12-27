@@ -28,6 +28,8 @@ One row, 64 dp high: the cover, title and artist, play, next, and a small cover 
 - With two Mediums Parked, next gives way, so that the title keeps its room.
 - Progress is a thin, straight line along the card's edge. It can't be dragged, and screen readers skip it. Moving through a recording, and previous, are in the player.
 - Title and artist get one line each, and a long one is cut off. [At larger text sizes](accessibility-and-text.md#design-rules) they wrap and the card grows.
+- A thin border keeps the card's edge visible where the page has the same color, as in dark mode without a cover, or in a Windows contrast theme.
+- What has focus stays clear of the card, also when the card or a notice appears. While a screen reader is on, the phone's screens end above the card, because the app can't tell what the reader moves to.
 - On home, the card appears once the three lines have scrolled away.
 
 In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control, with the [progress line](visual-design.md#progress-line) and the Parked covers. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size.

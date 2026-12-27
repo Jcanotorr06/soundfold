@@ -11,6 +11,7 @@ export {
   isPlaying,
   LastListening,
   type ListeningState,
+  playedShare,
 } from "./listening.ts";
 export { type AlbumOrder } from "./sorting.ts";
 export * from "./music-library.ts";

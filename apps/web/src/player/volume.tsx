@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 
+import { Icon } from "#components/icon.tsx";
 import { Slider } from "#components/ui/slider.tsx";
 
 import { useSetting } from "../settings/use-setting.ts";
@@ -17,18 +18,7 @@ export function Volume() {
   }
   return (
     <div className="flex items-center gap-3">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-        className="size-5 shrink-0"
-      >
-        <path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-      </svg>
+      <Icon name="speakerHigh" className="size-5 shrink-0" />
       <Slider
         aria-label={t`Volume`}
         value={volume}

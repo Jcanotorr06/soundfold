@@ -1,31 +1,55 @@
 import { useLingui } from "@lingui/react/macro";
+import type { IconName } from "@soundfold/design";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Pressable, View } from "react-native";
+import { useContext } from "react";
+import { type LayoutChangeEvent, Pressable, View } from "react-native";
 
+import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { PlayerBar } from "../playback/player-bar.tsx";
+import { BarHeightsContext } from "./bar-heights.ts";
 import { NoticeStrip } from "./notice-strip.tsx";
 
-/** The navigation, with what is played and the strip for notices above it. */
+interface Tab {
+  readonly label: string;
+  readonly icon: IconName;
+  readonly current: IconName;
+}
+
+const tellHeight =
+  (tell: (height: number) => void) =>
+  ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    tell(layout.height);
+
+/**
+ * The navigation, along the lower edge. What is played and the strip for notices float above it, with the
+ * screen around them.
+ */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useLingui();
+  const { setCovered, setNavigation } = useContext(BarHeightsContext);
   // The other screens have no tab of their own, such as Settings.
-  const names = new Map([
-    ["index", t`Home`],
-    ["library", t`Library`],
-    ["search", t`Search`],
+  const tabs = new Map<string, Tab>([
+    ["index", { label: t`Home`, icon: "house", current: "houseFill" }],
+    ["library", { label: t`Library`, icon: "stack", current: "stackFill" }],
+    ["search", { label: t`Search`, icon: "magnifyingGlass", current: "magnifyingGlassFill" }],
   ]);
   return (
-    <View className="bg-background">
-      <NoticeStrip />
-      <PlayerBar />
+    // A touch beside the card goes to the screen.
+    <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0">
+      <View pointerEvents="box-none" onLayout={tellHeight(setCovered)}>
+        <NoticeStrip />
+        <PlayerBar />
+      </View>
       <View
         accessibilityRole="tablist"
-        className="flex-row flex-wrap justify-center gap-x-6 border-t border-border px-gutter pb-safe"
+        className="flex-row border-t border-border bg-background pb-safe"
+        onLayout={tellHeight(setNavigation)}
       >
         {state.routes.map(({ key, name }, index) => {
-          const label = names.get(name);
-          if (label === undefined) return null;
+          const tab = tabs.get(name);
+          if (!tab) return null;
+          const { label, icon, current } = tab;
           const selected = index === state.index;
           return (
             <Pressable
@@ -33,14 +57,20 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected }}
-              className={`min-h-14 min-w-12 items-center justify-center border-y-2 border-t-transparent px-2 ${selected ? "border-b-primary" : "border-b-transparent"}`}
+              className="min-h-14 flex-1 items-center justify-center px-1 py-1 active:bg-secondary"
               onPress={() => {
                 // The library hears this, and leaves an album for its list.
                 emitter.emit({ type: "tabPress", target: key, canPreventDefault: true });
                 if (!selected) navigateToTab(key);
               }}
             >
-              <Text className={`text-body text-foreground ${selected ? "font-bold" : ""}`}>
+              <Icon
+                name={selected ? current : icon}
+                color={selected ? "--primary" : "--muted-foreground"}
+              />
+              <Text
+                className={`text-center text-caption ${selected ? "font-bold text-foreground" : "text-muted-foreground"}`}
+              >
                 {label}
               </Text>
             </Pressable>

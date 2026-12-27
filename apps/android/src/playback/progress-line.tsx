@@ -29,7 +29,7 @@ function useSpokenPosition(seconds: number, total: number, isMoving: boolean) {
 }
 
 /** Where the Track is, as its wave. It is a slider to seek with. */
-export function ProgressLine({ withTimes = false }: { readonly withTimes?: boolean }) {
+export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
@@ -100,17 +100,11 @@ export function ProgressLine({ withTimes = false }: { readonly withTimes?: boole
           />
         </View>
       </View>
-      {withTimes && (
-        // The slider says both.
-        <View importantForAccessibility="no-hide-descendants" className="flex-row justify-between">
-          <Text className="text-caption text-muted-foreground tabular-nums">
-            {clockText(shown)}
-          </Text>
-          <Text className="text-caption text-muted-foreground tabular-nums">
-            {clockText(total)}
-          </Text>
-        </View>
-      )}
+      {/* The slider says both. */}
+      <View importantForAccessibility="no-hide-descendants" className="flex-row justify-between">
+        <Text className="text-caption text-muted-foreground tabular-nums">{clockText(shown)}</Text>
+        <Text className="text-caption text-muted-foreground tabular-nums">{clockText(total)}</Text>
+      </View>
     </View>
   );
 }

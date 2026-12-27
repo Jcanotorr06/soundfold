@@ -1,24 +1,28 @@
 import { useLingui } from "@lingui/react/macro";
+import { playedShare } from "@soundfold/core";
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { PlayerControls } from "./player-controls.tsx";
-import { ProgressLine } from "./progress-line.tsx";
-import { useCurrentTrack } from "./use-player.ts";
+import { useCurrentTrack, useListening } from "./use-player.ts";
 
-/** What is played, above the navigation. It is there once there is a Queue. */
+/** What is played, as a card above the navigation. It is there once there is a Queue. */
 export function PlayerBar() {
   const { t } = useLingui();
   const router = useRouter();
+  const { fontScale } = useWindowDimensions();
   const track = useCurrentTrack();
   if (!track) return null;
   const open = () => router.push("/player");
+  // At larger text sizes both wrap, and the card grows.
+  const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
   return (
-    <Lit className="border-t border-border px-gutter pt-2">
-      <View className="flex-row flex-wrap items-center gap-x-2">
+    // The border and the padding are 8 dp together.
+    <Lit className="mx-3 mb-2 overflow-hidden rounded-2xl border border-border shadow-lg">
+      <View className="flex-row flex-wrap items-center justify-end p-1.75">
         <View className="min-w-40 flex-1 flex-row items-center gap-3">
           <Pressable
             accessibilityRole="button"
@@ -34,13 +38,31 @@ export function PlayerBar() {
             className="min-h-12 shrink grow justify-center active:opacity-80"
             onPress={open}
           >
-            <Text className="text-caption font-bold text-foreground">{track.title}</Text>
-            <Text className="text-caption text-muted-foreground">{track.artist}</Text>
+            <Text {...lines} className="text-caption font-bold text-foreground">
+              {track.title}
+            </Text>
+            <Text {...lines} className="text-caption text-muted-foreground">
+              {track.artist}
+            </Text>
           </Pressable>
         </View>
-        <PlayerControls />
+        <PlayerControls collapsed />
       </View>
-      <ProgressLine />
+      <ThinLine />
     </Lit>
+  );
+}
+
+/** How far the Track is, along the edge of the card. Seeking is in the open player. */
+function ThinLine() {
+  const share = useListening(playedShare) ?? 0;
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      className="absolute inset-x-0 bottom-0 h-0.75 bg-border"
+    >
+      <View className="h-full bg-primary" style={{ width: `${share * 100}%` }} />
+    </View>
   );
 }

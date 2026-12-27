@@ -27,7 +27,10 @@ tags:
     visible: The Départ 10, Les Étincelles
     timeout: 15000
 - takeScreenshot: album-playing
-- tapOn: Open the player
+# These two are only in the open player.
+- assertNotVisible: Previous
+- assertNotVisible: Position
+- tapOn: The Départ 10, Les Étincelles
 - assertVisible: Close the player
 - extendedWaitUntil:
     visible: ^Play$
@@ -56,6 +59,8 @@ tags:
 - tapOn: La Brújula 10, Les Étincelles
 - scrollUntilVisible:
     element: 2, .*, . seconds
+    # Clear of the card, which floats over the list.
+    centerElement: true
 - tapOn: 2, .*, . seconds
 - assertVisible:
     text: 2, .*, . seconds

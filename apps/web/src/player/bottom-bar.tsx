@@ -1,46 +1,95 @@
 import { useLingui } from "@lingui/react/macro";
+import { playedShare, type Track } from "@soundfold/core";
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
-import { useCurrentTrack } from "./use-player.ts";
+import { useCurrentTrack, useListening } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
-/** What is played, on every page but the player's own. It is there once there is a Queue. */
+/** What a browser starts with, in pixels. */
+const NORMAL_TEXT_SIZE = 16;
+
+/** Whether the browser's text is larger than normal. The element must have a width in rem. */
+function useLargerText() {
+  const element = useRef<HTMLAnchorElement>(null);
+  const [isLarger, setIsLarger] = useState(false);
+  useEffect(() => {
+    if (!element.current) return undefined;
+    // No event says that the text size changed.
+    const observer = new ResizeObserver(() => {
+      const { fontSize } = getComputedStyle(document.documentElement);
+      setIsLarger(Number.parseFloat(fontSize) > NORMAL_TEXT_SIZE);
+    });
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
+  return [element, isLarger] as const;
+}
+
+/**
+ * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
+ * a bar as wide as the window with every control. It is there once there is a Queue.
+ */
 export function BottomBar() {
-  const { t } = useLingui();
   const track = useCurrentTrack();
-  if (!track) return null;
+  return track && <CurrentTrack {...track} />;
+}
+
+function CurrentTrack({ title, artist, coverId }: Track) {
+  const { t } = useLingui();
+  const [cover, isTextLarger] = useLargerText();
+  const line = isTextLarger ? "" : "max-md:truncate";
   return (
-    <Lit className="border-t">
+    // The border and the padding of the card are 8 pixels together.
+    <Lit className="pointer-events-auto max-md:mx-3 max-md:mb-2 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:shadow-lg md:border-t">
       <section
         aria-label={t`Player`}
-        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-gutter py-2 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem] md:gap-x-6"
+        className="flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem] md:gap-x-6 md:px-gutter md:py-2"
       >
         <div className="relative flex min-w-0 grow basis-40 items-center gap-3">
           <Link
+            ref={cover}
             to="/player"
             // Always the same, so that a screen reader doesn't announce the next Track.
             aria-label={t`Open the player`}
             className="w-12 shrink-0 rounded-xs after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <LibraryCover coverId={track.coverId} />
+            <LibraryCover coverId={coverId} />
           </Link>
           <div className="min-w-0 wrap-anywhere">
-            <p className="text-caption font-bold">{track.title}</p>
-            <p className="text-caption text-muted-foreground">{track.artist}</p>
+            <p className={`text-caption font-bold ${line}`}>{title}</p>
+            <p className={`text-caption text-muted-foreground ${line}`}>{artist}</p>
           </div>
         </div>
-        <PlayerControls size="icon" />
-        <div className="basis-full">
-          <ProgressLine withTimes="when-wide" />
+        <PlayerControls collapsed />
+        <div className="max-md:hidden">
+          <ProgressLine />
         </div>
         <div className="max-md:hidden">
           <Volume />
         </div>
       </section>
+      <ThinLine />
     </Lit>
+  );
+}
+
+/** How far the Track is, along the edge of the card. Seeking is in the open player. */
+function ThinLine() {
+  const share = useListening(playedShare) ?? 0;
+  return (
+    <div
+      aria-hidden
+      data-slot="thin-line"
+      style={{ "--played": `${share * 100}%` }}
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-0.75 bg-border md:hidden"
+    >
+      {/* A border, because a Windows contrast theme gives every background the same color. */}
+      <div className="w-(--played) border-b-3 border-primary" />
+    </div>
   );
 }

@@ -51,6 +51,12 @@ export const isLastTrack = ({ queue, player }: ListeningState) =>
 export const isPlaying = ({ player: { status } }: Pick<ListeningState, "player">) =>
   status === "playing" || status === "reconnecting";
 
+/** How much of the current item is behind its Place, from 0 to 1. */
+export const playedShare = ({
+  player: { positionSeconds, item },
+}: Pick<ListeningState, "player">) =>
+  item?.durationSeconds ? Math.min(1, positionSeconds / item.durationSeconds) : 0;
+
 /** While something plays, its Place is saved each time it has moved this far. */
 const SAVE_EVERY_SECONDS = 5;
 /** A cover for the lock screen isn't worth a longer silence. */

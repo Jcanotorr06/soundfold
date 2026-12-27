@@ -4,8 +4,11 @@ import { type BottomTabBarProps, Tabs } from "expo-router/js-tabs";
 import { ConnectScreen } from "../../sources/connect-screen.tsx";
 import { firstSourceKind, otherSourceKind, type SourceKind } from "@soundfold/core";
 import { useState } from "react";
+import { useCSSVariable } from "uniwind";
+import { useScreenReader } from "../../device-settings.ts";
 import { useSource } from "../../sources/use-source.ts";
 import { BottomBar } from "../../shell/bottom-bar.tsx";
+import { BarHeightsContext } from "../../shell/bar-heights.ts";
 
 const bottomBar = (props: BottomTabBarProps) => <BottomBar {...props} />;
 
@@ -16,6 +19,12 @@ export default function TabsLayout() {
   const [selection, select] = useState<SourceKind>();
   const kind = selection ?? firstSourceKind(music.state?.remembered, spoken.state?.remembered);
   const { connection, state } = kind === "music" ? music : spoken;
+  const [navigation, setNavigation] = useState(0);
+  const [covered, setCovered] = useState(0);
+  // React Native doesn't tell what TalkBack moves to, so nothing could scroll that clear of the card.
+  // With a screen reader, the screens end above the card instead.
+  const endsAboveCard = useScreenReader();
+  const background = String(useCSSVariable("--background"));
   const router = useRouter();
   const path = usePathname();
   const proof = process.env.EXPO_PUBLIC_NOTICES === "1" && path === "/notices";
@@ -32,13 +41,26 @@ export default function TabsLayout() {
     );
   }
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={bottomBar}>
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="library" />
-      <Tabs.Screen name="search" />
-      <Tabs.Screen name="settings" />
-      <Tabs.Screen name="notices" />
-      <Tabs.Screen name="+not-found" />
-    </Tabs>
+    <BarHeightsContext value={{ covered: endsAboveCard ? 0 : covered, setCovered, setNavigation }}>
+      <Tabs
+        // The bar lies over the screens. They end where the navigation starts, and go on behind the rest.
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: {
+            marginBottom: navigation,
+            paddingBottom: endsAboveCard ? covered : 0,
+            backgroundColor: background,
+          },
+        }}
+        tabBar={bottomBar}
+      >
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="library" />
+        <Tabs.Screen name="search" />
+        <Tabs.Screen name="settings" />
+        <Tabs.Screen name="notices" />
+        <Tabs.Screen name="+not-found" />
+      </Tabs>
+    </BarHeightsContext>
   );
 }
