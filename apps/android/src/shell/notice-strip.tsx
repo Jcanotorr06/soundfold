@@ -4,6 +4,7 @@ import { noticeWords } from "@soundfold/text";
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 
+import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { useScreenReader } from "../device-settings.ts";
 import { notices } from "../start-up.ts";
@@ -61,7 +62,7 @@ function NoticeCard({ notice }: { readonly notice: ShownNotice }) {
           className="min-h-12 min-w-12 items-center justify-center rounded-full active:bg-secondary"
           onPress={() => void run(notices.dismiss(notice.id))}
         >
-          <Text className="text-title text-foreground">{"×"}</Text>
+          <Icon name="x" />
         </Pressable>
       </View>
     </View>

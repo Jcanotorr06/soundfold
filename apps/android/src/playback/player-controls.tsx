@@ -3,12 +3,12 @@ import { isLastTrack, isPlaying } from "@soundfold/core";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { Icon } from "../components/icon.tsx";
 import { useCommand } from "../use-command.ts";
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from "./player-icons.tsx";
 import { useCore, useListening } from "./use-player.ts";
 
-/** Previous, play or pause, and next. */
-export function PlayerControls({ large = false }: { readonly large?: boolean }) {
+/** Previous, play or pause, and next. The collapsed player has smaller buttons, and no previous. */
+export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
@@ -16,18 +16,21 @@ export function PlayerControls({ large = false }: { readonly large?: boolean }) 
   const isLast = useListening(isLastTrack) ?? true;
   if (!core) return null;
   const { play, pause, skip } = core.commands.player;
+  const large = !collapsed;
   return (
-    <View className={`flex-row flex-wrap items-center justify-center ${large ? "gap-6" : "gap-1"}`}>
-      <ControlButton name={t`Previous`} large={large} onPress={() => void run(skip(-1))}>
-        <PreviousIcon />
-      </ControlButton>
+    <View className={`flex-row flex-wrap items-center justify-center ${large ? "gap-6" : ""}`}>
+      {!collapsed && (
+        <ControlButton name={t`Previous`} large onPress={() => void run(skip(-1))}>
+          <Icon name="skipBackFill" />
+        </ControlButton>
+      )}
       <ControlButton
         name={playing ? t`Pause` : t`Play`}
         large={large}
         main
         onPress={() => void run(playing ? pause : play)}
       >
-        {playing ? <PauseIcon /> : <PlayIcon />}
+        <Icon name={playing ? "pauseFill" : "playFill"} color="--primary-foreground" />
       </ControlButton>
       <ControlButton
         name={t`Next`}
@@ -35,7 +38,7 @@ export function PlayerControls({ large = false }: { readonly large?: boolean }) 
         disabled={isLast}
         onPress={() => void run(skip(1))}
       >
-        <NextIcon />
+        <Icon name="skipForwardFill" />
       </ControlButton>
     </View>
   );

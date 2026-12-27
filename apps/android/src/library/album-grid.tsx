@@ -1,10 +1,11 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import type { Album } from "@soundfold/core";
 import { Link } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { useCoveredScroller } from "../shell/bar-heights.ts";
 import { LibraryCover } from "./library-cover.tsx";
 
 const GUTTER = 24;
@@ -21,12 +22,14 @@ export function AlbumGrid({
   readonly header: ReactElement;
 }) {
   const { width, fontScale } = useWindowDimensions();
+  const { covered, ref, onFocus, onBlur } = useCoveredScroller<LegendListRef>();
   const room = width - 2 * GUTTER;
   const columns = Math.max(1, Math.floor((room + GAP) / (COLUMN * fontScale + GAP)));
   const column = (room - GAP * (columns - 1)) / columns;
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onFocus={onFocus} onBlur={onBlur}>
       <LegendList
+        ref={ref}
         // A list can't change its number of columns.
         key={columns}
         data={albums}
@@ -36,7 +39,7 @@ export function AlbumGrid({
         // A cover, and about three lines of text.
         estimatedItemSize={column + 80 * fontScale + 32}
         ListHeaderComponent={<View style={{ paddingHorizontal: GAP / 2 }}>{header}</View>}
-        contentContainerStyle={{ paddingHorizontal: GUTTER - GAP / 2, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER - GAP / 2, paddingBottom: covered + 32 }}
         // Each album brings half of the gap beside it.
         renderItem={({ item }) => (
           <View className="pb-8" style={{ paddingHorizontal: GAP / 2 }}>

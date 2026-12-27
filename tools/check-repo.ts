@@ -58,6 +58,7 @@ const NATIVE_CODE = new Set([
   "react-native-nitro-modules",
   "react-native-safe-area-context",
   "react-native-screens",
+  "react-native-svg",
   "soundfold-playback",
 ]);
 

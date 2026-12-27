@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, type ScrollViewInstance, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { useCoveredScroller } from "./bar-heights.ts";
 
 /** The name of a screen, and a line about it. */
 export function ScreenHeading({
@@ -33,12 +34,15 @@ export function Screen({
   readonly intro?: string;
   readonly children?: ReactNode;
 }) {
+  const { covered, ...scroller } = useCoveredScroller<ScrollViewInstance>();
   return (
     <View className="flex-1 bg-background">
       <ScrollView
+        {...scroller}
         className="flex-1"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="px-gutter pt-safe-offset-16 pb-16"
+        contentContainerClassName="px-gutter pt-safe-offset-16"
+        contentContainerStyle={{ paddingBottom: covered + 64 }}
       >
         <ScreenHeading heading={heading} intro={intro} />
         {children}

@@ -6,6 +6,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { ScopedVariables } from "uniwind";
 
 import { ButtonLink } from "../components/button-link.tsx";
+import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
@@ -39,8 +40,7 @@ export function PlayerScreen() {
             else router.replace("/");
           }}
         >
-          {/* Two sides of a square, stood on its corner. */}
-          <View className="-mt-1.5 size-3 rotate-45 border-e-2 border-b-2 border-foreground" />
+          <Icon name="caretDown" />
         </Pressable>
         {track ? <Playing track={track} /> : <NothingYet />}
       </ScrollView>
@@ -79,10 +79,10 @@ function Playing({ track }: { readonly track: Track }) {
       </Text>
       <Text className="mt-2 text-title text-muted-foreground">{track.artist}</Text>
       <View className="mt-6">
-        <ProgressLine withTimes />
+        <ProgressLine />
       </View>
       <View className="mt-4">
-        <PlayerControls large />
+        <PlayerControls />
       </View>
     </>
   );
