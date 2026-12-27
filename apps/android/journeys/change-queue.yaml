@@ -1,0 +1,85 @@
+appId: io.github.jcanotorr06.soundfold
+name: Adds to the Queue without playing, and moves, removes, shuffles and repeats
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+# From an album's menu button. There is no Queue yet, so this makes a paused one.
+- scrollUntilVisible:
+    element: More for La Brújula 2
+    centerElement: true
+- tapOn: More for La Brújula 2
+- assertVisible: Play next
+- takeScreenshot: menu
+- tapOn: Add to Queue
+- assertNotVisible: Play next
+- assertVisible: The Départ 2, Les Étincelles
+- assertVisible: ^Play$
+# From an album's page, by holding a Track.
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: 2, .*, . seconds
+    centerElement: true
+- takeScreenshot: album
+- longPressOn: 2, .*, . seconds
+- tapOn: Play next
+- tapOn: Open the player
+- assertVisible: ^Play$
+- scrollUntilVisible:
+    element: ^Queue$
+- tapOn: ^Queue$
+- scrollUntilVisible:
+    element: 3 Tracks
+    centerElement: true
+- takeScreenshot: queue
+# Without dragging. The current Track comes last, and then goes.
+- tapOn: More for The Départ 2
+- takeScreenshot: queue-menu
+- tapOn: Move down
+- tapOn: More for The Départ 2
+- tapOn: Move down
+- tapOn: More for The Départ 2
+- assertNotVisible: Move down
+- tapOn: Move up
+- assertVisible:
+    text: The Départ 2, Les Étincelles, 5 seconds
+    below: The Départ 10, Les Étincelles, 4 seconds
+# By its handle, to the top.
+- swipe:
+    from:
+      id: handle-2
+    direction: UP
+    duration: 1500
+- assertVisible:
+    text: The Départ 10, Les Étincelles, 4 seconds
+    below: The Départ 2, Les Étincelles, 5 seconds
+- tapOn: ^Shuffle$
+- assertVisible:
+    text: ^Shuffle$
+    selected: true
+- tapOn: ^Repeat$
+- assertVisible:
+    text: Repeat the Queue
+    selected: true
+- tapOn: Repeat the Queue
+- assertVisible: Repeat this Track
+- takeScreenshot: queue-repeating
+# Removing the current Track goes on with the next one, still paused.
+- tapOn: More for The Départ 2
+- tapOn: Remove
+- assertVisible: 2 Tracks
+- assertNotVisible: The Départ 2, Les Étincelles, 5 seconds
+- assertVisible: ^Play$
+- tapOn:
+    text: More for The Départ 10
+    index: 0
+- tapOn: Go to album
+- assertVisible: ^Shuffle$
+- assertNotVisible: Close the player

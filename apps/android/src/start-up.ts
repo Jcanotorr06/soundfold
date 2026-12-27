@@ -30,6 +30,7 @@ import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
 import { makeAndroidPlayer } from "./playback/android-player.ts";
+import { showQueueButtons } from "./playback/queue-buttons.ts";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
@@ -106,14 +107,21 @@ export const appOpened = Effect.runPromise(
         connection: music.state,
         covers: musicLibrary.covers,
         storage,
+        settings: settings.state,
+        notices,
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
       }),
     );
+    // Starts with the app and not with a screen, so that a headset can wake it.
+    const core = yield* lastListening
+      ? Effect.provideService(listening, LastListening, lastListening)
+      : listening;
+    yield* Effect.acquireRelease(
+      Effect.sync(() => showQueueButtons(core.state)),
+      (stop) => Effect.sync(stop),
+    );
     return {
-      // Starts with the app and not with a screen, so that a headset can wake it.
-      core: yield* lastListening
-        ? Effect.provideService(listening, LastListening, lastListening)
-        : listening,
+      core,
       musicLibrary,
       sources: {
         music,

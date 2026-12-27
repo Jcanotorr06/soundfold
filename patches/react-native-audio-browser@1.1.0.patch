@@ -1,6 +1,6 @@
 diff --git a/android/src/main/java/com/audiobrowser/AudioBrowser.kt b/android/src/main/java/com/audiobrowser/AudioBrowser.kt
 index e1b742e855cf69f903cc465d1334422b89ff0e25..f4d49722654f87986bc2acecd59dc88e2b27ee74 100644
---- a/android/src/main/java/com/audiobrowser/AudioBrowser.kt
+--- a/android/src/main/java/com/audiobrowser/AudioBrowser.kt	
 +++ b/android/src/main/java/com/audiobrowser/AudioBrowser.kt
 @@ -351,6 +351,10 @@ class AudioBrowser : HybridAudioBrowserSpec(), ServiceConnection {
        }
@@ -25,7 +25,7 @@ index e1b742e855cf69f903cc465d1334422b89ff0e25..f4d49722654f87986bc2acecd59dc88e
 diff --git a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f63be5706e 100644
 --- a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	
-+++ b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	
++++ b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 @@ -107,6 +107,7 @@ class MediaFactory(
      val baseFactory: DataSource.Factory = DefaultDataSource.Factory(context, httpFactory)
  
@@ -37,7 +37,7 @@ index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f6
 diff --git a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b56949330974f33d 100644
 --- a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt	
-+++ b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt	
++++ b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 @@ -102,6 +102,7 @@ class MediaSessionCommandManager(private val automotive: Boolean, searchAvailabl
      )
    private var currentRemoteButtonLayout: RemoteButtonLayout? = null
@@ -99,10 +99,10 @@ index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b5694933
  }
 diff --git a/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..94962f1c071fd5eedb75f553d8d18a6365b6e4cd
+index 0000000000000000000000000000000000000000..9386532c438a8f7a4244677c62392ceb8879efb8
 --- /dev/null
-+++ b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt	
-@@ -0,0 +1,23 @@
++++ b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
+@@ -0,0 +1,27 @@
 +package com.audiobrowser.player
 +
 +import android.content.Context
@@ -124,12 +124,16 @@ index 0000000000000000000000000000000000000000..94962f1c071fd5eedb75f553d8d18a63
 +
 +  companion object {
 +    @Volatile var current: PlaybackExtension? = null
++
++    /** Asks for [buttons] again, on the main thread. The player also does at each new track. */
++    @Volatile var refreshButtons: () -> Unit = {}
++      internal set
 +  }
 +}
 diff --git a/android/src/main/java/com/audiobrowser/player/Player.kt b/android/src/main/java/com/audiobrowser/player/Player.kt
-index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..a4b1747379ee30f895d421ce696ddf6b51997ef1 100644
+index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..3cc61c5cfee4d4cf17d8683a631bfdf271e8f9a9 100644
 --- a/android/src/main/java/com/audiobrowser/player/Player.kt	
-+++ b/android/src/main/java/com/audiobrowser/player/Player.kt	
++++ b/android/src/main/java/com/audiobrowser/player/Player.kt
 @@ -1292,6 +1292,10 @@ internal constructor(
    internal fun updateFavoriteButtonState(favorited: Boolean?) {
      if (!::mediaSession.isInitialized) return
@@ -141,10 +145,18 @@ index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..a4b1747379ee30f895d421ce696ddf6b
    }
  
    internal fun updateLiveState(live: Boolean) {
+@@ -1785,6 +1789,7 @@ internal constructor(
+ 
+   fun setMediaSession(mediaSession: MediaSession) {
+     this.mediaSession = mediaSession
++    PlaybackExtension.refreshButtons = { updateFavoriteButtonState(currentTrack?.favorited) }
+   }
+ 
+   fun getOptions(): PlayerUpdateOptions {
 diff --git a/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt b/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
 index 9e31c611745ca726750892693f9d70480d94316d..8ef2ead4606c4fc9ce7d22c7467cca6d23ce2a0d 100644
 --- a/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt	
-+++ b/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt	
++++ b/android/src/main/java/com/audiobrowser/player/PlayerEngineFactory.kt
 @@ -54,7 +54,7 @@ internal fun buildPlayerEngine(
    isCurrent: (MediaItem) -> Boolean,
    resolveMediaConfig: (url: String, track: Track) -> MediaRequestConfig?,
