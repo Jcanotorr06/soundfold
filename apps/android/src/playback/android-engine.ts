@@ -10,10 +10,10 @@ import {
   PlayerFailure,
   type PlayerSnapshot,
   type RemoteCommand,
+  type Repeat,
   silenceLimits,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
-import { requireNativeModule } from "expo";
 import { fetch } from "expo/fetch";
 import {
   add,
@@ -32,6 +32,7 @@ import {
   handleRemotePrevious,
   handleRemoteSeek,
   handleRemoteStop,
+  move,
   onActiveTrackChanged,
   onFavoriteChanged,
   onPlaybackChanged,
@@ -40,17 +41,22 @@ import {
   pause,
   play,
   remove,
+  removeUpcomingTracks,
   type RequestConfig,
   seekTo,
   setQueue,
   setFavorites,
   setRate,
+  setRepeatMode,
   setupPlayer,
   setVolume,
   skip,
   type Track,
   updateNowPlaying,
 } from "react-native-audio-browser";
+
+import { playbackModule } from "./playback-module.ts";
+import { queueButtonCommands } from "./queue-buttons.ts";
 
 // Plays a list of music with Android's own player, through react-native-audio-browser. That player owns
 // the joins between Tracks and goes on when the phone is locked. What is playing is read from it each
@@ -78,14 +84,26 @@ interface List {
 /** An item in the library's queue. */
 interface Entry {
   readonly id: string;
-  readonly item: PlaybackItem;
+  item: PlaybackItem;
   /** What the last lookup gave. */
   found?: PlaybackFile | PlayerFailure;
 }
 
-interface PlaybackModule {
-  readonly install: () => void;
+/** A change to one part of the library's queue. */
+interface Exchange {
+  /** Where the first one goes in or out. */
+  readonly at: number;
+  readonly added: ReadonlyArray<Entry>;
+  readonly removed: number;
+  /** The whole part afterwards. */
+  readonly next: ReadonlyArray<Entry>;
 }
+
+/**
+ * The library removes items one by one, and each takes longer in a long queue. Shuffling 5,000 of them
+ * that way stopped the app for more than 45 seconds.
+ */
+const MOST_REMOVED = 10;
 
 /** What Android shows and does for each button on the lock screen, a headset or a car. */
 function handleButtons(press: (command: RemoteCommand) => void) {
@@ -107,7 +125,12 @@ function handleButtons(press: (command: RemoteCommand) => void) {
   handleRemoteSeek(({ position }) => press({ type: "seek", positionSeconds: position }));
   handleRemoteJumpForward(({ interval }) => press({ type: "jump", seconds: interval }));
   handleRemoteJumpBackward(({ interval }) => press({ type: "jump", seconds: -interval }));
+  const ours = playbackModule().addListener("onPlaybackCommand", ({ action }) => {
+    const command = queueButtonCommands[action];
+    if (command) press(command);
+  });
   return () => {
+    ours.remove();
     for (const handle of stopHandling) handle(undefined);
   };
 }
@@ -153,6 +176,7 @@ export async function startAndroidEngine(
   let entries: ReadonlyArray<Entry> = [];
   let index = -1;
   let favouriteIds: ReadonlySet<string> | undefined;
+  let repeat: Repeat = "off";
   /** Counts commands that take over from the ones before. */
   let turn = 0;
   let lookups = new AbortController();
@@ -188,10 +212,11 @@ export async function startAndroidEngine(
     request: { headers: { "x-soundfold-gain-db": String(item.gainDb) } },
   });
 
-  function syncFavourites() {
+  /** Android asks this list whenever it gets a Track, so new ones must be in it first. */
+  function syncFavourites(queued = entries) {
     if (favouriteChanged) {
       setFavorites(
-        entries.flatMap(({ id, item }) =>
+        queued.flatMap(({ id, item }) =>
           item.medium === "music" && favouriteIds?.has(item.id) ? [id] : [],
         ),
       );
@@ -259,6 +284,13 @@ export async function startAndroidEngine(
     emit({ type: "state", state });
   }
 
+  /** The item that Android goes on with by itself, unless it is the same one again. */
+  function nextIndex() {
+    if (repeat === "track") return undefined;
+    if (index + 1 < entries.length) return index + 1;
+    return repeat === "queue" && index > 0 ? 0 : undefined;
+  }
+
   /** Whether the current item was heard to its end, and the next one is awaited. */
   function isAtJoin() {
     const { position, duration } = getProgress();
@@ -266,7 +298,7 @@ export async function startAndroidEngine(
       started &&
       duration > END_SECONDS &&
       position > duration - END_SECONDS &&
-      index + 1 < entries.length
+      nextIndex() !== undefined
     );
   }
 
@@ -324,7 +356,7 @@ export async function startAndroidEngine(
   async function findReason(): Promise<PlayerFailure> {
     const error = getPlaybackError();
     // The one that failed to load may be the next one, which Android loads ahead.
-    const failed = [entries[index], entries[index + 1]].find(
+    const failed = [entries[index], entries[nextIndex() ?? index]].find(
       (entry) => entry?.found instanceof PlayerFailure,
     );
     if (failed?.found instanceof PlayerFailure) return failed.found;
@@ -340,7 +372,7 @@ export async function startAndroidEngine(
       case "unplayable":
       case "unknown":
       case undefined: {
-        const file = entries[isAtJoin() ? index + 1 : index]?.found;
+        const file = entries[(isAtJoin() ? nextIndex() : undefined) ?? index]?.found;
         if (!file || file instanceof PlayerFailure) return failure("unavailable");
         const asked = askServer(file);
         log(asked);
@@ -418,9 +450,7 @@ export async function startAndroidEngine(
       new Promise<void>((done) => setTimeout(done, silenceLimits.noticeable)),
     ]);
 
-  // oxlint-disable-next-line lingui/no-unlocalized-strings -- This is the Kotlin module's registered name.
-  const native = requireNativeModule<PlaybackModule>("SoundfoldPlayback");
-  native.install();
+  playbackModule().install();
   const stopHandling = handleButtons(press);
   configureBrowser({ ...car, media: { resolve: locate }, androidControllerOfflineError: false });
   await setupPlayer({
@@ -489,8 +519,49 @@ export async function startAndroidEngine(
     );
   }
 
+  /** What has to go and come so that a part of Android's queue, from `from`, holds these items. */
+  function compare(
+    from: number,
+    old: ReadonlyArray<Entry>,
+    items: ReadonlyArray<PlaybackItem>,
+  ): Exchange {
+    const shorter = Math.min(old.length, items.length);
+    const isSame = (one: Entry | undefined, item: PlaybackItem | undefined) =>
+      one?.item.id === item?.id && one?.item.gainDb === item?.gainDb;
+    let start = 0;
+    while (start < shorter && isSame(old[start], items[start])) start++;
+    let end = 0;
+    while (end < shorter - start && isSame(old.at(-1 - end), items.at(-1 - end))) end++;
+
+    const added = items.slice(start, items.length - end).map(makeEntry);
+    const next = [...old.slice(0, start), ...added, ...old.slice(old.length - end)];
+    return { at: from + start, added, removed: old.length - start - end, next };
+  }
+
+  function exchange({ at, added, removed }: Exchange) {
+    // In this order, there is something to go on with if the current item ends just now.
+    if (added.length > 0) add(added.map(toTrack), at);
+    if (removed > 0) remove(Array.from({ length: removed }, (_, one) => at + added.length + one));
+  }
+
+  /** Puts these around the current item, which is at `now`. It takes everything else away at once. */
+  function surround(now: number, earlier: ReadonlyArray<Entry>, later: ReadonlyArray<Entry>): void {
+    const wasEnded = getPlayback().state === "ended";
+    if (now > 0) move(now, 0);
+    removeUpcomingTracks();
+    if (later.length > 0) add(later.map(toTrack));
+    if (earlier.length > 0) add(earlier.map(toTrack), 0);
+    // The current item ended while nothing came after it.
+    const hasEnded = !wasEnded && getPlayback().state === "ended";
+    if (hasEnded && later.length > 0) skip(earlier.length + 1, 0);
+  }
+
   return {
-    snapshot,
+    snapshot: () => {
+      // A list is changed around what is heard now.
+      look();
+      return snapshot();
+    },
     syncFavourites: (ids: ReadonlySet<string> | undefined) => {
       favouriteIds = ids;
       syncFavourites();
@@ -511,42 +582,50 @@ export async function startAndroidEngine(
       settle();
       await untilLoaded();
     },
-    updateUpcoming: (items: ReadonlyArray<PlaybackItem>) => {
-      if (!list) throw failure("invalid-position");
+    changeList: (items: ReadonlyArray<PlaybackItem>, at: number) => {
+      const current = items[at];
+      if (!list || !current) throw failure("invalid-position");
       look();
-      const from = index + 1;
-      const old = entries.slice(from);
-      const changed = items.findIndex((item, at) => {
-        const before = old[at]?.item;
-        return before?.id !== item.id || before.gainDb !== item.gainDb;
-      });
-      // Android may have loaded the first ones already.
-      const kept = from + (changed === -1 ? items.length : changed);
-      const added = items.slice(kept - from).map(makeEntry);
-      const removed = Array.from(entries.slice(kept).keys(), (at) => kept + added.length + at);
-      entries = [...entries.slice(0, kept), ...added];
-      syncFavourites();
-      // In this order, there is something to go on with if the current item ends just now.
-      if (added.length > 0) add(added.map(toTrack), kept);
-      if (removed.length > 0) remove(removed);
-      look();
+      // Android may have gone on to the next one just now, so what is meant isn't always at `index`.
+      const same = entries.findIndex(({ item }) => item === current);
+      const before = same === -1 ? index : same;
+      const later = compare(before + 1, entries.slice(before + 1), items.slice(at + 1));
+      const earlier = compare(0, entries.slice(0, before), items.slice(0, at));
+      syncFavourites([...entries, ...later.added, ...earlier.added]);
+      if (later.removed + earlier.removed > MOST_REMOVED) {
+        surround(before, earlier.next, later.next);
+      } else {
+        exchange(later);
+        exchange(earlier);
+      }
+      entries = [...earlier.next, ...entries.slice(before, before + 1), ...later.next];
+      for (const [position, item] of items.entries()) {
+        const entry = entries[position];
+        if (entry) entry.item = item;
+      }
+      list = { ...list, items, start: { index: 0, positionSeconds: 0 } };
+      index += at - before;
+      settle();
+    },
+    setRepeat: (mode: Repeat) => {
+      repeat = mode;
+      setRepeatMode(mode);
     },
     play: async () => {
       if (!list) throw failure("invalid-position");
       const { state } = getPlayback();
-      const next = stopped && isAtJoin() ? entries[index + 1] : undefined;
+      const at = stopped && isAtJoin() ? nextIndex() : undefined;
+      const next = at === undefined ? undefined : entries[at];
       takeOver();
-      if (next) {
+      if (next && at !== undefined) {
         // As new, it is tried now, and not when the library's next try is due.
-        add(toTrack(next), index + 1);
-        remove(index + 2);
+        add(toTrack(next), at);
+        remove(at + 1);
       }
       if (state === "ended") {
-        // The start may be gone from a list that was changed.
-        const isThere = entries[list.start.index] !== undefined;
         positionRevision += 1;
         seeking = undefined;
-        skip(isThere ? list.start.index : 0, isThere ? list.start.positionSeconds : 0);
+        skip(list.start.index, list.start.positionSeconds);
       }
       play();
       settle();

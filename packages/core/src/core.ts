@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
-import { Player, PlayerFailure, type PlaybackItem, type RemoteCommand } from "./player.ts";
+import { Player, PlayerFailure, type RemoteCommand } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
@@ -53,7 +53,7 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
   }
 }
 
-const playerAction = (name: string, action: Effect.Effect<void, PlayerFailure>) =>
+const playerAction = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
   logOperation(`command.player.${name}`, action);
 
 /**
@@ -79,25 +79,26 @@ export const startCore = Effect.gen(function* () {
       mediaFailure,
     ),
   );
-  const { playTracks, prepare, play, pause, updateUpcoming, skip, seek, jump } = listening.commands;
+  const { playTracks, shuffleAlbum, prepare, play, pause, skip, seek, jump } = listening.commands;
+  const { add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   const commands = {
     player: {
-      playAlbum: (tracks: Parameters<typeof playTracks>[0], index = 0) =>
-        playerAction("play-album", playTracks(tracks, index, true)),
-      playFavourites: (tracks: Parameters<typeof playTracks>[0], index: number) => {
-        const queue =
-          tracks.length <= 5000 || !tracks[index] ? tracks : tracks.slice(index, index + 5000);
-        return playerAction(
-          "play-favourites",
-          playTracks(queue, queue === tracks ? index : 0, false),
-        );
-      },
+      playAlbum: (...album: Parameters<typeof playTracks>) =>
+        playerAction("play-album", playTracks(...album)),
+      playFavourites: (tracks: Parameters<typeof playTracks>[0], index: number) =>
+        playerAction("play-favourites", playTracks(tracks, index)),
+      shuffleAlbum: (tracks: Parameters<typeof shuffleAlbum>[0]) =>
+        playerAction("shuffle-album", shuffleAlbum(tracks)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
       pause: playerAction("pause", pause),
-      updateUpcoming: (items: ReadonlyArray<PlaybackItem>) =>
-        playerAction("update-upcoming", updateUpcoming(items)),
+      add: (...added: Parameters<typeof add>) => playerAction("add", add(...added)),
+      move: (...track: Parameters<typeof move>) => playerAction("move", move(...track)),
+      remove: (index: number) => playerAction("remove", remove(index)),
+      playAt: (index: number) => playerAction("play-at", playAt(index)),
+      toggleShuffle: playerAction("toggle-shuffle", toggleShuffle),
+      stepRepeat: playerAction("step-repeat", stepRepeat),
       skip: (step: -1 | 1) => playerAction("skip", skip(step)),
       seek: (seconds: number) => playerAction("seek", seek(seconds)),
       jump: (seconds: number) => playerAction("jump", jump(seconds)),
@@ -143,6 +144,10 @@ export const startCore = Effect.gen(function* () {
         return commands.player.seek(command.positionSeconds);
       case "jump":
         return commands.player.jump(command.seconds);
+      case "shuffle":
+        return commands.player.toggleShuffle;
+      case "repeat":
+        return commands.player.stepRepeat;
       // Bind these to listening rules when car commands ship.
       case "change-speed":
       case "bookmark":

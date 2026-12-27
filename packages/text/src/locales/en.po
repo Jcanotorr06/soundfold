@@ -9,9 +9,16 @@ msgstr ""
 
 #. placeholder {0}: tracks.length
 #: apps/android/src/library/album-screen.tsx
+#: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/player/queue-list.tsx
 msgid "{0, plural, one {# Track} other {# Tracks}}"
 msgstr "{0, plural, one {# Track} other {# Tracks}}"
+
+#. placeholder {0}: notice.leftOut
+#: packages/text/src/index.ts
+msgid "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
+msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 
 #: packages/text/src/index.ts
 msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
@@ -76,6 +83,16 @@ msgstr "{server} returned a server error. Try again when the server is ready."
 msgid "{total} s"
 msgstr "{total} s"
 
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+msgid "Add to Queue"
+msgstr "Add to Queue"
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+msgid "Added to the Queue"
+msgstr "Added to the Queue"
+
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
 msgid "Album"
@@ -87,6 +104,16 @@ msgstr "Album"
 #: apps/web/src/library/library-page.tsx
 msgid "Albums"
 msgstr "Albums"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always by album"
+msgstr "Always by album"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always by Track"
+msgstr "Always by Track"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -117,6 +144,11 @@ msgstr "Audiobookshelf"
 msgid "Audiobookshelf rejected the sign-in. Check your username and password."
 msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Automatic: by album when one plays in order"
+msgstr "Automatic: by album when one plays in order"
+
 #: packages/text/src/index.ts
 msgid "Books"
 msgstr "Books"
@@ -134,10 +166,18 @@ msgstr "Check the address and make sure the server runs Audiobookshelf v3 or lat
 msgid "Check the address and make sure the server runs Navidrome 0.65.0 or later."
 msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or later."
 
+#: apps/android/src/components/menu.tsx
+msgid "Close the menu"
+msgstr "Close the menu"
+
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Close the player"
 msgstr "Close the player"
+
+#: apps/web/src/player/queue-panel.tsx
+msgid "Close the Queue"
+msgstr "Close the Queue"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -238,6 +278,13 @@ msgstr "Follow the device"
 msgid "Go back"
 msgstr "Go back"
 
+#: apps/android/src/library/track-row.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/track-row.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Go to album"
+msgstr "Go to album"
+
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "Go to Home"
@@ -293,6 +340,28 @@ msgstr "Main"
 msgid "Medium"
 msgstr "Medium"
 
+#: apps/android/src/components/menu.tsx
+#: apps/web/src/components/with-menu.tsx
+msgid "More for {name}"
+msgstr "More for {name}"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Move down"
+msgstr "Move down"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Move up"
+msgstr "Move up"
+
+#. placeholder {0}: moved.success + 1
+#. placeholder {1}: tracks.length
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Moved to {0} of {1}"
+msgstr "Moved to {0} of {1}"
+
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
@@ -331,6 +400,15 @@ msgstr "No favourite Tracks yet."
 #: apps/web/src/player/player-page.tsx
 msgid "Nothing has been played yet."
 msgstr "Nothing has been played yet."
+
+#: apps/web/src/player/queue-list.tsx
+msgid "Nothing is in the Queue."
+msgstr "Nothing is in the Queue."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Off"
+msgstr "Off"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -374,6 +452,13 @@ msgstr "Paused"
 msgid "Play"
 msgstr "Play"
 
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/add-to-queue-items.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Play next"
+msgstr "Play next"
+
 #: apps/android/src/app/playback-proof.tsx
 msgid "Play two-file Book"
 msgstr "Play two-file Book"
@@ -402,6 +487,16 @@ msgstr "Player"
 msgid "Playing"
 msgstr "Playing"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Plays music at an even loudness. A change applies from the next Track."
+msgstr "Plays music at an even loudness. A change applies from the next Track."
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+msgid "Plays next"
+msgstr "Plays next"
+
 #: packages/text/src/index.ts
 msgid "Podcasts"
 msgstr "Podcasts"
@@ -415,6 +510,14 @@ msgstr "Position"
 #: apps/web/src/player/player-controls.tsx
 msgid "Previous"
 msgstr "Previous"
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/player/queue-list.tsx
+#: apps/web/src/player/queue-panel.tsx
+msgid "Queue"
+msgstr "Queue"
 
 #: packages/text/src/index.ts
 msgid "Queue replaced"
@@ -438,6 +541,38 @@ msgstr "Reconnecting…"
 #: apps/web/src/settings/settings-page.tsx
 msgid "Reduce motion"
 msgstr "Reduce motion"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Removed from the Queue"
+msgstr "Removed from the Queue"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat"
+msgstr "Repeat"
+
+#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat the Queue"
+msgstr "Repeat the Queue"
+
+#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat this Track"
+msgstr "Repeat this Track"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "ReplayGain"
+msgstr "ReplayGain"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
@@ -482,6 +617,17 @@ msgstr "Settings"
 #: packages/text/src/index.ts
 msgid "Shows"
 msgstr "Shows"
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/album-page.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Shuffle"
+msgstr "Shuffle"
+
+#: apps/android/src/playback/queue-buttons.ts
+msgid "Shuffle the Queue"
+msgstr "Shuffle the Queue"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -608,6 +754,14 @@ msgstr "Tracks"
 #: apps/android/src/playback/android-engine.ts
 msgid "Try again"
 msgstr "Try again"
+
+#: apps/android/src/playback/queue-buttons.ts
+msgid "Turn repeat off"
+msgstr "Turn repeat off"
+
+#: apps/android/src/playback/queue-buttons.ts
+msgid "Turn shuffle off"
+msgstr "Turn shuffle off"
 
 #: apps/android/src/playback/playback-proof.ts
 msgid "Two-file Book"

@@ -9,6 +9,7 @@ import { startCore } from "./core.ts";
 import { makePretendCovers } from "./covers.ts";
 import { startMusicLibrary } from "./music-library.ts";
 import { MusicOnDevice } from "./music-queue.ts";
+import { makeNotices } from "./notices.ts";
 import { Player } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
@@ -82,6 +83,8 @@ const scenario = Effect.gen(function* () {
         connection,
         covers: library.covers,
         plays: library.plays,
+        settings: createStore(() => ({ replayGain: "automatic" as const })),
+        notices: yield* makeNotices,
       }),
     );
     yield* Effect.callback<void>((resume) => {
@@ -127,6 +130,44 @@ it.effect("counts audio heard across seeks and counts a repeated Track on each p
     yield* TestClock.adjust(0);
     expect(reports).toHaveLength(1);
     yield* advance(30);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(2);
+  }),
+);
+
+it.effect("a changed Queue goes on counting, and a Track that repeats counts each time", () =>
+  Effect.gen(function* () {
+    const { open, reports } = yield* scenario;
+    const { commands, advance } = yield* open;
+    yield* commands.playAlbum([track, track, track, track], 1);
+    yield* advance(20);
+    yield* commands.remove(0);
+    yield* commands.toggleShuffle;
+    yield* advance(9);
+    yield* TestClock.adjust(0);
+    expect(reports).toEqual([]);
+    yield* advance(1);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(1);
+
+    yield* commands.stepRepeat;
+    yield* commands.stepRepeat;
+    yield* TestClock.adjust("1 minute");
+    // Going back isn't another time through.
+    yield* advance(25);
+    yield* commands.seek(0);
+    yield* advance(59);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(1);
+    yield* advance(31);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(2);
+
+    // The next Track starts from nothing when the current one goes.
+    yield* commands.skip(1);
+    yield* advance(20);
+    yield* commands.remove(1);
+    yield* advance(29);
     yield* TestClock.adjust(0);
     expect(reports).toHaveLength(2);
   }),

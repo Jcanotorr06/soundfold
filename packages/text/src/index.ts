@@ -96,6 +96,13 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`The favourite change could not be saved on this device.` };
     case "favourites-damaged":
       return { message: t`Saved favourites were damaged. Some unsent changes may have been lost.` };
+    case "queue-full":
+      return {
+        message: plural(notice.leftOut, {
+          one: "The Queue is full, so # Track wasn't added",
+          other: "The Queue is full, so # Tracks weren't added",
+        }),
+      };
     case "play-refused":
       return { message: t`Your server could not record the play.` };
     case "play-unsaved":

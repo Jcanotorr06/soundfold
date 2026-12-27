@@ -59,7 +59,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
-- **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
+- **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It can swap every item but the current one while that one plays on, and it repeats an item or the list by itself. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
 - **Books are one item,** however many files they have.
 - **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
 - **A library arrives in parts.** A Source gives its whole library as a stream of parts, and hides how the server pages it. It names the items it couldn't read. The core [decides what to remove](library-data.md#keeping-the-copy-up-to-date).

@@ -1,5 +1,6 @@
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -148,6 +149,26 @@ export type PlayerCheckFixture = {
   readonly press: (command: RemoteCommand) => Effect.Effect<void>;
 };
 
+/** Plays the last moment of an item, so that a real player itself has to get to the next one. */
+export const finishItem = (player: PlayerService) =>
+  Effect.gen(function* () {
+    const events = yield* player.observe;
+    const before = yield* player.snapshot;
+    const nearEnd = (before.item?.durationSeconds ?? 0) - 0.5;
+    // A repeated item stays the same one, and only its position starts over.
+    let wasNearEnd = false;
+    yield* Effect.orDie(player.seek(nearEnd));
+    yield* events.pipe(
+      Stream.filter((event) => event.type === "state"),
+      Stream.takeUntil(({ state }) => {
+        if (state.status === "ended" || state.status === "failed") return true;
+        wasNearEnd ||= state.positionSeconds >= nearEnd;
+        return wasNearEnd && state.positionSeconds > 0 && state.positionSeconds < nearEnd;
+      }),
+      Stream.runDrain,
+    );
+  }).pipe(Effect.scoped);
+
 export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) {
   return Effect.scoped(
     Effect.gen(function* () {
@@ -187,7 +208,7 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* player.seek(42);
       yield* check((yield* player.snapshot).positionSeconds === 42, "seek-within-track");
       yield* player.play;
-      yield* player.updateUpcoming([next, replacement]);
+      yield* player.changeList([first, next, replacement], 0);
       const current = yield* player.snapshot;
       yield* check(
         current.status === "playing" &&
@@ -268,9 +289,63 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       const beginning = { index: 0, positionSeconds: 0 };
       yield* player.prepare({ items: [first, next], start: beginning, resolve });
       yield* player.play;
-      yield* player.updateUpcoming([]);
+      yield* player.changeList([first], 0);
       yield* fixture.finishItem;
       yield* check((yield* player.snapshot).status === "ended", "end-a-list-that-got-shorter");
+
+      yield* player.prepare({
+        items: [last, first, next],
+        start: { index: 1, positionSeconds: 20 },
+        resolve,
+      });
+      yield* player.play;
+      yield* player.changeList([replacement, next, first, last], 2);
+      const moved = yield* player.snapshot;
+      yield* check(
+        moved.status === "playing" &&
+          moved.index === 2 &&
+          moved.item?.id === first.id &&
+          moved.positionSeconds >= 20,
+        "change-the-list-on-both-sides-while-playing",
+      );
+      yield* player.skipTo(1);
+      yield* check((yield* player.snapshot).item?.id === next.id, "skip-back-in-a-changed-list");
+
+      // As when the longest Queue is shuffled. One by one, that took a phone most of a minute.
+      const many = Array.from({ length: 2500 }, (_, at) => ({ ...replacement, id: `many-${at}` }));
+      const longest = [...many, first, ...many];
+      yield* player.prepare({
+        items: longest,
+        start: { index: many.length, positionSeconds: 20 },
+        resolve,
+      });
+      yield* player.play;
+      const [took] = yield* Effect.timed(player.changeList([first, next, ...many, ...many], 0));
+      const shuffled = yield* player.snapshot;
+      yield* check(
+        Duration.toSeconds(took) < 5 &&
+          shuffled.status === "playing" &&
+          shuffled.index === 0 &&
+          shuffled.item?.id === first.id &&
+          shuffled.positionSeconds >= 20,
+        "change-thousands-of-items-while-playing",
+      );
+      yield* player.skipTo(1);
+      yield* check((yield* player.snapshot).item?.id === next.id, "skip-in-a-long-changed-list");
+
+      yield* player.changeList([first, next], 1);
+      yield* player.setRepeat("queue");
+      yield* fixture.finishItem;
+      const wrapped = yield* player.snapshot;
+      yield* check(wrapped.status === "playing" && wrapped.index === 0, "repeat-the-list");
+      yield* player.setRepeat("track");
+      yield* fixture.finishItem;
+      yield* fixture.finishItem;
+      const repeated = yield* player.snapshot;
+      yield* check(repeated.status === "playing" && repeated.index === 0, "repeat-an-item");
+      yield* player.setRepeat("off");
+      yield* fixture.finishItem;
+      yield* check((yield* player.snapshot).index === 1, "stop-repeating");
 
       yield* player
         .prepare({ items: [first], start: beginning, resolve: () => Effect.never })

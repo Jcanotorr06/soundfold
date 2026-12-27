@@ -5,7 +5,10 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 import type { RunningMusicLibrary } from "./music-library.ts";
-import type { PlaybackStart } from "./player.ts";
+import type { Notice } from "./notices.ts";
+import type { PlaybackStart, Repeat } from "./player.ts";
+import type { QueueOrder } from "./queue-order.ts";
+import type { Settings } from "./settings.ts";
 import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
@@ -16,6 +19,11 @@ export interface MusicOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly covers: RunningMusicLibrary["covers"];
   readonly storage: StorageService;
+  readonly settings: Pick<StoreApi<Pick<Settings, "replayGain">>, "getState" | "subscribe">;
+  readonly notices: {
+    readonly show: (notice: Notice) => Effect.Effect<void>;
+    readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+  };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
 }
 
@@ -25,8 +33,9 @@ export interface KeptQueue {
   readonly owner: SourceDetails;
   /** Whole Tracks, so that playing never waits for the library. */
   readonly tracks: ReadonlyArray<Track>;
+  readonly unshuffled: QueueOrder["unshuffled"];
+  readonly repeat: Repeat;
   readonly place: PlaybackStart;
-  readonly inAlbumOrder?: boolean;
   readonly listening?: TrackListening;
 }
 
@@ -45,13 +54,14 @@ const QueueRecord = Schema.fromJsonString(
     address: Schema.String,
     username: Schema.String,
     tracks: Schema.Array(Track),
-    inAlbumOrder: Schema.optionalKey(Schema.Boolean),
+    unshuffled: Schema.optionalKey(Schema.Array(Schema.Int)),
   }),
 );
 const PlaceRecord = Schema.fromJsonString(
   Schema.Struct({
     index: Schema.Int,
     positionSeconds: Schema.Finite,
+    repeat: Schema.optionalKey(Schema.Literals(["off", "queue", "track"])),
     listening: Schema.optionalKey(TrackListening),
   }),
 );
@@ -69,20 +79,13 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
   const write = Effect.suspend(() => {
     const saving = latest;
     if (!saving || saving === saved) return Effect.void;
-    const { owner, tracks, place } = saving;
-    const queue = {
-      address: owner.address,
-      username: owner.username,
-      tracks,
-      inAlbumOrder: saving.inAlbumOrder,
-    };
+    const { owner, tracks, unshuffled, repeat, place } = saving;
+    const queue = { address: owner.address, username: owner.username, tracks, unshuffled };
     return storage
       .write([
         // A Place without its Queue would be one in another Queue, so a new one takes both.
-        ...(tracks === saved?.tracks && saving.inAlbumOrder === saved.inAlbumOrder
-          ? []
-          : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-        { ...PLACE, value: JSON.stringify({ ...place, listening: saving.listening }) },
+        ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
+        { ...PLACE, value: JSON.stringify({ ...place, repeat, listening: saving.listening }) },
       ])
       .pipe(Effect.tap(() => Effect.sync(() => (saved = saving))));
   });
@@ -96,8 +99,9 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         Option.getOrUndefined(yield* Effect.option(storage.read(PLACE))),
       );
       if (Option.isNone(queue) || Option.isNone(place)) return undefined;
-      const { tracks, inAlbumOrder, ...account } = queue.value;
-      const track = tracks[place.value.index];
+      const { tracks, unshuffled, ...account } = queue.value;
+      const { index, repeat = "off" } = place.value;
+      const track = tracks[index];
       if (!track || !isSameAccount(account, owner)) return undefined;
       const positionSeconds = Math.min(
         Math.max(place.value.positionSeconds, 0),
@@ -106,8 +110,9 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       saved = {
         owner,
         tracks,
-        inAlbumOrder: inAlbumOrder ?? true,
-        place: { index: place.value.index, positionSeconds },
+        unshuffled: unshuffled?.length === tracks.length ? unshuffled : undefined,
+        repeat,
+        place: { index, positionSeconds },
         ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
       };
       return saved;

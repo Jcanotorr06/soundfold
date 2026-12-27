@@ -7,8 +7,7 @@ import type { Track } from "./sources.ts";
 
 export const toMusicItem = (
   track: Track,
-  /** Whether to use the album's gain, as while it plays in order. */
-  inAlbumOrder: boolean,
+  gainDb: number,
   /** Where the cover is on this device. */
   cover: string | undefined,
 ): PlaybackItem => ({
@@ -19,7 +18,7 @@ export const toMusicItem = (
   title: track.title,
   secondLine: track.artist,
   durationSeconds: track.durationSeconds,
-  gainDb: replayGainDb(track, inAlbumOrder),
+  gainDb,
   speed: 1,
 });
 
@@ -37,5 +36,7 @@ export const albumItems = Effect.fnUntraced(function* (
     coverId === undefined
       ? undefined
       : yield* Effect.orElseSucceed(library.covers.load(coverId), () => undefined);
-  return found.tracks.map((track) => toMusicItem(track, inAlbumOrder, address));
+  return found.tracks.map((track) =>
+    toMusicItem(track, replayGainDb(track, inAlbumOrder), address),
+  );
 });

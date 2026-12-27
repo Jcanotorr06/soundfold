@@ -64,6 +64,9 @@ export type PlaybackPlan = {
   readonly resolve: (item: PlaybackItem) => Effect.Effect<PlaybackMedia, PlayerFailure>;
 };
 
+/** What follows the last item, or every item. */
+export type Repeat = "off" | "queue" | "track";
+
 export type PlayerSnapshot = {
   readonly status: "idle" | "paused" | "playing" | "reconnecting" | "ended" | "failed";
   readonly index: number;
@@ -75,7 +78,17 @@ export type PlayerSnapshot = {
 };
 
 export type RemoteCommand =
-  | { readonly type: "play" | "pause" | "next" | "previous" | "change-speed" | "bookmark" }
+  | {
+      readonly type:
+        | "play"
+        | "pause"
+        | "next"
+        | "previous"
+        | "shuffle"
+        | "repeat"
+        | "change-speed"
+        | "bookmark";
+    }
   | { readonly type: "seek"; readonly positionSeconds: number }
   | { readonly type: "jump"; readonly seconds: number };
 
@@ -98,10 +111,16 @@ export interface PlayerService {
   readonly capabilities: AudioCapabilities;
   /** Replace the current list and load its starting Place, paused. */
   readonly prepare: (plan: PlaybackPlan) => Effect.Effect<void, PlayerFailure>;
-  /** Replace only the items after the current one, preserving its position and playback. */
-  readonly updateUpcoming: (
+  /**
+   * Replace every item but the current one, which goes on as it is and is now at `index`. An item with
+   * the same ID and gain as before counts as the same one, so what is loaded of it can stay.
+   */
+  readonly changeList: (
     items: ReadonlyArray<PlaybackItem>,
+    index: number,
   ) => Effect.Effect<void, PlayerFailure>;
+  /** Lasts until it is changed, also with another list. The player owns these joins too. */
+  readonly setRepeat: (repeat: Repeat) => Effect.Effect<void, PlayerFailure>;
   /** Ends once something is heard, it gives up, or another command takes over. */
   readonly play: Effect.Effect<void, PlayerFailure>;
   readonly pause: Effect.Effect<void, PlayerFailure>;

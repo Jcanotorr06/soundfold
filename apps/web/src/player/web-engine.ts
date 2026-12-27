@@ -7,6 +7,7 @@ import {
   PlayerFailure,
   type PlayerEvent,
   type PlayerSnapshot,
+  type Repeat,
   silenceLimits,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
@@ -38,7 +39,9 @@ const clamp = (value: number, highest: number) => Math.min(Math.max(value, 0), h
 
 /** A Track that an element holds. */
 interface Section {
-  readonly index: number;
+  /** Counts what is heard one after the other. A repeated item has several turns. */
+  readonly turn: number;
+  index: number;
   item: PlaybackItem;
   /** Where it starts in the element's own time. */
   readonly start: number;
@@ -67,7 +70,7 @@ interface Loader {
   readonly stop: AbortController;
   /** Lets a command go on once the first try found no connection. */
   readonly onLost: () => void;
-  index: number;
+  turn: number;
   item: PlaybackItem | undefined;
 }
 
@@ -89,6 +92,9 @@ export function startWebEngine(
 
   let list: List | undefined;
   let index = -1;
+  /** The turn of the current item. See Section. */
+  let turn = 0;
+  let repeat: Repeat = "off";
   let active: Deck = decks[0];
   /** The position to report until the sound moves on from it. */
   let resting: number | undefined;
@@ -123,6 +129,15 @@ export function startWebEngine(
   /** The one that was loaded last. */
   const lastDeck = () => [otherDeck(), active].find((deck) => deck.sections.length > 0);
   const item = () => list?.items[index];
+  /** Which item comes at a turn from the current one on. */
+  function indexAt(at: number) {
+    if (at === turn || repeat === "track") return index;
+    const length = list?.items.length ?? 0;
+    const next = index + at - turn;
+    if (repeat === "queue") return next % length;
+    return next < length ? next : undefined;
+  }
+  const itemAt = (at: number) => list?.items[indexAt(at) ?? -1];
   const isMoving = () => performance.now() - movedAt < STILL;
   const sectionAt = (deck: Deck, time: number) =>
     // Times that were added up can be a hair too small.
@@ -132,7 +147,7 @@ export function startWebEngine(
     if (resting !== undefined) return resting;
     const time = active.element.currentTime;
     const section = sectionAt(active, time);
-    return section?.index === index ? clamp(time - section.start, section.item.durationSeconds) : 0;
+    return section?.turn === turn ? clamp(time - section.start, section.item.durationSeconds) : 0;
   }
 
   function status(): PlayerSnapshot["status"] {
@@ -148,7 +163,7 @@ export function startWebEngine(
     if (!current) return idlePlayer;
     const { element, buffer, sections } = active;
     const { seekable } = element;
-    const direct = !buffer && sections[0]?.index === index && sections[0].ready;
+    const direct = !buffer && sections[0]?.turn === turn && sections[0].ready;
     const reachable = direct && seekable.length > 0 ? seekable.end(seekable.length - 1) : 0;
     return {
       status: status(),
@@ -231,8 +246,9 @@ export function startWebEngine(
     }
   }
 
-  function setIndex(next: number) {
-    if (next !== index) started = false;
+  function moveTo(nextTurn: number, next: number) {
+    if (nextTurn !== turn) started = false;
+    turn = nextTurn;
     index = next;
     silentSince = undefined;
     movedAt = performance.now();
@@ -294,12 +310,14 @@ export function startWebEngine(
     }
     lastTime = time;
     const section = sectionAt(active, time);
-    if (section && section.index > index) {
+    if (section && section.turn > turn) {
       publishEndOfTrack();
-      setIndex(section.index);
+      moveTo(section.turn, section.index);
       resting = undefined;
+      // A list that repeats would otherwise add to them forever.
+      active.sections = active.sections.filter((one) => one.turn >= turn - 2);
     }
-    if (isMoving() && !active.element.paused && section?.index === index) {
+    if (isMoving() && !active.element.paused && section?.turn === turn) {
       started = true;
       silentSince = undefined;
       answerPlay?.();
@@ -308,11 +326,12 @@ export function startWebEngine(
     if (!wanted) return;
     silentSince ??= now;
     const silent = now - silentSince;
-    const isAtEnd = section?.index === index && time >= (section.end ?? Infinity) - END_SECONDS;
-    if (isAtEnd && !isMoving() && list?.items[index + 1]) {
+    const isAtEnd = section?.turn === turn && time >= (section.end ?? Infinity) - END_SECONDS;
+    const next = indexAt(turn + 1);
+    if (isAtEnd && !isMoving() && next !== undefined) {
       // Heard to the end, and the next one hasn't arrived.
       publish();
-      setIndex(index + 1);
+      moveTo(turn + 1, next);
       resting = 0;
     } else if (silent > (started ? silenceLimits.stopped : silenceLimits.neverStarted)) {
       fail(failure("connection"));
@@ -338,11 +357,11 @@ export function startWebEngine(
     timer = setTimeout(tick, Math.min(TICK, ...joins.filter((join) => join > 0)) + 1);
   }
 
-  /** Whether a position in the list is far enough ahead to load it later. */
+  /** Whether a turn is far enough ahead to load it later. */
   function isFarAhead(at: number, seconds: number) {
-    const between = list?.items.slice(index, at) ?? [];
-    const away = between.reduce((total, next) => total + next.durationSeconds, seconds);
-    return away - position() > AHEAD_SECONDS;
+    let away = seconds - position();
+    for (let between = turn; between < at; between++) away += itemAt(between)?.durationSeconds ?? 0;
+    return away > AHEAD_SECONDS;
   }
 
   /** Waits a little before the next try, or until the browser says it is online again. */
@@ -389,7 +408,7 @@ export function startWebEngine(
   function arrive(deck: Deck, section: Section) {
     section.ready = true;
     servedAt = performance.now();
-    if (section.index === index) {
+    if (section.turn === turn) {
       if (deck !== active) switchTo(deck);
       void playElement();
     }
@@ -428,7 +447,7 @@ export function startWebEngine(
     const outcome = Promise.withResolvers<boolean>();
     const settle = (ok: boolean) => () => outcome.resolve(ok);
     const [good, bad] = [settle(true), settle(false)];
-    const place = () => {
+    const toStart = () => {
       if (from > 0) element.currentTime = from;
     };
     let quiet = setTimeout(bad, SILENT_ELEMENT);
@@ -436,7 +455,7 @@ export function startWebEngine(
       clearTimeout(quiet);
       quiet = setTimeout(bad, SILENT_ELEMENT);
     };
-    element.addEventListener("loadedmetadata", place, { once: true });
+    element.addEventListener("loadedmetadata", toStart, { once: true });
     element.addEventListener("canplay", good);
     element.addEventListener("error", bad);
     element.addEventListener("progress", onProgress);
@@ -446,7 +465,7 @@ export function startWebEngine(
       if (await outcome.promise) return;
     } finally {
       clearTimeout(quiet);
-      element.removeEventListener("loadedmetadata", place);
+      element.removeEventListener("loadedmetadata", toStart);
       element.removeEventListener("canplay", good);
       element.removeEventListener("error", bad);
       element.removeEventListener("progress", onProgress);
@@ -533,7 +552,7 @@ export function startWebEngine(
         if (from > 0 || target === 0) element.currentTime = target;
         arrive(deck, section);
       }
-      await until(() => !isFarAhead(section.index, end), signal);
+      await until(() => !isFarAhead(section.turn, end), signal);
     }
     if (!section.ready) throw failure("unsupported-media");
     section.end = section.start + end;
@@ -556,11 +575,11 @@ export function startWebEngine(
     self: Loader,
   ): Promise<Deck | undefined> {
     const { signal } = self.stop;
-    self.index = at;
+    self.turn = at;
     self.item = undefined;
     const previous = last?.sections.at(-1);
     if (previous) await until(() => !isFarAhead(at, 0), signal);
-    const next = list?.items[at];
+    const next = itemAt(at);
     if (!next) return last;
     self.item = next;
     const find = () => reach(self, () => lookUp(next, signal));
@@ -568,7 +587,13 @@ export function startWebEngine(
     const joins = file.contentType === "audio/flac" && canJoinFlac() && !notJoined.has(next.id);
     const hold = (deck: Deck): Section => {
       const start = deck.sections.at(-1)?.end ?? 0;
-      const section = { index: at, item: list?.items[at] ?? next, start, ready: false };
+      const section = {
+        turn: at,
+        index: indexAt(at) ?? index,
+        item: itemAt(at) ?? next,
+        start,
+        ready: false,
+      };
       deck.sections.push(section);
       return section;
     };
@@ -603,11 +628,11 @@ export function startWebEngine(
     return deck;
   }
 
-  /** Loads the list from one item on, each a little before it is needed. */
+  /** Loads the list from one turn on, each item a little before it is needed. */
   async function load(from: number, seconds: number, first: Deck | undefined, self: Loader) {
     if (lost) await untilRetry(self.stop.signal);
     let deck = first;
-    for (let at = from; list?.items[at]; at++) {
+    for (let at = from; itemAt(at); at++) {
       // oxlint-disable-next-line no-await-in-loop -- Each item waits until the one before it is loaded.
       deck = await loadItem(at, at === from ? seconds : 0, deck, self);
     }
@@ -621,13 +646,13 @@ export function startWebEngine(
     const self: Loader = {
       stop: new AbortController(),
       onLost: outcome.resolve,
-      index: from,
+      turn: from,
       item: undefined,
     };
     loader = self;
     const { signal } = self.stop;
     void until(
-      () => decks.some((deck) => deck.sections.some((s) => s.index >= from && s.ready)),
+      () => decks.some((deck) => deck.sections.some((s) => s.turn >= from && s.ready)),
       signal,
     )
       // Another command took over.
@@ -642,13 +667,13 @@ export function startWebEngine(
         loader = undefined;
         if (!(error instanceof PlayerFailure)) reportError(error);
         const reason = error instanceof PlayerFailure ? error : failure("unavailable");
-        if (self.index === index) {
+        if (self.turn === turn) {
           outcome.reject(reason);
           fail(reason);
           return;
         }
         // It is tried again when its turn comes.
-        const broken = decks.find((deck) => deck.sections.at(-1)?.index === self.index);
+        const broken = decks.find((deck) => deck.sections.at(-1)?.turn === self.turn);
         const section = broken?.sections.pop();
         if (broken?.sections.length === 0) empty(broken);
         else if (section) void broken?.buffer?.cut(section.start);
@@ -665,11 +690,11 @@ export function startWebEngine(
     [active] = decks;
     finished = undefined;
     lost = isRetry;
-    setIndex(next);
+    moveTo(next === index ? turn : turn + 1, next);
     lastTime = 0;
     movedAt = 0;
     resting = seconds;
-    const loading = startLoading(next, seconds, active);
+    const loading = startLoading(turn, seconds, active);
     tick();
     return loading;
   }
@@ -683,9 +708,10 @@ export function startWebEngine(
     if (deck !== active || !list) return;
     const last = deck.sections.at(-1);
     if (!last) return;
-    const next = last.index + 1;
-    if (!list.items[next]) {
-      setIndex(last.index);
+    const nextTurn = last.turn + 1;
+    const next = indexAt(nextTurn);
+    if (next === undefined) {
+      moveTo(last.turn, last.index);
       resting = item()?.durationSeconds ?? 0;
       wanted = false;
       finished = "ended";
@@ -694,17 +720,17 @@ export function startWebEngine(
       tick();
       return;
     }
-    if (index !== next) {
+    if (turn !== nextTurn) {
       publishEndOfTrack();
-      setIndex(next);
+      moveTo(nextTurn, next);
     }
     resting = 0;
     const other = otherDeck();
-    if (other.sections[0]?.index === next) {
+    if (other.sections[0]?.turn === nextTurn) {
       switchTo(other);
       void playElement();
       tick();
-    } else if (loader?.index === next) tick();
+    } else if (loader?.turn === nextTurn) tick();
     else startAgain(next, 0);
   }
 
@@ -720,7 +746,7 @@ export function startWebEngine(
     stopLoading();
     empty(deck);
     lost = true;
-    if (first) startLoading(first.index, 0, active).catch(() => {});
+    if (first) startLoading(first.turn, 0, active).catch(() => {});
   }
 
   for (const deck of decks) {
@@ -773,8 +799,10 @@ export function startWebEngine(
       if (finished === "ended") wanted = false;
       return openAt(next, seconds);
     }
-    const deck = decks.find(({ sections }) => sections.some((s) => s.index === next && s.ready));
-    const section = deck?.sections.find((s) => s.index === next);
+    const isThere = (s: Section) =>
+      s.index === next && s.ready && (next !== index || s.turn === turn);
+    const deck = decks.find(({ sections }) => sections.some(isThere));
+    const section = deck?.sections.find(isThere);
     if (!deck || !section) return openAt(next, seconds);
     let target = section.start + seconds;
     if (deck.buffer) {
@@ -785,7 +813,7 @@ export function startWebEngine(
     }
     if (deck !== active) switchTo(deck);
     else if (deck.buffer) output.limitDuringSeek(deck.element, levelsOf(deck), target);
-    if (next !== index) setIndex(next);
+    if (section.turn !== turn) moveTo(section.turn, next);
     positionRevision += 1;
     resting = target - section.start;
     silentSince = undefined;
@@ -796,8 +824,47 @@ export function startWebEngine(
     tick();
   }
 
+  /** Throws away what was loaded ahead but comes no more, and loads what comes instead. */
+  function keepWhatFits() {
+    const isKept = (at: number, loaded: PlaybackItem) => at <= turn || itemAt(at)?.id === loaded.id;
+    const changed = decks
+      .flatMap((deck) => deck.sections)
+      .filter((section) => !isKept(section.turn, section.item))
+      .map((section) => section.turn);
+    if (loader?.item && !isKept(loader.turn, loader.item)) changed.push(loader.turn);
+    const first = Math.min(...changed);
+    if (changed.length > 0) {
+      stopLoading();
+      for (const deck of decks) {
+        const cut = deck.sections.find((section) => section.turn >= first);
+        if (!cut) continue;
+        if (deck !== active) empty(deck);
+        else {
+          deck.sections = deck.sections.filter((section) => section.turn < first);
+          void deck.buffer?.cut(cut.start);
+        }
+      }
+    }
+    // What stays may have another gain now, as when the Queue no longer plays an album in order.
+    for (const section of decks.flatMap((deck) => deck.sections)) {
+      // Nobody knows where those behind are now, so they are loaded again to go back to them.
+      section.index = section.turn < turn ? -1 : (indexAt(section.turn) ?? -1);
+      if (section.turn >= turn) section.item = itemAt(section.turn) ?? section.item;
+    }
+    if (active.sections.length > 0) followGain();
+    if (loader || finished) return;
+    const last = lastDeck();
+    const next = (last?.sections.at(-1)?.turn ?? turn) + 1;
+    if (itemAt(next)) startLoading(next, 0, last).catch(() => {});
+    else void last?.buffer?.finish();
+  }
+
   return {
-    snapshot,
+    snapshot: () => {
+      // A list is changed around what is heard now, which may have changed since the last tick.
+      if (list && !finished) look();
+      return snapshot();
+    },
     prepare: async (plan: List) => {
       const before = list;
       list = plan;
@@ -812,38 +879,16 @@ export function startWebEngine(
       output.rest();
       await openAt(plan.start.index, plan.start.positionSeconds);
     },
-    updateUpcoming: (items: ReadonlyArray<PlaybackItem>) => {
-      if (!list) throw failure("invalid-position");
-      list = { ...list, items: [...list.items.slice(0, index + 1), ...items] };
-      const { items: all } = list;
-      const isKept = (at: number, loaded: PlaybackItem) => at <= index || all[at]?.id === loaded.id;
-      const changed = decks
-        .flatMap((deck) => deck.sections)
-        .filter((section) => !isKept(section.index, section.item))
-        .map((section) => section.index);
-      if (loader?.item && !isKept(loader.index, loader.item)) changed.push(loader.index);
-      const first = Math.min(...changed);
-      if (changed.length > 0) {
-        stopLoading();
-        for (const deck of decks) {
-          const cut = deck.sections.find((section) => section.index >= first);
-          if (!cut) continue;
-          if (deck !== active) empty(deck);
-          else {
-            deck.sections = deck.sections.filter((section) => section.index < first);
-            void deck.buffer?.cut(cut.start);
-          }
-        }
-      }
-      // What stays may have another gain now, as when the Queue no longer plays an album in order.
-      for (const section of decks.flatMap((deck) => deck.sections))
-        section.item = all[section.index] ?? section.item;
-      if (active.sections.length > 0) followGain();
-      if (loader || finished) return;
-      const last = lastDeck();
-      const next = (last?.sections.at(-1)?.index ?? index) + 1;
-      if (all[next]) startLoading(next, 0, last).catch(() => {});
-      else void last?.buffer?.finish();
+    changeList: (items: ReadonlyArray<PlaybackItem>, at: number) => {
+      if (!list || !items[at]) throw failure("invalid-position");
+      list = { ...list, items, start: { index: 0, positionSeconds: 0 } };
+      index = at;
+      keepWhatFits();
+      tick();
+    },
+    setRepeat: (value: Repeat) => {
+      repeat = value;
+      if (list) keepWhatFits();
     },
     play: async (): Promise<void> => {
       if (!list) throw failure("invalid-position");

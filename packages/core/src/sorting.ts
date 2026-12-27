@@ -90,13 +90,13 @@ export function sortAlbums(
   }
 }
 
-/** The order on the record: by disc, then by number. */
+/** By disc, then by number. */
+export const compareOnRecord = (one: Track, other: Track) =>
+  compare(one.discNumber ?? 1, other.discNumber ?? 1) ||
+  compare(one.trackNumber ?? 0, other.trackNumber ?? 0);
+
+/** The order on the record. */
 export const sortTracks = (tracks: Iterable<Track>) =>
-  sortBy(
-    tracks,
-    ({ item: one }, { item: other }) =>
-      compare(one.discNumber ?? 1, other.discNumber ?? 1) ||
-      compare(one.trackNumber ?? 0, other.trackNumber ?? 0),
-  );
+  sortBy(tracks, ({ item: one }, { item: other }) => compareOnRecord(one, other));
 
 export const sortTracksByName = (tracks: Iterable<Track>) => sortBy(tracks, () => 0);

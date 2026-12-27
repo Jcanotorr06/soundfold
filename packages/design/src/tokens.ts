@@ -58,6 +58,9 @@ export const basePalette: Record<Theme, Palette> = {
   },
 };
 
+/** Dims what is behind a menu, in light and dark. */
+export const backdrop = "#00000080";
+
 /** Sizes in pixels at normal text size. Letter spacing is a share of the size. */
 export const textSizes = {
   display: { size: 48, lineHeight: 1.15, letterSpacing: -0.035 },

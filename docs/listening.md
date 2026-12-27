@@ -16,7 +16,7 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 
 - Starting new music replaces the Queue without asking, and offers [**Undo**](screens.md#notices).
 - Each device keeps its last 10 replaced Queues, with their Places, as Recent Queues.
-- Shuffle and repeat belong to the Queue. A new Queue starts with both off.
+- Shuffle and repeat belong to the Queue. A new Queue starts with both off, apart from one started with **Shuffle**.
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
 - The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place. Resuming a saved Track continues the same pass for [counting plays](library-data.md#edits).
 - A Queue that has ended is kept too, and Play starts it over.
@@ -27,6 +27,14 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - **Playing a Track** queues the list it is in, starting at that Track: an album, a playlist, Favourites or the Tracks view. From search, it queues the rest of the Track's album.
 - **Adding.** Tracks, albums and playlists offer **Play next**, which puts them right after the current Track even when shuffled, and **Add to Queue**, which puts them last. Neither starts playback. If music is Parked, they go into the Parked Queue. With no Queue, they make one, paused at its first Track.
 - **At most 5,000 Tracks,** so that Navidrome can [always save it](library-data.md#edits). A longer list queues 5,000, starting at the chosen Track. Shuffling one queues 5,000 picked at random. Adding stops at the limit and says so.
+
+### Changing the Queue
+
+- **The current Track plays on** whatever changes around it, without a gap or a restart.
+- **Removing the current Track** goes on with the next one. If it was the last, the Queue is paused at its first Track, or goes around if it repeats. Removing the only Track leaves no Queue.
+- **Shuffle** keeps the current Track, puts it first and mixes the rest. Turning it off puts the Tracks back in the order they were added, where the current one plays on. A Track added while shuffled then comes after the Track it was put behind.
+- **Repeat** goes from off to the whole Queue, to the current Track, and back to off. Next and Previous still change Track while one repeats. While the Queue repeats, Next on the last Track goes to the first.
+- **After the Queue has ended,** a change leaves it paused at its first Track, or at the first one that was added.
 
 ### Instant mix
 
@@ -117,6 +125,7 @@ The most recent listening wins here too. This section applies to any client that
 | Speed | Each Book and each Show, from one default for Books and one for Shows | 1× | 0.5× to 3×, in steps of 0.1 |
 | Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
+| ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
 
 All of these stay on the device, as do shuffle and repeat.

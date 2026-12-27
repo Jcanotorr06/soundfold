@@ -97,6 +97,8 @@ export const activeTab = Effect.runSync(
               connection: music.state,
               covers: musicLibrary.covers,
               storage,
+              settings: settings.state,
+              notices,
               ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
             }),
           ),

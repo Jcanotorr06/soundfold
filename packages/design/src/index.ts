@@ -5,6 +5,7 @@ export { type IconName, iconPaths, iconViewBox } from "./icons.ts";
 export { type CoverSource, lightReader, pngAddress, unlit } from "./light-reader.ts";
 export { madeUpCover, madeUpCovers } from "./made-up-covers.ts";
 export {
+  backdrop,
   basePalette,
   colorVariables,
   fontWidth,

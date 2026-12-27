@@ -1,12 +1,12 @@
 import {
   checkPlayer,
   ContractViolation,
+  finishItem,
   type PlayerFailure,
   type RemoteCommand,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import * as Stream from "effect/Stream";
 
 import { makeWebPlayer } from "./web-player.ts";
 
@@ -44,24 +44,7 @@ export const checkWebPlayer = (
           },
         ],
       }),
-      // Plays the last moment, so that the player itself has to get to the next one.
-      finishItem: Effect.gen(function* () {
-        const events = yield* player.observe;
-        const before = yield* player.snapshot;
-        yield* Effect.orDie(player.seek((before.item?.durationSeconds ?? 0) - 0.5));
-        yield* events.pipe(
-          Stream.filter((event) => event.type === "state"),
-          Stream.takeUntil(
-            ({ state }) =>
-              state.status === "ended" ||
-              state.status === "failed" ||
-              (state.item !== before.item &&
-                state.status === "playing" &&
-                state.positionSeconds > 0),
-          ),
-          Stream.runDrain,
-        );
-      }).pipe(Effect.scoped),
+      finishItem: finishItem(player),
       press,
     });
   }).pipe(Effect.scoped);
