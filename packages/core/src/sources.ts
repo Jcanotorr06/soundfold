@@ -5,7 +5,7 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
-import type { BookParts, PlaybackMedia } from "./player.ts";
+import type { AudioCapabilities, BookParts, PlaybackMedia } from "./player.ts";
 import type { SecureStorageFailure } from "./storage.ts";
 
 export class SourceFailure extends Data.TaggedError("SourceFailure")<{
@@ -133,11 +133,6 @@ export type QueuePlace = {
   readonly savedAt: number;
 };
 
-export type AudioCapabilities = ReadonlyArray<{
-  readonly contentType: string;
-  readonly codec?: string;
-}>;
-
 export interface SourceAccountConnection extends SourceConnection<SourceSignIn> {
   /** Keep a rotating session ready while the client is running. */
   readonly maintainSession?: SourceEffect<never>;
@@ -242,7 +237,10 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   // Subscribing and Fetching are later releases.
 }
 
-export const MusicSource = Context.Service<MusicSourceService>("@soundfold/core/MusicSource");
+/** What the core uses of a music Source. Navidrome's doesn't have the shared Queue yet. */
+type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
+  Partial<Pick<MusicSourceService, "readQueue" | "saveQueue">>;
+export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
 export const BooksAndShowsSource = Context.Service<BooksAndShowsSourceService>(
   "@soundfold/core/BooksAndShowsSource",
 );

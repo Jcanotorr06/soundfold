@@ -2,10 +2,12 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { createStore } from "zustand/vanilla";
+import * as Stream from "effect/Stream";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
 import { SourceFailure, type SourceAccountConnection, type SourceSignIn } from "./sources.ts";
 import {
@@ -29,6 +31,18 @@ export type SourceStatus = {
   readonly remembered?: SourceDetails;
   readonly storageUnavailable: boolean;
 };
+
+/** Each account the connection signs in to, and undefined when it is signed out. */
+export const accountsOf = (connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">) =>
+  Stream.callback<SourceDetails | undefined>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        Queue.offerUnsafe(queue, connection.getState().source);
+        return connection.subscribe(({ source }) => Queue.offerUnsafe(queue, source));
+      }),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    ),
+  ).pipe(Stream.changes);
 
 type ParseAddress = (address: string) => {
   readonly protocol: string;

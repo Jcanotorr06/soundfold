@@ -6,7 +6,8 @@ import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { LastListening, type LastListeningService, startCore } from "./core.ts";
+import { startCore } from "./core.ts";
+import { LastListening, type LastListeningService } from "./listening.ts";
 import { Player } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
@@ -85,7 +86,6 @@ it.effect("a core with only the Books and Shows Source can prepare a Book", () =
         },
       ],
       { index: 0, positionSeconds: 35 },
-      [],
     );
     yield* core.commands.player.play;
     expect(yield* player.snapshot).toMatchObject({
@@ -117,11 +117,10 @@ it.effect("stopping the core pauses what is playing", () =>
     );
     const track = (yield* Stream.runCollect(source.readLibrary))[0]?.tracks[0];
     if (!track) return expect.fail("The pretend server has Tracks.");
-    yield* core.commands.player.prepare(
-      [{ ...track, medium: "music", gainDb: 0, speed: 1 }],
-      { index: 0, positionSeconds: 0 },
-      [],
-    );
+    yield* core.commands.player.prepare([{ ...track, medium: "music", gainDb: 0, speed: 1 }], {
+      index: 0,
+      positionSeconds: 0,
+    });
     yield* core.commands.player.play;
     expect((yield* player.snapshot).status).toBe("playing");
     yield* Scope.close(running, Exit.void);
@@ -150,7 +149,6 @@ it.effect("a headset can pause while playing still waits for the connection", ()
 const lastTrack = {
   items: [{ id: "last", title: "Last", medium: "music", durationSeconds: 60, gainDb: 0, speed: 1 }],
   start: { index: 0, positionSeconds: 35 },
-  capabilities: [],
 } as const;
 
 /** A core with nothing loaded, as after Android closed the app. It notes what happens, in order. */
@@ -218,7 +216,7 @@ it.effect("something else chosen meanwhile isn't replaced by the last Place", ()
     yield* press({ type: "play" });
     yield* TestClock.adjust("100 millis");
     const chosen = { ...lastTrack.items[0], id: "chosen" };
-    yield* core.commands.player.prepare([chosen], { index: 0, positionSeconds: 0 }, []);
+    yield* core.commands.player.prepare([chosen], { index: 0, positionSeconds: 0 });
     yield* TestClock.adjust("10 seconds");
     expect(order).toEqual(["look for Place", "prepare"]);
     expect((yield* player.snapshot).item?.id).toBe("chosen");

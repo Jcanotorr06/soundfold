@@ -11,6 +11,8 @@ export interface Settings {
   readonly reduceMotion: "device" | "always";
   /** What the Library tab opens on: the Medium that was browsed last. */
   readonly libraryMedium: Medium;
+  /** From 0 to 1. Only browsers and Windows have one, because a phone has buttons for it. */
+  readonly volume: number;
 }
 
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
@@ -28,7 +30,13 @@ export const makeSettings = Effect.gen(function* () {
     (): Settings & {
       /** Whether what is set now will still be set after a restart. */
       readonly saved: boolean;
-    } => ({ theme: "device", reduceMotion: "device", libraryMedium: "music", saved: true }),
+    } => ({
+      theme: "device",
+      reduceMotion: "device",
+      libraryMedium: "music",
+      volume: 1,
+      saved: true,
+    }),
   );
   const lock = yield* Semaphore.make(1);
   let storage: StorageService | undefined;
@@ -44,7 +52,7 @@ export const makeSettings = Effect.gen(function* () {
         Object.entries(saving).map(([key, value]): StorageChange => ({
           area: "settings",
           key,
-          value,
+          value: String(value),
         })),
       )
       .pipe(
@@ -64,11 +72,13 @@ export const makeSettings = Effect.gen(function* () {
       const theme = yield* opened.read(record("theme"));
       const motion = yield* opened.read(record("reduceMotion"));
       const medium = yield* opened.read(record("libraryMedium"));
+      const volume = Number((yield* opened.read(record("volume"))) ?? 1);
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
         reduceMotion: motions.find((known) => known === motion) ?? "device",
         libraryMedium: mediums.find((known) => known === medium) ?? "music",
+        volume: volume >= 0 && volume <= 1 ? volume : 1,
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

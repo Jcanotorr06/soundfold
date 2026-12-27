@@ -1,0 +1,295 @@
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FiberHandle from "effect/FiberHandle";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import { createStore } from "zustand/vanilla";
+import { toMusicItem } from "./album-items.ts";
+import { isSameAccount, type KeptQueue, MusicOnDevice, openKeptQueue } from "./music-queue.ts";
+import {
+  idlePlayer,
+  type PlaybackItem,
+  type PlaybackPlan,
+  type PlaybackStart,
+  Player,
+  PlayerFailure,
+  type PlayerSnapshot,
+} from "./player.ts";
+import { accountsOf, type SourceDetails } from "./source-connection.ts";
+import type { Track } from "./sources.ts";
+
+export interface LastListeningService {
+  /**
+   * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is
+   * heard before this answers, so it can first look for a newer Place. It must answer in about a
+   * second. Without an answer, Play carries on with the Queue kept on the device.
+   * docs/listening.md#checking-for-a-newer-place
+   */
+  readonly find: Effect.Effect<Pick<PlaybackPlan, "items" | "start"> | undefined>;
+}
+
+export const LastListening = Context.Service<LastListeningService>("@soundfold/core/LastListening");
+
+export type ListeningState = {
+  /** What is played and where. A Queue that was found again shows as paused before a player has it. */
+  readonly player: PlayerSnapshot;
+  /** The Tracks of the Queue. `player.index` is the current one. */
+  readonly queue: ReadonlyArray<Track> | undefined;
+  readonly playbackFailure: PlayerFailure | undefined;
+};
+
+/** While something plays, its Place is saved each time it has moved this far. */
+const SAVE_EVERY_SECONDS = 5;
+/** A cover for the lock screen isn't worth a longer silence. */
+const COVER_WAIT = "500 millis";
+
+const beginning: PlaybackStart = { index: 0, positionSeconds: 0 };
+
+/** Plays the Queue or another list, and keeps the Queue and its Place. docs/listening.md */
+export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan["resolve"]) {
+  const scope = yield* Effect.scope;
+  const player = yield* Player;
+  const lastListening = Option.getOrUndefined(yield* Effect.serviceOption(LastListening));
+  const device = Option.getOrUndefined(yield* Effect.serviceOption(MusicOnDevice));
+  const kept = device && (yield* openKeptQueue(device.storage));
+  /** Gets ready to play, until a pause or another list. */
+  const starting = yield* FiberHandle.make<void, PlayerFailure>();
+  /** Looks for the Queue that an earlier run kept. */
+  const finding = yield* FiberHandle.make<void, never>();
+  const initial = yield* player.snapshot;
+  const store = createStore<ListeningState>(() => ({
+    player: initial,
+    queue: undefined,
+    playbackFailure: undefined,
+  }));
+
+  /** The Queue's items, or undefined while the player has a list that isn't the Queue. */
+  let items: ReadonlyArray<PlaybackItem> | undefined;
+  /** Whether the player has the Queue already. Until then, its Place is only in the state. */
+  let isLoaded = false;
+  let owner: SourceDetails | undefined;
+  /** What was last given to storage. */
+  let lastKept: KeptQueue | undefined;
+
+  const isWaiting = () => items !== undefined && !isLoaded;
+  const show = (change: Partial<PlayerSnapshot>) =>
+    store.setState((state) => ({ player: { ...state.player, ...change } }));
+  const itemOf = (track: Track) =>
+    toMusicItem(
+      track,
+      true,
+      track.coverId === undefined ? undefined : device?.covers.shown(track.coverId),
+    );
+
+  const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
+  const here = Effect.suspend(() =>
+    isWaiting() ? Effect.succeed(store.getState().player) : player.snapshot,
+  );
+  function toKeep(): KeptQueue | undefined {
+    const { queue, player: now } = store.getState();
+    if (!owner || !queue) return undefined;
+    const { index, positionSeconds } = now;
+    // Once it has ended, it would start over.
+    return {
+      owner,
+      tracks: queue,
+      place: now.status === "ended" ? beginning : { index, positionSeconds },
+    };
+  }
+
+  /** Saves the Queue if enough has changed, without making anyone wait. */
+  const keep = Effect.suspend(() => {
+    const next = toKeep();
+    if (!kept || !next) return Effect.void;
+    if (lastKept?.tracks === next.tracks && lastKept.place.index === next.place.index) {
+      const { status } = store.getState().player;
+      const isMoving = status === "playing" || status === "reconnecting";
+      const moved = Math.abs(next.place.positionSeconds - lastKept.place.positionSeconds);
+      if (isMoving ? moved < SAVE_EVERY_SECONDS : moved === 0) return Effect.void;
+    }
+    lastKept = next;
+    return Effect.asVoid(Effect.forkIn(kept.save(next), scope, { startImmediately: true }));
+  });
+
+  /** Shows a Queue that the player doesn't have yet. */
+  function choose(
+    tracks: ReadonlyArray<Track>,
+    { index, positionSeconds }: PlaybackStart,
+    status: "paused" | "playing",
+  ) {
+    items = tracks.map(itemOf);
+    isLoaded = false;
+    store.setState({
+      queue: tracks,
+      player: { status, index, item: items[index], positionSeconds, seekingLimited: false },
+      playbackFailure: undefined,
+    });
+  }
+
+  const awaitCover = (track: Track | undefined) =>
+    !device || track?.coverId === undefined || device.covers.shown(track.coverId) !== undefined
+      ? Effect.void
+      : Effect.asVoid(Effect.timeoutOption(device.covers.load(track.coverId), COVER_WAIT));
+
+  /** Hands the Queue to the player and plays it from its Place. */
+  const playQueue = Effect.gen(function* () {
+    show({ status: "playing" });
+    const { queue: tracks, player: before } = store.getState();
+    if (!tracks) return;
+    yield* awaitCover(tracks[before.index]);
+    const next = tracks.map(itemOf);
+    const prepare = Effect.suspend(() => {
+      // The Place may have moved while this waited for the cover.
+      const { index, positionSeconds } = store.getState().player;
+      items = next;
+      isLoaded = true;
+      return player.prepare({ items: next, start: { index, positionSeconds }, resolve });
+    });
+    // Playing doesn't wait for the list to load. A browser wants to hear soon after the tap, and the
+    // player shows "Reconnecting…" by itself.
+    yield* Effect.all([prepare, player.play], { concurrency: "unbounded", discard: true });
+  });
+
+  const playList = (list: Pick<PlaybackPlan, "items" | "start">) =>
+    Effect.suspend(() => {
+      items = undefined;
+      isLoaded = false;
+      store.setState({ queue: undefined });
+      return player.prepare({ ...list, resolve });
+    });
+
+  /** Ends when the work does, or when a pause or another list takes its place. */
+  const start = (work: Effect.Effect<void, PlayerFailure>, onlyIfMissing = false) =>
+    FiberHandle.run(starting, work, { onlyIfMissing }).pipe(
+      Effect.flatMap(Fiber.join),
+      Effect.catchCauseIf(Cause.hasInterruptsOnly, () => Effect.void),
+    );
+
+  const carryOn = Effect.gen(function* () {
+    yield* FiberHandle.awaitEmpty(finding);
+    const { queue } = store.getState();
+    if (queue && (yield* here).status === "ended") {
+      choose(queue, beginning, "playing");
+      return yield* playQueue;
+    }
+    if (queue) show({ status: "playing" });
+    const last = lastListening && (yield* lastListening.find);
+    if (!last) return yield* playQueue;
+    yield* playList(last);
+    yield* player.play;
+  });
+
+  const find = Effect.fnUntraced(function* (account: SourceDetails) {
+    const found = yield* kept?.find(account) ?? Effect.undefined;
+    if (!found) return;
+    owner = account;
+    lastKept = found;
+    choose(found.tracks, found.place, "paused");
+  });
+
+  /** Another account's Queue can't be played. */
+  const forget = Effect.gen(function* () {
+    yield* FiberHandle.clear(starting);
+    items = [];
+    isLoaded = false;
+    owner = undefined;
+    store.setState({ queue: undefined, player: idlePlayer, playbackFailure: undefined });
+    yield* Effect.ignore(player.pause);
+  });
+
+  let account: SourceDetails | undefined;
+  const followAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
+    if (!next || (account && isSameAccount(account, next))) return;
+    if (account) yield* forget;
+    account = next;
+    yield* FiberHandle.run(finding, find(next));
+  });
+
+  yield* Effect.addFinalizer(() =>
+    Effect.gen(function* () {
+      yield* Effect.ignore(player.pause);
+      if (isLoaded) show(yield* player.snapshot);
+      const last = toKeep();
+      if (kept && last) yield* kept.save(last);
+    }),
+  );
+  if (device) {
+    // At once, because a headset may have started the app.
+    yield* followAccount(device.connection.getState().source);
+    yield* accountsOf(device.connection).pipe(Stream.runForEach(followAccount), Effect.forkScoped);
+  }
+
+  const stopStarting = Effect.andThen(FiberHandle.clear(finding), FiberHandle.clear(starting));
+
+  const seek = Effect.fnUntraced(function* (positionSeconds: number) {
+    const { item } = yield* here;
+    if (!item) return;
+    if (!isWaiting()) return yield* player.seek(positionSeconds);
+    if (!(positionSeconds >= 0 && positionSeconds <= item.durationSeconds))
+      return yield* invalidPosition;
+    show({ positionSeconds });
+    yield* keep;
+  });
+
+  return {
+    state: { getState: store.getState, subscribe: store.subscribe },
+    fail: (error: PlayerFailure) => store.setState({ playbackFailure: error }),
+    /** Hears what the player says it does. */
+    follow: (state: PlayerSnapshot) =>
+      Effect.suspend(() => {
+        // The player may still talk about the list before.
+        if (items && (!state.item || items[state.index] !== state.item)) return Effect.void;
+        store.setState({
+          player: state,
+          ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
+        });
+        return keep;
+      }),
+    commands: {
+      /** Makes an album the Queue and plays it, from the first Track or another one. */
+      playAlbum: (tracks: ReadonlyArray<Track>, index = 0) =>
+        Effect.gen(function* () {
+          if (!tracks[index]) return yield* invalidPosition;
+          yield* FiberHandle.clear(finding);
+          owner = device?.connection.getState().source;
+          choose(tracks, { index, positionSeconds: 0 }, "playing");
+          yield* keep;
+          yield* start(playQueue);
+        }),
+      /** Loads a list that isn't the Queue and isn't kept. */
+      prepare: (list: ReadonlyArray<PlaybackItem>, from: PlaybackStart) =>
+        Effect.andThen(stopStarting, playList({ items: list, start: from })),
+      play: Effect.gen(function* () {
+        const { status } = yield* here;
+        const isOver = status === "ended" && store.getState().queue !== undefined;
+        if (isWaiting() || isOver || status === "idle") yield* start(carryOn, true);
+        else yield* player.play;
+      }),
+      pause: Effect.gen(function* () {
+        yield* FiberHandle.clear(starting);
+        if (isWaiting() && store.getState().queue) show({ status: "paused" });
+        yield* player.pause;
+      }),
+      updateUpcoming: player.updateUpcoming,
+      /** Goes to the start of the first Track from there, and nowhere from the last. */
+      skip: Effect.fnUntraced(function* (step: -1 | 1) {
+        const now = yield* here;
+        const { queue } = store.getState();
+        const index = now.index + step;
+        if (!now.item || (queue && index >= queue.length)) return;
+        if (index < 0) return yield* seek(0);
+        if (!isWaiting()) return yield* player.skipTo(index);
+        show({ index, item: items?.[index], positionSeconds: 0 });
+        yield* keep;
+      }),
+      seek,
+      jump: Effect.fnUntraced(function* (seconds: number) {
+        const { item, positionSeconds } = yield* here;
+        if (item)
+          yield* seek(Math.min(item.durationSeconds, Math.max(0, positionSeconds + seconds)));
+      }),
+    },
+  };
+});

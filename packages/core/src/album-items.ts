@@ -5,6 +5,23 @@ import type { PlaybackItem } from "./player.ts";
 import { replayGainDb } from "./replay-gain.ts";
 import type { Track } from "./sources.ts";
 
+export const toMusicItem = (
+  track: Track,
+  /** Whether to use the album's gain, as while it plays in order. */
+  inAlbumOrder: boolean,
+  /** Where the cover is on this device. */
+  cover: string | undefined,
+): PlaybackItem => ({
+  ...(cover === undefined ? {} : { cover: Redacted.make(cover) }),
+  id: track.id,
+  medium: "music",
+  title: track.title,
+  secondLine: track.artist,
+  durationSeconds: track.durationSeconds,
+  gainDb: replayGainDb(track, inAlbumOrder),
+  speed: 1,
+});
+
 /** An album's Tracks, ready to play. Gives nothing when the library doesn't have the album. */
 export const albumItems = Effect.fnUntraced(function* (
   library: RunningMusicLibrary,
@@ -19,16 +36,5 @@ export const albumItems = Effect.fnUntraced(function* (
     coverId === undefined
       ? undefined
       : yield* Effect.orElseSucceed(library.covers.load(coverId), () => undefined);
-  const cover = address === undefined ? {} : { cover: Redacted.make(address) };
-  const toItem = (track: Track): PlaybackItem => ({
-    ...cover,
-    id: track.id,
-    medium: "music",
-    title: track.title,
-    secondLine: track.artist,
-    durationSeconds: track.durationSeconds,
-    gainDb: replayGainDb(track, inAlbumOrder),
-    speed: 1,
-  });
-  return found.tracks.map(toItem);
+  return found.tracks.map((track) => toMusicItem(track, inAlbumOrder, address));
 });

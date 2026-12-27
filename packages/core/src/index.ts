@@ -1,12 +1,14 @@
 // What Soundfold does on every client: the running core, the listening and library rules, and the
 // interfaces that apps and Sources fill in. Apps read its state and send it commands.
-export * from "./album-items.ts";
+export { albumItems } from "./album-items.ts";
 export * from "./contract-checks.ts";
 export * from "./core.ts";
 export * from "./covers.ts";
 export * from "./downloader.ts";
+export { LastListening, type ListeningState } from "./listening.ts";
 export { type AlbumOrder } from "./sorting.ts";
 export * from "./music-library.ts";
+export { MusicOnDevice } from "./music-queue.ts";
 export * from "./network.ts";
 export * from "./source-connection.ts";
 export * from "./notices.ts";
