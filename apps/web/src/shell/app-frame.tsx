@@ -10,6 +10,8 @@ import {
 } from "react";
 
 import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
+import { Icon } from "#components/icon.tsx";
+
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { useCoverSource } from "../library/use-music-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
@@ -26,7 +28,8 @@ const noticesEntry = /^\/notices\/?$/u.test(location.pathname);
 const linkClassName =
   "flex min-h-12 items-center border-y-2 border-transparent px-1 text-body focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-b-primary aria-[current=page]:font-bold";
 
-function Navigation({ withSettings }: { readonly withSettings: boolean }) {
+/** At the top of a wide window. */
+function Navigation() {
   const { t } = useLingui();
   return (
     <nav aria-label={t`Main`} className="flex flex-wrap justify-center gap-x-4 px-2 md:gap-x-8">
@@ -39,11 +42,42 @@ function Navigation({ withSettings }: { readonly withSettings: boolean }) {
       <Link to="/search" className={linkClassName} aria-keyshortcuts="Control+K">
         <Trans>Search</Trans>
       </Link>
-      {withSettings && (
-        <Link to="/settings" className={linkClassName}>
-          <Trans>Settings</Trans>
+      <Link to="/settings" className={linkClassName}>
+        <Trans>Settings</Trans>
+      </Link>
+    </nav>
+  );
+}
+
+/** At the bottom of a narrow window. Settings opens from Home. */
+function BottomNavigation() {
+  const { t } = useLingui();
+  const links = [
+    { to: "/", name: t`Home`, icon: "house", current: "houseFill" },
+    { to: "/library", name: t`Library`, icon: "stack", current: "stackFill" },
+    { to: "/search", name: t`Search`, icon: "magnifyingGlass", current: "magnifyingGlassFill" },
+  ] as const;
+  return (
+    <nav aria-label={t`Main`} className="flex flex-wrap">
+      {links.map(({ to, name, icon, current }) => (
+        <Link
+          key={to}
+          to={to}
+          activeOptions={{ exact: to === "/" }}
+          aria-keyshortcuts={to === "/search" ? "Control+K" : undefined}
+          className="group flex min-h-14 min-w-max grow basis-0 flex-col items-center justify-center px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-foreground"
+        >
+          {({ isActive }) => (
+            <>
+              <Icon
+                name={isActive ? current : icon}
+                className="size-6 group-aria-[current=page]:text-primary"
+              />
+              {name}
+            </>
+          )}
         </Link>
-      )}
+      ))}
     </nav>
   );
 }
@@ -62,12 +96,23 @@ const usesSpace = (target: EventTarget | null) =>
 const togglesPlaying = ({ key, ctrlKey, altKey, metaKey, shiftKey, target }: KeyboardEvent) =>
   key === " " && !ctrlKey && !altKey && !metaKey && !shiftKey && !usesSpace(target);
 
+/** The page's heading takes focus without scrolling, so that going back keeps the listener's place. */
+const staysClear = (focused: HTMLElement) =>
+  focused.tabIndex >= 0 && focused.matches(":focus-visible");
+
 /** Firefox leaves a control where it is if any part of it is clear, so this scrolls the rest of the way. */
 function showWhole({ target }: FocusEvent<HTMLElement>) {
-  // The page's heading takes focus without scrolling, so that going back keeps the listener's place.
-  if (target.tabIndex >= 0 && target.matches(":focus-visible")) {
-    target.scrollIntoView({ block: "nearest" });
-  }
+  if (staysClear(target)) target.scrollIntoView({ block: "nearest" });
+}
+
+/** The same for what already has focus, when a card or a notice appears over it. */
+function showWholeAgain(coveredBefore: number, covered: number) {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !focused.closest("main") || !staysClear(focused)) return;
+  const { bottom } = focused.getBoundingClientRect();
+  // If it was out of sight already, the listener has scrolled away from it.
+  const isCoveredNow = bottom <= innerHeight - coveredBefore && bottom > innerHeight - covered;
+  if (isCoveredNow) focused.scrollIntoView({ block: "nearest" });
 }
 
 /** What every page sits in: the navigation, and the strip for notices. */
@@ -118,9 +163,13 @@ function Covering({
     const element = bar.current;
     const page = document.documentElement.style;
     if (!element) return undefined;
-    const observer = new ResizeObserver(() =>
-      page.setProperty(`--covered-${edge}`, `${element.offsetHeight}px`),
-    );
+    let before = 0;
+    const observer = new ResizeObserver(() => {
+      const height = element.offsetHeight;
+      page.setProperty(`--covered-${edge}`, `${height}px`);
+      if (edge === "bottom") showWholeAgain(before, height);
+      before = height;
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();
@@ -191,7 +240,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
         {!isPlayer && (
           <Covering edge="top">
             <header className="pointer-events-auto border-b bg-background max-md:hidden">
-              <Navigation withSettings />
+              <Navigation />
             </header>
           </Covering>
         )}
@@ -201,11 +250,9 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
         {!isPlayer && (
           <Covering edge="bottom">
             <NoticeStrip />
-            <div className="pointer-events-auto">
-              <BottomBar />
-              <div className="border-t bg-background md:hidden">
-                <Navigation withSettings={false} />
-              </div>
+            <BottomBar />
+            <div className="pointer-events-auto border-t bg-background md:hidden">
+              <BottomNavigation />
             </div>
           </Covering>
         )}

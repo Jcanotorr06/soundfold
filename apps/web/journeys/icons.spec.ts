@@ -31,3 +31,8 @@ test("the tab and home screen icons load", async ({ page }) => {
   );
   expect(sizes.slice(addresses.length)).toEqual(icons.map((icon) => icon.sizes));
 });
+
+test("the licence of the icons ships with the app", async ({ request }) => {
+  const licence = await request.get("/licences/phosphor.txt");
+  expect(await licence.text()).toContain("Copyright (c) 2023 Phosphor Icons");
+});

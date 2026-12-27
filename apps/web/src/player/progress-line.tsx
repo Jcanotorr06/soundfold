@@ -15,7 +15,7 @@ const arrows: Readonly<Record<string, number>> = {
 };
 
 /** Where the Track is, as its wave. It is a slider to seek with. */
-export function ProgressLine({ withTimes }: { readonly withTimes: "always" | "when-wide" }) {
+export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
@@ -64,7 +64,7 @@ export function ProgressLine({ withTimes }: { readonly withTimes: "always" | "wh
     seek(Math.min(total, Math.max(0, shown + step)));
   }
 
-  const timeClassName = `min-w-[5ch] text-caption text-muted-foreground tabular-nums ${withTimes === "when-wide" ? "max-md:hidden" : ""}`;
+  const timeClassName = "min-w-[5ch] text-caption text-muted-foreground tabular-nums";
   return (
     <div className="flex items-center gap-3">
       {/* The slider says both. */}

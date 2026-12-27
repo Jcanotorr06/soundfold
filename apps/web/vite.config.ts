@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { lingui } from "@lingui/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -38,5 +40,15 @@ export default defineConfig(({ mode }) => ({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
+    {
+      // The licence of the icons asks for its notice in every copy of them.
+      name: "phosphor-licence",
+      generateBundle() {
+        const source = readFileSync(
+          new URL("../../packages/design/src/LICENSE.phosphor", import.meta.url),
+        );
+        this.emitFile({ type: "asset", fileName: "licences/phosphor.txt", source });
+      },
+    },
   ],
 }));

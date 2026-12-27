@@ -3,9 +3,9 @@ import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core"
 import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
+import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 
-import { playIcon } from "../player/icons.tsx";
 import { useCore, useListening } from "../player/use-player.ts";
 import { Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
@@ -65,7 +65,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
           {tracks.length > 0 && (
             <p className="mt-6">
               <Button size="lg" onClick={() => playFrom(0)}>
-                {playIcon}
+                <Icon name="playFill" />
                 <Trans>Play</Trans>
               </Button>
             </p>

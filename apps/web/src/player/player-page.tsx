@@ -3,6 +3,7 @@ import { isPlaying, type Track } from "@soundfold/core";
 import { basePalette } from "@soundfold/design";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 
+import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 
 import { Colors } from "../cover-light/colors.tsx";
@@ -42,17 +43,7 @@ export function PlayerPage() {
             else void router.navigate({ to: "/" });
           }}
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="m5 9 7 7 7-7" />
-          </svg>
+          <Icon name="caretDown" />
         </Button>
         <div className="mx-auto max-w-xl">{track ? <Playing track={track} /> : <NothingYet />}</div>
       </main>
@@ -90,10 +81,10 @@ function Playing({ track }: { readonly track: Track }) {
       <p className="text-display text-balance">{track.title}</p>
       <p className="mt-2 text-title text-muted-foreground">{track.artist}</p>
       <div className="mt-6">
-        <ProgressLine withTimes="always" />
+        <ProgressLine />
       </div>
       <div className="mt-4">
-        <PlayerControls size="icon-lg" />
+        <PlayerControls />
       </div>
       <div className="mx-auto mt-6 max-w-60">
         <Volume />

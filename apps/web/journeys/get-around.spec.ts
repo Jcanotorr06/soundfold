@@ -68,6 +68,7 @@ test("navigation is at the top, or at the bottom of a narrow window", async ({ p
   await page.setViewportSize(NARROW);
   await expect.poll(() => middleOf(page)).toBeGreaterThan(NARROW.height - 100);
   await expect(navigation(page).getByRole("link")).toHaveText(["Home", "Library", "Search"]);
+  await expect(navigation(page).locator("svg")).toHaveCount(3);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(heading(page, "Settings")).toBeVisible();
   await expectNoAxeViolations(page);
