@@ -97,8 +97,8 @@ export const navidromeReply = (url: URL, body: string, library: Library) => ({
   },
 });
 
-/** Answers as Navidrome does, with a small library. */
-export function answerAsNavidrome(route: Route) {
+/** Answers as Navidrome does, with a small library unless given another. */
+export function answerAsNavidrome(route: Route, library: Library = { albums, songs }) {
   const url = new URL(route.request().url());
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))
@@ -107,7 +107,7 @@ export function answerAsNavidrome(route: Route) {
       contentType: "image/bmp",
       headers,
     });
-  const json = navidromeReply(url, route.request().postData() ?? "", { albums, songs });
+  const json = navidromeReply(url, route.request().postData() ?? "", library);
   return route.fulfill({ json, headers });
 }
 

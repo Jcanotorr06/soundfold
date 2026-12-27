@@ -6,7 +6,7 @@ const address = "https://navidrome.test";
 
 /** Most journeys use a made-up library. The sign-in journeys use the real fixtures. */
 export async function routeNavidrome(page: Page) {
-  await page.route(`${address}/rest/**`, answerAsNavidrome);
+  await page.route(`${address}/rest/**`, (route) => answerAsNavidrome(route));
 }
 
 export async function signInForShell(page: Page, server = address, key = "made-up-key") {

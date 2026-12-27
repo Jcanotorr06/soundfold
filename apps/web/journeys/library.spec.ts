@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
-import { holdBackLibrary } from "./made-up-library.ts";
+import { answerAsNavidrome, holdBackLibrary } from "./made-up-library.ts";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
 const albums = (page: Page) => page.getByRole("list").getByRole("link", { name: /^Album \d/ });
@@ -11,6 +11,27 @@ const album = (page: Page, number: string) => albums(page).filter({ hasText: `Al
 const sortBy = (page: Page) => page.getByRole("combobox", { name: "Sort by" });
 const loading = (page: Page) => page.getByRole("progressbar", { name: "Loading your library" });
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
+/**
+ * The fonts of ours that have loaded and cover this letter. A browser loads one only once some text needs
+ * it, but this doesn't say which text that was.
+ */
+const loadedFontsCovering = (page: Page, letter: string) =>
+  page.evaluate(
+    (code) => {
+      const covers = ({ unicodeRange }: FontFace) =>
+        unicodeRange.split(",").some((range) => {
+          const [first = 0, last = first] = range
+            .replace(/\s*U\+/iu, "")
+            .split("-")
+            .map((end) => Number.parseInt(end, 16));
+          return first <= code && code <= last;
+        });
+      return [...document.fonts]
+        .filter((font) => font.status === "loaded" && covers(font))
+        .map(({ family }) => family.replaceAll(/["']/gu, ""));
+    },
+    letter.codePointAt(0) ?? 0,
+  );
 const tooWide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -96,6 +117,41 @@ test("the pages read well in light and dark, and at 200% text", async ({ page })
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
     await expectNoAxeViolations(page);
   }
+});
+
+test("titles in Greek, Cyrillic and accented letters are in the app's own font", async ({
+  page,
+}) => {
+  await routeNavidrome(page);
+  const madeUp = ["Ωδή στη θάλασσα", "Жаркое лето", "Příběh řeky"].map((name, index) => ({
+    id: `album-${index}`,
+    name,
+    artist: "Made Up",
+    created: "2020-01-01T00:00:00Z",
+  }));
+  const songs = madeUp.map(({ id, name, artist }) => ({
+    id: `${id}-1`,
+    title: name,
+    artist,
+    albumId: id,
+    duration: 65,
+    track: 1,
+  }));
+  await page.route("**/rest/search3**", (route) =>
+    answerAsNavidrome(route, { albums: madeUp, songs }),
+  );
+  await page.goto("/");
+  await signInForShell(page);
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(page.getByRole("link", { name: "Příběh řeky" })).toBeVisible();
+  for (const letter of ["Ω", "Ж", "ř"]) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The fonts load together, and one page answers.
+    await expect.poll(() => loadedFontsCovering(page, letter)).toEqual(["Commissioner Variable"]);
+  }
+  await page.getByRole("link", { name: "Příběh řeky" }).click();
+  await expect(heading(page, "Příběh řeky")).toBeVisible();
+  // Headings keep the wide font.
+  await expect.poll(() => loadedFontsCovering(page, "ř")).toContain("Mona Sans Variable");
 });
 
 test("an album that isn't there leads back to the library", async ({ page }) => {
