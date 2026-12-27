@@ -18,7 +18,14 @@ export function requireJava(): void {
     const file = windows ? `${name}.exe` : name;
     return home === undefined || home === "" ? file : path.resolve(home, "bin", file);
   };
-  if (!runs(executable("java"), "-version") || !runs(executable("javac"), "-version")) {
+  const java = spawnSync(executable("java"), ["-version"], { encoding: "utf8", timeout: 5000 });
+  const version = /version "(?:1\.)?(\d+)\b/u.exec(`${java.stderr}${java.stdout}`)?.[1];
+  if (
+    java.status !== 0 ||
+    version === undefined ||
+    Number(version) < 17 ||
+    !runs(executable("javac"), "-version")
+  ) {
     fail("Java JDK not found. Set JAVA_HOME to your JDK directory (Java 17 or later).");
   }
 }
