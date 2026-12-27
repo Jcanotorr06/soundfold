@@ -16,6 +16,7 @@ export {
 export { type AlbumOrder } from "./sorting.ts";
 export * from "./music-library.ts";
 export { MusicOnDevice } from "./music-queue.ts";
+export { droppedAt, type RowDrag, rowKeys } from "./queue-order.ts";
 export * from "./network.ts";
 export * from "./source-connection.ts";
 export * from "./notices.ts";

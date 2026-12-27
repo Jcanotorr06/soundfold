@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { isPlaying, type Track } from "@soundfold/core";
 import { basePalette, colorVariables, GLOW_REACH } from "@soundfold/design";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { ScopedVariables } from "uniwind";
 
@@ -16,6 +17,7 @@ import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
+import { QueueList } from "./queue-list.tsx";
 import { useCurrentTrack, useListening } from "./use-player.ts";
 
 const GUTTER = 24;
@@ -50,10 +52,14 @@ export function PlayerScreen() {
 }
 
 function Playing({ track }: { readonly track: Track }) {
+  const { t } = useLingui();
   const address = useCover(track.coverId);
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
-  const size = Math.min(width - 2 * GUTTER, height * 0.42);
+  const [isQueueOpen, showQueue] = useState(false);
+  const size = isQueueOpen
+    ? Math.min(160, height * 0.18)
+    : Math.min(width - 2 * GUTTER, height * 0.42);
   return (
     <>
       {/* Text is only readable beside the glow. */}
@@ -88,6 +94,23 @@ function Playing({ track }: { readonly track: Track }) {
       <View className="mt-4">
         <PlayerControls />
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t`Queue`}
+        accessibilityState={{ expanded: isQueueOpen }}
+        className={`mt-2 size-12 items-center justify-center self-end rounded-full active:bg-secondary ${isQueueOpen ? "bg-secondary" : ""}`}
+        onPress={() => showQueue(!isQueueOpen)}
+      >
+        <Icon name="queue" />
+      </Pressable>
+      {isQueueOpen && (
+        <View
+          className="mt-2 grow border-t border-border"
+          style={{ height: Math.max(320, height * 0.5) }}
+        >
+          <QueueList />
+        </View>
+      )}
     </>
   );
 }

@@ -8,6 +8,7 @@ import {
   type PlayerEvent,
   type PlayerService,
   type PlayerSnapshot,
+  type Repeat,
   type RemoteCommand,
 } from "./player.ts";
 
@@ -20,6 +21,7 @@ export const makePretendPlayer = Effect.gen(function* () {
   let plan: PlaybackPlan | undefined;
   let state = idlePlayer;
   let speed = 1;
+  let repeat: Repeat = "off";
   let positionRevision = 0;
 
   function publish(next: PlayerSnapshot) {
@@ -36,6 +38,7 @@ export const makePretendPlayer = Effect.gen(function* () {
     index: number,
     positionSeconds: number,
     status: "paused" | "playing",
+    isJoin = false,
   ) {
     const item = next.items[index];
     if (
@@ -56,7 +59,7 @@ export const makePretendPlayer = Effect.gen(function* () {
       item,
       positionSeconds,
       seekingLimited: false,
-      positionRevision: ++positionRevision,
+      positionRevision: isJoin ? positionRevision : ++positionRevision,
     });
     yield* next.resolve(item).pipe(
       Effect.tapError(
@@ -78,14 +81,15 @@ export const makePretendPlayer = Effect.gen(function* () {
         yield* publish({ ...state, positionSeconds: state.positionSeconds + remaining });
         return;
       }
-      const index = state.index + 1;
+      const next = repeat === "track" ? state.index : state.index + 1;
+      const index = repeat === "queue" ? next % plan.items.length : next;
       if (index === plan.items.length) {
         yield* publish({ ...state, status: "ended", positionSeconds: state.item.durationSeconds });
         return;
       }
       yield* publish({ ...state, positionSeconds: state.item.durationSeconds });
       const elapsed = toEnd / speed;
-      yield* Effect.ignore(load(plan, index, 0, "playing"));
+      yield* Effect.ignore(load(plan, index, 0, "playing", true));
       seconds -= elapsed;
     }
   });
@@ -93,11 +97,16 @@ export const makePretendPlayer = Effect.gen(function* () {
   const player: PlayerService = {
     capabilities: [],
     prepare: (next) => load(next, next.start.index, next.start.positionSeconds, "paused"),
-    updateUpcoming: (items) =>
+    changeList: (items, index) =>
       Effect.suspend(() => {
-        if (!plan) return invalidPosition;
-        plan = { ...plan, items: [...plan.items.slice(0, state.index + 1), ...items] };
-        return Effect.void;
+        const item = items[index];
+        if (!plan || !item) return invalidPosition;
+        plan = { ...plan, items, start: { index: 0, positionSeconds: 0 } };
+        return publish({ ...state, index, item });
+      }),
+    setRepeat: (value) =>
+      Effect.sync(() => {
+        repeat = value;
       }),
     play: Effect.suspend(() => {
       if (!plan) return invalidPosition;

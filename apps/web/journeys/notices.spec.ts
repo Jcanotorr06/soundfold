@@ -7,7 +7,7 @@ import { pressTimes } from "./keyboard.ts";
 // Which notice shows, and for how long, is tested in packages/core. This checks the strip itself, with
 // a clock that the test controls.
 
-const strip = (page: Page) => page.locator("[aria-live=polite]");
+const strip = (page: Page) => page.locator("[aria-live=polite][aria-atomic=true]");
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
 

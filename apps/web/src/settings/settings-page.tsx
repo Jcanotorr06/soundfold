@@ -15,6 +15,7 @@ export function SettingsPage() {
   const run = useCommand();
   const theme = useSetting((state) => state.theme);
   const reduceMotion = useSetting((state) => state.reduceMotion);
+  const replayGain = useSetting((state) => state.replayGain);
   const saved = useSetting((state) => state.saved);
   // It takes effect even when it can't be saved, and the page then says so.
   const change = (setting: Partial<Settings>) => void run(settings.change(setting));
@@ -39,6 +40,18 @@ export function SettingsPage() {
         ]}
         onChange={(value) => change({ reduceMotion: value })}
       />
+      <Choice
+        name={t`ReplayGain`}
+        intro={t`Plays music at an even loudness. A change applies from the next Track.`}
+        value={replayGain}
+        options={[
+          { value: "automatic", label: t`Automatic: by album when one plays in order` },
+          { value: "album", label: t`Always by album` },
+          { value: "track", label: t`Always by Track` },
+          { value: "off", label: t`Off` },
+        ]}
+        onChange={(value) => change({ replayGain: value })}
+      />
       <SourceSettings />
       {/* Always there, because a screen reader announces only what changes inside it. */}
       <output className="mt-section block text-body text-muted-foreground">
@@ -53,11 +66,13 @@ export function SettingsPage() {
 /** One setting, with every value it can have. */
 function Choice<Value extends string>({
   name,
+  intro,
   value,
   options,
   onChange,
 }: {
   readonly name: string;
+  readonly intro?: string;
   readonly value: Value;
   readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
   readonly onChange: (value: Value) => void;
@@ -68,6 +83,7 @@ function Choice<Value extends string>({
       <h2 id={id} className="text-heading">
         {name}
       </h2>
+      {intro !== undefined && <p className="mt-2 text-body text-muted-foreground">{intro}</p>}
       <RadioGroup<Value>
         aria-labelledby={id}
         className="mt-2"

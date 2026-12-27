@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { playedShare, type Track } from "@soundfold/core";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
@@ -34,12 +34,19 @@ function useLargerText() {
  * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
  * a bar as wide as the window with every control. It is there once there is a Queue.
  */
-export function BottomBar() {
+export function BottomBar({ queueButton }: { readonly queueButton: ReactNode }) {
   const track = useCurrentTrack();
-  return track && <CurrentTrack {...track} />;
+  return track && <CurrentTrack track={track} queueButton={queueButton} />;
 }
 
-function CurrentTrack({ title, artist, coverId }: Track) {
+function CurrentTrack({
+  track: { title, artist, coverId },
+  queueButton,
+}: {
+  readonly track: Track;
+  /** Opens the Queue beside the page. A narrow window has it in the open player. */
+  readonly queueButton: ReactNode;
+}) {
   const { t } = useLingui();
   const [cover, isTextLarger] = useLargerText();
   const line = isTextLarger ? "" : "max-md:truncate";
@@ -48,7 +55,7 @@ function CurrentTrack({ title, artist, coverId }: Track) {
     <Lit className="pointer-events-auto max-md:mx-3 max-md:mb-2 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:shadow-lg md:border-t">
       <section
         aria-label={t`Player`}
-        className="flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem] md:gap-x-6 md:px-gutter md:py-2"
+        className="flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto] md:gap-x-6 md:px-gutter md:py-2"
       >
         <div className="relative flex min-w-0 grow basis-40 items-center gap-3">
           <Link
@@ -72,6 +79,7 @@ function CurrentTrack({ title, artist, coverId }: Track) {
         <div className="max-md:hidden">
           <Volume />
         </div>
+        <div className="max-md:hidden">{queueButton}</div>
       </section>
       <ThinLine />
     </Lit>

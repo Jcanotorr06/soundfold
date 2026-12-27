@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { isPlaying, type Track } from "@soundfold/core";
 import { basePalette } from "@soundfold/design";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
@@ -15,6 +16,7 @@ import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
+import { QueueList } from "./queue-list.tsx";
 import { useCurrentTrack, useListening } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
@@ -53,11 +55,19 @@ export function PlayerPage() {
 }
 
 function Playing({ track }: { readonly track: Track }) {
+  const { t } = useLingui();
   const source = useCoverSource(track.coverId);
   const theme = useTheme();
+  const [isQueueOpen, showQueue] = useState(false);
   return (
     // The glow reaches 16% past the cover, and text is only readable beside it.
-    <div className="[--cover:min(42dvh,26rem,calc(100vw-2*var(--spacing-gutter)))]">
+    <div
+      className={
+        isQueueOpen
+          ? "[--cover:min(18dvh,10rem)]"
+          : "[--cover:min(42dvh,26rem,calc(100vw-2*var(--spacing-gutter)))]"
+      }
+    >
       <div className="relative my-[calc(var(--cover)*0.17)]">
         <div className="relative isolate mx-auto w-max">
           <CoverGlow />
@@ -90,9 +100,25 @@ function Playing({ track }: { readonly track: Track }) {
       <div className="mt-4">
         <PlayerControls />
       </div>
-      <div className="mx-auto mt-6 max-w-60">
-        <Volume />
+      <div className="mx-auto mt-6 flex max-w-72 items-center gap-2">
+        <div className="grow">
+          <Volume />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t`Queue`}
+          aria-expanded={isQueueOpen}
+          onClick={() => showQueue(!isQueueOpen)}
+        >
+          <Icon name="queue" />
+        </Button>
       </div>
+      {isQueueOpen && (
+        <div className="mt-4 h-[max(50dvh,20rem)] border-t">
+          <QueueList />
+        </div>
+      )}
     </div>
   );
 }

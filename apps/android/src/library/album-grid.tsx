@@ -1,13 +1,16 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import type { Album } from "@soundfold/core";
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
+import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCoveredScroller } from "../shell/bar-heights.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 const GUTTER = 24;
 const GAP = 16;
@@ -56,17 +59,25 @@ export function AlbumGrid({
 }
 
 export function AlbumLink({ album: { id, title, artist, coverId } }: { readonly album: Album }) {
+  const router = useRouter();
+  const library = useMusicLibrary((running) => running);
+  const addToQueue = useAddToQueue();
+  const tracks = () => library?.album(id)?.tracks ?? [];
   return (
-    <Link href={{ pathname: "/library/albums/[id]", params: { id } }} asChild>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={artist ? `${title}, ${artist}` : title}
-        className="active:opacity-80"
-      >
-        <LibraryCover coverId={coverId} />
-        <Text className="mt-3 text-body text-foreground">{title}</Text>
-        <Text className="text-caption text-muted-foreground">{artist}</Text>
-      </Pressable>
-    </Link>
+    <WithMenu name={title} items={addToQueue(tracks)} className="relative" belowCover>
+      {(openMenu) => (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={artist ? `${title}, ${artist}` : title}
+          className="active:opacity-80"
+          onPress={() => router.push({ pathname: "/library/albums/[id]", params: { id } })}
+          onLongPress={openMenu}
+        >
+          <LibraryCover coverId={coverId} />
+          <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
+          <Text className="pe-9 text-caption text-muted-foreground">{artist}</Text>
+        </Pressable>
+      )}
+    </WithMenu>
   );
 }

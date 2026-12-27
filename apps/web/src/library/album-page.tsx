@@ -3,6 +3,7 @@ import { type AlbumWithTracks } from "@soundfold/core";
 import { lengthText, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
+import { MenuButton } from "#components/with-menu.tsx";
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 
@@ -14,6 +15,7 @@ import { FavouriteButton } from "./favourite-button.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
+import { AddToQueueItems } from "./add-to-queue-items.tsx";
 
 export function AlbumPage() {
   const { t } = useLingui();
@@ -45,6 +47,9 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
   const playFrom = (index: number) => {
     if (core) void run(core.commands.player.playAlbum(tracks, index));
   };
+  const shuffle = () => {
+    if (core) void run(core.commands.player.shuffleAlbum(tracks));
+  };
   return (
     <ItemPage
       name={album.title}
@@ -66,12 +71,23 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {tracks.length > 0 && (
-              <Button size="lg" onClick={() => playFrom(0)}>
-                <Icon name="playFill" />
-                <Trans>Play</Trans>
-              </Button>
+              <>
+                <Button size="lg" onClick={() => playFrom(0)}>
+                  <Icon name="playFill" />
+                  <Trans>Play</Trans>
+                </Button>
+                <Button size="lg" variant="secondary" onClick={shuffle}>
+                  <Icon name="shuffle" />
+                  <Trans>Shuffle</Trans>
+                </Button>
+              </>
             )}
-            <FavouriteButton kind="album" id={album.id} title={album.title} />
+            <div className="flex">
+              <FavouriteButton kind="album" id={album.id} title={album.title} />
+              {tracks.length > 0 && (
+                <MenuButton name={album.title} items={<AddToQueueItems tracks={() => tracks} />} />
+              )}
+            </div>
           </div>
         </>
       }

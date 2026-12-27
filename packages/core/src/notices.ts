@@ -18,6 +18,8 @@ export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
   | ({ readonly type: "continued"; readonly device: string } & Offer)
   | { readonly type: "favourite-refused" | "favourite-unsaved" | "favourites-damaged" }
+  /** So many Tracks couldn't be added. */
+  | { readonly type: "queue-full"; readonly leftOut: number }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure);
 

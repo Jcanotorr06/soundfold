@@ -2,6 +2,8 @@ package soundfold.playback
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -20,6 +22,8 @@ import com.audiobrowser.player.PlaybackExtension
 import com.margelo.nitro.audiobrowser.Track
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 import org.json.JSONArray
 import java.nio.ByteBuffer
 import kotlin.math.pow
@@ -38,11 +42,32 @@ class SoundfoldPlaybackModule : Module() {
             Function("install") {
                 PlaybackExtension.current = extension
             }
+            Function("showButtons") { buttons: List<ExtraButton> ->
+                extension.extraButtons = buttons
+                Handler(Looper.getMainLooper()).post { PlaybackExtension.refreshButtons() }
+            }
             OnDestroy {
                 if (PlaybackExtension.current === extension) PlaybackExtension.current = null
             }
         }
 }
+
+private class ExtraButton : Record {
+    @Field val action: String = ""
+
+    @Field val icon: String = ""
+
+    @Field val label: String = ""
+}
+
+private val icons =
+    mapOf(
+        "shuffle-on" to CommandButton.ICON_SHUFFLE_ON,
+        "shuffle-off" to CommandButton.ICON_SHUFFLE_OFF,
+        "repeat-off" to CommandButton.ICON_REPEAT_OFF,
+        "repeat-queue" to CommandButton.ICON_REPEAT_ALL,
+        "repeat-track" to CommandButton.ICON_REPEAT_ONE,
+    )
 
 // The library round-trips this map as metadata without applying it to HTTP requests.
 private fun Track.playbackValue(name: String) = request?.headers?.get(name)
@@ -51,6 +76,9 @@ private fun Track.playbackValue(name: String) = request?.headers?.get(name)
 private class SoundfoldPlaybackExtension(
     private val dispatch: (String) -> Unit,
 ) : PlaybackExtension {
+    /** Set by TypeScript, whatever plays. */
+    @Volatile var extraButtons: List<ExtraButton> = emptyList()
+
     override fun renderers(context: Context) = SoundfoldRenderers(context)
 
     @Suppress("DEPRECATION") // One seekable timeline with known lengths for each child.
@@ -72,16 +100,22 @@ private class SoundfoldPlaybackExtension(
     }
 
     override fun buttons(track: Track?): List<CommandButton> {
-        val label = track?.playbackValue("x-soundfold-speed-label") ?: return emptyList()
-        return listOf(
-            CommandButton
-                .Builder(CommandButton.ICON_PLAYBACK_SPEED)
-                .setDisplayName(label)
-                .setSessionCommand(SessionCommand("soundfold.speed", Bundle()))
-                .setSlots(CommandButton.SLOT_OVERFLOW)
-                .build(),
-        )
+        if (track == null) return emptyList()
+        val speed = track.playbackValue("x-soundfold-speed-label")
+        return listOfNotNull(speed?.let { button(CommandButton.ICON_PLAYBACK_SPEED, it, "soundfold.speed") }) +
+            extraButtons.map { button(icons.getValue(it.icon), it.label, it.action) }
     }
+
+    private fun button(
+        icon: Int,
+        label: String,
+        action: String,
+    ) = CommandButton
+        .Builder(icon)
+        .setDisplayName(label)
+        .setSessionCommand(SessionCommand(action, Bundle()))
+        .setSlots(CommandButton.SLOT_OVERFLOW)
+        .build()
 
     override fun onCommand(
         context: Context,

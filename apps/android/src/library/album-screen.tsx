@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Icon } from "../components/icon.tsx";
+import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
@@ -15,6 +16,7 @@ import { ItemScreen } from "./item-screen.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { useAddToQueue } from "./use-add-to-queue.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 export function AlbumScreen() {
@@ -43,6 +45,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
+  const addToQueue = useAddToQueue();
   const playFrom = (index: number) => {
     if (core) void run(core.commands.player.playAlbum(tracks, index));
   };
@@ -68,17 +71,35 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
           </Text>
           <View className="mt-6 flex-row flex-wrap items-center gap-2">
             {tracks.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t`Play`}
-                className="min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
-                onPress={() => playFrom(0)}
-              >
-                <Icon name="playFill" color="--primary-foreground" />
-                <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t`Play`}
+                  className="min-h-12 flex-row items-center gap-3 rounded-full bg-primary px-5 py-2 active:opacity-80"
+                  onPress={() => playFrom(0)}
+                >
+                  <Icon name="playFill" color="--primary-foreground" />
+                  <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t`Shuffle`}
+                  className="min-h-12 flex-row items-center gap-3 rounded-full bg-secondary px-5 py-2 active:opacity-80"
+                  onPress={() => {
+                    if (core) void run(core.commands.player.shuffleAlbum(tracks));
+                  }}
+                >
+                  <Icon name="shuffle" />
+                  <Text className="text-lg text-foreground">{t`Shuffle`}</Text>
+                </Pressable>
+              </>
             )}
-            <FavouriteButton kind="album" id={album.id} title={album.title} />
+            <View className="flex-row">
+              <FavouriteButton kind="album" id={album.id} title={album.title} />
+              {tracks.length > 0 && (
+                <WithMenu name={album.title} items={addToQueue(() => tracks)} className="" />
+              )}
+            </View>
           </View>
         </>
       }

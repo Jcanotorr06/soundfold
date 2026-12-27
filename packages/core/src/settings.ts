@@ -3,6 +3,7 @@ import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
 import type { Medium } from "./player.ts";
+import type { ReplayGain } from "./replay-gain.ts";
 import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
@@ -13,10 +14,12 @@ export interface Settings {
   readonly libraryMedium: Medium;
   /** From 0 to 1. Only browsers and Windows have one, because a phone has buttons for it. */
   readonly volume: number;
+  readonly replayGain: ReplayGain;
 }
 
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
+const replayGains: ReadonlyArray<ReplayGain> = ["automatic", "album", "track", "off"];
 const mediums: ReadonlyArray<Medium> = ["music", "audiobook", "podcast"];
 
 const record = (key: keyof Settings) => ({ area: "settings", key }) as const;
@@ -35,6 +38,7 @@ export const makeSettings = Effect.gen(function* () {
       reduceMotion: "device",
       libraryMedium: "music",
       volume: 1,
+      replayGain: "automatic",
       saved: true,
     }),
   );
@@ -73,12 +77,14 @@ export const makeSettings = Effect.gen(function* () {
       const motion = yield* opened.read(record("reduceMotion"));
       const medium = yield* opened.read(record("libraryMedium"));
       const volume = Number((yield* opened.read(record("volume"))) ?? 1);
+      const replayGain = yield* opened.read(record("replayGain"));
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
         reduceMotion: motions.find((known) => known === motion) ?? "device",
         libraryMedium: mediums.find((known) => known === medium) ?? "music",
         volume: volume >= 0 && volume <= 1 ? volume : 1,
+        replayGain: replayGains.find((known) => known === replayGain) ?? "automatic",
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

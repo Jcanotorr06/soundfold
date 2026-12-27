@@ -1,7 +1,6 @@
 import { t } from "@lingui/core/macro";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { requireNativeModule } from "expo";
 import {
   configureBrowser,
   getRate,
@@ -16,12 +15,8 @@ import {
   usePlayback,
   useProgress,
 } from "react-native-audio-browser";
+import { playbackModule } from "./playback-module.ts";
 import { proofMedia } from "./proof-media.ts";
-
-type PlaybackModule = {
-  install: () => void;
-  addListener: (event: "onPlaybackCommand", callback: (event: { action: string }) => void) => void;
-};
 
 // Plays a Book of two files as one, and shows the speed button in the car. Music has the real player.
 
@@ -57,8 +52,7 @@ function playItem(track: Track) {
 }
 
 async function setup() {
-  // oxlint-disable-next-line lingui/no-unlocalized-strings -- This is the Kotlin module's registered name.
-  const native = requireNativeModule<PlaybackModule>("SoundfoldPlayback");
+  const native = playbackModule();
   native.install();
   const book = makeBook();
   const path = "/playback-proof";
