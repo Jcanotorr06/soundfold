@@ -1,0 +1,57 @@
+appId: io.github.jcanotorr06.soundfold
+name: Plays an album to its end, and still has the Queue after a restart
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- assertNotVisible: Open the player
+- scrollUntilVisible:
+    element: La Brújula 2, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 2, Les Étincelles
+- scrollUntilVisible:
+    element: ^Play$
+    centerElement: true
+- tapOn: ^Play$
+- assertVisible: The Départ 2, Les Étincelles
+# It goes on by itself, and stops at the end of the Queue.
+- extendedWaitUntil:
+    visible: The Départ 10, Les Étincelles
+    timeout: 15000
+- takeScreenshot: album-playing
+- tapOn: Open the player
+- assertVisible: Close the player
+- extendedWaitUntil:
+    visible: ^Play$
+    timeout: 15000
+- takeScreenshot: player
+# The Tracks are too short to pause in time. From the end, this is paused at the start of the first one.
+- tapOn: Previous
+- assertVisible: The Départ 2
+- assertVisible: ^Play$
+- stopApp
+- launchApp
+- assertVisible: The Départ 2, Les Étincelles
+- tapOn: Open the player
+- assertVisible: The Départ 2
+- tapOn: ^Play$
+- extendedWaitUntil:
+    visible: The Départ 10
+    timeout: 15000
+- tapOn: Close the player
+- assertVisible: Welcome to Soundfold
+# From one Track.
+- openLink: soundfold://library
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: 2, .*, . seconds
+- tapOn: 2, .*, . seconds
+- assertVisible:
+    text: 2, .*, . seconds
+    selected: true

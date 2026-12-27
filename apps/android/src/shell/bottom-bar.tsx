@@ -3,9 +3,10 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { NowPlaying } from "../playback/now-playing.tsx";
 import { NoticeStrip } from "./notice-strip.tsx";
 
-/** The navigation, with the strip for notices just above it. */
+/** The navigation, with what is played and the strip for notices above it. */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useLingui();
   // The other screens have no tab of their own, such as Settings.
@@ -17,6 +18,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
   return (
     <View className="bg-background">
       <NoticeStrip />
+      <NowPlaying />
       <View
         accessibilityRole="tablist"
         className="flex-row flex-wrap justify-center gap-x-6 border-t border-border px-gutter pb-safe"

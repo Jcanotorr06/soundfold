@@ -1,15 +1,14 @@
-import type { RunningMusicLibrary } from "@soundfold/core";
+import type { RunningCore, RunningMusicLibrary } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import { useLocalSearchParams } from "expo-router";
-import { useContext, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { Pressable, ScrollView } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { MusicLibraryContext, useMusicLibrary } from "../library/use-music-library.ts";
-import { appOpened } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-import { androidCapabilities } from "./android-player.ts";
-import { loadAlbum, type PlayerDevelopment } from "./player-development.ts";
+import { loadAlbum } from "./player-development.ts";
+import { useCore } from "./use-player.ts";
 
 // Plays an album of the connected Navidrome at soundfold://player-development?album=<title>&run=<number>.
 // docs/testing.md#android-player has the other parameters. tools/measure-android-player.ts opens it, and
@@ -37,7 +36,7 @@ type Request = {
 };
 
 const playAlbum = Effect.fnUntraced(function* (
-  { commands }: PlayerDevelopment["core"],
+  { commands }: RunningCore,
   library: RunningMusicLibrary,
   { album, gain, index, at, paused }: Request,
 ) {
@@ -48,17 +47,16 @@ const playAlbum = Effect.fnUntraced(function* (
   const items = albums.flatMap((tracks) => tracks ?? []);
   if (items.length === 0) return;
   const start = { index: Number(index ?? 0), positionSeconds: Number(at ?? 0) };
-  yield* commands.player.prepare(items, start, androidCapabilities);
+  yield* commands.player.prepare(items, start);
   if (paused === undefined) yield* commands.player.play;
 });
 
 export function PlayerDevelopmentScreen() {
-  const [demo, setDemo] = useState<PlayerDevelopment>();
-  useEffect(() => void appOpened.then((running) => setDemo(running.playerDevelopment)), []);
-  return demo && <Controls demo={demo} />;
+  const core = useCore();
+  return core && <Controls core={core} />;
 }
 
-function Controls({ demo: { core } }: { readonly demo: PlayerDevelopment }) {
+function Controls({ core }: { readonly core: RunningCore }) {
   const run = useCommand();
   const library = useContext(MusicLibraryContext);
   const isReady = useMusicLibrary((running) => running.albums("name").length > 0);

@@ -1,11 +1,14 @@
 import {
   type CoverSource,
+  GLOW_REACH,
   type LitScreens,
   litScreens,
   type Theme,
   unlit,
 } from "@soundfold/design";
-import { useEffect, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { Image } from "react-native";
 import { useUniwind } from "uniwind";
 
 import { Backdrop } from "./backdrop.tsx";
@@ -34,23 +37,31 @@ function useLitScreens(cover: CoverSource | undefined): LitScreens {
 
 const palettesOf = ({ light, dark }: LitScreens) => ({ light: light.colors, dark: dark.colors });
 
+interface Light {
+  readonly backdrop: string | undefined;
+  readonly glow: string | undefined;
+  readonly theme: Theme;
+  readonly drifting: boolean;
+}
+const LightContext = createContext<Light | undefined>(undefined);
+
 /**
- * Lights the whole app from a cover: the background behind the screen, and every theme color. Without a
- * cover, or with one whose colors can't be read, the app keeps the base palette. Show one at a time, as
- * the first thing in a screen.
+ * Lights every screen inside it from a cover: each `ScreenLight`, and the theme colors of the whole
+ * app. Without a cover, or with one whose colors can't be read, the app keeps the base palette.
  */
 export function CoverLight({
   cover,
   drifting,
+  children,
 }: {
   readonly cover: CoverSource | undefined;
   /** Whether the background moves, as it does while something plays. */
   readonly drifting: boolean;
+  readonly children: ReactNode;
 }) {
   const theme: Theme = useUniwind().theme === "dark" ? "dark" : "light";
   const screens = useLitScreens(cover);
   const motion = useMotion();
-  const plain = useMoreContrast();
   useEffect(() => changeColors(palettesOf(screens), theme, motion), [screens, theme, motion]);
   useEffect(
     () => () => {
@@ -58,9 +69,42 @@ export function CoverLight({
     },
     [],
   );
-  if (plain) return null;
-  const { backdrop } = screens[theme];
+  const { backdrop, glow } = screens[theme];
+  const light = { backdrop, glow, theme, drifting };
+  // oxlint-disable-next-line react/jsx-no-constructed-context-values -- The React Compiler keeps it.
+  return <LightContext value={light}>{children}</LightContext>;
+}
+
+/** The lit background of one screen. Put it first in the screen. */
+export function ScreenLight() {
+  const light = useContext(LightContext);
+  const motion = useMotion();
+  const plain = useMoreContrast();
+  // Android would still draw every frame of those behind this one.
+  const focused = useIsFocused();
+  if (!light || plain) return null;
+  const { backdrop, theme, drifting } = light;
   // A plain background would look the same, but Android would still draw every frame.
-  const moves = drifting && motion && backdrop !== undefined;
+  const moves = focused && drifting && motion && backdrop !== undefined;
   return <Backdrop image={backdrop} theme={theme} drifting={moves} melting={motion} />;
+}
+
+/**
+ * The colors of the cover that lights the app, glowing outwards from it. Its parent is as large as the
+ * cover. Keep text clear of it.
+ */
+export function CoverGlow() {
+  const light = useContext(LightContext);
+  const plain = useMoreContrast();
+  if (light?.glow === undefined || plain) return null;
+  return (
+    <Image
+      source={{ uri: light.glow }}
+      accessible={false}
+      fadeDuration={0}
+      resizeMode="stretch"
+      className="absolute"
+      style={{ inset: `${-100 * GLOW_REACH}%` }}
+    />
+  );
 }

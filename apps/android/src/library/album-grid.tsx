@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { ScreenLight } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
 const GUTTER = 24;
@@ -26,6 +27,7 @@ export function AlbumGrid({
   const column = (room - GAP * (columns - 1)) / columns;
   return (
     <View className="flex-1 bg-background">
+      <ScreenLight />
       <LegendList
         // A list can't change its number of columns.
         key={columns}

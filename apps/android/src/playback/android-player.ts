@@ -18,7 +18,7 @@ import { startAndroidEngine } from "./android-engine.ts";
  * What Soundfold plays as it is. A Source converts anything else. Every phone has these decoders:
  * https://developer.android.com/media/platform/supported-formats
  */
-export const androidCapabilities: AudioCapabilities = [
+const androidCapabilities: AudioCapabilities = [
   { contentType: "audio/flac", codec: "flac" },
   { contentType: "audio/mpeg", codec: "mp3" },
   { contentType: "audio/mp4", codec: "aac" },
@@ -77,6 +77,7 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
   );
 
   const player: PlayerService = {
+    capabilities: androidCapabilities,
     prepare: (plan) =>
       command(() =>
         engine.prepare({
