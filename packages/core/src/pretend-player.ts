@@ -20,6 +20,7 @@ export const makePretendPlayer = Effect.gen(function* () {
   let plan: PlaybackPlan | undefined;
   let state = idlePlayer;
   let speed = 1;
+  let positionRevision = 0;
 
   function publish(next: PlayerSnapshot) {
     return Effect.suspend(() => {
@@ -49,7 +50,14 @@ export const makePretendPlayer = Effect.gen(function* () {
     plan = next;
     speed = item.speed;
     // Shown before it can be heard, and it can be played meanwhile.
-    yield* publish({ status, index, item, positionSeconds, seekingLimited: false });
+    yield* publish({
+      status,
+      index,
+      item,
+      positionSeconds,
+      seekingLimited: false,
+      positionRevision: ++positionRevision,
+    });
     yield* next.resolve(item).pipe(
       Effect.tapError(
         Effect.fnUntraced(function* (error) {
@@ -75,6 +83,7 @@ export const makePretendPlayer = Effect.gen(function* () {
         yield* publish({ ...state, status: "ended", positionSeconds: state.item.durationSeconds });
         return;
       }
+      yield* publish({ ...state, positionSeconds: state.item.durationSeconds });
       const elapsed = toEnd / speed;
       yield* Effect.ignore(load(plan, index, 0, "playing"));
       seconds -= elapsed;
@@ -110,6 +119,7 @@ export const makePretendPlayer = Effect.gen(function* () {
           ? invalidPosition
           : publish({
               ...state,
+              positionRevision: ++positionRevision,
               positionSeconds,
               status: state.status === "ended" ? "paused" : state.status,
             }),

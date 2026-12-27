@@ -112,6 +112,7 @@ const request = Effect.fnUntraced(function* (
     | "tokenInfo"
     | "search3"
     | "getScanStatus"
+    | "scrobble"
     | StreamEndpoint
     | FavouriteEndpoint,
   credentials?: Credentials,
@@ -178,7 +179,7 @@ export const makeNavidrome = (network: NetworkService) => {
         : Effect.fail(fail("sign-in-required"));
     });
     const ask = (
-      endpoint: "search3" | "getScanStatus" | StreamEndpoint | FavouriteEndpoint,
+      endpoint: "search3" | "getScanStatus" | "scrobble" | StreamEndpoint | FavouriteEndpoint,
       params?: Readonly<Record<string, string>>,
       body?: string,
     ) =>
@@ -222,6 +223,17 @@ export const makeNavidrome = (network: NetworkService) => {
     return {
       readLibrary: readLibrary(ask),
       readScan: readScan(ask),
+      reportPlay: (trackId, playedAt) =>
+        Effect.asVoid(ask("scrobble", { id: trackId, time: String(playedAt), submission: "true" })),
+      readLastPlayedAt: Effect.fnUntraced(function* (trackId) {
+        const { song } = yield* ask("getSong", { id: trackId });
+        if (!song) return yield* fail("invalid-reply");
+        if (song.played === undefined) return undefined;
+        if (typeof song.played !== "string") return yield* fail("invalid-reply");
+        const playedAt = Date.parse(song.played);
+        if (!Number.isFinite(playedAt)) return yield* fail("invalid-reply");
+        return playedAt;
+      }),
       readFavourites,
       setFavourite: ({ kind, id }, value) =>
         Effect.gen(function* () {
@@ -289,6 +301,8 @@ export const makeNavidrome = (network: NetworkService) => {
         | "resolveTrack"
         | "readFavourites"
         | "setFavourite"
+        | "reportPlay"
+        | "readLastPlayedAt"
       >;
   });
 };

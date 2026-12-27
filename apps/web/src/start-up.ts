@@ -65,8 +65,14 @@ export const activeTab = Effect.runSync(
         const favourites = musicLibrary.favourites;
         if (favourites) {
           const run = yield* FiberSet.makeRuntime();
-          const visibility = () => void run(favourites.setForeground(!document.hidden));
-          const online = () => void run(favourites.refresh);
+          const refreshPlays = musicLibrary.plays?.refresh ?? Effect.void;
+          const visibility = () =>
+            void run(
+              favourites
+                .setForeground(!document.hidden)
+                .pipe(Effect.andThen(document.hidden ? Effect.void : refreshPlays)),
+            );
+          const online = () => void run(favourites.refresh.pipe(Effect.andThen(refreshPlays)));
           yield* Effect.acquireRelease(
             Effect.sync(() => {
               document.addEventListener("visibilitychange", visibility);
@@ -99,6 +105,7 @@ export const activeTab = Effect.runSync(
               connection: music.state,
               covers: musicLibrary.covers,
               storage,
+              ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
             }),
           ),
           musicLibrary,

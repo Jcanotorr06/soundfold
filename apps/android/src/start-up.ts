@@ -68,7 +68,7 @@ const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
     const { player } = yield* makeAndroidPlayer(developmentCar);
     return { player, lastListening: { find: findPlace(library) } };
   }
-  const { player } = yield* makeAndroidPlayer({}, library.favourites);
+  const { player } = yield* makeAndroidPlayer({}, library.favourites, library.plays?.refresh);
   return { player };
 });
 
@@ -93,7 +93,18 @@ export const appOpened = Effect.runPromise(
         Effect.sync(() =>
           AppState.addEventListener(
             "change",
-            (state) => void run(favourites.setForeground(state === "active")),
+            (state) =>
+              void run(
+                favourites
+                  .setForeground(state === "active")
+                  .pipe(
+                    Effect.andThen(
+                      state === "active"
+                        ? (musicLibrary.plays?.refresh ?? Effect.void)
+                        : Effect.void,
+                    ),
+                  ),
+              ),
           ),
         ),
         (listener) => Effect.sync(() => listener.remove()),
@@ -108,6 +119,7 @@ export const appOpened = Effect.runPromise(
         connection: music.state,
         covers: musicLibrary.covers,
         storage,
+        ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
       }),
     );
     return {

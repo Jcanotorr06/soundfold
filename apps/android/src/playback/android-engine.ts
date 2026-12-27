@@ -163,6 +163,8 @@ export async function startAndroidEngine(
   let started = false;
   let silentSince: number | undefined;
   let published = idlePlayer;
+  let positionRevision = 0;
+  let seeking: { readonly from: number; readonly to: number } | undefined;
   let words: string | undefined;
   /** Those waiting for something to change. */
   const waiting = new Set<() => void>();
@@ -216,18 +218,27 @@ export async function startAndroidEngine(
       index,
       item,
       positionSeconds: Math.min(Math.max(position, 0), item.durationSeconds),
+      positionRevision,
       // A conversion has no length until all of it has arrived, so a jump may not land in the right place.
       seekingLimited: (state === "playing" || state === "ready") && duration === 0,
     };
   }
 
   function publish() {
-    const state = snapshot();
+    let state = snapshot();
+    // Native seeks are queued. The first snapshot after asking may still have the old position.
+    if (seeking && state.positionSeconds !== published.positionSeconds) {
+      const { from, to } = seeking;
+      if (to < from ? state.positionSeconds < from : state.positionSeconds >= to - 0.001)
+        seeking = undefined;
+      state = { ...state, positionRevision: ++positionRevision };
+    }
     const same =
       state.status === published.status &&
       state.item === published.item &&
       state.index === published.index &&
       state.positionSeconds === published.positionSeconds &&
+      state.positionRevision === published.positionRevision &&
       state.seekingLimited === published.seekingLimited;
     if (same) return;
     // The library drops the words when the Track changes.
@@ -264,6 +275,7 @@ export async function startAndroidEngine(
     const isPicked =
       !isOurs && now !== index && (published.status === "paused" || published.status === "failed");
     if (now !== index) {
+      seeking = undefined;
       // Something else was chosen from the car's own list.
       if (stopped) takeOver();
       index = now;
@@ -439,7 +451,27 @@ export async function startAndroidEngine(
   const listeners = [
     onPlaybackChanged.addListener(follow),
     onPlayWhenReadyChanged.addListener(follow),
-    onActiveTrackChanged.addListener(follow),
+    onActiveTrackChanged.addListener(({ lastTrack, lastPosition }) => {
+      // The native player reports the actual position it left, including the last partial tick.
+      const item = published.item;
+      if (
+        item &&
+        lastTrack &&
+        entries[published.index]?.id === lastTrack.id &&
+        !seeking &&
+        published.positionRevision === positionRevision &&
+        lastPosition > published.positionSeconds
+      ) {
+        emit({
+          type: "state",
+          state: {
+            ...published,
+            positionSeconds: Math.min(lastPosition, item.durationSeconds),
+          },
+        });
+      }
+      follow();
+    }),
     onProgressUpdated.addListener(follow),
   ];
 
@@ -463,6 +495,8 @@ export async function startAndroidEngine(
       lookups.abort();
       lookups = new AbortController();
       list = next;
+      seeking = undefined;
+      positionRevision += 1;
       entries = next.items.map(makeEntry);
       syncFavourites();
       pause();
@@ -505,6 +539,8 @@ export async function startAndroidEngine(
       if (state === "ended") {
         // The start may be gone from a list that was changed.
         const isThere = entries[list.start.index] !== undefined;
+        positionRevision += 1;
+        seeking = undefined;
         skip(isThere ? list.start.index : 0, isThere ? list.start.positionSeconds : 0);
       }
       play();
@@ -520,12 +556,17 @@ export async function startAndroidEngine(
     },
     seek: (seconds: number) => {
       checkPosition(entries[index]?.item, seconds);
+      const from = snapshot().positionSeconds;
+      seeking = seconds === from ? undefined : { from, to: seconds };
+      positionRevision += 1;
       seekTo(seconds);
       settle();
     },
     skipTo: async (at: number) => {
       checkPosition(entries[at]?.item, 0);
       takeOver();
+      seeking = undefined;
+      positionRevision += 1;
       skip(at, 0);
       settle();
       await untilLoaded();

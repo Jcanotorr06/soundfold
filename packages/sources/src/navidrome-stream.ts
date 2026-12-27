@@ -16,6 +16,7 @@ export const streamReply = {
     Schema.Struct({
       contentType: Schema.optional(Schema.String),
       duration: Schema.optional(Schema.Finite),
+      played: Schema.optionalKey(Schema.Unknown),
     }),
   ),
   transcodeDecision: Schema.optional(

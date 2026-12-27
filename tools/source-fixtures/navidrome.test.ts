@@ -5,11 +5,15 @@ import {
   checkMusicFavourites,
   checkSourceConnection,
   makeFetchNetwork,
+  makePretendCovers,
   makePretendStorage,
+  NetworkFailure,
+  startMusicLibrary,
   startSourceConnection,
   type SourceSignIn,
 } from "@soundfold/core";
 import { makeNavidrome } from "@soundfold/sources";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
@@ -213,3 +217,94 @@ fixture("checks whether Navidrome saved a Track or album favourite", () =>
     expect(missing.reason).toBe("refused");
   }),
 );
+
+fixture("reports the original time and can read it back from Navidrome", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const track = parts.flatMap((part) => part.tracks)[0];
+    if (!track) return yield* Effect.die("Missing fixture Track");
+    const playedAt = 1_700_000_000_123;
+    yield* source.reportPlay(track.id, playedAt);
+    expect(yield* source.readLastPlayedAt(track.id)).toBe(playedAt);
+    yield* source.reportPlay("not-a-track", playedAt);
+    const missing = yield* Effect.flip(source.readLastPlayedAt("not-a-track"));
+    expect(missing.reason).toBe("missing");
+  }),
+);
+
+for (const failure of ["lost reply", "inconclusive reply", "ok without a saved play"] as const) {
+  fixture(`reconciles a Navidrome submission after ${failure}`, () =>
+    Effect.gen(function* () {
+      const storage = yield* makePretendStorage;
+      const readBack = yield* Deferred.make<void>();
+      const rejected = yield* Deferred.make<void>();
+      const counts: Array<number> = [];
+      const targets: Array<string> = [];
+      let firstId: string | undefined;
+      let nextId: string | undefined;
+      const source = yield* makeNavidrome({
+        fetch: (request) =>
+          Effect.gen(function* () {
+            const url = new URL(Redacted.value(request.url));
+            const params = new URLSearchParams(request.body && Redacted.value(request.body));
+            const id = params.get("id");
+            const submitting = url.pathname === "/rest/scrobble";
+            if (submitting && id) targets.push(id);
+            const original = id === firstId;
+            if (submitting && original && failure === "inconclusive reply")
+              return yield* new NetworkFailure({ reason: "unreachable" });
+            const rewritten = submitting && original && failure === "ok without a saved play";
+            if (rewritten) params.set("id", "not-a-track");
+            const reply = yield* network.fetch(
+              rewritten ? { ...request, body: Redacted.make(params.toString()) } : request,
+            );
+            const body = reply.body as {
+              "subsonic-response": { status: string; song?: { playCount?: number } };
+            };
+            if (submitting && original) {
+              expect(body["subsonic-response"].status).toBe("ok");
+              if (failure === "lost reply")
+                return yield* new NetworkFailure({ reason: "unreachable" });
+            }
+            if (url.pathname === "/rest/getSong" && original)
+              counts.push(body["subsonic-response"].song?.playCount ?? 0);
+            if (url.pathname === "/rest/getSong" && id === nextId && targets.includes(id))
+              yield* Deferred.succeed(readBack, undefined);
+            return reply;
+          }),
+      });
+      const connection = yield* startSourceConnection("music", source, (url) => new URL(url), {
+        local: storage,
+      });
+      yield* connection.signIn(address, password, address);
+      const owner = connection.state.getState().source;
+      const tracks = (yield* Stream.runCollect(source.readLibrary)).flatMap((part) => part.tracks);
+      const [first, second] = tracks;
+      if (!first || !second || !owner)
+        return yield* Effect.die("Missing fixture Tracks or account");
+      firstId = first.id;
+      nextId = second.id;
+      const library = yield* startMusicLibrary(source, connection.state, {
+        storage,
+        openCovers: () => makePretendCovers,
+        tell: (notice) =>
+          notice.type === "play-refused"
+            ? Effect.asVoid(Deferred.succeed(rejected, undefined))
+            : Effect.void,
+      });
+      const { plays } = library;
+      if (!plays) return yield* Effect.die("Missing play reporting");
+      const playedAt = Date.now();
+      for (const track of [first, second]) {
+        yield* plays.record(owner, { ...track, medium: "music", speed: 1, gainDb: 0 }, playedAt);
+      }
+      yield* Deferred.await(readBack);
+      expect(targets).toEqual([first.id, second.id]);
+      const [before] = counts;
+      expect(counts).toEqual([before, (before ?? 0) + (failure === "lost reply" ? 1 : 0)]);
+      expect(yield* Deferred.isDone(rejected)).toBe(failure === "ok without a saved play");
+    }),
+  );
+}

@@ -6,7 +6,7 @@ import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { PlaybackStart } from "./player.ts";
-import type { SourceDetails, SourceStatus } from "./source-connection.ts";
+import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -16,6 +16,7 @@ export interface MusicOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly covers: RunningMusicLibrary["covers"];
   readonly storage: StorageService;
+  readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
 }
 
 export const MusicOnDevice = Context.Service<MusicOnDeviceService>("@soundfold/core/MusicOnDevice");
@@ -42,9 +43,6 @@ const QueueRecord = Schema.fromJsonString(
 const PlaceRecord = Schema.fromJsonString(
   Schema.Struct({ index: Schema.Int, positionSeconds: Schema.Finite }),
 );
-
-export const isSameAccount = (one: SourceDetails, other: SourceDetails) =>
-  one.address === other.address && one.username === other.username;
 
 /** Saves the Queue and the Place in it, and finds them again after a restart. */
 export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService) {

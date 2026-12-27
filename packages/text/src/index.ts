@@ -96,6 +96,12 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`The favourite change could not be saved on this device.` };
     case "favourites-damaged":
       return { message: t`Saved favourites were damaged. Some unsent changes may have been lost.` };
+    case "play-refused":
+      return { message: t`Your server could not record the play.` };
+    case "play-unsaved":
+      return { message: t`The play could not be saved on this device.` };
+    case "plays-damaged":
+      return { message: t`Saved plays were damaged. Some unsent plays may have been lost.` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
   }

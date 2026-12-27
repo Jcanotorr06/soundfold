@@ -8,6 +8,7 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
 import { makeKeptItems } from "./kept-items.ts";
+import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import { type AlbumOrder, sortAlbums, sortTracks, sortTracksByName } from "./sorting.ts";
@@ -93,7 +94,12 @@ const Head = Schema.Struct({
  */
 export const startMusicLibrary = Effect.fnUntraced(function* (
   source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover"> &
-    Partial<Pick<MusicSourceService, "readFavourites" | "setFavourite">>,
+    Partial<
+      Pick<
+        MusicSourceService,
+        "readFavourites" | "setFavourite" | "reportPlay" | "readLastPlayedAt"
+      >
+    >,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   device: {
     readonly storage: StorageService;
@@ -135,6 +141,20 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
 
   // Worked out when a screen asks, and kept until something changes, so that screens can compare them.
   const sorted = new Map<AlbumOrder, ReadonlyArray<Album>>();
+  const { reportPlay, readLastPlayedAt } = source;
+  const plays =
+    reportPlay && readLastPlayedAt
+      ? yield* startMusicPlays(
+          { reportPlay, readLastPlayedAt },
+          connection,
+          storage,
+          () => {
+            sorted.delete("recently-played");
+            store.setState(({ version }) => ({ version: version + 1 }));
+          },
+          device.tell,
+        )
+      : undefined;
   const pages = new Map<string, AlbumWithTracks | undefined>();
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
 
@@ -325,6 +345,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     favourites,
+    plays: plays && { record: plays.record, refresh: plays.refresh },
     favouriteLists: () => {
       if (!favouriteLists) {
         const shown = favourites?.state.getState();
@@ -336,7 +357,13 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       return favouriteLists;
     },
     albums: (order: AlbumOrder) => {
-      const known = sorted.get(order) ?? sortAlbums(albums.all(), order);
+      const known =
+        sorted.get(order) ??
+        sortAlbums(
+          albums.all(),
+          order,
+          order === "recently-played" ? plays?.albumTimes() : undefined,
+        );
       sorted.set(order, known);
       return known;
     },

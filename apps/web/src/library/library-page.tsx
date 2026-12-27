@@ -16,7 +16,7 @@ import { AlbumGrid } from "./album-grid.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
-const orders: ReadonlyArray<AlbumOrder> = ["name", "year", "recently-added"];
+const orders: ReadonlyArray<AlbumOrder> = ["name", "year", "recently-added", "recently-played"];
 
 /** What the address says for an order. By name, it says nothing. */
 export function librarySearch(sort: unknown): { sort?: Exclude<AlbumOrder, "name"> } {
@@ -103,6 +103,7 @@ function Albums() {
           <NativeSelectOption value="name">{t`Name`}</NativeSelectOption>
           <NativeSelectOption value="year">{t`Year`}</NativeSelectOption>
           <NativeSelectOption value="recently-added">{t`Recently added`}</NativeSelectOption>
+          <NativeSelectOption value="recently-played">{t`Recently played`}</NativeSelectOption>
         </NativeSelect>
       </div>
       {albums.length > 0 ? (
