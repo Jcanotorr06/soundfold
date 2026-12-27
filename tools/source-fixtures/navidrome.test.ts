@@ -2,6 +2,7 @@ import { it } from "@effect/vitest";
 import {
   type AudioCapabilities,
   checkMusicLibrary,
+  checkMusicFavourites,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendStorage,
@@ -205,20 +206,7 @@ fixture("checks whether Navidrome saved a Track or album favourite", () =>
     const parts = yield* Stream.runCollect(source.readLibrary);
     const track = parts.flatMap((part) => part.tracks)[0];
     if (!track) return yield* Effect.die("Missing fixture Track");
-    const items = [
-      { kind: "track", id: track.id },
-      { kind: "album", id: track.albumId },
-    ] as const;
-    const before = yield* source.readFavourites;
-    for (const item of items) {
-      const wasFavourite = before.some(({ kind, id }) => kind === item.kind && id === item.id);
-      yield* Effect.gen(function* () {
-        yield* source.setFavourite(item, true);
-        expect(yield* source.readFavourites).toContainEqual(item);
-        yield* source.setFavourite(item, false);
-        expect(yield* source.readFavourites).not.toContainEqual(item);
-      }).pipe(Effect.ensuring(Effect.orDie(source.setFavourite(item, wasFavourite))));
-    }
+    yield* checkMusicFavourites(source, track);
     const missing = yield* Effect.flip(
       source.setFavourite({ kind: "track", id: "not-a-track" }, true),
     );

@@ -17,6 +17,7 @@ import {
 } from "./player.ts";
 import type {
   BooksAndShowsSourceService,
+  Favourite,
   MusicSourceService,
   SourceConnection,
   SourceSession,
@@ -383,6 +384,28 @@ export function checkMusicLibrary(
   });
 }
 
+/** Runs the same Track and album edit checks against every Music Source. */
+export const checkMusicFavourites = Effect.fnUntraced(function* (
+  source: Pick<MusicSourceService, "readFavourites" | "setFavourite">,
+  track: { readonly id: string; readonly albumId: string },
+) {
+  const items = [
+    { kind: "track", id: track.id },
+    { kind: "album", id: track.albumId },
+  ] as const;
+  const { items: before } = yield* source.readFavourites;
+  for (const item of items) {
+    const matches = ({ kind, id }: Favourite) => kind === item.kind && id === item.id;
+    const wasFavourite = before.some(matches);
+    yield* Effect.gen(function* () {
+      yield* source.setFavourite(item, true);
+      yield* check((yield* source.readFavourites).items.some(matches), "read-written-favourite");
+      yield* source.setFavourite(item, false);
+      yield* check(!(yield* source.readFavourites).items.some(matches), "read-removed-favourite");
+    }).pipe(Effect.ensuring(Effect.orDie(source.setFavourite(item, wasFavourite))));
+  }
+});
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
@@ -406,11 +429,7 @@ export function checkMusicSource(input: {
         queue.device === "contract-check",
       "read-written-queue",
     );
-    yield* source.setFavourite({ kind: "track", id: track.id }, true);
-    yield* check(
-      (yield* source.readFavourites).some(({ kind, id }) => kind === "track" && id === track.id),
-      "read-written-favourite",
-    );
+    yield* checkMusicFavourites(source, track);
     yield* source.disconnect;
     const read = yield* Effect.result(source.readQueue);
     yield* check(

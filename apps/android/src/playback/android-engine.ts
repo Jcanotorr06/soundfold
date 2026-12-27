@@ -176,6 +176,10 @@ export async function startAndroidEngine(
     ...(item.secondLine === undefined ? {} : { artist: item.secondLine }),
     ...(item.cover ? { artwork: Redacted.value(item.cover) } : {}),
     duration: item.durationSeconds,
+    ...(favouriteChanged && {
+      // Newly queued native IDs have no stamped heart until we give the player one.
+      favorited: item.medium === "music" && favouriteIds?.has(item.id) === true,
+    }),
     // Our Kotlin reads this. It isn't sent to the server.
     request: { headers: { "x-soundfold-gain-db": String(item.gainDb) } },
   });

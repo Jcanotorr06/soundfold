@@ -9,10 +9,7 @@ export function FavouriteButton({ kind, id, title }: Favourite & { readonly titl
   const { t } = useLingui();
   const run = useCommand();
   const favourites = useMusicLibrary((library) => library.favourites);
-  const pressed = useMusicLibrary((library) => {
-    const shown = library.favourites?.state.getState();
-    return kind === "track" ? shown?.trackIds.has(id) : shown?.albumIds.has(id);
-  });
+  const pressed = useMusicLibrary((library) => library.favourites?.isFavourite({ kind, id }));
   if (!favourites || pressed === undefined) return null;
   return (
     <Pressable

@@ -34,3 +34,33 @@ it.effect("rejects an older Navidrome before sending any credentials", () =>
     expect(requests).toEqual(["GET"]);
   }),
 );
+
+it.effect.each([403, 50, 44])("classifies a Navidrome favourite failure (%i)", (code) =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome({
+      fetch: ({ url }) =>
+        Effect.sync(() => {
+          const editing = Redacted.value(url).endsWith("/star");
+          return {
+            status: editing && code === 403 ? 403 : 200,
+            body: {
+              "subsonic-response": {
+                status: editing ? "failed" : "ok",
+                type: "navidrome",
+                serverVersion: "0.66.0",
+                tokenInfo: { username: "fixture" },
+                ...(editing && { error: { code } }),
+              },
+            },
+          };
+        }),
+    });
+    yield* source.signIn(
+      "https://music.example",
+      { kind: "api-key", key: Redacted.make("fixture-key") },
+      () => Effect.void,
+    );
+    const error = yield* Effect.flip(source.setFavourite({ kind: "track", id: "song" }, true));
+    expect(error.reason).toBe(code === 44 ? "sign-in-required" : "refused");
+  }),
+);

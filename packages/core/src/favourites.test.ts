@@ -11,7 +11,7 @@ import { makeNotices } from "./notices.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { SourceStatus } from "./source-connection.ts";
 import { SourceFailure, type Favourite, type MusicSourceService } from "./sources.ts";
-import { StorageFailure, type StorageService } from "./storage.ts";
+import { noStorage, StorageFailure, type StorageService } from "./storage.ts";
 
 const track = { kind: "track", id: "track" } as const;
 const album = { kind: "album", id: "album" } as const;
@@ -33,11 +33,14 @@ function makeServer() {
     offline: true,
     refusal: false,
     loseReply: false,
+    afterWrite: () => {},
   };
   const unreachable = new SourceFailure({ reason: "unreachable" });
   const source = {
     readFavourites: Effect.suspend(() =>
-      server.offline ? Effect.fail(unreachable) : Effect.succeed(Array.from(server.remote)),
+      server.offline
+        ? Effect.fail(unreachable)
+        : Effect.succeed({ items: Array.from(server.remote), unreadable: [] }),
     ),
     setFavourite: (item, value) =>
       Effect.suspend(() => {
@@ -48,6 +51,7 @@ function makeServer() {
           if (saved.kind === item.kind && saved.id === item.id) server.remote.delete(saved);
         }
         if (value) server.remote.add(item);
+        server.afterWrite();
         if (server.loseReply) {
           server.offline = true;
           return Effect.fail(unreachable);
@@ -162,4 +166,46 @@ it.effect(
       expect(favourites.state.getState()?.trackIds.has(track.id)).toBe(true);
       expect(server.seen).toEqual([track]);
     }),
+);
+
+it.effect(
+  "rechecks the next pending edit after a change from another app during the earlier write",
+  () =>
+    Effect.gen(function* () {
+      const device = yield* makePretendStorage;
+      const { server, source } = makeServer();
+      server.remote.add(album);
+      server.offline = false;
+      const favourites = yield* startFavourites(source, deviceConnection(), device);
+      yield* until(() => favourites.isFavourite(album) === true);
+
+      server.offline = true;
+      yield* favourites.set(track, true);
+      yield* favourites.set(album, false);
+      expect(favourites.isFavourite(album)).toBe(false);
+      server.remote.delete(album);
+      server.afterWrite = () => {
+        if (server.seen.length === 1) server.remote.add(album);
+      };
+      server.offline = false;
+      yield* favourites.refresh;
+      yield* until(() => server.seen.includes(album));
+      expect(favourites.isFavourite(album)).toBe(false);
+      expect(Array.from(server.remote)).toEqual([track]);
+    }),
+);
+
+it.effect("shows server favourites without sending edits when storage is unavailable", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.remote.add(album);
+    server.offline = false;
+    const notices = yield* makeNotices;
+    const favourites = yield* startFavourites(source, deviceConnection(), noStorage, notices.show);
+    yield* until(() => favourites.isFavourite(album) === true);
+    yield* favourites.set(track, true);
+    expect(notices.state.getState().notice?.type).toBe("favourite-unsaved");
+    expect(favourites.isFavourite(track)).toBe(false);
+    expect(server.seen).toEqual([]);
+  }),
 );

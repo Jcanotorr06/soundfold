@@ -442,6 +442,10 @@ msgstr "Run interface checks"
 msgid "Running interface checks…"
 msgstr "Running interface checks…"
 
+#: packages/text/src/index.ts
+msgid "Saved favourites were damaged. Some unsent changes may have been lost."
+msgstr "Saved favourites were damaged. Some unsent changes may have been lost."
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/android/src/shell/search-screen.tsx
 #: apps/web/src/shell/app-frame.tsx

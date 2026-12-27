@@ -12,6 +12,7 @@ import * as FiberSet from "effect/FiberSet";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { onOnlineChanged } from "react-native-audio-browser";
 
 import { startAndroidEngine } from "./android-engine.ts";
 
@@ -95,6 +96,14 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
     syncFavourites();
     yield* Effect.acquireRelease(
       Effect.sync(() => favourites.state.subscribe(syncFavourites)),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        onOnlineChanged.addListener((online) => {
+          if (online) void run(favourites.refresh);
+        }),
+      ),
       (unsubscribe) => Effect.sync(unsubscribe),
     );
   }

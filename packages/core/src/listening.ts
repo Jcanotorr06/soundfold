@@ -281,14 +281,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           if (!tracks[index]) return yield* invalidPosition;
           yield* FiberHandle.clear(finding);
           owner = device?.connection.getState().source;
-          const queue =
-            albumOrder || tracks.length <= 5000 ? tracks : tracks.slice(index, index + 5000);
-          choose(
-            queue,
-            { index: queue === tracks ? index : 0, positionSeconds: 0 },
-            "playing",
-            albumOrder,
-          );
+          choose(tracks, { index, positionSeconds: 0 }, "playing", albumOrder);
           yield* keep();
           yield* start(playQueue);
         }),
