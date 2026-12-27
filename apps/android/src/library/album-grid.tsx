@@ -6,6 +6,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { useCoveredScroller } from "../shell/bar-heights.ts";
+import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
 const GUTTER = 24;
@@ -44,6 +45,9 @@ export function AlbumGrid({
         renderItem={({ item }) => (
           <View className="pb-8" style={{ paddingHorizontal: GAP / 2 }}>
             <AlbumLink album={item} />
+            <View className="absolute end-4 top-2 rounded-full bg-background">
+              <FavouriteButton kind="album" id={item.id} title={item.title} />
+            </View>
           </View>
         )}
       />

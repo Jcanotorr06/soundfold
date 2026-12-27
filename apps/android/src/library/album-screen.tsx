@@ -1,17 +1,19 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core";
-import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
+import { type AlbumWithTracks } from "@soundfold/core";
+import { lengthText, spokenLength } from "@soundfold/text";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
-import { useCore, useListening } from "../playback/use-player.ts";
+import { useCore } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { ItemScreen } from "./item-screen.tsx";
+import { FavouriteButton } from "./favourite-button.tsx";
+import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -64,17 +66,20 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
           >
             {factsWith(lengthText(durationSeconds)).join(" · ")}
           </Text>
-          {tracks.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t`Play`}
-              className="mt-6 min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
-              onPress={() => playFrom(0)}
-            >
-              <Icon name="playFill" color="--primary-foreground" />
-              <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
-            </Pressable>
-          )}
+          <View className="mt-6 flex-row flex-wrap items-center gap-2">
+            {tracks.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t`Play`}
+                className="min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
+                onPress={() => playFrom(0)}
+              >
+                <Icon name="playFill" color="--primary-foreground" />
+                <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
+              </Pressable>
+            )}
+            <FavouriteButton kind="album" id={album.id} title={album.title} />
+          </View>
         </>
       }
     >
@@ -97,40 +102,5 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
         </View>
       ))}
     </ItemScreen>
-  );
-}
-
-function TrackRow({
-  track,
-  albumArtist,
-  onPlay,
-}: {
-  readonly track: Track;
-  readonly albumArtist: string;
-  readonly onPlay: () => void;
-}) {
-  const isCurrent = useListening((listening) => currentTrack(listening)?.id === track.id);
-  const { title, trackNumber, durationSeconds } = track;
-  const artist = track.artist === albumArtist ? "" : track.artist;
-  const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken.join(", ")}
-      accessibilityState={{ selected: isCurrent }}
-      className="min-h-14 flex-row items-baseline gap-4 border-b border-border py-3 active:bg-secondary"
-      onPress={onPlay}
-    >
-      <View className="min-w-6 items-end">
-        <Text className="text-body text-muted-foreground tabular-nums">{trackNumber}</Text>
-      </View>
-      <View className="shrink grow">
-        <Text className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>{title}</Text>
-        {artist !== "" && <Text className="text-caption text-muted-foreground">{artist}</Text>}
-      </View>
-      <Text className="text-body text-muted-foreground tabular-nums">
-        {clockText(durationSeconds)}
-      </Text>
-    </Pressable>
   );
 }

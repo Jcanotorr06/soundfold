@@ -81,7 +81,9 @@ By year or recently added, the newest comes first, and items without a date come
 
 An edit shows at once and is stored on the device until the server accepts it, even if the app closes. If the server refuses it, undo it and show a short notice. Retry after a failed connection, never after a refusal.
 
+Soundfold saves a pending edit before sending it. It keeps the server's last confirmed state and pending edits in one atomic record per account, and applies the pending edits on top of each refresh. A restart restores the pending edits with the confirmed state. On a lost reply, an edit that sets a value checks the server before sending again.
+
 - **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Smart playlists play but can't be edited, because Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).
-- **Favourites.** Tracks, albums and artists can be favourites. Audiobookshelf has none for Books and Shows. Star ratings aren't used.
+- **Favourites.** Tracks, albums and artists can be favourites. Audiobookshelf has none for Books and Shows. Star ratings aren't used. Navidrome can accept a request for a missing item without saving it, so Soundfold reads favourites back before treating the change as accepted.
 - **Long lists.** Navidrome takes just under 10,000 Tracks in one request. A longer playlist can be extended in parts. A Queue can't, which is why [its length is limited](listening.md#what-goes-in-the-queue).
 - **Plays.** A Track counts as played after half its length or four minutes, whichever comes first. Navidrome counts a repeated report twice, and answers "ok" even when it failed. When a reply is lost, check the Track's last-played time before sending again. If that doesn't settle it, don't resend: missing a play is better than counting it twice.

@@ -33,6 +33,7 @@ import {
   handleRemoteSeek,
   handleRemoteStop,
   onActiveTrackChanged,
+  onFavoriteChanged,
   onPlaybackChanged,
   onPlayWhenReadyChanged,
   onProgressUpdated,
@@ -42,6 +43,7 @@ import {
   type RequestConfig,
   seekTo,
   setQueue,
+  setFavorites,
   setRate,
   setupPlayer,
   setVolume,
@@ -142,6 +144,7 @@ export async function startAndroidEngine(
   /** Notes in the log how a request to the server went. */
   log: (request: Promise<void>) => void,
   car: Pick<BrowserConfiguration, "tabs" | "routes">,
+  favouriteChanged?: (id: string, value: boolean) => void,
 ) {
   // Android keeps the last queue after it closes the app, so an id must not come back.
   const launch = Date.now().toString(36);
@@ -149,6 +152,7 @@ export async function startAndroidEngine(
   let list: List | undefined;
   let entries: ReadonlyArray<Entry> = [];
   let index = -1;
+  let favouriteIds: ReadonlySet<string> | undefined;
   /** Counts commands that take over from the ones before. */
   let turn = 0;
   let lookups = new AbortController();
@@ -175,6 +179,16 @@ export async function startAndroidEngine(
     // Our Kotlin reads this. It isn't sent to the server.
     request: { headers: { "x-soundfold-gain-db": String(item.gainDb) } },
   });
+
+  function syncFavourites() {
+    if (favouriteChanged) {
+      setFavorites(
+        entries.flatMap(({ id, item }) =>
+          item.medium === "music" && favouriteIds?.has(item.id) ? [id] : [],
+        ),
+      );
+    }
+  }
 
   function status(): PlayerSnapshot["status"] {
     const { state, error } = getPlayback();
@@ -397,8 +411,20 @@ export async function startAndroidEngine(
       firstConnectMaxRetryDurationMs: silenceLimits.stopped,
       maxRetryDurationMs: silenceLimits.stopped,
     },
-    capabilities: { shuffleMode: false, repeatMode: false, playbackRate: false },
+    capabilities: {
+      shuffleMode: false,
+      repeatMode: false,
+      playbackRate: false,
+      favorite: favouriteChanged !== undefined,
+    },
     android: {
+      ...(favouriteChanged && {
+        remoteButtonLayout: {
+          back: "skip-to-previous",
+          forward: "skip-to-next",
+          overflow: ["favorite"],
+        },
+      }),
       audioContentType: "music",
       handleAudioBecomingNoisy: true,
       wakeMode: "network",
@@ -413,14 +439,28 @@ export async function startAndroidEngine(
     onProgressUpdated.addListener(follow),
   ];
 
+  if (favouriteChanged) {
+    listeners.push(
+      onFavoriteChanged.addListener(({ track, favorited }) => {
+        const item = entries.find(({ id }) => id === track.id)?.item;
+        if (item?.medium === "music") favouriteChanged(item.id, favorited);
+      }),
+    );
+  }
+
   return {
     snapshot,
+    syncFavourites: (ids: ReadonlySet<string> | undefined) => {
+      favouriteIds = ids;
+      syncFavourites();
+    },
     prepare: async (next: List) => {
       checkPosition(next.items[next.start.index], next.start.positionSeconds);
       lookups.abort();
       lookups = new AbortController();
       list = next;
       entries = next.items.map(makeEntry);
+      syncFavourites();
       pause();
       setQueue(entries.map(toTrack), next.start.index, next.start.positionSeconds);
       index = -1;
@@ -442,6 +482,7 @@ export async function startAndroidEngine(
       const added = items.slice(kept - from).map(makeEntry);
       const removed = Array.from(entries.slice(kept).keys(), (at) => kept + added.length + at);
       entries = [...entries.slice(0, kept), ...added];
+      syncFavourites();
       // In this order, there is something to go on with if the current item ends just now.
       if (added.length > 0) add(added.map(toTrack), kept);
       if (removed.length > 0) remove(removed);

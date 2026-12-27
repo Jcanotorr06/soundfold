@@ -1,15 +1,17 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core";
-import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
+import { type AlbumWithTracks } from "@soundfold/core";
+import { lengthText, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 
-import { useCore, useListening } from "../player/use-player.ts";
+import { useCore } from "../player/use-player.ts";
 import { Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { ItemPage } from "./item-page.tsx";
+import { FavouriteButton } from "./favourite-button.tsx";
+import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -62,14 +64,15 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
               </>
             )}
           </p>
-          {tracks.length > 0 && (
-            <p className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {tracks.length > 0 && (
               <Button size="lg" onClick={() => playFrom(0)}>
                 <Icon name="playFill" />
                 <Trans>Play</Trans>
               </Button>
-            </p>
-          )}
+            )}
+            <FavouriteButton kind="album" id={album.id} title={album.title} />
+          </div>
         </>
       }
     >
@@ -94,40 +97,5 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
         </section>
       ))}
     </ItemPage>
-  );
-}
-
-function TrackRow({
-  track,
-  albumArtist,
-  onPlay,
-}: {
-  readonly track: Track;
-  readonly albumArtist: string;
-  readonly onPlay: () => void;
-}) {
-  const { id, title, artist, trackNumber, durationSeconds } = track;
-  const isCurrent = useListening((listening) => currentTrack(listening)?.id === id);
-  return (
-    <li className="border-b last:border-0">
-      <button
-        type="button"
-        aria-current={isCurrent}
-        className="flex min-h-14 w-full items-baseline gap-4 rounded-sm py-3 text-start hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring aria-[current=true]:font-bold"
-        onClick={onPlay}
-      >
-        <span className="min-w-6 text-end text-muted-foreground tabular-nums">{trackNumber}</span>
-        <span className="min-w-0 grow">
-          <span className="block text-body">{title}</span>
-          {artist !== albumArtist && (
-            <span className="block text-caption text-muted-foreground">{artist}</span>
-          )}
-        </span>
-        <span className="text-muted-foreground tabular-nums">
-          <span aria-hidden>{clockText(durationSeconds)}</span>
-          <span className="sr-only">{spokenClock(durationSeconds)}</span>
-        </span>
-      </button>
-    </li>
   );
 }

@@ -90,6 +90,10 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Queue replaced`, action: t`Undo` };
     case "continued":
       return { message: t`Continued from ${notice.device}`, action: t`Go back` };
+    case "favourite-refused":
+      return { message: t`Your server refused the favourite change.` };
+    case "favourite-unsaved":
+      return { message: t`The favourite change could not be saved on this device.` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
   }

@@ -10,6 +10,7 @@ import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
+import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useCover } from "../library/use-music-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
@@ -74,9 +75,12 @@ function Playing({ track }: { readonly track: Track }) {
           </ScopedVariables>
         </View>
       </View>
-      <Text accessibilityRole="header" className="text-display text-foreground">
-        {track.title}
-      </Text>
+      <View className="flex-row items-center gap-2">
+        <Text accessibilityRole="header" className="min-w-0 flex-1 text-display text-foreground">
+          {track.title}
+        </Text>
+        <FavouriteButton kind="track" id={track.id} title={track.title} />
+      </View>
       <Text className="mt-2 text-title text-muted-foreground">{track.artist}</Text>
       <View className="mt-6">
         <ProgressLine />

@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "#components/ui/button.tsx";
 import { Colors } from "../cover-light/colors.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
+import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useCoverSource } from "../library/use-music-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
@@ -78,7 +79,10 @@ function Playing({ track }: { readonly track: Track }) {
           </Colors>
         </div>
       </div>
-      <p className="text-display text-balance">{track.title}</p>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-display text-balance">{track.title}</p>
+        <FavouriteButton kind="track" id={track.id} title={track.title} />
+      </div>
       <p className="mt-2 text-title text-muted-foreground">{track.artist}</p>
       <div className="mt-6">
         <ProgressLine />

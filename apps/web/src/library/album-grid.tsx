@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
 declare module "react" {
@@ -94,6 +95,7 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
       {shown.map((album, index) => (
         <li
           key={album.id}
+          className="relative"
           aria-setsize={albums.length}
           aria-posinset={start + index + 1}
           {...(index % columns === 0
@@ -112,6 +114,9 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
             <span className="mt-3 block text-body">{album.title}</span>
             <span className="block text-caption text-muted-foreground">{album.artist}</span>
           </Link>
+          <div className="absolute end-2 top-2 rounded-full bg-background">
+            <FavouriteButton kind="album" id={album.id} title={album.title} />
+          </div>
         </li>
       ))}
     </ul>

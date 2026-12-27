@@ -87,3 +87,5 @@ export const sortTracks = (tracks: Iterable<Track>) =>
       compare(one.discNumber ?? 1, other.discNumber ?? 1) ||
       compare(one.trackNumber ?? 0, other.trackNumber ?? 0),
   );
+
+export const sortTracksByName = (tracks: Iterable<Track>) => sortBy(tracks, () => 0);

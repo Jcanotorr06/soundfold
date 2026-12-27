@@ -1,5 +1,6 @@
 import {
   type AudioCapabilities,
+  type RunningMusicLibrary,
   type PlayerEvent,
   PlayerFailure,
   type PlayerService,
@@ -42,6 +43,7 @@ const command = (work: () => Promise<void> | void) =>
 /** Plays music on Android. Books and Episodes come later. Start it once, because Android has one player. */
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
   car: Parameters<typeof startAndroidEngine>[3],
+  favourites?: RunningMusicLibrary["favourites"],
 ) {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -56,6 +58,15 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
     if (early) early.push(remote);
     else send({ type: "remote", command: remote });
   }
+  // A native tap already changed its heart. Restore the core's value if saving failed.
+  const saveFavourite = (id: string, value: boolean) => {
+    if (favourites)
+      void run(
+        favourites
+          .set({ kind: "track", id }, value)
+          .pipe(Effect.andThen(Effect.sync(() => syncFavourites()))),
+      );
+  };
   const engine = yield* Effect.acquireRelease(
     Effect.promise(() =>
       startAndroidEngine(
@@ -71,10 +82,22 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
             ),
           ),
         car,
+        favourites ? saveFavourite : undefined,
       ),
     ),
     ({ close }) => Effect.sync(close),
   );
+
+  function syncFavourites() {
+    engine.syncFavourites(favourites?.state.getState()?.trackIds);
+  }
+  if (favourites) {
+    syncFavourites();
+    yield* Effect.acquireRelease(
+      Effect.sync(() => favourites.state.subscribe(syncFavourites)),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+  }
 
   const player: PlayerService = {
     capabilities: androidCapabilities,

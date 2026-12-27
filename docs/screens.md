@@ -83,6 +83,8 @@ One tab, switching between Music, Books and Shows at the top. It reopens on the 
 | Books | Unfinished Books | All, Authors, Series, Collections |
 | Shows | Unfinished Episodes | Shows, New Episodes, Up Next |
 
+The Favourites view has separate lists for Tracks and albums. Its Tracks play in the order shown. The heart is available on a Track row and in the player, and on an album cover tile and page.
+
 Views sort by name, recently added or recently played. Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order.
 
 In the browser and on Windows, the Tracks view and playlists are [a sortable table](visual-design.md#building-it).
