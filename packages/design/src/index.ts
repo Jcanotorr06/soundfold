@@ -1,6 +1,7 @@
-// Design tokens and the cover color calculation, as plain functions and values.
+// Design tokens, the icons and the cover color calculation, as plain functions and values.
 export { mix } from "./color.ts";
 export { COVER_SAMPLE, type CoverPixels, GLOW_REACH } from "./cover-light.ts";
+export { type IconName, iconPaths, iconViewBox } from "./icons.ts";
 export { type CoverSource, lightReader, pngAddress, unlit } from "./light-reader.ts";
 export { madeUpCover, madeUpCovers } from "./made-up-covers.ts";
 export {
