@@ -2,11 +2,12 @@ import type { Theme } from "@soundfold/design";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from "react-native";
 
+import { MELT } from "./melting.ts";
+
 // Both animations run on Android's own thread, so they stay smooth while TypeScript is busy. Uniwind
 // doesn't read className on Animated views.
 
 const DRIFT = 26_000;
-const MELT = 1000;
 const EASE = Easing.inOut((time) => Easing.sin(time));
 
 /** Goes from 0 to 1 and back while the background drifts, and holds still where it is when it stops. */
@@ -83,7 +84,7 @@ export function Backdrop({
       <Animated.View
         style={{
           position: "absolute",
-          // Larger than the screen, so that its edges stay out of sight while it drifts.
+          // Larger than what it lights, so that its edges stay out of sight while it drifts.
           inset: "-15%",
           transform: [
             { scale: between(1, 1.18) },

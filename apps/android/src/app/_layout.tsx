@@ -1,18 +1,15 @@
 import "../styles.css";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { isPlaying } from "@soundfold/core";
-import type { CoverSource } from "@soundfold/design";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
-import { PageCover } from "../cover-light/page-cover.ts";
 import { MusicLibraryContext, useCoverSource } from "../library/use-music-library.ts";
-import { CoreContext, useCurrentTrack, useListening } from "../playback/use-player.ts";
+import { CoreContext, useCurrentTrack } from "../playback/use-player.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
 
@@ -28,7 +25,11 @@ export default function RootLayout() {
         <SourceContext.Provider value={running.sources}>
           <MusicLibraryContext.Provider value={running.musicLibrary}>
             <CoreContext.Provider value={running.core}>
-              <LitScreens />
+              <PlayerLight>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="player" options={{ animation: "slide_from_bottom" }} />
+                </Stack>
+              </PlayerLight>
             </CoreContext.Provider>
           </MusicLibraryContext.Provider>
         </SourceContext.Provider>
@@ -37,19 +38,8 @@ export default function RootLayout() {
   );
 }
 
-/** Lights every screen from what is played, or else from the cover that the screen is about. */
-function LitScreens() {
-  const [pageCover, setPageCover] = useState<CoverSource>();
-  const track = useCurrentTrack();
-  const cover = useCoverSource(track?.coverId);
-  const playing = useListening(isPlaying) ?? false;
-  return (
-    <CoverLight cover={track ? cover : pageCover} drifting={playing}>
-      <PageCover value={setPageCover}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="player" options={{ animation: "slide_from_bottom" }} />
-        </Stack>
-      </PageCover>
-    </CoverLight>
-  );
+/** Lights the player, open or collapsed, from the cover of what is played. */
+function PlayerLight({ children }: { readonly children: ReactNode }) {
+  const cover = useCoverSource(useCurrentTrack()?.coverId);
+  return <CoverLight cover={cover}>{children}</CoverLight>;
 }

@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { DARK } from "./base-colors.ts";
 
 const elsewhere = (page: Page) =>
   page.getByRole("heading", { name: "Soundfold is open in another tab" });
@@ -118,5 +119,5 @@ test("a second tab has the theme that was chosen", async ({ context, page }) => 
   await second.emulateMedia({ colorScheme: "light" });
   await second.goto("/");
   await expect(elsewhere(second)).toBeVisible();
-  await expect(second.locator("body")).toHaveCSS("background-color", "rgb(16, 25, 35)");
+  await expect(second.locator("body")).toHaveCSS("background-color", DARK.background);
 });

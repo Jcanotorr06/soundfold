@@ -7,7 +7,7 @@ import icon from "../../icons/foreground.png";
 import { Text } from "../components/text.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-import { CoverLight, ScreenLight } from "./cover-light.tsx";
+import { CoverLight, Lit } from "./cover-light.tsx";
 import { Cover } from "./cover.tsx";
 
 // A screen lit by made-up covers, at soundfold://cover-light in builds made with
@@ -21,27 +21,30 @@ function madeUp(): ReadonlyArray<readonly [name: string, address: string]> {
 
 const texts = { noCover: "none", playing: "drifting", dark: "dark", still: "still" };
 
+function TextColor() {
+  return (
+    <Text className="text-title text-muted-foreground">
+      {String(useCSSVariable("--foreground"))}
+    </Text>
+  );
+}
+
 export function CoverLightScreen() {
   const run = useCommand();
   const [covers] = useState(madeUp);
   const [name, setName] = useState<string>("busy");
   const [playing, setPlaying] = useState(true);
-  const textColor = String(useCSSVariable("--foreground"));
   const cover = covers.find(([other]) => other === name)?.[1];
   return (
-    <CoverLight
-      cover={cover === undefined ? cover : { id: name, address: cover }}
-      drifting={playing}
-    >
-      <View className="flex-1 bg-background">
-        <ScreenLight />
+    <CoverLight cover={cover === undefined ? cover : { id: name, address: cover }}>
+      <Lit drifting={playing} className="flex-1">
         <ScrollView contentContainerClassName="gap-6 pt-safe-offset-6 pb-safe-offset-6">
           <View className="items-start gap-4 px-gutter">
             {cover !== undefined && <Cover source={cover} name="" className="h-72" />}
             <Text accessibilityRole="header" className="text-display text-foreground">
               {name}
             </Text>
-            <Text className="text-title text-muted-foreground">{textColor}</Text>
+            <TextColor />
             <View className="flex-row flex-wrap gap-4">
               <Pressable
                 accessibilityRole="button"
@@ -88,7 +91,7 @@ export function CoverLightScreen() {
             ))}
           </ScrollView>
         </ScrollView>
-      </View>
+      </Lit>
     </CoverLight>
   );
 }

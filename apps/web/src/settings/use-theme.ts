@@ -5,13 +5,18 @@ import { settings } from "../start-up.ts";
 
 const deviceIsDark = matchMedia("(prefers-color-scheme:dark)");
 
+// One listener for the whole page. A browser lets React redraw between two of them, and then one part of
+// the page would be dark before another.
+const watchers = new Set<() => void>();
+const tellAll = () => {
+  for (const onChange of watchers) onChange();
+};
+settings.state.subscribe(tellAll);
+deviceIsDark.addEventListener("change", tellAll);
+
 function watchTheme(onChange: () => void) {
-  const stop = settings.state.subscribe(onChange);
-  deviceIsDark.addEventListener("change", onChange);
-  return () => {
-    stop();
-    deviceIsDark.removeEventListener("change", onChange);
-  };
+  watchers.add(onChange);
+  return () => void watchers.delete(onChange);
 }
 
 function shownTheme(): Theme {

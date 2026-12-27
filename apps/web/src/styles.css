@@ -4,9 +4,10 @@
 @import "@fontsource-variable/mona-sans/wdth.css";
 @import "./tokens.css";
 
-/* The colors are in tokens.css. These names are shadcn's, which the components it adds expect. */
-:root {
-  color-scheme: light dark;
+/* The colors are in tokens.css. These names are shadcn's, which the components it adds expect. A part of
+   the page with colors of its own needs them again, because they would keep the page's. */
+:root,
+[data-colors] {
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
@@ -15,8 +16,13 @@
   --accent: var(--secondary);
   --accent-foreground: var(--foreground);
   --ring: var(--link);
-  /* The theme colors melt when the cover changes. */
+}
+/* These melt when the cover changes. */
+[data-colors] {
   transition: all 1s;
+}
+:root {
+  color-scheme: light dark;
 }
 /* Here and not on the element, because the build rewrites light-dark() for older browsers, and what it
    writes follows only this file. */
@@ -27,12 +33,19 @@
   color-scheme: dark;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  [data-colors] {
     transition: none;
   }
 }
-:root[data-reduce-motion] {
+[data-reduce-motion] [data-colors] {
   transition: none;
+}
+
+/* The color at the top of an item's page. It melts only if the browser knows that it is a color. */
+@property --fade {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
 }
 
 /* Tailwind's own follows only the device. Settings can ask for less motion too. */

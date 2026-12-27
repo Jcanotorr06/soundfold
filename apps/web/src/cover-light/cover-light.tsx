@@ -1,70 +1,99 @@
-import { colorVariables, type CoverSource, GLOW_REACH, litScreens, unlit } from "@soundfold/design";
+import { type CoverSource, GLOW_REACH, lightReader, type Theme, unlit } from "@soundfold/design";
 import {
+  createContext,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
+  useContext,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
 import { useTheme } from "../settings/use-theme.ts";
+import { Colors } from "./colors.tsx";
 import { readPixels } from "./read-pixels.ts";
 
-const litBy = litScreens(readPixels);
+const lightOf = lightReader(readPixels);
 
-/** Keeps the last cover's light until the next one is ready, so that one melts into the other. */
-function useLitScreen(cover: CoverSource | undefined) {
+/**
+ * What a cover gives, in the theme that the page shows. Keeps the last cover's light until the next one
+ * is ready, so that one melts into the other.
+ */
+export function useLight(cover: CoverSource | undefined) {
   const { id, address } = cover ?? {};
   const theme = useTheme();
-  const [screens, setScreens] = useState(unlit);
+  const [lights, setLights] = useState(unlit);
   useEffect(() => {
     let current = true;
-    const lit = id === undefined || address === undefined ? unlit : litBy({ id, address });
+    const lit = id === undefined || address === undefined ? unlit : lightOf({ id, address });
     void Promise.resolve(lit).then((next) => {
-      if (current) setScreens(next);
+      if (current) setLights(next);
     });
     return () => {
       current = false;
     };
   }, [id, address]);
-  return screens[theme];
+  return lights[theme];
 }
 
+const LightContext = createContext<typeof unlit.light | undefined>(undefined);
+
 /**
- * Lights the whole page from a cover: the background, and every theme color. Without a cover, or with
- * one whose colors can't be read, the page keeps the base palette. Show one at a time.
+ * Holds the light of a cover for each `Lit` inside it, so that one that opens later has it at once.
+ * Without a cover, or with one whose colors can't be read, they keep the base palette.
  */
 export function CoverLight({
   cover,
-  drifting,
+  children,
 }: {
   readonly cover: CoverSource | undefined;
-  /** Whether the background moves, as it does while something plays. */
-  readonly drifting: boolean;
+  readonly children: ReactNode;
 }) {
-  const { colors, backdrop } = useLitScreen(cover);
-  useLayoutEffect(() => {
-    const { style } = document.documentElement;
-    const variables = Object.entries(colorVariables(colors));
-    for (const [name, color] of variables) style.setProperty(name, color);
-    return () => {
-      for (const [name] of variables) style.removeProperty(name);
-    };
-  }, [colors]);
-  return <Backdrop image={backdrop} drifting={drifting} />;
+  const light = useLight(cover);
+  return <LightContext value={light}>{children}</LightContext>;
+}
+
+/** A part of the page that is lit by the cover: its background, and every theme color inside it. */
+export function Lit({
+  fillsWindow = false,
+  drifting = false,
+  className = "",
+  children,
+}: {
+  /** Whether it is all there is to see, as the open player is. Only then can the background move. */
+  readonly fillsWindow?: boolean;
+  /** Whether the background moves, as it does while something plays. */
+  readonly drifting?: boolean;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  const light = useContext(LightContext);
+  const theme = useTheme();
+  if (!light) throw new Error("Lit needs a CoverLight around it.");
+  return (
+    <Colors colors={light.colors} className={`relative isolate bg-background ${className}`}>
+      <Backdrop
+        image={light.backdrop}
+        theme={theme}
+        fillsWindow={fillsWindow}
+        drifting={drifting}
+      />
+      {children}
+    </Colors>
+  );
 }
 
 /**
- * The cover's colors, glowing outwards from it. Its parent is as large as the cover, and `isolate`. Keep
- * text clear of it.
+ * The colors of the cover that lights this part of the page, glowing outwards from it. Its parent is as
+ * large as the cover, and `isolate`. Keep text clear of it.
  */
-export function CoverGlow({ cover }: { readonly cover: CoverSource | undefined }) {
-  const { glow } = useLitScreen(cover);
-  if (glow === undefined) return null;
+export function CoverGlow() {
+  const light = useContext(LightContext);
+  if (light?.glow === undefined) return null;
   return (
     <img
-      src={glow}
+      src={light.glow}
       // oxlint-disable-next-line react/jsx-no-literals -- Empty, because there is nothing to read out.
       alt=""
       data-slot="glow"
@@ -77,46 +106,62 @@ export function CoverGlow({ cover }: { readonly cover: CoverSource | undefined }
 interface Layer {
   readonly key: number;
   readonly image: string | undefined;
+  readonly theme: Theme;
+  readonly melts: boolean;
 }
 
 /** The background. Each new image fades in over the last one, which then goes. */
 function Backdrop({
   image,
+  theme,
+  fillsWindow,
   drifting,
 }: {
   readonly image: string | undefined;
+  readonly theme: Theme;
+  readonly fillsWindow: boolean;
   readonly drifting: boolean;
 }) {
-  const [layers, setLayers] = useState<ReadonlyArray<Layer>>([{ key: 0, image }]);
+  const [layers, setLayers] = useState<ReadonlyArray<Layer>>([
+    // It is there at once, like the text on it.
+    { key: 0, image, theme, melts: false },
+  ]);
   const top = layers.at(-1);
-  if (top && top.image !== image) setLayers([...layers, { key: top.key + 1, image }]);
+  if (top && (top.image !== image || top.theme !== theme)) {
+    // Text changes at once when the page goes from light to dark, so the background must too.
+    setLayers([...layers, { key: top.key + 1, image, theme, melts: top.theme === theme }]);
+  }
 
   return (
-    // When a device asks for more contrast, only the page's plain color is left.
+    // When a device asks for more contrast, only the plain color is left.
     <div
       aria-hidden
       data-slot="backdrop"
-      className="fixed inset-0 -z-10 overflow-hidden contrast-more:hidden forced-colors:hidden"
+      className={`${fillsWindow ? "fixed" : "absolute"} inset-0 -z-10 overflow-hidden contrast-more:hidden forced-colors:hidden`}
     >
-      {/* Larger than the page, so that its edges stay out of sight while it drifts. */}
+      {/* Larger than what it lights, so that its edges stay out of sight while it drifts. */}
       <div
-        className={`absolute -inset-[15%] animate-drift motion-reduce:animate-none ${drifting && image !== undefined ? "running" : "paused"}`}
+        className={`absolute -inset-[15%] ${fillsWindow ? `animate-drift motion-reduce:animate-none ${drifting && image !== undefined ? "running" : "paused"}` : ""}`}
       >
-        {layers.map(({ key, image: source }) => (
-          <BackdropLayer key={key} order={key} image={source} setLayers={setLayers} />
+        {layers.map(({ key, image: source, melts }) => (
+          <BackdropLayer key={key} order={key} image={source} melts={melts} setLayers={setLayers} />
         ))}
       </div>
     </div>
   );
 }
 
+const meltClassName = "animate-in duration-1000 fade-in motion-reduce:duration-0";
+
 function BackdropLayer({
   order,
   image,
+  melts,
   setLayers,
 }: {
   readonly order: number;
   readonly image: string | undefined;
+  readonly melts: boolean;
   readonly setLayers: Dispatch<SetStateAction<ReadonlyArray<Layer>>>;
 }) {
   const layer = useRef<HTMLImageElement & HTMLDivElement>(null);
@@ -129,8 +174,7 @@ function BackdropLayer({
     );
   }, [order, setLayers]);
 
-  const className =
-    "absolute inset-0 size-full animate-in bg-background duration-1000 fade-in motion-reduce:duration-0";
+  const className = `absolute inset-0 size-full bg-background ${melts ? meltClassName : ""}`;
   return image === undefined ? (
     <div ref={layer} className={className} />
   ) : (

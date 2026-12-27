@@ -62,7 +62,7 @@ export function ConnectScreen({
         disabled={pending}
         accessibilityState={{ disabled: pending }}
       >
-        <Text className="text-lg text-secondary-foreground">{other}</Text>
+        <Text className="text-lg text-foreground">{other}</Text>
       </Pressable>
     </Screen>
   );

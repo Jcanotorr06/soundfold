@@ -10,12 +10,10 @@ import {
 } from "react";
 
 import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
-import type { CoverSource } from "@soundfold/design";
 import { CoverLight } from "../cover-light/cover-light.tsx";
-import { PageCover } from "../cover-light/page-cover.ts";
 import { useCoverSource } from "../library/use-music-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
-import { useCore, useCurrentTrack, useListening } from "../player/use-player.ts";
+import { useCore, useCurrentTrack } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -139,12 +137,10 @@ function Covering({
   );
 }
 
-/** Lights every page from what is played, or else from the cover that the page is about. */
-function FrameLight({ pageCover }: { readonly pageCover: CoverSource | undefined }) {
-  const track = useCurrentTrack();
-  const cover = useCoverSource(track?.coverId);
-  const playing = useListening(isPlaying) ?? false;
-  return <CoverLight cover={track ? cover : pageCover} drifting={playing} />;
+/** Lights the player, open or collapsed, from the cover of what is played. */
+function PlayerLight({ children }: { readonly children: ReactNode }) {
+  const cover = useCoverSource(useCurrentTrack()?.coverId);
+  return <CoverLight cover={cover}>{children}</CoverLight>;
 }
 
 function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
@@ -153,7 +149,6 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const core = useCore();
   // The player fills the window by itself.
   const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
-  const [pageCover, setPageCover] = useState<CoverSource>();
 
   // The button that brought the app to this tab has gone, and focus with it.
   useEffect(() => {
@@ -191,31 +186,30 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   }, [router, core, run]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <FrameLight pageCover={pageCover} />
-      {!isPlayer && (
-        <Covering edge="top">
-          <header className="pointer-events-auto border-b bg-background max-md:hidden">
-            <Navigation withSettings />
-          </header>
-        </Covering>
-      )}
-      <div className="grow" onFocus={showWhole}>
-        <PageCover value={setPageCover}>
+    <PlayerLight>
+      <div className="flex min-h-dvh flex-col">
+        {!isPlayer && (
+          <Covering edge="top">
+            <header className="pointer-events-auto border-b bg-background max-md:hidden">
+              <Navigation withSettings />
+            </header>
+          </Covering>
+        )}
+        <div className="grow" onFocus={showWhole}>
           <Outlet />
-        </PageCover>
-      </div>
-      {!isPlayer && (
-        <Covering edge="bottom">
-          <NoticeStrip />
-          <div className="pointer-events-auto">
-            <BottomBar />
-            <div className="border-t bg-background md:hidden">
-              <Navigation withSettings={false} />
+        </div>
+        {!isPlayer && (
+          <Covering edge="bottom">
+            <NoticeStrip />
+            <div className="pointer-events-auto">
+              <BottomBar />
+              <div className="border-t bg-background md:hidden">
+                <Navigation withSettings={false} />
+              </div>
             </div>
-          </div>
-        </Covering>
-      )}
-    </div>
+          </Covering>
+        )}
+      </div>
+    </PlayerLight>
   );
 }

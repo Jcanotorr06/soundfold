@@ -3,10 +3,8 @@ import { chromium, expect, type Page, test } from "@playwright/test";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
 import { expectNoAxeViolations } from "./axe.ts";
+import { DARK, LIGHT } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
-
-const LIGHT = "rgb(237, 245, 247)";
-const DARK = "rgb(16, 25, 35)";
 
 const option = (page: Page, group: string, name: string) =>
   page.getByRole("radiogroup", { name: group }).getByRole("radio", { name });
@@ -41,32 +39,32 @@ test("settings are kept after a reload and in a new tab", async ({ context, page
   await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Follow the device")).toBeChecked();
   await expect(option(page, "Reduce motion", "Follow the device")).toBeChecked();
-  expect(await background(page)).toBe(LIGHT);
+  expect(await background(page)).toBe(LIGHT.background);
 
   await choose(page, "Appearance", "Dark");
   await choose(page, "Reduce motion", "Always on");
-  expect(await background(page)).toBe(DARK);
+  expect(await background(page)).toBe(DARK.background);
   await waitUntilSaved(page);
   await page.reload();
   await signInForShell(page);
   await expect(option(page, "Appearance", "Dark")).toBeChecked();
   await expect(option(page, "Reduce motion", "Always on")).toBeChecked();
-  expect(await background(page)).toBe(DARK);
+  expect(await background(page)).toBe(DARK.background);
 
   await page.close();
   const next = await context.newPage();
   await next.goto("/");
   await expect(next.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(await background(next)).toBe(DARK);
+  expect(await background(next)).toBe(DARK.background);
 });
 
 test("light stays light on a dark device, and following it goes back", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await openShell(page, "/settings");
   await choose(page, "Appearance", "Light");
-  expect(await background(page)).toBe(LIGHT);
+  expect(await background(page)).toBe(LIGHT.background);
   await choose(page, "Appearance", "Follow the device");
-  expect(await background(page)).toBe(DARK);
+  expect(await background(page)).toBe(DARK.background);
 });
 
 test("a saved theme is there at once, without melting into it", async ({ page }) => {
@@ -85,7 +83,7 @@ test("a saved theme is there at once, without melting into it", async ({ page })
   await signInForShell(page);
   await expect(option(page, "Appearance", "Dark")).toBeChecked();
   const seen = await page.evaluate(() => (globalThis as unknown as { seen: Array<string> }).seen);
-  expect(new Set(seen)).toEqual(new Set([DARK]));
+  expect(new Set(seen)).toEqual(new Set([DARK.background]));
 });
 
 test("the arrow keys choose, and the page passes axe with text at 200%", async ({ page }) => {
@@ -148,7 +146,7 @@ test("the app opens and settings work when the browser refuses storage", async (
   await openShell(page, "/settings");
   await expect(page.getByRole("status")).toContainText("couldn't be saved");
   await choose(page, "Appearance", "Dark");
-  expect(await background(page)).toBe(DARK);
+  expect(await background(page)).toBe(DARK.background);
   await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Follow the device")).toBeChecked();
 });
