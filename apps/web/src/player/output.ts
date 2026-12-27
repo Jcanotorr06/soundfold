@@ -141,26 +141,29 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       const holding = seek && now < liftAt;
       if (seek && !holding) seeks.delete(element);
 
-      const planAt = holding ? liftAt + FADE_SECONDS : now;
+      const planAt = holding ? liftAt : now;
       const planTime = element.paused ? time : time + (planAt - now) * rate;
-      // When lifting a seek limit, look through the fade and any imminent downward guard.
-      const through = planTime + UNCERTAIN_SECONDS * (holding ? Math.max(1, rate) : 1);
-      let gain = quietestBetween(levels, planTime - UNCERTAIN_SECONDS, through);
+      const guard = UNCERTAIN_SECONDS * (holding ? Math.max(1, rate) : 1);
+      // Keep the upward guard at the start of the fade and look ahead for a downward guard.
+      const through = planTime + guard + (holding ? FADE_SECONDS * rate : 0);
+      let gain = quietestBetween(levels, planTime - guard, through);
       const immediate = holding
         ? Math.min(seek.gain, quietestBetween(levels, time - UNCERTAIN_SECONDS, through))
         : gain;
       setAt(param, immediate, now);
       if (element.paused) return;
+      let scheduleFrom = planAt;
       if (immediate < gain) {
-        param.setValueAtTime(immediate, liftAt);
-        param.linearRampToValueAtTime(gain, planAt);
+        param.setValueAtTime(immediate, planAt);
+        scheduleFrom += FADE_SECONDS;
+        param.linearRampToValueAtTime(gain, scheduleFrom);
       }
       for (const next of levels) {
-        if (next.from <= planTime - UNCERTAIN_SECONDS) continue;
+        if (next.from <= planTime - guard) continue;
         const join = planAt + (next.from - planTime) / rate;
         const at = next.gain < gain ? join - UNCERTAIN_SECONDS : join + UNCERTAIN_SECONDS;
         if (holding && at < planAt && next.gain > gain) continue;
-        const start = Math.max(planAt, at);
+        const start = Math.max(scheduleFrom, at);
         param.setValueAtTime(gain, start);
         param.linearRampToValueAtTime(next.gain, start + FADE_SECONDS);
         ({ gain } = next);
