@@ -50,6 +50,9 @@ tags:
 - assertVisible: Welcome to Soundfold
 # From one Track.
 - openLink: soundfold://library
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
 - tapOn: La Brújula 10, Les Étincelles
 - scrollUntilVisible:
     element: 2, .*, . seconds
