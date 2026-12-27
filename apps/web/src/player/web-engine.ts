@@ -761,6 +761,13 @@ export function startWebEngine(
       if (seekable.length > 0) target = Math.min(target, seekable.end(seekable.length - 1));
     }
     if (deck !== active) switchTo(deck);
+    else {
+      const previous = sectionAt(deck, deck.element.currentTime);
+      if (previous && previous.item.gainDb !== section.item.gainDb) {
+        const lower = Math.min(previous.item.gainDb, section.item.gainDb);
+        output.limitDuringSeek(deck.element, 10 ** (lower / 20));
+      }
+    }
     if (next !== index) setIndex(next);
     resting = target - section.start;
     silentSince = undefined;
