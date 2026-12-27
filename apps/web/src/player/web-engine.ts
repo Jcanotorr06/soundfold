@@ -192,6 +192,7 @@ export function startWebEngine(
   }
 
   function empty(deck: Deck) {
+    output.silence(deck.element);
     deck.element.pause();
     deck.sections = [];
     deck.buffer?.close();
@@ -222,14 +223,14 @@ export function startWebEngine(
     setSpeed(item()?.speed ?? 1);
   }
 
+  const levelsOf = (deck: Deck) =>
+    deck.sections.map((section) => ({
+      from: section.start,
+      gain: 10 ** (section.item.gainDb / 20),
+    }));
+
   function followGain() {
-    output.follow(
-      active.element,
-      active.sections.map((section) => ({
-        from: section.start,
-        gain: 10 ** (section.item.gainDb / 20),
-      })),
-    );
+    output.follow(active.element, levelsOf(active));
   }
 
   async function playElement() {
@@ -760,6 +761,7 @@ export function startWebEngine(
       if (seekable.length > 0) target = Math.min(target, seekable.end(seekable.length - 1));
     }
     if (deck !== active) switchTo(deck);
+    else if (deck.buffer) output.limitDuringSeek(deck.element, levelsOf(deck), target);
     if (next !== index) setIndex(next);
     resting = target - section.start;
     silentSince = undefined;
