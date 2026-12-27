@@ -17,7 +17,10 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - Starting new music replaces the Queue without asking, and offers [**Undo**](screens.md#notices).
 - Each device keeps its last 10 replaced Queues, with their Places, as Recent Queues.
 - Shuffle and repeat belong to the Queue. A new Queue starts with both off.
-- Music skips by Track and plays at 1×.
+- Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
+- The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place.
+- A Queue that has ended is kept too, and Play starts it over.
+- The Queue belongs to one account. It goes when another one signs in.
 
 ### What goes in the Queue
 
@@ -114,6 +117,6 @@ The most recent listening wins here too. This section applies to any client that
 | Speed | Each Book and each Show, from one default for Books and one for Shows | 1× | 0.5× to 3×, in steps of 0.1 |
 | Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
-| Volume | The player | | |
+| Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
 
 All of these stay on the device, as do shuffle and repeat.
