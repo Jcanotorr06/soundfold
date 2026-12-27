@@ -6,23 +6,23 @@ name: Lights the screen from made-up covers
 - openLink: soundfold://cover-light
 - assertVisible: busy
 - extendedWaitUntil:
-    notVisible: "#101923|#edf5f7"
+    notVisible: "#16181b|#f1f2f3"
     timeout: 5000
 
 - tapOn: none
 - extendedWaitUntil:
-    visible: "#101923|#edf5f7"
+    visible: "#16181b|#f1f2f3"
     timeout: 5000
 
 - tapOn: white
 - extendedWaitUntil:
-    notVisible: "#101923|#edf5f7"
+    notVisible: "#16181b|#f1f2f3"
     timeout: 5000
 
 # A cover that can't be read is still shown, without its colors.
 - tapOn: unreadable
 - extendedWaitUntil:
-    visible: "#101923|#edf5f7"
+    visible: "#16181b|#f1f2f3"
     timeout: 5000
 - takeScreenshot: unreadable
 
@@ -33,5 +33,5 @@ name: Lights the screen from made-up covers
 - tapOn: dark
 - tapOn: none
 - extendedWaitUntil:
-    visible: "#edf5f7"
+    visible: "#f1f2f3"
     timeout: 5000

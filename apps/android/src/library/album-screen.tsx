@@ -7,12 +7,11 @@ import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
-import { usePageCover } from "../cover-light/page-cover.ts";
 import { PlayIcon } from "../playback/player-icons.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
-import { LibraryCover } from "./library-cover.tsx";
+import { ItemScreen } from "./item-screen.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -40,7 +39,6 @@ export function AlbumScreen() {
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
   const { t } = useLingui();
-  usePageCover(album.coverId);
   const run = useCommand();
   const core = useCore();
   const playFrom = (index: number) => {
@@ -54,53 +52,51 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
       : []),
   ];
   return (
-    <Screen
-      heading={album.title}
-      {...(album.artist ? { intro: album.artist } : {})}
-      above={
-        <View className="mb-8 w-72 max-w-full">
-          <LibraryCover coverId={album.coverId} />
-        </View>
+    <ItemScreen
+      name={album.title}
+      coverId={album.coverId}
+      intro={album.artist || undefined}
+      about={
+        <>
+          <Text
+            accessibilityLabel={factsWith(spokenLength(durationSeconds)).join(", ")}
+            className="mt-2 text-body text-muted-foreground"
+          >
+            {factsWith(lengthText(durationSeconds)).join(" · ")}
+          </Text>
+          {tracks.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t`Play`}
+              className="mt-6 min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
+              onPress={() => playFrom(0)}
+            >
+              <PlayIcon />
+              <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
+            </Pressable>
+          )}
+        </>
       }
     >
-      <Text
-        accessibilityLabel={factsWith(spokenLength(durationSeconds)).join(", ")}
-        className="mt-2 text-body text-muted-foreground"
-      >
-        {factsWith(lengthText(durationSeconds)).join(" · ")}
-      </Text>
-      {tracks.length > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t`Play`}
-          className="mt-6 min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
-          onPress={() => playFrom(0)}
-        >
-          <PlayIcon />
-          <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
-        </Pressable>
-      )}
-      <View className="mt-section">
-        <LoadingLine />
-        {discs.map(({ number: disc, tracks: onDisc }) => (
-          <View key={disc} className="mb-8">
-            {discs.length > 1 && (
-              <Text accessibilityRole="header" className="mb-2 text-title text-foreground">
-                {t`Disc ${disc}`}
-              </Text>
-            )}
-            {onDisc.map((track) => (
-              <TrackRow
-                key={track.id}
-                track={track}
-                albumArtist={album.artist}
-                onPlay={() => playFrom(tracks.indexOf(track))}
-              />
-            ))}
-          </View>
-        ))}
-      </View>
-    </Screen>
+      <LoadingLine />
+      {discs.map(({ number: disc, tracks: onDisc }) => (
+        <View key={disc} className="mb-8">
+          {discs.length > 1 && (
+            <Text accessibilityRole="header" className="mb-2 text-title text-foreground">
+              {t`Disc ${disc}`}
+            </Text>
+          )}
+          {onDisc.map((track) => (
+            <TrackRow
+              key={track.id}
+              track={track}
+              albumArtist={album.artist}
+              onPlay={() => playFrom(tracks.indexOf(track))}
+            />
+          ))}
+        </View>
+      ))}
+    </ItemScreen>
   );
 }
 

@@ -14,7 +14,7 @@ interface ShownLight {
   readonly glow: string | undefined;
   readonly item: ItemColors | undefined;
 }
-export type ShownLights = Record<Theme, ShownLight>;
+type ShownLights = Record<Theme, ShownLight>;
 
 // Browsers and Android's Hermes both have it, but this package uses the types of neither.
 declare const btoa: (bytes: string) => string;

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
@@ -16,7 +17,7 @@ export function PlayerBar() {
   if (!track) return null;
   const open = () => router.push("/player");
   return (
-    <View className="border-t border-border px-gutter pt-2">
+    <Lit className="border-t border-border px-gutter pt-2">
       <View className="flex-row flex-wrap items-center gap-x-2">
         <View className="min-w-40 flex-1 flex-row items-center gap-3">
           <Pressable
@@ -40,6 +41,6 @@ export function PlayerBar() {
         <PlayerControls />
       </View>
       <ProgressLine />
-    </View>
+    </Lit>
   );
 }

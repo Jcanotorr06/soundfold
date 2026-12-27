@@ -1,18 +1,20 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Track } from "@soundfold/core";
-import { GLOW_REACH } from "@soundfold/design";
+import { isPlaying, type Track } from "@soundfold/core";
+import { basePalette, colorVariables, GLOW_REACH } from "@soundfold/design";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { ScopedVariables } from "uniwind";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
-import { CoverGlow, ScreenLight } from "../cover-light/cover-light.tsx";
+import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { useCover } from "../library/use-music-library.ts";
+import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
-import { useCurrentTrack } from "./use-player.ts";
+import { useCurrentTrack, useListening } from "./use-player.ts";
 
 const GUTTER = 24;
 
@@ -21,9 +23,9 @@ export function PlayerScreen() {
   const { t } = useLingui();
   const router = useRouter();
   const track = useCurrentTrack();
+  const playing = useListening(isPlaying) ?? false;
   return (
-    <View className="flex-1 bg-background">
-      <ScreenLight />
+    <Lit drifting={playing} className="flex-1">
       <ScrollView
         className="flex-1"
         contentContainerClassName="grow px-gutter pt-safe-offset-2 pb-safe-offset-6"
@@ -42,12 +44,13 @@ export function PlayerScreen() {
         </Pressable>
         {track ? <Playing track={track} /> : <NothingYet />}
       </ScrollView>
-    </View>
+    </Lit>
   );
 }
 
 function Playing({ track }: { readonly track: Track }) {
   const address = useCover(track.coverId);
+  const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const size = Math.min(width - 2 * GUTTER, height * 0.42);
   return (
@@ -65,7 +68,10 @@ function Playing({ track }: { readonly track: Track }) {
           )}
         </View>
         <View className="absolute inset-x-0 -bottom-8">
-          <NoticeStrip />
+          {/* A notice looks the same everywhere. */}
+          <ScopedVariables variables={colorVariables(basePalette[theme])}>
+            <NoticeStrip />
+          </ScopedVariables>
         </View>
       </View>
       <Text accessibilityRole="header" className="text-display text-foreground">
