@@ -51,7 +51,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
             onPress={() => setEditing(!editing)}
             disabled={pending}
           >
-            <Text className="text-lg text-secondary-foreground">{label}</Text>
+            <Text className="text-lg text-foreground">{label}</Text>
           </Pressable>
           {editing && (
             <ConnectForm
