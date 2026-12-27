@@ -36,7 +36,7 @@ Starting values, in OKLCH:
 
 A cover counts as grey when under 8% of its pixels have a chroma above 0.03.
 
-One shared calculation in `packages/design` works out the background, every color and the neutral fallback. Each app shrinks the cover to 32 by 32 pixels, hands them over, and shows the result with its own `CoverLight`. The browser reads the pixels from a canvas, which works only when the cover's server allows it. Android uses `expo-image-manipulator`.
+One shared calculation in `packages/design` works out the background, every color and the neutral fallback. Each app shrinks the cover to 32 by 32 pixels, hands them over, and shows the result with its own `CoverLight`. Only what sits in a `Lit` inside it takes the colors. The browser reads the pixels from a canvas, which works only when the cover's server allows it. Android uses `expo-image-manipulator`.
 
 ### Item pages
 
@@ -45,6 +45,7 @@ One shared calculation in `packages/design` works out the background, every colo
 - The main button takes the cover's color too. Text, links, borders, the other buttons and the list keep the base palette.
 - A page made of several covers, such as a playlist, genre, series or collection, stays neutral, because no single color is right.
 - When the device asks for more contrast, the page is plain.
+- Every such page is built from one part: `ItemPage` in the browser and `ItemScreen` on Android.
 
 ### Base palette
 
@@ -103,11 +104,11 @@ The library starts airy, with the author or artist under each title. **Compact**
 
 - The open player's background drifts slowly while playing. Nothing else does, and on TV it stays still too.
 - It holds still when paused, and when there is no cover to take a picture from, so that nothing is drawn for no reason.
-- Colors melt over about a second when the cover changes.
+- Colors melt over about a second when the cover changes. When light turns to dark, they change at once.
 - The Track wave ripples while playing and settles when paused. Book and Episode lines keep their shape.
 - All of it stops under [Reduce motion](accessibility-and-text.md#design-rules).
 
-On Android, the background moves on Android's own thread, so it stays smooth while TypeScript is busy. Text and surfaces melt in steps of about 60 ms, because Uniwind redraws every component that uses a theme color.
+On Android, the background moves on Android's own thread, so it stays smooth while TypeScript is busy. Text and surfaces melt in steps of about 60 ms, because each step redraws every component in the player that uses a theme color. Screens outside it aren't redrawn. Uniwind keeps the styles of every step, so the app drops them when it goes to the background.
 
 On a Pixel 9 with its screen at 60 Hz, [measured](testing.md#cover-light) for 20 seconds each on December 25, 2026, with the whole screen lit:
 
