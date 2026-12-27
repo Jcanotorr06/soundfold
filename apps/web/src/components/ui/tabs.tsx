@@ -20,7 +20,7 @@ export function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex min-h-11 items-center justify-center rounded-full bg-secondary px-6 py-2 text-secondary-foreground transition-colors select-none hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:bg-primary data-active:text-primary-foreground motion-reduce:transition-none",
+        "inline-flex min-h-11 items-center justify-center rounded-full bg-secondary px-6 py-2 text-secondary-foreground transition-colors select-none hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary motion-reduce:transition-none",
         className,
       )}
       {...props}

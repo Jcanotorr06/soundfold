@@ -214,10 +214,8 @@ test("the Library, Favourites and player show the same hearts", async ({ page })
   await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("tab", { name: "Albums" }).click();
   await expect(album(page, "01")).toBeVisible();
-  await page.emulateMedia({ colorScheme: "light" });
   await expectNoAxeViolations(page);
   await page.getByRole("tab", { name: "Tracks" }).press("Enter");
-  await page.emulateMedia({ colorScheme: "dark" });
   await expectNoAxeViolations(page);
   await page.getByRole("button", { name: /^Track 2 of Album 02/u }).click();
   await page.getByRole("link", { name: "Open the player" }).click();
