@@ -3,8 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { WithMenu } from "#components/with-menu.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useMusicLibrary } from "./use-music-library.ts";
+import { AddToQueueItems } from "./add-to-queue-items.tsx";
 
 declare module "react" {
   // React's types leave CSS variables out.
@@ -32,6 +35,7 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- It is a directive, not text.
   "use no memo";
 
+  const library = useMusicLibrary((running) => running);
   const list = useRef<HTMLUListElement>(null);
   const [layout, setLayout] = useState({ columns: 0, width: 0, top: 0 });
 
@@ -105,18 +109,26 @@ export function AlbumGrid({ albums }: { readonly albums: ReadonlyArray<Album> })
               }
             : {})}
         >
-          <Link
-            to="/library/albums/$albumId"
-            params={{ albumId: album.id }}
-            className="block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          <WithMenu
+            name={album.title}
+            className="relative"
+            // Beside the text. The margin is as large as the item is wide, and so is the cover.
+            buttonClassName="absolute -end-3 top-1 mt-[100%]"
+            items={<AddToQueueItems tracks={() => library?.album(album.id)?.tracks ?? []} />}
           >
-            <LibraryCover coverId={album.coverId} />
-            <span className="mt-3 block text-body">{album.title}</span>
-            <span className="block text-caption text-muted-foreground">{album.artist}</span>
-          </Link>
-          <div className="absolute end-2 top-2 rounded-full bg-background">
-            <FavouriteButton kind="album" id={album.id} title={album.title} />
-          </div>
+            <Link
+              to="/library/albums/$albumId"
+              params={{ albumId: album.id }}
+              className="block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <LibraryCover coverId={album.coverId} />
+              <span className="mt-3 block pe-8 text-body">{album.title}</span>
+              <span className="block pe-8 text-caption text-muted-foreground">{album.artist}</span>
+            </Link>
+            <div className="absolute end-2 top-2 rounded-full bg-background">
+              <FavouriteButton kind="album" id={album.id} title={album.title} />
+            </div>
+          </WithMenu>
         </li>
       ))}
     </ul>

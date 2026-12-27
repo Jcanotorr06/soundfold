@@ -221,6 +221,10 @@ test("the Library, Favourites and player show the same hearts", async ({ page })
   await expectNoAxeViolations(page);
   await page.getByRole("tab", { name: "Tracks" }).press("Enter");
   await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: "More for Track 1 of Album 01" }).click();
+  await page.getByRole("menuitem", { name: "Go to album" }).click();
+  await expect(heading(page, "Album 01")).toBeVisible();
+  await page.goBack();
   await page.getByRole("button", { name: /^Track 2 of Album 02/u }).click();
   await page.getByRole("link", { name: "Open the player" }).click();
   await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");

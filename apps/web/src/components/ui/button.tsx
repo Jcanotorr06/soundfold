@@ -11,6 +11,7 @@ const variants = cva(
         outline: "border-border bg-background hover:bg-muted aria-expanded:bg-muted",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
         ghost: "hover:bg-muted aria-expanded:bg-muted",
+        toggle: "hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary",
         destructive: "bg-card text-destructive hover:bg-secondary",
         link: "text-link underline underline-offset-4 hover:text-foreground",
       },

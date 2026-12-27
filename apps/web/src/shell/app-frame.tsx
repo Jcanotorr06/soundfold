@@ -15,11 +15,13 @@ import { Icon } from "#components/icon.tsx";
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { useCoverSource } from "../library/use-music-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
+import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
 import { useCore, useCurrentTrack } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
+import { Announcer } from "./announcer.tsx";
 import { NoticeStrip } from "./notice-strip.tsx";
 import { focusPage } from "./page.tsx";
 
@@ -90,7 +92,7 @@ const usesSpace = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest(
     // oxlint-disable-next-line lingui/no-unlocalized-strings -- A selector, which nobody reads.
-    "button, input:not([type=range]), select, textarea, summary, [contenteditable], [role=button], [role=radio], [role=checkbox], [role=tab]",
+    "button, input:not([type=range]), select, textarea, summary, [contenteditable], [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem]",
   ) !== null;
 
 const togglesPlaying = ({ key, ctrlKey, altKey, metaKey, shiftKey, target }: KeyboardEvent) =>
@@ -198,6 +200,9 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const core = useCore();
   // The player fills the window by itself.
   const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
+  // Stays open from page to page.
+  const [isQueueOpen, showQueue] = useState(false);
+  const isQueueShown = isQueueOpen && !isPlayer;
 
   // The button that brought the app to this tab has gone, and focus with it.
   useEffect(() => {
@@ -244,18 +249,20 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
             </header>
           </Covering>
         )}
-        <div className="grow" onFocus={showWhole}>
+        <div className={`grow ${isQueueShown ? "md:pe-88" : ""}`} onFocus={showWhole}>
           <Outlet />
         </div>
         {!isPlayer && (
           <Covering edge="bottom">
             <NoticeStrip />
-            <BottomBar />
+            <BottomBar queueButton={<QueueButton shown={isQueueShown} show={showQueue} />} />
             <div className="pointer-events-auto border-t bg-background md:hidden">
               <BottomNavigation />
             </div>
           </Covering>
         )}
+        {isQueueShown && <QueuePanel close={() => showQueue(false)} />}
+        <Announcer />
       </div>
     </PlayerLight>
   );

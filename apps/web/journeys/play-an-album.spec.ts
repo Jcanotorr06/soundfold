@@ -441,8 +441,9 @@ test("what has focus stays clear of a card that appears", async ({ page }) => {
   await openAlbum(page);
   const track = row(page, "Ebb");
   await page.getByRole("heading", { name: "Cold Harbour" }).focus();
-  // Play, the album heart, then each Track with its heart. That scrolls Ebb just above the navigation.
-  await pressTimes(page, "Tab", 7);
+  // Play, Shuffle, and the album's heart and menu, and then each Track with its heart and menu. That
+  // scrolls it to just above the navigation, where the card will be.
+  await pressTimes(page, "Tab", 11);
   await expect(track).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(bar(page)).toBeVisible();

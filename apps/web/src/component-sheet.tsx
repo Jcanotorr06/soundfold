@@ -5,6 +5,17 @@ import { createRoot } from "react-dom/client";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "#components/ui/context-menu.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#components/ui/dropdown-menu.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 import { Slider } from "#components/ui/slider.tsx";
@@ -59,6 +70,7 @@ const buttons: Record<Variant, ReactNode> = {
   outline: <ButtonsInEverySize key="outline" variant="outline" />,
   secondary: <ButtonsInEverySize key="secondary" variant="secondary" />,
   ghost: <ButtonsInEverySize key="ghost" variant="ghost" />,
+  toggle: <ButtonsInEverySize key="toggle" variant="toggle" />,
   destructive: <ButtonsInEverySize key="destructive" variant="destructive" />,
   link: <ButtonsInEverySize key="link" variant="link" />,
 };
@@ -111,6 +123,24 @@ const sliders = [false, true].map((disabled) => (
   />
 ));
 
+const menuItems = ["one", "two"].map((name) => (
+  <DropdownMenuItem key={name}>{name}</DropdownMenuItem>
+));
+const menus = (
+  <>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={String(true)} />}>
+        {icon}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>{menuItems}</DropdownMenuContent>
+    </DropdownMenu>
+    <ContextMenu>
+      <ContextMenuTrigger>{icon}</ContextMenuTrigger>
+      <ContextMenuContent>{menuItems}</ContextMenuContent>
+    </ContextMenu>
+  </>
+);
+
 const root = document.getElementById("root");
 if (!root) throw new Error("component-sheet/index.html has no #root.");
 
@@ -118,10 +148,14 @@ createRoot(root).render(
   <StrictMode>
     <div className="flex flex-col gap-4 p-6">
       {Object.values(buttons)}
+      <Button variant="toggle" size="icon" aria-pressed aria-label={String(true)}>
+        {icon}
+      </Button>
       {radios}
       {tabs}
       {selects}
       {sliders}
+      {menus}
     </div>
   </StrictMode>,
 );

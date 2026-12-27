@@ -69,7 +69,7 @@ Each item has a menu button. Holding the item, or right-clicking it in the brows
 | Book | Mark as finished or unfinished, Go to Book, Go to author, Download |
 | Episode | Add to Up Next, first or last, Mark as finished or unfinished, Go to Show, Download |
 | Artist, genre | Start an instant mix |
-| In the Queue or Up Next | Move, and Remove. In the Queue, also Play next |
+| In the Queue or Up Next | Move, and Remove. In the Queue, also Play next and Go to album |
 
 A playlist the listener owns can also be renamed and deleted.
 
@@ -105,6 +105,7 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 | Book | Back, play, forward | Speed, sleep timer, bookmark, Chapters |
 | Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
 
+- **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
 - **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.
 - Shuffle, repeat and Recent Queues are in the Queue list. Saved bookmarks are in the Chapters list.
 - Bookmarks are for Books only. Audiobookshelf can't tell which Episode a bookmark belongs to.

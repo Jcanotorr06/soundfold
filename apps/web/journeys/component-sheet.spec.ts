@@ -41,10 +41,32 @@ test("icon buttons stay round in a full row", async ({ page }) => {
   }
 });
 
+for (const [kind, mouseButton] of [
+  ["dropdown", "left"],
+  ["context", "right"],
+] as const) {
+  test(`the ${kind} menu passes axe, and stays still under Reduce motion`, async ({ page }) => {
+    const menu = page.getByRole("menu");
+    const duration = () => menu.evaluate((one) => getComputedStyle(one).animationDuration);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator(`[data-slot=${kind}-menu-trigger]`).click({ button: mouseButton });
+    expect(await duration()).toBe("0.1s");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await duration()).toBe("0s");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await expectNoAxeViolations(page, "[role=menu]");
+    await expectNoOverrides(menu.locator("xpath=descendant-or-self::*[@class]"));
+  });
+}
+
 // The order in the CSS file decides between two such classes, so the wrong one can win.
-test("no class overrides another", async ({ page }) => {
-  const elements = page.locator("#root [class]");
+async function expectNoOverrides(elements: Locator) {
   const lists = await elements.evaluateAll((all) => all.map((one) => one.getAttribute("class")));
   expect(lists).not.toHaveLength(0);
   for (const list of lists) expect(cn(list)).toBe(list);
+}
+
+test("no class overrides another", async ({ page }) => {
+  await expectNoOverrides(page.locator("#root [class]"));
 });
