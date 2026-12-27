@@ -76,6 +76,8 @@ export default defineConfig({
     "*": "vp check --fix --no-error-on-unmatched-pattern",
   },
   lint: {
+    // PROTOTYPE only: this branch is never merged.
+    ignorePatterns: ["prototypes/**"],
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the linter that effect-tsgo starts has Effect's plugin, so Vite+'s types lack it.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "effecttsgo" as never],
     jsPlugins: [

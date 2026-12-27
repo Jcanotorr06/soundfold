@@ -1,0 +1,245 @@
+// PROTOTYPE. Books are real public domain titles with invented lengths; everything else is invented.
+const draw = (bg, shapes) =>
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="${bg}"/>${shapes}</svg>`,
+  );
+ART.signal = draw(
+  "#f26a1b",
+  '<path d="M0 270q100-90 200 0t200 0v130H0z" fill="#1d2a6b"/><circle cx="290" cy="120" r="62" fill="#ffd9a8"/>',
+);
+ART.sea = draw(
+  "#0f6fa8",
+  '<path d="M0 220h400v180H0z" fill="#0a3d62"/><path d="M60 220 200 60l140 160z" fill="#f4f1e6"/><path d="M200 60v160h140z" fill="#c9d6d5"/>',
+);
+ART.north = draw(
+  "#c9241f",
+  '<rect x="70" y="70" width="120" height="260" fill="#f7e9d7"/><rect x="210" y="190" width="120" height="140" fill="#141414"/>',
+);
+ART.quiet = draw(
+  "#d9d9d9",
+  '<circle cx="200" cy="200" r="120" fill="#8c8c8c"/><path d="M200 80a120 120 0 0 1 0 240z" fill="#3b3b3b"/>',
+);
+ART.fern = draw(
+  "#22583a",
+  '<g fill="#a9d66b"><path d="M200 340C80 280 70 160 110 60c60 60 100 150 90 280z"/><path d="M200 340c120-60 130-180 90-280-60 60-100 150-90 280z" fill="#6fae4e"/></g>',
+);
+const LIB = {
+  bridge: { k: "album", t: "Sudden Shower", by: "Itō Quartet", y: 2021 },
+  halogen: { k: "album", t: "Halogen", by: "Night Tram", y: 2024 },
+  signal: {
+    k: "album",
+    t: "Everything We Said on the Last Train Home",
+    by: "Paper Signal & The Long Division",
+    y: 2023,
+  },
+  fruit: { k: "album", t: "Pomegranate", by: "Marisol Vane", y: 2018 },
+  sea: { k: "album", t: "Θάλασσα", by: "Ελένη Μαύρου", y: 2016 },
+  north: { k: "album", t: "Белый шум", by: "Северный цех", y: 2020 },
+  mono: { k: "album", t: "Late Portrait", by: "Aman Trio", y: 1997 },
+  quiet: { k: "album", t: "Quiet Machines", by: "Ødegård", y: 2019 },
+  fern: { k: "album", t: "Příliš zelená", by: "Žofie Dvořáková", y: 2022 },
+  white: { k: "album", t: "Small Rooms", by: "Solveig Hart", y: 2020 },
+  moby: {
+    k: "book",
+    t: "Moby-Dick",
+    by: "Herman Melville",
+    h: "21 h 14 min",
+    ch: 42,
+    of: 135,
+    ct: "The Whiteness of the Whale",
+  },
+  middle: {
+    k: "book",
+    t: "Middlemarch",
+    by: "George Eliot",
+    h: "32 h 36 min",
+    ch: 63,
+    of: 86,
+    ct: "Two Temptations",
+  },
+  time: {
+    k: "book",
+    t: "The Time Machine",
+    by: "H. G. Wells",
+    h: "3 h 24 min",
+    ch: 1,
+    of: 16,
+    ct: "Introduction",
+  },
+  garden: {
+    k: "book",
+    t: "The Secret Garden",
+    by: "Frances Hodgson Burnett",
+    h: "8 h 6 min",
+    ch: 1,
+    of: 27,
+    ct: "There Is No One Left",
+  },
+  frank: {
+    k: "book",
+    t: "Frankenstein",
+    by: "Mary Shelley",
+    h: "8 h 36 min",
+    ch: 3,
+    of: 24,
+    ct: "Chapter 3",
+  },
+  hound: {
+    k: "book",
+    t: "The Hound of the Baskervilles",
+    by: "Arthur Conan Doyle",
+    h: "6 h 12 min",
+    ch: 14,
+    of: 15,
+    ct: "The Hound of the Baskervilles",
+  },
+  hours: {
+    k: "show",
+    t: "Small Hours",
+    by: "People who work while everyone sleeps",
+    eps: ["baker", "nurse"],
+  },
+  soil: {
+    k: "show",
+    t: "The Soil Report",
+    by: "What is happening under your feet",
+    eps: ["worms"],
+  },
+  wave: { k: "show", t: "Long Wave", by: "Stories from radio", eps: ["pirate", "light"] },
+  baker: {
+    k: "episode",
+    a: "hours",
+    t: "The baker who starts at two",
+    by: "Small Hours",
+    d: "22 Dec",
+    len: 2820,
+  },
+  nurse: {
+    k: "episode",
+    a: "hours",
+    t: "Ward 9, half past four",
+    by: "Small Hours",
+    d: "15 Dec",
+    len: 2640,
+  },
+  worms: {
+    k: "episode",
+    a: "soil",
+    t: "What earthworms know about your lawn",
+    by: "The Soil Report",
+    d: "21 Dec",
+    len: 2280,
+  },
+  pirate: {
+    k: "episode",
+    a: "wave",
+    t: "Pirate radio and the North Sea forts",
+    by: "Long Wave",
+    d: "19 Dec",
+    len: 3720,
+  },
+  light: {
+    k: "episode",
+    a: "wave",
+    t: "The night shift at the last manned lighthouse",
+    by: "Long Wave",
+    d: "12 Dec",
+    len: 3180,
+  },
+};
+const ALBUMS = [
+    "bridge",
+    "signal",
+    "halogen",
+    "sea",
+    "fruit",
+    "north",
+    "quiet",
+    "fern",
+    "mono",
+    "white",
+  ],
+  BOOKS = ["moby", "hound", "time", "middle", "garden", "frank"],
+  SHOWS = ["hours", "soil", "wave"],
+  EPS = ["baker", "worms", "pirate", "light"];
+const TR = {
+  bridge: [
+    ["Cloud Over Atake", 251],
+    ["The Boatman", 318],
+    ["Evening at Shin-Ōhashi", 372],
+    ["Umbrellas", 204],
+    ["Crossing", 287],
+    ["Night Ferry", 412],
+    ["Wet Cedar", 233],
+    ["First Lamp", 198],
+    ["The Far Bank", 465],
+  ],
+  halogen: [
+    ["Platform", 188],
+    ["Sodium Light", 254],
+    ["Night Bus Home", 311],
+    ["Relay", 176],
+    ["Slow Doors", 243],
+    ["Last Carriage", 201],
+    ["Terminus", 367],
+    ["Blue Hour", 220],
+  ],
+  signal: [
+    ["Departures", 201],
+    ["Everything We Said on the Last Train Home", 344],
+    ["Quiet Coach", 188],
+    ["A Window Seat, Facing Backwards", 276],
+    ["Replacement Bus Service", 230],
+  ],
+  sea: [
+    ["Αυγή στο λιμάνι", 254],
+    ["Θάλασσα", 312],
+    ["Μικρό καΐκι", 198],
+    ["Βόρειος άνεμος", 287],
+  ],
+  north: [
+    ["Первая смена", 233],
+    ["Белый шум", 301],
+    ["Снег над цехом", 265],
+    ["Трамвай", 190],
+  ],
+  fern: [
+    ["Kapradí", 212],
+    ["Příliš zelená", 266],
+    ["Déšť", 181],
+    ["Žluťoučký kůň", 240],
+  ],
+  fruit: [
+    ["Orchard Wall", 244],
+    ["Red Husk", 201],
+    ["Six Seeds", 318],
+    ["Wasps", 156],
+  ],
+  mono: [
+    ["Sitting One", 433],
+    ["For Edmond", 511],
+    ["Charcoal", 298],
+  ],
+  quiet: [
+    ["Standby", 222],
+    ["Hum", 190],
+    ["Fan Curve", 251],
+  ],
+  white: [
+    ["Hallway", 145],
+    ["Kettle", 203],
+    ["Upstairs", 231],
+  ],
+};
+const CH = [
+  "Midnight, Forecastle",
+  "Moby Dick",
+  "The Whiteness of the Whale",
+  "Hark!",
+  "The Chart",
+  "The Affidavit",
+  "Surmises",
+  "The Mat-Maker",
+];
+const art = (id) => LIB[id].a || id;
