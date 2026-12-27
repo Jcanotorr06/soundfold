@@ -300,9 +300,12 @@ test("changing the Queue leaves the current Track without a gap or a restart", a
   await choose(page, "Slipway", "Remove");
   await expect(bar(page)).toContainText("Shoal", { timeout: 20_000 });
 
-  const lengths = wavesIn(await recording()).map(({ hertz }) => 1 / hertz);
-  // The first one ends the silence before the first Track.
-  expect(lengths.length).toBeGreaterThan(2 * SECONDS * TONE - 5);
-  expect(Math.max(...lengths.slice(1))).toBeLessThan(1.05 / TONE);
-  expect(Math.min(...lengths.slice(1))).toBeGreaterThan(0.95 / TONE);
+  const waves = wavesIn(await recording());
+  // The first loud one ends the silence before the first Track. A browser that changes the sample rate
+  // can put a ripple before it, far too soft to hear.
+  const start = waves.findIndex(({ peak }) => peak > 0.25);
+  const lengths = waves.slice(start + 1).map(({ hertz }) => 1 / hertz);
+  expect(lengths.length).toBeGreaterThan(2 * SECONDS * TONE - 6);
+  expect(Math.max(...lengths)).toBeLessThan(1.05 / TONE);
+  expect(Math.min(...lengths)).toBeGreaterThan(0.95 / TONE);
 });
