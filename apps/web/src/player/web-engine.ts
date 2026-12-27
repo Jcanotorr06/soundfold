@@ -192,6 +192,7 @@ export function startWebEngine(
   }
 
   function empty(deck: Deck) {
+    output.silence(deck.element);
     deck.element.pause();
     deck.sections = [];
     deck.buffer?.close();

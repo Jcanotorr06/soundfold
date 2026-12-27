@@ -82,6 +82,11 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       clearTimeout(closing);
       closing = setTimeout(() => void context?.suspend(), REST_AFTER);
     },
+    /** Stops queued samples from an element that the player is about to clear. */
+    silence: (element: HTMLAudioElement) => {
+      const param = gains.get(element);
+      if (context && param) setAt(param, 0, context.currentTime);
+    },
     setVolume: (value: number) => {
       volume = value;
       if (context) master?.gain.setTargetAtTime(value, context.currentTime, 0.01);
