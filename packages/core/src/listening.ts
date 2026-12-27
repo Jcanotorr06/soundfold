@@ -86,6 +86,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   let items: ReadonlyArray<PlaybackItem> | undefined;
   /** Whether the player has the Queue already. Until then, its Place is only in the state. */
   let isLoaded = false;
+  let inAlbumOrder = true;
   let owner: SourceDetails | undefined;
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
@@ -96,7 +97,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   const itemOf = (track: Track) =>
     toMusicItem(
       track,
-      true,
+      inAlbumOrder,
       track.coverId === undefined ? undefined : device?.covers.shown(track.coverId),
     );
 
@@ -112,6 +113,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     return {
       owner,
       tracks: queue,
+      inAlbumOrder,
       place: now.status === "ended" ? beginning : { index, positionSeconds },
     };
   }
@@ -140,7 +142,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     tracks: ReadonlyArray<Track>,
     { index, positionSeconds }: PlaybackStart,
     status: "paused" | "playing",
+    albumOrder = true,
   ) {
+    inAlbumOrder = albumOrder;
     items = tracks.map(itemOf);
     isLoaded = false;
     store.setState({
@@ -193,7 +197,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* FiberHandle.awaitEmpty(finding);
     const { queue } = store.getState();
     if (queue && (yield* here).status === "ended") {
-      choose(queue, beginning, "playing");
+      choose(queue, beginning, "playing", inAlbumOrder);
       return yield* playQueue;
     }
     if (queue) show({ status: "playing" });
@@ -208,7 +212,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!found) return;
     owner = account;
     lastKept = found;
-    choose(found.tracks, found.place, "paused");
+    choose(found.tracks, found.place, "paused", found.inAlbumOrder);
   });
 
   /** Another account's Queue can't be played. */
@@ -272,12 +276,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       }),
     commands: {
       /** Makes an album the Queue and plays it, from the first Track or another one. */
-      playAlbum: (tracks: ReadonlyArray<Track>, index = 0) =>
+      playTracks: (tracks: ReadonlyArray<Track>, index: number, albumOrder: boolean) =>
         Effect.gen(function* () {
           if (!tracks[index]) return yield* invalidPosition;
           yield* FiberHandle.clear(finding);
           owner = device?.connection.getState().source;
-          choose(tracks, { index, positionSeconds: 0 }, "playing");
+          choose(tracks, { index, positionSeconds: 0 }, "playing", albumOrder);
           yield* keep();
           yield* start(playQueue);
         }),

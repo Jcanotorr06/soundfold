@@ -81,7 +81,9 @@ msgstr "{total} s"
 msgid "Album"
 msgstr "Album"
 
+#: apps/android/src/library/favourites-screen.tsx
 #: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-page.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Albums"
 msgstr "Albums"
@@ -215,6 +217,18 @@ msgstr "Dismiss"
 msgid "Enter a server address that starts with https:// or http://."
 msgstr "Enter a server address that starts with https:// or http://."
 
+#: apps/android/src/library/favourite-button.tsx
+#: apps/web/src/library/favourite-button.tsx
+msgid "Favourite: {title}"
+msgstr "Favourite: {title}"
+
+#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Favourites"
+msgstr "Favourites"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Follow the device"
@@ -230,8 +244,10 @@ msgid "Go to Home"
 msgstr "Go to Home"
 
 #: apps/android/src/library/album-screen.tsx
+#: apps/android/src/library/favourites-screen.tsx
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/favourites-page.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Go to Library"
 msgstr "Go to Library"
@@ -300,6 +316,16 @@ msgstr "Navidrome rejected the sign-in. Check your API key or username and passw
 #: apps/web/src/player/player-controls.tsx
 msgid "Next"
 msgstr "Next"
+
+#: apps/android/src/library/favourites-screen.tsx
+#: apps/web/src/library/favourites-page.tsx
+msgid "No favourite albums yet."
+msgstr "No favourite albums yet."
+
+#: apps/android/src/library/favourites-screen.tsx
+#: apps/web/src/library/favourites-page.tsx
+msgid "No favourite Tracks yet."
+msgstr "No favourite Tracks yet."
 
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
@@ -416,6 +442,10 @@ msgstr "Run interface checks"
 msgid "Running interface checks…"
 msgstr "Running interface checks…"
 
+#: packages/text/src/index.ts
+msgid "Saved favourites were damaged. Some unsent changes may have been lost."
+msgstr "Saved favourites were damaged. Some unsent changes may have been lost."
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/android/src/shell/search-screen.tsx
 #: apps/web/src/shell/app-frame.tsx
@@ -512,6 +542,10 @@ msgstr "The browser couldn't reach Navidrome. Check the address, the server's ce
 msgid "The development core could not start."
 msgstr "The development core could not start."
 
+#: packages/text/src/index.ts
+msgid "The favourite change could not be saved on this device."
+msgstr "The favourite change could not be saved on this device."
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "The playback command failed."
@@ -552,6 +586,11 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 #: packages/text/src/index.ts
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
+
+#: apps/android/src/library/favourites-screen.tsx
+#: apps/web/src/library/favourites-page.tsx
+msgid "Tracks"
+msgstr "Tracks"
 
 #: apps/android/src/playback/android-engine.ts
 msgid "Try again"
@@ -601,6 +640,10 @@ msgstr "What is on your servers will appear here."
 #: apps/web/src/library/library-page.tsx
 msgid "Year"
 msgstr "Year"
+
+#: packages/text/src/index.ts
+msgid "Your server refused the favourite change."
+msgstr "Your server refused the favourite change."
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx

@@ -163,3 +163,63 @@ test("an album that isn't there leads back to the library", async ({ page }) => 
   await page.getByRole("link", { name: "Go to Library" }).click();
   await expect(heading(page, "Library")).toBeFocused();
 });
+test("the Library, Favourites and player show the same hearts", async ({ page }) => {
+  await routeNavidrome(page);
+  const starred = { song: new Set<string>(["album-02-2"]), album: new Set<string>() };
+  await page.route(/\/rest\/(getStarred2|star|unstar)$/u, async (route) => {
+    const request = route.request();
+    const endpoint = new URL(request.url()).pathname.split("/").at(-1);
+    const params = new URLSearchParams(request.postData() ?? "");
+    const track = params.get("id");
+    const release = params.get("albumId");
+    if (track) {
+      if (endpoint === "star") starred.song.add(track);
+      else starred.song.delete(track);
+    }
+    if (release) {
+      if (endpoint === "star") starred.album.add(release);
+      else starred.album.delete(release);
+    }
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        "subsonic-response": {
+          status: "ok",
+          type: "navidrome",
+          serverVersion: "0.66.0",
+          ...(endpoint === "getStarred2" && {
+            starred2: {
+              song: Array.from(starred.song, (id) => ({ id })),
+              album: Array.from(starred.album, (id) => ({ id })),
+            },
+          }),
+        },
+      },
+    });
+  });
+
+  await page.goto("/");
+  await signInForShell(page);
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await album(page, "01").click();
+  const heart = (title: string) =>
+    page.getByRole("button", { name: `Favourite: ${title}`, exact: true });
+  await heart("Album 01").click();
+  await expect(heart("Album 01")).toHaveAttribute("aria-pressed", "true");
+  await heart("Track 1 of Album 01").click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByRole("link", { name: "Favourites" }).press("Enter");
+  await expect(heading(page, "Favourites")).toBeFocused();
+  await expect(heart("Track 1 of Album 01")).toHaveAttribute("aria-pressed", "true");
+  await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: "Albums" }).click();
+  await expect(album(page, "01")).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("tab", { name: "Tracks" }).press("Enter");
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: /^Track 2 of Album 02/u }).click();
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");
+  await heart("Track 2 of Album 02").click();
+  await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "false");
+});

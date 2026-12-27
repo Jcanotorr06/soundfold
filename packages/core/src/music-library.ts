@@ -5,10 +5,12 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { makeCovers, type OpenCovers } from "./covers.ts";
+import { startFavourites } from "./favourites.ts";
+import type { Notice } from "./notices.ts";
 import { makeKeptItems } from "./kept-items.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
-import { type AlbumOrder, sortAlbums, sortTracks } from "./sorting.ts";
+import { type AlbumOrder, sortAlbums, sortTracks, sortTracksByName } from "./sorting.ts";
 import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import {
   Album,
@@ -42,6 +44,16 @@ export type AlbumWithTracks = {
   }>;
   readonly durationSeconds: number;
 };
+
+function itemsWithIds<Item>(
+  ids: ReadonlySet<string> | undefined,
+  get: (id: string) => Item | undefined,
+) {
+  return Array.from(ids ?? []).flatMap((id) => {
+    const item = get(id);
+    return item === undefined ? [] : [item];
+  });
+}
 
 function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTracks {
   const tracks = sortTracks(unsorted);
@@ -80,9 +92,14 @@ const Head = Schema.Struct({
  * it. It starts by itself when the connection is signed in, and works without storage too.
  */
 export const startMusicLibrary = Effect.fnUntraced(function* (
-  source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover">,
+  source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover"> &
+    Partial<Pick<MusicSourceService, "readFavourites" | "setFavourite">>,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
-  device: { readonly storage: StorageService; readonly openCovers: OpenCovers },
+  device: {
+    readonly storage: StorageService;
+    readonly openCovers: OpenCovers;
+    readonly tell?: (notice: Notice) => Effect.Effect<void>;
+  },
 ) {
   const storage = yield* openStoredData().pipe(
     Effect.provideService(Storage, device.storage),
@@ -93,6 +110,20 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   const albums = makeKeptItems("albums", Schema.fromJsonString(Schema.Array(Album)));
   const tracks = makeKeptItems("tracks", Schema.fromJsonString(Schema.Array(Track)));
   const artists = makeKeptItems("artists", Schema.fromJsonString(Schema.Array(LibraryName)));
+
+  const { readFavourites, setFavourite } = source;
+  const favourites =
+    readFavourites && setFavourite
+      ? yield* startFavourites(
+          { readFavourites, setFavourite },
+          connection,
+          device.storage,
+          device.tell,
+        )
+      : undefined;
+  let favouriteLists:
+    | { readonly albums: ReadonlyArray<Album>; readonly tracks: ReadonlyArray<Track> }
+    | undefined;
 
   const covers = yield* makeCovers(source.resolveCover);
 
@@ -114,7 +145,10 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   ) {
     if (changed.albums) sorted.clear();
     if (changed.tracks) tracksByAlbum = undefined;
-    if (changed.albums || changed.tracks) pages.clear();
+    if (changed.albums || changed.tracks) {
+      pages.clear();
+      favouriteLists = undefined;
+    }
     store.setState(({ version }) => ({ version: version + 1, status, share }));
   }
 
@@ -276,8 +310,31 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     Effect.forkScoped,
   );
 
+  if (favourites) {
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        favourites.state.subscribe(() => {
+          favouriteLists = undefined;
+          store.setState(({ version }) => ({ version: version + 1 }));
+        }),
+      ),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+  }
+
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
+    favourites,
+    favouriteLists: () => {
+      if (!favouriteLists) {
+        const shown = favourites?.state.getState();
+        favouriteLists = {
+          albums: sortAlbums(itemsWithIds(shown?.albumIds, albums.get), "name"),
+          tracks: sortTracksByName(itemsWithIds(shown?.trackIds, tracks.get)),
+        };
+      }
+      return favouriteLists;
+    },
     albums: (order: AlbumOrder) => {
       const known = sorted.get(order) ?? sortAlbums(albums.all(), order);
       sorted.set(order, known);

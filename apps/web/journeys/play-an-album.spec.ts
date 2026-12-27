@@ -61,7 +61,8 @@ async function openAlbum(page: Page) {
   await page.getByRole("link", { name: "Cold Harbour" }).click();
 }
 
-const row = (page: Page, title: string) => page.getByRole("button", { name: title });
+const row = (page: Page, title: string) =>
+  page.getByRole("button", { name: title }).filter({ hasText: title });
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const line = (page: Page) => page.getByRole("slider", { name: "Position" });
@@ -440,8 +441,8 @@ test("what has focus stays clear of a card that appears", async ({ page }) => {
   await openAlbum(page);
   const track = row(page, "Ebb");
   await page.getByRole("heading", { name: "Cold Harbour" }).focus();
-  // Play, and then each Track. That scrolls it to just above the navigation, where the card will be.
-  await pressTimes(page, "Tab", 4);
+  // Play, the album heart, then each Track with its heart. That scrolls Ebb just above the navigation.
+  await pressTimes(page, "Tab", 7);
   await expect(track).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(bar(page)).toBeVisible();

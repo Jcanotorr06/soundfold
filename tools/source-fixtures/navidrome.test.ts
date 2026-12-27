@@ -2,6 +2,7 @@ import { it } from "@effect/vitest";
 import {
   type AudioCapabilities,
   checkMusicLibrary,
+  checkMusicFavourites,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendStorage,
@@ -195,5 +196,20 @@ fixture("asks for the original, and converts only what the device can't play", (
     });
     const missing = yield* Effect.flip(source.resolveTrack("not-a-track", browser));
     expect(missing.reason).toBe("missing");
+  }),
+);
+
+fixture("checks whether Navidrome saved a Track or album favourite", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const parts = yield* Stream.runCollect(source.readLibrary);
+    const track = parts.flatMap((part) => part.tracks)[0];
+    if (!track) return yield* Effect.die("Missing fixture Track");
+    yield* checkMusicFavourites(source, track);
+    const missing = yield* Effect.flip(
+      source.setFavourite({ kind: "track", id: "not-a-track" }, true),
+    );
+    expect(missing.reason).toBe("refused");
   }),
 );

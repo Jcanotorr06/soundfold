@@ -25,6 +25,7 @@ export interface KeptQueue {
   /** Whole Tracks, so that playing never waits for the library. */
   readonly tracks: ReadonlyArray<Track>;
   readonly place: PlaybackStart;
+  readonly inAlbumOrder?: boolean;
 }
 
 const QUEUE = { area: "places", key: "music/queue" } as const;
@@ -35,6 +36,7 @@ const QueueRecord = Schema.fromJsonString(
     address: Schema.String,
     username: Schema.String,
     tracks: Schema.Array(Track),
+    inAlbumOrder: Schema.optionalKey(Schema.Boolean),
   }),
 );
 const PlaceRecord = Schema.fromJsonString(
@@ -58,11 +60,18 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     const saving = latest;
     if (!saving || saving === saved) return Effect.void;
     const { owner, tracks, place } = saving;
-    const queue = { address: owner.address, username: owner.username, tracks };
+    const queue = {
+      address: owner.address,
+      username: owner.username,
+      tracks,
+      inAlbumOrder: saving.inAlbumOrder,
+    };
     return storage
       .write([
         // A Place without its Queue would be one in another Queue, so a new one takes both.
-        ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
+        ...(tracks === saved?.tracks && saving.inAlbumOrder === saved.inAlbumOrder
+          ? []
+          : [{ ...QUEUE, value: JSON.stringify(queue) }]),
         { ...PLACE, value: JSON.stringify(place) },
       ])
       .pipe(Effect.tap(() => Effect.sync(() => (saved = saving))));
@@ -77,14 +86,19 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         Option.getOrUndefined(yield* Effect.option(storage.read(PLACE))),
       );
       if (Option.isNone(queue) || Option.isNone(place)) return undefined;
-      const { tracks, ...account } = queue.value;
+      const { tracks, inAlbumOrder, ...account } = queue.value;
       const track = tracks[place.value.index];
       if (!track || !isSameAccount(account, owner)) return undefined;
       const positionSeconds = Math.min(
         Math.max(place.value.positionSeconds, 0),
         track.durationSeconds,
       );
-      saved = { owner, tracks, place: { index: place.value.index, positionSeconds } };
+      saved = {
+        owner,
+        tracks,
+        inAlbumOrder: inAlbumOrder ?? true,
+        place: { index: place.value.index, positionSeconds },
+      };
       return saved;
     }),
     /** Saves one at a time, and always the latest. */

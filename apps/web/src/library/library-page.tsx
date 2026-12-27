@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type AlbumOrder, connectedMediums, mediumToBrowse } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 
+import { buttonVariants } from "#components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
@@ -77,6 +78,12 @@ function Albums() {
   return (
     <>
       <LoadingLine />
+      <Link
+        to="/library/favourites"
+        className={buttonVariants({ variant: "outline", className: "mt-4" })}
+      >
+        <Trans>Favourites</Trans>
+      </Link>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-heading">
           <Trans>Albums</Trans>

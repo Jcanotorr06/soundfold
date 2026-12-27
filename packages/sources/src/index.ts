@@ -4,6 +4,7 @@ import {
   Network,
   requestServer,
   SourceFailure,
+  type Favourite,
   type MusicSourceService,
   type SourceAccountConnection,
   type NetworkService,
@@ -18,6 +19,16 @@ import * as Schema from "effect/Schema";
 import { libraryReply, readLibrary, readScan } from "./navidrome-library.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
+const Starred = Schema.Array(Schema.Unknown);
+const Starred2 = Schema.Struct({
+  song: Schema.optionalKey(Starred),
+  album: Schema.optionalKey(Starred),
+  artist: Schema.optionalKey(Starred),
+});
+const favouriteId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
+const favouriteParameter = { track: "id", album: "albumId", artist: "artistId" } as const;
+type FavouriteEndpoint = "getStarred2" | "star" | "unstar";
+
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
     status: Schema.Literals(["ok", "failed"]),
@@ -25,6 +36,7 @@ const Reply = Schema.Struct({
     serverVersion: Schema.String,
     tokenInfo: Schema.optional(Schema.Struct({ username: Schema.NonEmptyString })),
     error: Schema.optional(Schema.Struct({ code: Schema.Int })),
+    starred2: Schema.optionalKey(Schema.Unknown),
     ...libraryReply,
     ...streamReply,
   }),
@@ -100,7 +112,8 @@ const request = Effect.fnUntraced(function* (
     | "tokenInfo"
     | "search3"
     | "getScanStatus"
-    | StreamEndpoint,
+    | StreamEndpoint
+    | FavouriteEndpoint,
   credentials?: Credentials,
   params: Readonly<Record<string, string>> = {},
   body?: string,
@@ -124,10 +137,14 @@ const request = Effect.fnUntraced(function* (
       : { url: Redacted.make(`${path}?${form(client)}`), method: "GET" },
   ).pipe(Effect.mapError(({ reason }) => fail(reason)));
   const { status } = reply;
-  if (status === 401 || status === 403) {
+  const editing = endpoint === "star" || endpoint === "unstar";
+  if (status === 401 || (status === 403 && !editing)) {
     return yield* fail(credentials ? "sign-in-required" : "refused");
   }
-  if (status >= 500) return yield* fail("server-error");
+  if (editing && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+    return yield* fail("refused");
+  }
+  if (status >= 500 || status === 408 || status === 429) return yield* fail("server-error");
   if (status !== 200) return yield* fail("invalid-reply");
   const decoded = yield* Schema.decodeUnknownEffect(Reply)(reply.body).pipe(
     Effect.mapError(() => fail("invalid-reply")),
@@ -137,6 +154,8 @@ const request = Effect.fnUntraced(function* (
   if (result.status === "failed") {
     const code = result.error?.code;
     if (code === 70) return yield* fail("missing");
+    if (editing && (code === 10 || code === 20 || code === 30 || code === 50 || code === 60))
+      return yield* fail("refused");
     return yield* fail(
       code === 40 || code === 41 || code === 43 || code === 44 || code === 50
         ? "sign-in-required"
@@ -159,7 +178,7 @@ export const makeNavidrome = (network: NetworkService) => {
         : Effect.fail(fail("sign-in-required"));
     });
     const ask = (
-      endpoint: "search3" | "getScanStatus" | StreamEndpoint,
+      endpoint: "search3" | "getScanStatus" | StreamEndpoint | FavouriteEndpoint,
       params?: Readonly<Record<string, string>>,
       body?: string,
     ) =>
@@ -175,9 +194,46 @@ export const makeNavidrome = (network: NetworkService) => {
           `${address}/rest/${endpoint}?${form({ ...client, ...auth, ...params })}`,
         );
       });
+    const readFavourites = Effect.gen(function* () {
+      const { starred2 } = yield* ask("getStarred2");
+      const reply = yield* Schema.decodeUnknownEffect(Starred2)(starred2).pipe(
+        Effect.mapError(() => fail("invalid-reply")),
+      );
+      const items: Array<Favourite> = [];
+      const unreadable = new Set<Favourite["kind"]>();
+      for (const [kind, entries] of [
+        ["track", reply.song],
+        ["album", reply.album],
+        ["artist", reply.artist],
+      ] as const) {
+        for (const entry of entries ?? []) {
+          const decoded = favouriteId(entry);
+          if (Option.isSome(decoded)) items.push({ kind, id: decoded.value.id });
+          else {
+            unreadable.add(kind);
+            yield* Effect.logWarning("skipped a malformed favourite").pipe(
+              Effect.annotateLogs({ kind }),
+            );
+          }
+        }
+      }
+      return { items, unreadable: Array.from(unreadable) };
+    });
     return {
       readLibrary: readLibrary(ask),
       readScan: readScan(ask),
+      readFavourites,
+      setFavourite: ({ kind, id }, value) =>
+        Effect.gen(function* () {
+          yield* ask(value ? "star" : "unstar", { [favouriteParameter[kind]]: id });
+          // Navidrome can acknowledge a star on a missing item without storing it.
+          const saved = yield* readFavourites;
+          const found = saved.items.some((item) => item.kind === kind && item.id === id);
+          if (!found && saved.unreadable.includes(kind)) return yield* fail("invalid-reply");
+          if (found !== value) {
+            return yield* fail("refused");
+          }
+        }),
       resolveCover: (coverId) =>
         addressOf("getCoverArt")({ id: coverId, size: String(COVER_SIZE) }),
       resolveTrack: resolveTrack(ask, addressOf("stream")),
@@ -225,7 +281,15 @@ export const makeNavidrome = (network: NetworkService) => {
         connected = undefined;
       }),
     } satisfies SourceAccountConnection &
-      Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover" | "resolveTrack">;
+      Pick<
+        MusicSourceService,
+        | "readLibrary"
+        | "readScan"
+        | "resolveCover"
+        | "resolveTrack"
+        | "readFavourites"
+        | "setFavourite"
+      >;
   });
 };
 export { makeAudiobookshelf } from "./audiobookshelf.ts";

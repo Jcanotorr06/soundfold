@@ -210,7 +210,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         ),
       readFavourites: request(
         "read-favourites",
-        Effect.sync(() => Array.from(favourites.values())),
+        Effect.sync(() => ({ items: Array.from(favourites.values()), unreadable: [] })),
       ),
       setFavourite: (item, value) =>
         request(

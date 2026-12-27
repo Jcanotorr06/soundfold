@@ -4,6 +4,7 @@ import { libraryHeading } from "@soundfold/text";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
 import { useSetting } from "../settings/use-setting.ts";
 import { Screen } from "../shell/screen.tsx";
@@ -70,6 +71,7 @@ function Albums({ children }: { readonly children: React.ReactNode }) {
           {children}
           <View className="mt-8">
             <LoadingLine />
+            <ButtonLink href="/library/favourites" text={t`Favourites`} look="secondary" />
           </View>
           <Text accessibilityRole="header" className="mt-4 text-heading text-foreground">
             {t`Albums`}

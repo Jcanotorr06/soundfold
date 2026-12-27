@@ -23,7 +23,9 @@ import {
 import { makeAudiobookshelf, makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FiberSet from "effect/FiberSet";
 import * as Scope from "effect/Scope";
+import { AppState } from "react-native";
 import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
@@ -66,7 +68,7 @@ const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
     const { player } = yield* makeAndroidPlayer(developmentCar);
     return { player, lastListening: { find: findPlace(library) } };
   }
-  const { player } = yield* makeAndroidPlayer({});
+  const { player } = yield* makeAndroidPlayer({}, library.favourites);
   return { player };
 });
 
@@ -82,7 +84,22 @@ export const appOpened = Effect.runPromise(
     const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
       storage,
       openCovers: openDeviceCovers,
+      tell: notices.show,
     });
+    const favourites = musicLibrary.favourites;
+    if (favourites) {
+      const run = yield* FiberSet.makeRuntime();
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          AppState.addEventListener(
+            "change",
+            (state) => void run(favourites.setForeground(state === "active")),
+          ),
+        ),
+        (listener) => Effect.sync(() => listener.remove()),
+      );
+      yield* favourites.setForeground(AppState.currentState === "active");
+    }
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),

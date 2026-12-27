@@ -14,6 +14,7 @@ import {
 import { makeAudiobookshelf, makeNavidrome } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FiberSet from "effect/FiberSet";
 import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
@@ -59,7 +60,28 @@ export const activeTab = Effect.runSync(
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,
           openCovers: openBrowserCovers,
+          tell: notices.show,
         });
+        const favourites = musicLibrary.favourites;
+        if (favourites) {
+          const run = yield* FiberSet.makeRuntime();
+          const visibility = () => void run(favourites.setForeground(!document.hidden));
+          const online = () => void run(favourites.refresh);
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              document.addEventListener("visibilitychange", visibility);
+              window.addEventListener("online", online);
+              window.addEventListener("focus", online);
+            }),
+            () =>
+              Effect.sync(() => {
+                document.removeEventListener("visibilitychange", visibility);
+                window.removeEventListener("online", online);
+                window.removeEventListener("focus", online);
+              }),
+          );
+          yield* favourites.setForeground(!document.hidden);
+        }
         const player = yield* makeWebPlayer;
         const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
         const setVolume = ({ volume }: { readonly volume: number }) =>

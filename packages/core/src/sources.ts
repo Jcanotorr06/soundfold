@@ -125,6 +125,11 @@ export type Playlist = LibraryName & {
   readonly trackIds: ReadonlyArray<string>;
 };
 export type Favourite = { readonly kind: "track" | "album" | "artist"; readonly id: string };
+interface MusicFavourites {
+  readonly items: ReadonlyArray<Favourite>;
+  /** Kinds with a malformed entry. An unlisted ID of that kind might still be a favourite. */
+  readonly unreadable: ReadonlyArray<Favourite["kind"]>;
+}
 export type QueuePlace = {
   readonly trackIds: ReadonlyArray<string>;
   readonly index: number;
@@ -152,7 +157,7 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn> {
     playlistId: string,
     trackIds: ReadonlyArray<string>,
   ) => SourceEffect<void>;
-  readonly readFavourites: SourceEffect<ReadonlyArray<Favourite>>;
+  readonly readFavourites: SourceEffect<MusicFavourites>;
   readonly setFavourite: (item: Favourite, favourite: boolean) => SourceEffect<void>;
   readonly readQueue: SourceEffect<QueuePlace | undefined>;
   readonly saveQueue: (place: Omit<QueuePlace, "savedAt">) => SourceEffect<void>;

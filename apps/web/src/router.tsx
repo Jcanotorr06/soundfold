@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AlbumPage } from "./library/album-page.tsx";
+import { FavouritesPage } from "./library/favourites-page.tsx";
 import { LibraryPage, librarySearch } from "./library/library-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
@@ -26,6 +27,7 @@ const pages = [
     // In the address, so that going back from an album finds the same order.
     validateSearch: ({ sort }: { sort?: unknown }) => librarySearch(sort),
   }),
+  createRoute({ getParentRoute, path: "/library/favourites", component: FavouritesPage }),
   createRoute({ getParentRoute, path: "/library/albums/$albumId", component: AlbumPage }),
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),

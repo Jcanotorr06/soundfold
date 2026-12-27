@@ -62,6 +62,7 @@ function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, librar
         lastScan: "2026-01-01T00:00:00Z",
       },
     };
+  if (pathname.includes("/getStarred2")) return { starred2: {} };
   if (pathname.includes("/getSong")) {
     const song = library.songs.find(({ id }) => id === asked.get("id"));
     return { song: { ...song, contentType: `audio/${song?.id.split(".").at(-1)}` } };

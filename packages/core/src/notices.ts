@@ -17,6 +17,7 @@ interface Failure {
 export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
   | ({ readonly type: "continued"; readonly device: string } & Offer)
+  | { readonly type: "favourite-refused" | "favourite-unsaved" | "favourites-damaged" }
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure);
 
 export type ShownNotice = Notice & { readonly id: number };

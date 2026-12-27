@@ -79,12 +79,20 @@ export const startCore = Effect.gen(function* () {
       mediaFailure,
     ),
   );
-  const { playAlbum, prepare, play, pause, updateUpcoming, skip, seek, jump } = listening.commands;
+  const { playTracks, prepare, play, pause, updateUpcoming, skip, seek, jump } = listening.commands;
 
   const commands = {
     player: {
-      playAlbum: (...album: Parameters<typeof playAlbum>) =>
-        playerAction("play-album", playAlbum(...album)),
+      playAlbum: (tracks: Parameters<typeof playTracks>[0], index = 0) =>
+        playerAction("play-album", playTracks(tracks, index, true)),
+      playFavourites: (tracks: Parameters<typeof playTracks>[0], index: number) => {
+        const queue =
+          tracks.length <= 5000 || !tracks[index] ? tracks : tracks.slice(index, index + 5000);
+        return playerAction(
+          "play-favourites",
+          playTracks(queue, queue === tracks ? index : 0, false),
+        );
+      },
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
       pause: playerAction("pause", pause),

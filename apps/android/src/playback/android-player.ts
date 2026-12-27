@@ -1,5 +1,6 @@
 import {
   type AudioCapabilities,
+  type RunningMusicLibrary,
   type PlayerEvent,
   PlayerFailure,
   type PlayerService,
@@ -11,6 +12,7 @@ import * as FiberSet from "effect/FiberSet";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { onOnlineChanged } from "react-native-audio-browser";
 
 import { startAndroidEngine } from "./android-engine.ts";
 
@@ -42,6 +44,7 @@ const command = (work: () => Promise<void> | void) =>
 /** Plays music on Android. Books and Episodes come later. Start it once, because Android has one player. */
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
   car: Parameters<typeof startAndroidEngine>[3],
+  favourites?: RunningMusicLibrary["favourites"],
 ) {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -56,6 +59,15 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
     if (early) early.push(remote);
     else send({ type: "remote", command: remote });
   }
+  // A native tap already changed its heart. Restore the core's value if saving failed.
+  const saveFavourite = (id: string, value: boolean) => {
+    if (favourites)
+      void run(
+        favourites
+          .set({ kind: "track", id }, value)
+          .pipe(Effect.andThen(Effect.sync(() => syncFavourites()))),
+      );
+  };
   const engine = yield* Effect.acquireRelease(
     Effect.promise(() =>
       startAndroidEngine(
@@ -71,10 +83,30 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
             ),
           ),
         car,
+        favourites ? saveFavourite : undefined,
       ),
     ),
     ({ close }) => Effect.sync(close),
   );
+
+  function syncFavourites() {
+    engine.syncFavourites(favourites?.state.getState()?.trackIds);
+  }
+  if (favourites) {
+    syncFavourites();
+    yield* Effect.acquireRelease(
+      Effect.sync(() => favourites.state.subscribe(syncFavourites)),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        onOnlineChanged.addListener((online) => {
+          if (online) void run(favourites.refresh);
+        }),
+      ),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+  }
 
   const player: PlayerService = {
     capabilities: androidCapabilities,
