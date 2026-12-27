@@ -2,10 +2,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
-const windows = process.platform === "win32";
-const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
-const adb =
-  sdk === undefined ? "adb" : path.join(sdk, "platform-tools", windows ? "adb.exe" : "adb");
+import { requireAndroidSdk, requireJava, windows } from "./android-sdk.ts";
+
+requireJava();
+const { adb } = requireAndroidSdk();
 
 function run(command: string, args: ReadonlyArray<string>, cwd?: string) {
   // The Windows batch entry points need cmd. Arguments are fixed, generated locally or validated below.

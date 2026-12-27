@@ -73,7 +73,8 @@ jobs:
       - name: Android Kotlin
         if: ${{ !cancelled() }}
         run: |
-          if git diff --quiet "$BASE...HEAD" -- '*.kt' '*.kts' patches apps/android/modules apps/android/plugins apps/android/app.json apps/android/package.json pnpm-workspace.yaml pnpm-lock.yaml .github/workflows/pr.yml; then
+          changes=$(sh tools/android-kotlin-changes.sh "$BASE")
+          if [ -z "$changes" ]; then
             exit 0
           fi
           pnpm --filter @soundfold/android prebuild
