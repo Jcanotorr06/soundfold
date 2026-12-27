@@ -92,9 +92,9 @@ Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the M
 | Mona Sans, wide | Headings: the `display` and `heading` sizes |
 | Commissioner | Everything smaller: lists, buttons, navigation, captions and the collapsed player |
 
-Both are in regular weight. The light weight is too thin for small captions, for text over color and for TV. Commissioner takes less room than wide Mona Sans, which matters most in titles and lists. It also has Greek and Cyrillic. Mona Sans lacks them, so a heading in either uses the device's own font.
+Both are in regular weight. Bold is only for the current Track in a list, the title in the collapsed player and the current tab. The light weight is too thin for small captions, for text over color and for TV. Commissioner takes less room than wide Mona Sans, which matters most in titles and lists. It also has Greek and Cyrillic. Mona Sans lacks them, so a heading in either uses the device's own font.
 
-Both come from their Fontsource packages. Android can't read the font format in those, so `apps/android/fonts` holds the original files. On Android, write text with the app's own `Text`, which sets the typeface.
+Both come from their Fontsource packages. Android can't read the font format in those, so `apps/android/fonts` holds the original files. On Android, write text with the app's own `Text`, which sets the typeface and keeps the tails of letters whole at large text. A `TextInput` doesn't get the typeface from there, so give it `font-sans`. One that shows only dots goes without.
 
 ## Density
 

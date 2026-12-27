@@ -17,5 +17,14 @@
   --color-input: var(--input);
   --color-link: var(--link);
   --color-cover-edge: var(--cover-edge);
-  --font-sans: "Mona Sans";
+  --font-sans: "Commissioner";
+  --font-heading: "Mona Sans";
+}
+
+/* These add the typeface to the two sizes that headings use. Everything smaller keeps --font-sans. */
+@utility text-display {
+  font-family: var(--font-heading);
+}
+@utility text-heading {
+  font-family: var(--font-heading);
 }

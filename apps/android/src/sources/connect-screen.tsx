@@ -132,7 +132,7 @@ export function ConnectForm({
       <View>
         <Text className="text-body text-foreground">{addressLabel}</Text>
         <TextInput
-          className={inputClassName}
+          className={`${inputClassName} font-sans`}
           testID="server-address"
           accessibilityLabel={addressLabel}
           autoCapitalize="none"
@@ -163,7 +163,7 @@ export function ConnectForm({
         <View>
           <Text className="text-body text-foreground">{usernameLabel}</Text>
           <TextInput
-            className={inputClassName}
+            className={`${inputClassName} font-sans`}
             accessibilityLabel={usernameLabel}
             autoCapitalize="none"
             autoCorrect={false}
@@ -176,6 +176,7 @@ export function ConnectForm({
       <View>
         <Text className="text-body text-foreground">{secretLabel}</Text>
         <TextInput
+          // The device's font, whose narrower dots let a long key fit at large text (#142).
           className={inputClassName}
           testID="source-secret"
           accessibilityLabel={secretLabel}

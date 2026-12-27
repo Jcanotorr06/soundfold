@@ -58,10 +58,7 @@ export const basePalette: Record<Theme, Palette> = {
   },
 };
 
-/**
- * Sizes in pixels at normal text size. Letter spacing is a share of the size. Android cuts off the tails
- * of letters such as "y" when a line is tighter than these.
- */
+/** Sizes in pixels at normal text size. Letter spacing is a share of the size. */
 export const textSizes = {
   display: { size: 48, lineHeight: 1.15, letterSpacing: -0.035 },
   heading: { size: 32, lineHeight: 1.2, letterSpacing: -0.025 },
