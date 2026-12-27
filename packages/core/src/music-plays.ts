@@ -25,6 +25,7 @@ const Play = Schema.Struct({
   trackId: Schema.String,
   albumId: Schema.optionalKey(Schema.String),
   playedAt: Schema.Finite,
+  passId: Schema.optionalKey(Schema.String),
   attempt: Schema.optional(
     Schema.Struct({
       previous: Schema.optionalKey(Schema.Finite),
@@ -34,7 +35,10 @@ const Play = Schema.Struct({
 });
 const Saved = Schema.fromJsonString(
   Schema.Struct({
-    confirmed: Schema.Array(AlbumPlay),
+    confirmed: Schema.Struct({
+      albums: Schema.Array(AlbumPlay),
+      lastPass: Schema.optionalKey(Schema.String),
+    }),
     pending: Schema.Array(Play),
   }),
 );
@@ -43,7 +47,7 @@ type Saved = typeof Saved.Type;
 
 const refused = (error: SourceFailure) => error.reason === "missing" || error.reason === "refused";
 
-function keepAlbum(confirmed: Saved["confirmed"], { albumId, playedAt }: Play) {
+function keepAlbum(confirmed: Saved["confirmed"]["albums"], { albumId, playedAt }: Play) {
   if (albumId === undefined) return confirmed;
   const earlier = confirmed.find((album) => album.albumId === albumId);
   if (earlier && earlier.playedAt >= playedAt) return confirmed;
@@ -57,6 +61,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
   storage: StorageService,
   changed: () => void,
   tell: (notice: Notice) => Effect.Effect<void> = () => Effect.void,
+  clearNotice: (cause: string) => Effect.Effect<void> = () => Effect.void,
 ) {
   const wake = yield* Queue.sliding<void>(1);
   const refresh = Effect.asVoid(Queue.offer(wake, undefined));
@@ -67,12 +72,12 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       storage,
       { area: "pending-edits", key: JSON.stringify(["plays", owner.address, owner.username]) },
       (saved): Effect.Effect<Saved> => {
-        const empty = { confirmed: [], pending: [] };
+        const empty = { confirmed: { albums: [] }, pending: [] };
         if (saved === undefined) return Effect.succeed(empty);
         const decoded = Schema.decodeOption(Saved)(saved);
         return Option.isSome(decoded)
           ? Effect.succeed(decoded.value)
-          : Effect.as(tell({ type: "plays-damaged" }), empty);
+          : Effect.as(tell({ type: "plays-damaged", cause: "plays-damaged" }), empty);
       },
       changed,
     );
@@ -91,10 +96,20 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       }),
     );
 
-  const finish = (journal: Journal, play: Play, rejected: boolean) =>
-    journal
-      .finish(rejected ? journal.read().confirmed : keepAlbum(journal.read().confirmed, play))
-      .pipe(Effect.andThen(rejected ? tell({ type: "play-refused" }) : Effect.void));
+  const finish = (journal: Journal, play: Play, rejected: boolean) => {
+    const confirmed = journal.read().confirmed;
+    return journal
+      .finish({
+        ...confirmed,
+        albums: rejected ? confirmed.albums : keepAlbum(confirmed.albums, play),
+        ...(play.passId === undefined ? {} : { lastPass: play.passId }),
+      })
+      .pipe(
+        Effect.andThen(
+          rejected ? tell({ type: "play-refused", cause: "play-refused" }) : Effect.void,
+        ),
+      );
+  };
 
   const send = Effect.fnUntraced(function* (owner: SourceDetails, journal: Journal, play: Play) {
     const { trackId, playedAt } = play;
@@ -106,6 +121,10 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       if (!current(owner)) return;
       if (Result.isFailure(before)) {
         if (refused(before.failure)) return yield* finish(journal, play, true);
+        if (before.failure.reason === "invalid-reply") {
+          yield* Effect.logWarning("play.unverified");
+          return yield* finish(journal, play, false);
+        }
         return yield* before.failure;
       }
       const previous = before.success;
@@ -149,6 +168,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       (after.success === undefined || after.success < playedAt);
     if (after.success !== playedAt && !rejected) yield* Effect.logWarning("play.unverified");
     yield* finish(journal, play, rejected);
+    if (after.success === playedAt) yield* clearNotice("play-refused");
   });
 
   yield* accountsOf(connection).pipe(
@@ -156,6 +176,9 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       Stream.fromEffectDrain(
         Effect.gen(function* () {
           changed();
+          yield* clearNotice("play-refused");
+          yield* clearNotice("play-unsaved");
+          yield* clearNotice("plays-damaged");
           if (!owner) return;
           const journal = yield* journalFor(owner);
           if (!journal) return;
@@ -187,7 +210,12 @@ export const startMusicPlays = Effect.fnUntraced(function* (
 
   return {
     refresh,
-    record: (owner: SourceDetails, item: PlaybackItem, playedAt: number) =>
+    record: (
+      owner: SourceDetails,
+      item: Pick<PlaybackItem, "id" | "albumId">,
+      playedAt: number,
+      passId?: string,
+    ) =>
       logOperation(
         "command.plays.record",
         Effect.gen(function* () {
@@ -195,14 +223,22 @@ export const startMusicPlays = Effect.fnUntraced(function* (
           if (!journal || !current(owner)) return;
           const { id: trackId, albumId } = item;
           yield* journal
-            .enqueue(() => ({
-              trackId,
-              playedAt,
-              ...(albumId === undefined ? {} : { albumId }),
-            }))
+            .enqueue(({ pending, confirmed }) => {
+              if (
+                passId !== undefined &&
+                (confirmed.lastPass === passId || pending.some((play) => play.passId === passId))
+              )
+                return undefined;
+              return {
+                trackId,
+                playedAt,
+                ...(albumId === undefined ? {} : { albumId }),
+                ...(passId === undefined ? {} : { passId }),
+              };
+            })
             .pipe(
-              Effect.tap(refresh),
-              Effect.catch(() => tell({ type: "play-unsaved" })),
+              Effect.tap(refresh.pipe(Effect.andThen(clearNotice("play-unsaved")))),
+              Effect.catch(() => tell({ type: "play-unsaved", cause: "play-unsaved" })),
             );
         }),
       ),
@@ -211,7 +247,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       const saved = owner && loaded && isSameAccount(loaded.owner, owner) && loaded.journal.read();
       const times = new Map<string, number>();
       if (saved) {
-        for (const { albumId, playedAt } of [...saved.confirmed, ...saved.pending]) {
+        for (const { albumId, playedAt } of [...saved.confirmed.albums, ...saved.pending]) {
           if (albumId !== undefined)
             times.set(albumId, Math.max(playedAt, times.get(albumId) ?? 0));
         }

@@ -164,7 +164,9 @@ export async function startAndroidEngine(
   let silentSince: number | undefined;
   let published = idlePlayer;
   let positionRevision = 0;
-  let seeking: { readonly from: number; readonly to: number } | undefined;
+  let seeking:
+    | { readonly from: number; readonly to: number; readonly requestedAt: number }
+    | undefined;
   let words: string | undefined;
   /** Those waiting for something to change. */
   const waiting = new Set<() => void>();
@@ -227,11 +229,14 @@ export async function startAndroidEngine(
   function publish() {
     let state = snapshot();
     // Native seeks are queued. The first snapshot after asking may still have the old position.
-    if (seeking && state.positionSeconds !== published.positionSeconds) {
-      const { from, to } = seeking;
-      if (to < from ? state.positionSeconds < from : state.positionSeconds >= to - 0.001)
-        seeking = undefined;
-      state = { ...state, positionRevision: ++positionRevision };
+    if (seeking) {
+      const { from, to, requestedAt } = seeking;
+      const landed = to < from ? state.positionSeconds < from : state.positionSeconds >= to - 0.001;
+      // A conversion can clamp or ignore the seek. Rebase on the observed position after
+      // two progress intervals so a failed seek can't suppress the rest of the Track.
+      if (landed || performance.now() - requestedAt >= 2000) seeking = undefined;
+      if (state.positionSeconds !== published.positionSeconds)
+        state = { ...state, positionRevision: ++positionRevision };
     }
     const same =
       state.status === published.status &&
@@ -556,8 +561,10 @@ export async function startAndroidEngine(
     },
     seek: (seconds: number) => {
       checkPosition(entries[index]?.item, seconds);
+      publish();
       const from = snapshot().positionSeconds;
-      seeking = seconds === from ? undefined : { from, to: seconds };
+      seeking =
+        seconds === from ? undefined : { from, to: seconds, requestedAt: performance.now() };
       positionRevision += 1;
       seekTo(seconds);
       settle();

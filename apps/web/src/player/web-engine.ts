@@ -311,7 +311,7 @@ export function startWebEngine(
     const isAtEnd = section?.index === index && time >= (section.end ?? Infinity) - END_SECONDS;
     if (isAtEnd && !isMoving() && list?.items[index + 1]) {
       // Heard to the end, and the next one hasn't arrived.
-      publishEndOfTrack();
+      publish();
       setIndex(index + 1);
       resting = 0;
     } else if (silent > (started ? silenceLimits.stopped : silenceLimits.neverStarted)) {
@@ -768,6 +768,7 @@ export function startWebEngine(
   /** Moves within what is loaded when possible, because that is immediate. */
   async function jump(next: number, seconds: number): Promise<void> {
     if (!isPosition(next, seconds)) throw failure("invalid-position");
+    publish();
     if (finished) {
       if (finished === "ended") wanted = false;
       return openAt(next, seconds);

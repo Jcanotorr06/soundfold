@@ -105,6 +105,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readonly storage: StorageService;
     readonly openCovers: OpenCovers;
     readonly tell?: (notice: Notice) => Effect.Effect<void>;
+    readonly clearNotice?: (cause: string) => Effect.Effect<void>;
   },
 ) {
   const storage = yield* openStoredData().pipe(
@@ -153,6 +154,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
             store.setState(({ version }) => ({ version: version + 1 }));
           },
           device.tell,
+          device.clearNotice,
         )
       : undefined;
   const pages = new Map<string, AlbumWithTracks | undefined>();
@@ -346,6 +348,12 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     state: { getState: store.getState, subscribe: store.subscribe },
     favourites,
     plays: plays && { record: plays.record, refresh: plays.refresh },
+    refreshEdits: Effect.andThen(favourites?.refresh ?? Effect.void, plays?.refresh ?? Effect.void),
+    setForeground: (visible: boolean) =>
+      Effect.andThen(
+        favourites?.setForeground(visible) ?? Effect.void,
+        visible ? (plays?.refresh ?? Effect.void) : Effect.void,
+      ),
     favouriteLists: () => {
       if (!favouriteLists) {
         const shown = favourites?.state.getState();

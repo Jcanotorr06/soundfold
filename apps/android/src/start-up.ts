@@ -68,7 +68,7 @@ const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
     const { player } = yield* makeAndroidPlayer(developmentCar);
     return { player, lastListening: { find: findPlace(library) } };
   }
-  const { player } = yield* makeAndroidPlayer({}, library.favourites, library.plays?.refresh);
+  const { player } = yield* makeAndroidPlayer({}, library.favourites, library.refreshEdits);
   return { player };
 });
 
@@ -85,32 +85,19 @@ export const appOpened = Effect.runPromise(
       storage,
       openCovers: openDeviceCovers,
       tell: notices.show,
+      clearNotice: notices.clear,
     });
-    const favourites = musicLibrary.favourites;
-    if (favourites) {
-      const run = yield* FiberSet.makeRuntime();
-      yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          AppState.addEventListener(
-            "change",
-            (state) =>
-              void run(
-                favourites
-                  .setForeground(state === "active")
-                  .pipe(
-                    Effect.andThen(
-                      state === "active"
-                        ? (musicLibrary.plays?.refresh ?? Effect.void)
-                        : Effect.void,
-                    ),
-                  ),
-              ),
-          ),
+    const run = yield* FiberSet.makeRuntime();
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        AppState.addEventListener(
+          "change",
+          (state) => void run(musicLibrary.setForeground(state === "active")),
         ),
-        (listener) => Effect.sync(() => listener.remove()),
-      );
-      yield* favourites.setForeground(AppState.currentState === "active");
-    }
+      ),
+      (listener) => Effect.sync(() => listener.remove()),
+    );
+    yield* musicLibrary.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),

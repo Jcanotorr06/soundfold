@@ -3,6 +3,7 @@ import {
   type AudioCapabilities,
   checkMusicLibrary,
   checkMusicFavourites,
+  checkMusicPlays,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendCovers,
@@ -225,10 +226,8 @@ fixture("reports the original time and can read it back from Navidrome", () =>
     const parts = yield* Stream.runCollect(source.readLibrary);
     const track = parts.flatMap((part) => part.tracks)[0];
     if (!track) return yield* Effect.die("Missing fixture Track");
-    const playedAt = 1_700_000_000_123;
-    yield* source.reportPlay(track.id, playedAt);
-    expect(yield* source.readLastPlayedAt(track.id)).toBe(playedAt);
-    yield* source.reportPlay("not-a-track", playedAt);
+    yield* checkMusicPlays(source, track.id);
+    yield* source.reportPlay("not-a-track", 1_700_000_000_123);
     const missing = yield* Effect.flip(source.readLastPlayedAt("not-a-track"));
     expect(missing.reason).toBe("missing");
   }),
@@ -298,7 +297,7 @@ for (const failure of ["lost reply", "inconclusive reply", "ok without a saved p
       if (!plays) return yield* Effect.die("Missing play reporting");
       const playedAt = Date.now();
       for (const track of [first, second]) {
-        yield* plays.record(owner, { ...track, medium: "music", speed: 1, gainDb: 0 }, playedAt);
+        yield* plays.record(owner, track, playedAt);
       }
       yield* Deferred.await(readBack);
       expect(targets).toEqual([first.id, second.id]);

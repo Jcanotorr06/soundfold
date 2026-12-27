@@ -164,3 +164,32 @@ it.effect(
       expect(reports).toEqual([239_000]);
     }),
 );
+
+it.effect("resumes the same listening pass across restarts before and after a play counts", () =>
+  Effect.gen(function* () {
+    const { open, reports } = yield* scenario;
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const { commands, advance } = yield* open;
+        yield* commands.playAlbum([{ ...track, durationSeconds: 720 }]);
+        yield* advance(200);
+        yield* TestClock.adjust(0);
+        expect(reports).toEqual([]);
+      }),
+    );
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const { commands, advance } = yield* open;
+        yield* commands.play;
+        yield* advance(40);
+        yield* TestClock.adjust(0);
+        expect(reports).toHaveLength(1);
+      }),
+    );
+    const { commands, advance } = yield* open;
+    yield* commands.play;
+    yield* advance(241);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(1);
+  }),
+);
