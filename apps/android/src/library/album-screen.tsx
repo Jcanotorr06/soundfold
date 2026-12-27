@@ -1,17 +1,20 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { AlbumWithTracks, Track } from "@soundfold/core";
+import { type AlbumWithTracks, currentTrack, type Track } from "@soundfold/core";
 import { clockText, lengthText, spokenClock, spokenLength } from "@soundfold/text";
-import { useIsFocused, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
-import { CoverLight } from "../cover-light/cover-light.tsx";
+import { usePageCover } from "../cover-light/page-cover.ts";
+import { PlayIcon } from "../playback/player-icons.tsx";
+import { useCore, useListening } from "../playback/use-player.ts";
 import { Screen } from "../shell/screen.tsx";
+import { useCommand } from "../use-command.ts";
 import { LibraryCover } from "./library-cover.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { useCover, useMusicLibrary } from "./use-music-library.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 export function AlbumScreen() {
   const { t } = useLingui();
@@ -37,9 +40,12 @@ export function AlbumScreen() {
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {
   const { t } = useLingui();
-  const address = useCover(album.coverId);
-  // The other tabs stay open behind it, and the whole app shares its colors.
-  const focused = useIsFocused();
+  usePageCover(album.coverId);
+  const run = useCommand();
+  const core = useCore();
+  const playFrom = (index: number) => {
+    if (core) void run(core.commands.player.playAlbum(tracks, index));
+  };
   const factsWith = (length: string) => [
     ...(album.year === undefined ? [] : [String(album.year)]),
     // None have arrived yet when there are none.
@@ -51,17 +57,6 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
     <Screen
       heading={album.title}
       {...(album.artist ? { intro: album.artist } : {})}
-      // Until something plays, whose cover then lights every screen.
-      behind={
-        <CoverLight
-          cover={
-            focused && address !== undefined && album.coverId !== undefined
-              ? { id: album.coverId, address }
-              : undefined
-          }
-          drifting={false}
-        />
-      }
       above={
         <View className="mb-8 w-72 max-w-full">
           <LibraryCover coverId={album.coverId} />
@@ -74,6 +69,17 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
       >
         {factsWith(lengthText(durationSeconds)).join(" · ")}
       </Text>
+      {tracks.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t`Play`}
+          className="mt-6 min-h-12 flex-row items-center gap-3 self-start rounded-full bg-primary px-6 py-2 active:opacity-80"
+          onPress={() => playFrom(0)}
+        >
+          <PlayIcon />
+          <Text className="text-lg text-primary-foreground">{t`Play`}</Text>
+        </Pressable>
+      )}
       <View className="mt-section">
         <LoadingLine />
         {discs.map(({ number: disc, tracks: onDisc }) => (
@@ -84,7 +90,12 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
               </Text>
             )}
             {onDisc.map((track) => (
-              <TrackRow key={track.id} track={track} albumArtist={album.artist} />
+              <TrackRow
+                key={track.id}
+                track={track}
+                albumArtist={album.artist}
+                onPlay={() => playFrom(tracks.indexOf(track))}
+              />
             ))}
           </View>
         ))}
@@ -93,26 +104,37 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
   );
 }
 
-function TrackRow({ track, albumArtist }: { readonly track: Track; readonly albumArtist: string }) {
+function TrackRow({
+  track,
+  albumArtist,
+  onPlay,
+}: {
+  readonly track: Track;
+  readonly albumArtist: string;
+  readonly onPlay: () => void;
+}) {
+  const isCurrent = useListening((listening) => currentTrack(listening)?.id === track.id);
   const { title, trackNumber, durationSeconds } = track;
   const artist = track.artist === albumArtist ? "" : track.artist;
   const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={spoken.join(", ")}
-      className="min-h-14 flex-row items-baseline gap-4 border-b border-border py-3"
+      accessibilityState={{ selected: isCurrent }}
+      className="min-h-14 flex-row items-baseline gap-4 border-b border-border py-3 active:bg-secondary"
+      onPress={onPlay}
     >
       <View className="min-w-6 items-end">
         <Text className="text-body text-muted-foreground tabular-nums">{trackNumber}</Text>
       </View>
       <View className="shrink grow">
-        <Text className="text-body text-foreground">{title}</Text>
+        <Text className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>{title}</Text>
         {artist !== "" && <Text className="text-caption text-muted-foreground">{artist}</Text>}
       </View>
       <Text className="text-body text-muted-foreground tabular-nums">
         {clockText(durationSeconds)}
       </Text>
-    </View>
+    </Pressable>
   );
 }

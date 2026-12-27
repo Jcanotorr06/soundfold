@@ -75,6 +75,14 @@ export function spokenLength(seconds: number): string {
   return spokenClock(seconds < 59.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60);
 }
 
+/** What a screen reader says for a progress line, as in "12 minutes of 3 hours". */
+export function spokenPosition(seconds: number, totalSeconds: number): string {
+  // To the minute where more would only take longer to hear.
+  const say = totalSeconds < 3600 ? spokenClock : spokenLength;
+  const [position, whole] = [say(seconds), say(totalSeconds)];
+  return t`${position} of ${whole}`;
+}
+
 /** What a notice says, and the button for what it offers. */
 export function noticeWords(notice: Notice): { message: string; action?: string } {
   switch (notice.type) {

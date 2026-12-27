@@ -1,11 +1,25 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { type FocusEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type FocusEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import { firstSourceKind, otherSourceKind, type SourceKind } from "@soundfold/core";
+import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
+import type { CoverSource } from "@soundfold/design";
+import { CoverLight } from "../cover-light/cover-light.tsx";
+import { PageCover } from "../cover-light/page-cover.ts";
+import { useCoverSource } from "../library/use-music-library.ts";
+import { BottomBar } from "../player/bottom-bar.tsx";
+import { useCore, useCurrentTrack, useListening } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
+import { useCommand } from "../use-command.ts";
 import { NoticeStrip } from "./notice-strip.tsx";
 import { focusPage } from "./page.tsx";
 
@@ -38,6 +52,17 @@ function Navigation({ withSettings }: { readonly withSettings: boolean }) {
 
 const opensSearch = ({ key, ctrlKey, altKey, metaKey, shiftKey }: KeyboardEvent) =>
   key.toLowerCase() === "k" && ctrlKey && !altKey && !metaKey && !shiftKey;
+
+/** Whether a control uses Space itself. A slider doesn't, so Space can still pause from there. */
+const usesSpace = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- A selector, which nobody reads.
+    "button, input:not([type=range]), select, textarea, summary, [contenteditable], [role=button], [role=radio], [role=checkbox], [role=tab]",
+  ) !== null;
+
+const togglesPlaying = ({ key, ctrlKey, altKey, metaKey, shiftKey, target }: KeyboardEvent) =>
+  key === " " && !ctrlKey && !altKey && !metaKey && !shiftKey && !usesSpace(target);
 
 /** Firefox leaves a control where it is if any part of it is clear, so this scrolls the rest of the way. */
 function showWhole({ target }: FocusEvent<HTMLElement>) {
@@ -81,25 +106,54 @@ function SourceGate() {
   );
 }
 
+/** Stays in view over the top or bottom of the page. styles.css keeps what has focus clear of it. */
+function Covering({
+  edge,
+  children,
+}: {
+  readonly edge: "top" | "bottom";
+  readonly children: ReactNode;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
+  // It grows with the text size, and with a notice or a player.
+  useEffect(() => {
+    const element = bar.current;
+    const page = document.documentElement.style;
+    if (!element) return undefined;
+    const observer = new ResizeObserver(() =>
+      page.setProperty(`--covered-${edge}`, `${element.offsetHeight}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      page.removeProperty(`--covered-${edge}`);
+    };
+  }, [edge]);
+  return (
+    <div
+      ref={bar}
+      className={`pointer-events-none sticky z-10 ${edge === "top" ? "top-0" : "bottom-0"}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Lights every page from what is played, or else from the cover that the page is about. */
+function FrameLight({ pageCover }: { readonly pageCover: CoverSource | undefined }) {
+  const track = useCurrentTrack();
+  const cover = useCoverSource(track?.coverId);
+  const playing = useListening(isPlaying) ?? false;
+  return <CoverLight cover={track ? cover : pageCover} drifting={playing} />;
+}
+
 function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const router = useRouter();
-  const frame = useRef<HTMLDivElement>(null);
-  const top = useRef<HTMLElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-
-  // styles.css keeps what has focus clear of both. They grow with the text size and with a notice.
-  useEffect(() => {
-    const observer = new ResizeObserver(() => {
-      frame.current?.style.setProperty("--covered-top", `${top.current?.offsetHeight ?? 0}px`);
-      frame.current?.style.setProperty(
-        "--covered-bottom",
-        `${bottom.current?.offsetHeight ?? 0}px`,
-      );
-    });
-    if (top.current) observer.observe(top.current);
-    if (bottom.current) observer.observe(bottom.current);
-    return () => observer.disconnect();
-  }, []);
+  const run = useCommand();
+  const core = useCore();
+  // The player fills the window by itself.
+  const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
+  const [pageCover, setPageCover] = useState<CoverSource>();
 
   // The button that brought the app to this tab has gone, and focus with it.
   useEffect(() => {
@@ -118,6 +172,15 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (core && togglesPlaying(event)) {
+        const state = core.state.getState();
+        // Without a Queue, Space scrolls the page as usual.
+        if (!state.queue) return;
+        event.preventDefault();
+        const { play, pause } = core.commands.player;
+        if (!event.repeat) void run(isPlaying(state) ? pause : play);
+        return;
+      }
       if (!opensSearch(event)) return;
       event.preventDefault();
       if (router.state.location.pathname === "/search") focusPage();
@@ -125,22 +188,34 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
     }
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
-  }, [router]);
+  }, [router, core, run]);
 
   return (
-    <div ref={frame} className="flex min-h-dvh flex-col">
-      <header ref={top} className="sticky top-0 z-10 border-b bg-background max-md:hidden">
-        <Navigation withSettings />
-      </header>
+    <div className="flex min-h-dvh flex-col">
+      <FrameLight pageCover={pageCover} />
+      {!isPlayer && (
+        <Covering edge="top">
+          <header className="pointer-events-auto border-b bg-background max-md:hidden">
+            <Navigation withSettings />
+          </header>
+        </Covering>
+      )}
       <div className="grow" onFocus={showWhole}>
-        <Outlet />
+        <PageCover value={setPageCover}>
+          <Outlet />
+        </PageCover>
       </div>
-      <div ref={bottom} className="pointer-events-none sticky bottom-0 z-10">
-        <NoticeStrip />
-        <div className="pointer-events-auto border-t bg-background md:hidden">
-          <Navigation withSettings={false} />
-        </div>
-      </div>
+      {!isPlayer && (
+        <Covering edge="bottom">
+          <NoticeStrip />
+          <div className="pointer-events-auto">
+            <BottomBar />
+            <div className="border-t bg-background md:hidden">
+              <Navigation withSettings={false} />
+            </div>
+          </div>
+        </Covering>
+      )}
     </div>
   );
 }

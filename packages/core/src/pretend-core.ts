@@ -42,7 +42,7 @@ export const startPretendCore = Effect.gen(function* () {
     gainDb: 0,
     speed: 1,
   }));
-  yield* core.commands.player.prepare(items, { index: 0, positionSeconds: 0 }, []);
+  yield* core.commands.player.prepare(items, { index: 0, positionSeconds: 0 });
   yield* Effect.forever(Effect.sleep("1 second").pipe(Effect.andThen(advance(1)))).pipe(
     Effect.forkScoped,
   );

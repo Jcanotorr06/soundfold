@@ -1,26 +1,15 @@
-import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { createStore } from "zustand/vanilla";
+import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
-import {
-  Player,
-  PlayerFailure,
-  type PlaybackItem,
-  type PlaybackPlan,
-  type PlaybackStart,
-  type RemoteCommand,
-} from "./player.ts";
+import { Player, PlayerFailure, type PlaybackItem, type RemoteCommand } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
-  type AudioCapabilities,
   type Progress,
   type QueuePlace,
-  type SourceEffect,
   type SourceFailure,
   type SpokenItem,
 } from "./sources.ts";
@@ -30,30 +19,17 @@ export class SourceMissing extends Data.TaggedError("SourceMissing")<{
   readonly source: SourceKind;
 }> {}
 
-export interface LastListeningService {
-  /**
-   * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is
-   * heard before this answers, so it can first look for a newer Place. It must answer in about a
-   * second, with the device's own Place if the server says nothing.
-   * docs/listening.md#checking-for-a-newer-place
-   */
-  readonly find: Effect.Effect<
-    | (Pick<PlaybackPlan, "items" | "start"> & { readonly capabilities: AudioCapabilities })
-    | undefined
-  >;
-}
-
-export const LastListening = Context.Service<LastListeningService>("@soundfold/core/LastListening");
-
 function withSource<S, A>(
   source: Option.Option<S>,
   kind: SourceKind,
-  use: (source: S) => SourceEffect<A>,
+  use: (source: S) => Effect.Effect<A, SourceMissing | SourceFailure>,
 ): Effect.Effect<A, SourceMissing | SourceFailure> {
   return Option.isSome(source)
     ? use(source.value)
     : Effect.fail(new SourceMissing({ source: kind }));
 }
+
+const missingMusic = Effect.fail(new SourceMissing({ source: "music" }));
 
 function mediaFailure(failure: SourceMissing | SourceFailure) {
   if (failure instanceof SourceMissing) return new PlayerFailure({ reason: "unavailable" });
@@ -88,78 +64,45 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
-  const lastListening = yield* Effect.serviceOption(LastListening);
-  /** Looks for what to carry on with, until a pause or another list. */
-  const carryingOn = yield* FiberHandle.make<void>();
   const updates = yield* player.observe;
-  const initial = yield* player.snapshot;
-  yield* Effect.addFinalizer(() => Effect.ignore(player.pause));
-  const store = createStore(() => ({
-    player: initial,
-    playbackFailure: undefined as PlayerFailure | undefined,
-  }));
-
-  const prepare = (
-    items: ReadonlyArray<PlaybackItem>,
-    start: PlaybackStart,
-    capabilities: AudioCapabilities,
-  ) =>
-    playerAction(
-      "prepare",
-      player.prepare({
-        items,
-        start,
-        resolve: (item) =>
-          Effect.mapError(
-            item.medium === "music"
-              ? withSource(music, "music", (source) => source.resolveTrack(item.id, capabilities))
-              : withSource(booksAndShows, "books-and-shows", (source) =>
-                  source.resolveSpoken(
-                    { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
-                    capabilities,
-                  ),
-                ),
-            mediaFailure,
+  const { capabilities } = player;
+  const listening = yield* startListening((item) =>
+    Effect.mapError(
+      item.medium === "music"
+        ? withSource(music, "music", (source) => source.resolveTrack(item.id, capabilities))
+        : withSource(booksAndShows, "books-and-shows", (source) =>
+            source.resolveSpoken(
+              { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
+              capabilities,
+            ),
           ),
-      }),
-    );
+      mediaFailure,
+    ),
+  );
+  const { playAlbum, prepare, play, pause, updateUpcoming, skip, seek, jump } = listening.commands;
 
   const commands = {
     player: {
-      prepare: (...plan: Parameters<typeof prepare>) =>
-        Effect.andThen(FiberHandle.clear(carryingOn), prepare(...plan)),
-      play: playerAction("play", player.play),
-      pause: Effect.andThen(FiberHandle.clear(carryingOn), playerAction("pause", player.pause)),
+      playAlbum: (...album: Parameters<typeof playAlbum>) =>
+        playerAction("play-album", playAlbum(...album)),
+      prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
+      play: playerAction("play", play),
+      pause: playerAction("pause", pause),
       updateUpcoming: (items: ReadonlyArray<PlaybackItem>) =>
-        playerAction("update-upcoming", player.updateUpcoming(items)),
-      skip: (step: -1 | 1) =>
-        playerAction(
-          "skip",
-          Effect.flatMap(player.snapshot, ({ index }) => player.skipTo(index + step)),
-        ),
-      seek: (seconds: number) => playerAction("seek", player.seek(seconds)),
-      jump: (seconds: number) =>
-        playerAction(
-          "jump",
-          Effect.flatMap(player.snapshot, (state) =>
-            player.seek(
-              Math.min(
-                state.item?.durationSeconds ?? 0,
-                Math.max(0, state.positionSeconds + seconds),
-              ),
-            ),
-          ),
-        ),
+        playerAction("update-upcoming", updateUpcoming(items)),
+      skip: (step: -1 | 1) => playerAction("skip", skip(step)),
+      seek: (seconds: number) => playerAction("seek", seek(seconds)),
+      jump: (seconds: number) => playerAction("jump", jump(seconds)),
     },
     music: {
       readQueue: logOperation(
         "command.music.read-queue",
-        withSource(music, "music", (source) => source.readQueue),
+        withSource(music, "music", ({ readQueue }) => readQueue ?? missingMusic),
       ),
       saveQueue: (place: Omit<QueuePlace, "savedAt">) =>
         logOperation(
           "command.music.save-queue",
-          withSource(music, "music", (source) => source.saveQueue(place)),
+          withSource(music, "music", ({ saveQueue }) => saveQueue?.(place) ?? missingMusic),
         ),
     },
     booksAndShows: {
@@ -177,23 +120,6 @@ export const startCore = Effect.gen(function* () {
         ),
     },
   };
-
-  const showFailure = Effect.catch((error: PlayerFailure) =>
-    Effect.sync(() => store.setState({ playbackFailure: error })),
-  );
-  const carryOn = Effect.gen(function* () {
-    if (Option.isNone(lastListening)) return yield* commands.player.play;
-    const last = yield* lastListening.value.find;
-    if (!last) return;
-    yield* prepare(last.items, last.start, last.capabilities);
-    yield* commands.player.play;
-  }).pipe(showFailure);
-
-  function remoteWhileIdle({ type }: RemoteCommand) {
-    if (type === "play") return FiberHandle.run(carryingOn, carryOn, { onlyIfMissing: true });
-    // There is nothing to skip or seek in.
-    return type === "pause" ? commands.player.pause : Effect.void;
-  }
 
   function remote(command: RemoteCommand) {
     switch (command.type) {
@@ -219,26 +145,18 @@ export const startCore = Effect.gen(function* () {
   yield* Stream.runForEach(updates, (event) => {
     switch (event.type) {
       case "state":
-        return Effect.sync(() =>
-          store.setState({
-            player: event.state,
-            ...(event.state.status !== "failed" ? { playbackFailure: undefined } : {}),
-          }),
-        );
+        return listening.follow(event.state);
       case "failure":
-        return Effect.sync(() => store.setState({ playbackFailure: event.error }));
+        return Effect.sync(() => listening.fail(event.error));
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
-        return player.snapshot.pipe(
-          Effect.flatMap(({ status }) =>
-            status === "idle" ? remoteWhileIdle(event.command) : remote(event.command),
-          ),
-          showFailure,
+        return remote(event.command).pipe(
+          Effect.catch((error) => Effect.sync(() => listening.fail(error))),
           Effect.forkScoped({ startImmediately: true }),
         );
     }
   }).pipe(Effect.forkScoped);
-  return { state: { getState: store.getState, subscribe: store.subscribe }, commands };
+  return { state: listening.state, commands };
 });
 
 export type RunningCore = Effect.Success<typeof startCore>;

@@ -1,4 +1,5 @@
 import type { RunningMusicLibrary } from "@soundfold/core";
+import type { CoverSource } from "@soundfold/design";
 import * as Result from "effect/Result";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -42,4 +43,10 @@ export function useCover(coverId: string | undefined) {
   if (coverId === undefined) return undefined;
   // Covers that were seen before are there at once.
   return loaded?.id === coverId ? loaded.address : library?.covers.shown(coverId);
+}
+
+/** A cover on this device to light a screen with, once it is there. */
+export function useCoverSource(id: string | undefined): CoverSource | undefined {
+  const address = useCover(id);
+  return id === undefined || address === undefined ? undefined : { id, address };
 }

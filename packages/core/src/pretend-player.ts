@@ -1,6 +1,5 @@
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
-import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import {
   idlePlayer,
@@ -47,11 +46,19 @@ export const makePretendPlayer = Effect.gen(function* () {
       return yield* invalidPosition;
     }
     const turn = ++loads;
-    yield* next.resolve(item);
-    if (turn !== loads) return;
     plan = next;
     speed = item.speed;
+    // Shown before it can be heard, and it can be played meanwhile.
     yield* publish({ status, index, item, positionSeconds, seekingLimited: false });
+    yield* next.resolve(item).pipe(
+      Effect.tapError(
+        Effect.fnUntraced(function* (error) {
+          if (turn !== loads) return;
+          yield* publish({ ...state, status: "failed" });
+          yield* PubSub.publish(events, { type: "failure", error });
+        }),
+      ),
+    );
   });
 
   const advance = Effect.fnUntraced(function* (seconds: number) {
@@ -69,17 +76,13 @@ export const makePretendPlayer = Effect.gen(function* () {
         return;
       }
       const elapsed = toEnd / speed;
-      const result = yield* Effect.result(load(plan, index, 0, "playing"));
-      if (Result.isFailure(result)) {
-        yield* publish({ ...state, status: "failed", positionSeconds: state.item.durationSeconds });
-        yield* PubSub.publish(events, { type: "failure", error: result.failure });
-        return;
-      }
+      yield* Effect.ignore(load(plan, index, 0, "playing"));
       seconds -= elapsed;
     }
   });
 
   const player: PlayerService = {
+    capabilities: [],
     prepare: (next) => load(next, next.start.index, next.start.positionSeconds, "paused"),
     updateUpcoming: (items) =>
       Effect.suspend(() => {
@@ -91,7 +94,8 @@ export const makePretendPlayer = Effect.gen(function* () {
       if (!plan) return invalidPosition;
       if (state.status === "ended")
         return load(plan, plan.start.index, plan.start.positionSeconds, "playing");
-      if (state.status === "failed") return load(plan, state.index + 1, 0, "playing");
+      if (state.status === "failed")
+        return load(plan, state.index, state.positionSeconds, "playing");
       return state.status === "playing" ? Effect.void : publish({ ...state, status: "playing" });
     }),
     pause: Effect.suspend(() =>

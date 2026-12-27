@@ -1,5 +1,7 @@
 import * as Data from "effect/Data";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
@@ -272,6 +274,24 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* check(
         (yield* player.snapshot).item?.id === last.id,
         "replace-a-list-that-still-loads",
+      );
+
+      const address = yield* Deferred.make<void>();
+      const loading = yield* player
+        .prepare({
+          items: [first],
+          start: beginning,
+          resolve: (item) => Effect.andThen(Deferred.await(address), resolve(item)),
+        })
+        .pipe(Effect.forkScoped({ startImmediately: true }));
+      const playing = yield* Effect.forkScoped(player.play, { startImmediately: true });
+      yield* Deferred.succeed(address, undefined);
+      yield* Fiber.join(loading);
+      yield* Fiber.join(playing);
+      const played = yield* player.snapshot;
+      yield* check(
+        played.status === "playing" && played.item?.id === first.id,
+        "play-a-list-that-still-loads",
       );
     }),
   );

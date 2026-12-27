@@ -14,10 +14,15 @@ export interface Light {
   readonly colors: Palette;
   /** A small PNG to stretch over the whole screen. Without one, the screen is plain. */
   readonly backdrop: Uint8Array<ArrayBuffer> | undefined;
+  /** A small PNG to stretch behind the cover, and past its edges by `GLOW_REACH`. */
+  readonly glow: Uint8Array<ArrayBuffer> | undefined;
 }
 
 /** How many pixels across and down an app needs to read from a cover. */
 export const COVER_SAMPLE = 32;
+
+/** How far the glow goes past each edge of the cover, as a part of the cover's size. */
+export const GLOW_REACH = 0.16;
 
 // docs/visual-design.md#color
 const BANDS = {
@@ -30,6 +35,8 @@ const LEAST_COLORED_PIXELS = 0.08;
 const CELLS = 10;
 const BACKDROP = 40;
 const SOFTNESS = 0.8;
+/** The same, as a part of the glow's own size. */
+const GLOW_EDGE = GLOW_REACH / (1 + 2 * GLOW_REACH);
 
 const chromaOf = ([, a, b]: Oklab) => Math.hypot(a, b);
 
@@ -110,11 +117,36 @@ function blur(cells: ReadonlyArray<number>) {
   );
 }
 
+/** For each pixel along one side of the glow, how strong it is: whole behind the cover, then fading. */
+const STRENGTHS = Array.from({ length: BACKDROP }, (_, pixel) => {
+  const fromEdge = (Math.min(pixel, BACKDROP - 1 - pixel) + 0.5) / BACKDROP;
+  return Math.min(1, fromEdge / GLOW_EDGE) ** 2;
+});
+
+// Copied, because the encoder's type allows memory that an app can't turn into a file.
+const toPng = (channels: 3 | 4, data: Uint8Array) =>
+  Uint8Array.from(encode({ width: BACKDROP, height: BACKDROP, channels, data }));
+
+/** The cover's own colors, blurred. It is no ground for text, so it fades out before there is any. */
+function glowFrom(cells: ReadonlyArray<Oklab>) {
+  const colors = cells.map((cell) =>
+    toRgb({ lightness: cell[0], chroma: chromaOf(cell), hue: Math.atan2(cell[2], cell[1]) }),
+  );
+  const parts = [0, 1, 2].map((part) => blur(colors.map((color) => color[part] ?? 0)));
+  const picture = new Uint8Array(BACKDROP * BACKDROP * 4);
+  for (let index = 0; index < BACKDROP * BACKDROP; index++) {
+    const strength =
+      (STRENGTHS[index % BACKDROP] ?? 0) * (STRENGTHS[Math.floor(index / BACKDROP)] ?? 0);
+    picture.set([...parts.map((part) => part[index] ?? 0), Math.round(255 * strength)], index * 4);
+  }
+  return toPng(4, picture);
+}
+
 function lightFor(
   theme: Theme,
   cells: ReadonlyArray<Oklab>,
   main: { hue: number; chroma: number } | undefined,
-): Light {
+): Omit<Light, "glow"> {
   const { darkest, lightest, mostChroma, towards } = BANDS[theme];
   const lit = cells.map((cell) =>
     toRgb({
@@ -172,16 +204,13 @@ function lightFor(
       input: toHex(readableOnAll(0.55, 0.65, 0.05, 3.1)),
       coverEdge: `${foreground}29`,
     },
-    // Copied, because the encoder's type allows memory that an app can't turn into a file.
-    backdrop: Uint8Array.from(
-      encode({ width: BACKDROP, height: BACKDROP, channels: 3, data: picture }),
-    ),
+    backdrop: toPng(3, picture),
   };
 }
 
 const plain: Record<Theme, Light> = {
-  light: { colors: basePalette.light, backdrop: undefined },
-  dark: { colors: basePalette.dark, backdrop: undefined },
+  light: { colors: basePalette.light, backdrop: undefined, glow: undefined },
+  dark: { colors: basePalette.dark, backdrop: undefined, glow: undefined },
 };
 
 /**
@@ -204,5 +233,9 @@ export function lightFromCover(cover: CoverPixels | undefined): Record<Theme, Li
   // A grey cover gives no hue at all, not even from a small colored label on it.
   const main = colored / seen.length < LEAST_COLORED_PIXELS ? undefined : mainColor(seen);
   const cells = toCells(pixels, width, height, overall);
-  return { light: lightFor("light", cells, main), dark: lightFor("dark", cells, main) };
+  const glow = glowFrom(cells);
+  return {
+    light: { ...lightFor("light", cells, main), glow },
+    dark: { ...lightFor("dark", cells, main), glow },
+  };
 }

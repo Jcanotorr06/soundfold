@@ -7,6 +7,7 @@ import {
 
 import { AlbumPage } from "./library/album-page.tsx";
 import { LibraryPage, librarySearch } from "./library/library-page.tsx";
+import { PlayerPage } from "./player/player-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
@@ -26,6 +27,7 @@ const pages = [
     validateSearch: ({ sort }: { sort?: unknown }) => librarySearch(sort),
   }),
   createRoute({ getParentRoute, path: "/library/albums/$albumId", component: AlbumPage }),
+  createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
 ] as const;

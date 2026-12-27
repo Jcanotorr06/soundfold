@@ -56,6 +56,10 @@ mkdirSync("test-results", { recursive: true });
 const output = mkdtempSync("test-results/android-");
 console.log(`Android journey results are in ${path.resolve(output)}`);
 
+/** These builds check Android's one player on a screen of their own, so the app gets a silent one. */
+const hasPretendPlayer =
+  process.env.EXPO_PUBLIC_CORE_CHECKS === "1" || process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1";
+
 const runJourneys = (folder: string, results: string) =>
   run("maestro", [
     "--device",
@@ -63,6 +67,7 @@ const runJourneys = (folder: string, results: string) =>
     "test",
     "--test-output-dir",
     path.join(output, results),
+    ...(hasPretendPlayer ? ["--exclude-tags", "real-player"] : []),
     folder,
   ]);
 

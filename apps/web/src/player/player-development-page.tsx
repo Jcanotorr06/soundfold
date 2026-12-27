@@ -1,17 +1,15 @@
-import { type Album, albumItems } from "@soundfold/core";
+import { type Album, albumItems, type RunningCore } from "@soundfold/core";
 import * as Effect from "effect/Effect";
-import * as Result from "effect/Result";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "#components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 
 import { useMusicLibrary } from "../library/use-music-library.ts";
 import { Page } from "../shell/page.tsx";
-import { activeTab } from "../start-up.ts";
+import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-import type { PlayerDevelopment } from "./player-development.ts";
-import { browserCapabilities } from "./web-player.ts";
+import { useCore } from "./use-player.ts";
 
 // Plays albums of the connected Navidrome with the real player, at /player-development. The journeys
 // and the measuring tool use it, and it isn't part of the app.
@@ -26,20 +24,11 @@ const texts = {
 const noAlbums: ReadonlyArray<Album> = [];
 
 export function PlayerDevelopmentPage() {
-  const run = useCommand();
-  const tab = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
-  const start = tab.status === "active" ? tab.running.playerDevelopment : undefined;
-  const [demo, setDemo] = useState<PlayerDevelopment>();
-  useEffect(() => {
-    if (start)
-      void run(start).then((result) => {
-        if (Result.isSuccess(result)) setDemo(result.success);
-      });
-  }, [run, start]);
-  return <Page name={texts.name}>{demo && <Controls demo={demo} />}</Page>;
+  const core = useCore();
+  return <Page name={texts.name}>{core && <Controls core={core} />}</Page>;
 }
 
-function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopment }) {
+function Controls({ core }: { readonly core: RunningCore }) {
   const run = useCommand();
   const albums = useMusicLibrary((library) => library.albums("name")) ?? noAlbums;
   const library = useMusicLibrary((running) => running);
@@ -59,7 +48,7 @@ function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopm
     if (!library) return;
     const items = yield* albumItems(library, albumId, gain === texts.album);
     if (!items) return;
-    yield* prepare(items, { index: 0, positionSeconds: 0 }, browserCapabilities());
+    yield* prepare(items, { index: 0, positionSeconds: 0 });
   });
 
   return (
@@ -94,16 +83,16 @@ function Controls({ demo: { core, setVolume } }: { readonly demo: PlayerDevelopm
       </dl>
       <div className="mt-4 flex flex-wrap gap-4">
         {Object.entries({
-          previous: skip(-1),
-          back: jump(-10),
-          play,
-          pause,
-          forward: jump(10),
-          next: skip(1),
-          quiet: setVolume(0.25),
-          loud: setVolume(1),
-        }).map(([name, command]) => (
-          <Button key={name} variant="secondary" onClick={send(command)}>
+          previous: send(skip(-1)),
+          back: send(jump(-10)),
+          play: send(play),
+          pause: send(pause),
+          forward: send(jump(10)),
+          next: send(skip(1)),
+          quiet: send(settings.change({ volume: 0.25 })),
+          loud: send(settings.change({ volume: 1 })),
+        }).map(([name, onClick]) => (
+          <Button key={name} variant="secondary" onClick={onClick}>
             {name}
           </Button>
         ))}

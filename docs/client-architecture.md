@@ -48,7 +48,8 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Interface | Filled in by | Responsible for |
 | --- | --- | --- |
 | Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens |
-| Last listening | The core, once it keeps Places. A development page until then | What Play carries on with after Android closed the app, once it has [checked for a newer Place](listening.md#checking-for-a-newer-place) |
+| Last listening | The core, once it can [check for a newer Place](listening.md#checking-for-a-newer-place). An Android development build until then | A newer Place than the device's own, for Play to carry on from |
+| Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, and the Storage that [keeps the Queue](listening.md#the-queue) |
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
@@ -66,9 +67,9 @@ Clocks and network access are passed in too. That keeps the shared packages free
 
 The Player's start and seek positions are measured in seconds from the beginning of the logical item. The plan carries gain and speed for each item and the ordered part lengths for a multi-file Book. That lets Android build one native timeline using placeholder addresses, then resolve the actual addresses and headers as the media requests open. The browser can map a logical position to a file or its MSE timeline and resolve addresses when preloading. Item and position changes, pauses, reconnecting, limited seeking and list completion are reported through player state. Failures and remote requests are events.
 
-Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it.
+Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it. Play also works while a list is still loading. The core counts on that, because a browser wants to hear soon after a tap that it leads to sound.
 
-The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which plays albums from the connected Navidrome with the real web player. Android has [the same for its own player](testing.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which gives the app's own player lists that the app can't make, such as an album with each Track's own gain. Android has [the same](testing.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data
 

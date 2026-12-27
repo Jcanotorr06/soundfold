@@ -1,4 +1,4 @@
-import { colorVariables, type CoverSource, litScreens, unlit } from "@soundfold/design";
+import { colorVariables, type CoverSource, GLOW_REACH, litScreens, unlit } from "@soundfold/design";
 import {
   type Dispatch,
   type SetStateAction,
@@ -53,6 +53,25 @@ export function CoverLight({
     };
   }, [colors]);
   return <Backdrop image={backdrop} drifting={drifting} />;
+}
+
+/**
+ * The cover's colors, glowing outwards from it. Its parent is as large as the cover, and `isolate`. Keep
+ * text clear of it.
+ */
+export function CoverGlow({ cover }: { readonly cover: CoverSource | undefined }) {
+  const { glow } = useLitScreen(cover);
+  if (glow === undefined) return null;
+  return (
+    <img
+      src={glow}
+      // oxlint-disable-next-line react/jsx-no-literals -- Empty, because there is nothing to read out.
+      alt=""
+      data-slot="glow"
+      style={{ "--reach": `${-100 * GLOW_REACH}%`, "--size": `${100 + 200 * GLOW_REACH}%` }}
+      className="pointer-events-none absolute start-(--reach) top-(--reach) -z-10 size-(--size) max-w-none contrast-more:hidden forced-colors:hidden"
+    />
+  );
 }
 
 interface Layer {

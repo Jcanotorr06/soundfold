@@ -5,12 +5,19 @@ import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { loadText } from "@soundfold/text";
 import {
+  LastListening,
   makeNotices,
+  makePretendPlayer,
   makeSettings,
-  startMusicLibrary,
-  startSourceConnection,
+  MusicOnDevice,
+  MusicSource,
   noStorage,
+  Player,
+  type RunningMusicLibrary,
+  startCore,
+  startMusicLibrary,
   startPretendCore,
+  startSourceConnection,
   Storage,
 } from "@soundfold/core";
 import { makeAudiobookshelf, makeNavidrome } from "@soundfold/sources";
@@ -20,6 +27,7 @@ import * as Scope from "effect/Scope";
 import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
+import { makeAndroidPlayer } from "./playback/android-player.ts";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
@@ -42,6 +50,26 @@ settings.state.subscribe(({ theme }, before) => {
   if (theme !== before.theme) Uniwind.setTheme(theme === "device" ? "system" : theme);
 });
 
+/** The player, and in development builds also what they look for before they carry on. */
+const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
+  // These checks set up Android's one player themselves.
+  if (
+    process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1" ||
+    process.env.EXPO_PUBLIC_CORE_CHECKS === "1"
+  ) {
+    return { player: yield* makePretendPlayer.pipe(Effect.map((pretend) => pretend.player)) };
+  }
+  if (process.env.EXPO_PUBLIC_PLAYER_DEVELOPMENT === "1") {
+    const { developmentCar, findPlace } = yield* Effect.promise(
+      () => import("./playback/player-development.ts"),
+    );
+    const { player } = yield* makeAndroidPlayer(developmentCar);
+    return { player, lastListening: { find: findPlace(library) } };
+  }
+  const { player } = yield* makeAndroidPlayer({});
+  return { player };
+});
+
 /** Ends once the settings are as the listener left them, so that the first screen can follow them. */
 export const appOpened = Effect.runPromise(
   Effect.gen(function* () {
@@ -55,18 +83,22 @@ export const appOpened = Effect.runPromise(
       storage,
       openCovers: openDeviceCovers,
     });
+    const { player, lastListening } = yield* openPlayer(musicLibrary);
+    const listening = startCore.pipe(
+      Effect.provideService(Player, player),
+      Effect.provideService(MusicSource, navidrome),
+      Effect.provideService(MusicOnDevice, {
+        connection: music.state,
+        covers: musicLibrary.covers,
+        storage,
+      }),
+    );
     return {
+      // Starts with the app and not with a screen, so that a headset can wake it.
+      core: yield* lastListening
+        ? Effect.provideService(listening, LastListening, lastListening)
+        : listening,
       musicLibrary,
-      // Starts with the app and not with its screen, so that a headset can wake it. The finished app
-      // leaves it out.
-      playerDevelopment:
-        process.env.EXPO_PUBLIC_PLAYER_DEVELOPMENT === "1"
-          ? yield* Effect.promise(() => import("./playback/player-development.ts")).pipe(
-              Effect.flatMap(({ startPlayerDevelopment }) =>
-                startPlayerDevelopment(navidrome, musicLibrary),
-              ),
-            )
-          : undefined,
       sources: {
         music,
         "books-and-shows": yield* startSourceConnection(

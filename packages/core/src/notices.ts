@@ -78,7 +78,8 @@ export const makeNotices = Effect.gen(function* () {
         Effect.andThen(
           Effect.suspend(() => (countdown === started ? remove(top.notice.id) : Effect.void)),
         ),
-        Effect.forkIn(scope),
+        // It counts from `since`, not from whenever the fiber gets its turn.
+        Effect.forkIn(scope, { startImmediately: true }),
       );
     });
   }
