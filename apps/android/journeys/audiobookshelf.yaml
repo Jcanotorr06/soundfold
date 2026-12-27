@@ -60,7 +60,13 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
 - takeScreenshot: audiobookshelf-in-settings
 - stopApp
 - launchApp
-- tapOn: Home
+- extendedWaitUntil:
+    visible: Library
+    timeout: 15000
+# The topmost one, because Android can have a Home button of its own below it.
+- tapOn:
+    text: Home
+    index: 0
 - extendedWaitUntil:
     visible: Audiobooks
     timeout: 15000
