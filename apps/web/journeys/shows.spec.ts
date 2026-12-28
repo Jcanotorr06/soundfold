@@ -58,6 +58,16 @@ test("every library of Shows is one, which sorts, with its new Episodes beside i
   await expect(sortBy(page)).toHaveValue("name");
 });
 
+test("an Episode's date moves on when the day ends", async ({ page }) => {
+  await page.clock.install();
+  await openShows(page);
+  await view(page, "New Episodes").click();
+  await expect(listed(page)).toHaveText([/Yesterday/u]);
+  await page.clock.fastForward("24:00:00");
+  await expect(listed(page)).toHaveText([/^Episode 10/u]);
+  await expect(listed(page)).not.toHaveText([/Yesterday/u]);
+});
+
 test("the row at the top has the unfinished Episodes, with how far they are", async ({ page }) => {
   await openShows(page);
   // The latest first, without what is finished or Dismissed.
