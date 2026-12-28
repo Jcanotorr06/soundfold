@@ -7,7 +7,10 @@ export const menuClassName =
 
 export const DropdownMenu = MenuPrimitive.Root;
 
-export function DropdownMenuTrigger(props: MenuPrimitive.Trigger.Props) {
+/** Connects one menu to many triggers, so that a long list doesn't need a menu for each row. */
+export const createDropdownMenuHandle = MenuPrimitive.createHandle;
+
+export function DropdownMenuTrigger<Payload>(props: MenuPrimitive.Trigger.Props<Payload>) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 

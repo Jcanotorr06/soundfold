@@ -5,7 +5,12 @@ import { Button } from "#components/ui/button.tsx";
 import { useCommand } from "../use-command.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
-export function FavouriteButton({ kind, id, title }: Favourite & { readonly title: string }) {
+export function FavouriteButton({
+  kind,
+  id,
+  title,
+  tabIndex,
+}: Favourite & { readonly title: string; readonly tabIndex?: number }) {
   const { t } = useLingui();
   const run = useCommand();
   const favourites = useMusicLibrary((library) => library.favourites);
@@ -16,6 +21,7 @@ export function FavouriteButton({ kind, id, title }: Favourite & { readonly titl
       variant="ghost"
       size="icon"
       className="shrink-0"
+      {...(tabIndex === undefined ? {} : { tabIndex })}
       aria-label={t`Favourite: ${title}`}
       aria-pressed={pressed}
       onClick={() => void run(favourites.set({ kind, id }))}

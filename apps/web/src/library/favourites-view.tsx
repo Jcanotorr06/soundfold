@@ -1,37 +1,28 @@
-﻿import { Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { Track } from "@soundfold/core";
-import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import { buttonVariants } from "#components/ui/button.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 import { useCore } from "../player/use-player.ts";
-import { Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
-import { LoadingLine } from "./loading-line.tsx";
+import { ArtistGrid } from "./group-grid.tsx";
+import { known, sharedOrders, useLibrarySearch } from "./library-search.ts";
+import { SortSelect } from "./sort-select.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
-export function FavouritesPage() {
+/** What the listener marked with a heart: the Tracks, the albums and the artists, in a list each. */
+export function FavouritesView() {
   const { t } = useLingui();
-  const lists = useMusicLibrary((library) => library.favouriteLists());
-  const ready = useMusicLibrary(
-    (library) =>
-      library.state.getState().status === "whole" &&
-      library.favourites?.state.getState() !== undefined,
-  );
+  const [{ list = "tracks", sort }, change] = useLibrarySearch();
+  const order = known(sharedOrders, sort) ?? "name";
+  const lists = useMusicLibrary((library) => library.favouriteLists(order));
   return (
-    <Page name={t`Favourites`} wide>
-      <Link to="/library" className={buttonVariants({ variant: "ghost" })}>
-        <Trans>Go to Library</Trans>
-      </Link>
-      <div className="mt-4">
-        <LoadingLine />
-      </div>
-      <Tabs defaultValue="tracks" className="mt-4">
+    <Tabs className="mt-4" value={list} onValueChange={(chosen) => change({ list: chosen })}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <TabsList aria-label={t`Favourites`}>
           <TabsTrigger value="tracks">
             <Trans>Tracks</Trans>
@@ -39,32 +30,51 @@ export function FavouritesPage() {
           <TabsTrigger value="albums">
             <Trans>Albums</Trans>
           </TabsTrigger>
+          <TabsTrigger value="artists">
+            <Trans>Artists</Trans>
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="tracks">
-          {lists?.tracks.length ? (
-            <FavouriteTracks tracks={lists.tracks} />
-          ) : (
-            ready && (
-              <p className="mt-6 text-muted-foreground">
-                <Trans>No favourite Tracks yet.</Trans>
-              </p>
-            )
-          )}
-        </TabsContent>
-        <TabsContent value="albums">
-          {lists?.albums.length ? (
-            <AlbumGrid albums={lists.albums} />
-          ) : (
-            ready && (
-              <p className="mt-6 text-muted-foreground">
-                <Trans>No favourite albums yet.</Trans>
-              </p>
-            )
-          )}
-        </TabsContent>
-      </Tabs>
-    </Page>
+        <SortSelect orders={sharedOrders} />
+      </div>
+      <TabsContent value="tracks" tabIndex={-1}>
+        {lists?.tracks.length ? (
+          <FavouriteTracks tracks={lists.tracks} />
+        ) : (
+          <NoFavourites>
+            <Trans>No favourite Tracks yet.</Trans>
+          </NoFavourites>
+        )}
+      </TabsContent>
+      <TabsContent value="albums" tabIndex={-1}>
+        {lists?.albums.length ? (
+          <AlbumGrid albums={lists.albums} />
+        ) : (
+          <NoFavourites>
+            <Trans>No favourite albums yet.</Trans>
+          </NoFavourites>
+        )}
+      </TabsContent>
+      <TabsContent value="artists" tabIndex={-1}>
+        {lists?.artists.length ? (
+          <ArtistGrid artists={lists.artists} />
+        ) : (
+          <NoFavourites>
+            <Trans>No favourite artists yet.</Trans>
+          </NoFavourites>
+        )}
+      </TabsContent>
+    </Tabs>
   );
+}
+
+/** Says so once it is certain. */
+function NoFavourites({ children }: { readonly children: ReactNode }) {
+  const isKnown = useMusicLibrary(
+    (library) =>
+      library.state.getState().status === "whole" &&
+      library.favourites?.state.getState() !== undefined,
+  );
+  return isKnown && <p className="mt-6 text-muted-foreground">{children}</p>;
 }
 
 function FavouriteTracks({ tracks }: { readonly tracks: ReadonlyArray<Track> }) {

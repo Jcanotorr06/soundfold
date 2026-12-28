@@ -1,12 +1,21 @@
 import type { Page, Route } from "@playwright/test";
 
-/** 60 albums, which take more than one screen. The newest by year was added first. */
+const madeUp = { id: "artist", name: "Made Up" };
+const guest = { id: "guest", name: "A Guest", coverArt: "blue-cover" };
+const artists = [madeUp, guest];
+
+/**
+ * 60 albums, which take more than one screen. The newest by year was added first. Only the first three
+ * have a genre, and "R&B / Soul" is harder to put in an address.
+ */
 const albums = Array.from({ length: 60 }, (_, index) => {
   const number = String(index + 1).padStart(2, "0");
   return {
     id: `album-${number}`,
     name: `Album ${number}`,
-    artist: "Made Up",
+    artist: madeUp.name,
+    artists: [madeUp],
+    genres: index < 3 ? [{ name: index === 1 ? "R&B / Soul" : "Folk" }] : [],
     year: 2020 - index,
     created: new Date(Date.UTC(2020, 0, 1 + index)).toISOString(),
     coverArt: `cover-${number}`,
@@ -17,15 +26,15 @@ const songs = albums.flatMap((album) =>
   [1, 2].map((track) => ({
     id: `${album.id}-${track}`,
     title: `Track ${track} of ${album.name}`,
-    artist: track === 2 ? "A Guest" : album.artist,
+    artist: track === 2 ? guest.name : album.artist,
+    artists: track === 2 ? [guest, madeUp] : [madeUp],
+    created: album.created,
     albumId: album.id,
     coverArt: album.coverArt,
     duration: 60 * track + 5,
     track,
   })),
 );
-
-const artists = [{ id: "artist", name: "Made Up" }];
 
 export interface Library {
   readonly albums: ReadonlyArray<{ readonly id: string }>;

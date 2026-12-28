@@ -83,6 +83,32 @@ export function spokenPosition(seconds: number, totalSeconds: number): string {
   return t`${position} of ${whole}`;
 }
 
+/** In the app's language, in the order that the device's region writes a date. */
+function dateFormat(options: Intl.DateTimeFormatOptions) {
+  const { region } = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale);
+  return new Intl.DateTimeFormat(
+    region === undefined ? i18n.locale : `${i18n.locale}-${region}`,
+    options,
+  );
+}
+let dateFormats: Record<"thisYear" | "otherYear", Intl.DateTimeFormat> | undefined;
+
+/** A date as in "Today", "Yesterday" or "12 Mar". The year appears only when it isn't this one. */
+export function dateText(time: number, now: number): string {
+  const [date, today] = [new Date(time), new Date(now)];
+  const isOn = (day: Date) => date.toDateString() === day.toDateString();
+  if (isOn(today)) return t`Today`;
+  if (isOn(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)))
+    return t`Yesterday`;
+  // Kept, because making one is slow.
+  dateFormats ??= {
+    thisYear: dateFormat({ day: "numeric", month: "short" }),
+    otherYear: dateFormat({ day: "numeric", month: "short", year: "numeric" }),
+  };
+  const isThisYear = date.getFullYear() === today.getFullYear();
+  return dateFormats[isThisYear ? "thisYear" : "otherYear"].format(date);
+}
+
 /** What a notice says, and the button for what it offers. */
 export function noticeWords(notice: Notice): { message: string; action?: string } {
   switch (notice.type) {

@@ -92,7 +92,7 @@ const usesSpace = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest(
     // oxlint-disable-next-line lingui/no-unlocalized-strings -- A selector, which nobody reads.
-    "button, input:not([type=range]), select, textarea, summary, [contenteditable], [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem]",
+    "button, input:not([type=range]), select, textarea, summary, [contenteditable], [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem], [role=grid] [aria-selected]",
   ) !== null;
 
 const togglesPlaying = ({ key, ctrlKey, altKey, metaKey, shiftKey, target }: KeyboardEvent) =>

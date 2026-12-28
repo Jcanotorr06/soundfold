@@ -344,3 +344,19 @@ test("changing the Queue leaves the current Track without a gap or a restart", a
   expect(Math.max(...lengths)).toBeLessThan(1.05 / TONE);
   expect(Math.min(...lengths)).toBeGreaterThan(0.95 / TONE);
 });
+
+test("Space selects in the table of Tracks, and the music goes on", async ({ page }) => {
+  await openLibrary(page);
+  await page.getByRole("tab", { name: "Tracks" }).click();
+  // The first row has the headings.
+  await page.getByRole("row").nth(1).click();
+  await expect(button(page, "Pause")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("row", { selected: true })).toHaveCount(1);
+  await expect(button(page, "Pause")).toBeVisible();
+  // Outside the table, it pauses as everywhere else.
+  await page.getByRole("heading", { level: 1 }).focus();
+  await page.keyboard.press("Space");
+  await expect(button(page, "Pause")).toHaveCount(0);
+});

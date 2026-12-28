@@ -7,6 +7,17 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: albums.length
+#: apps/web/src/library/group-grid.tsx
+#: apps/web/src/library/group-pages.tsx
+msgid "{0, plural, one {# album} other {# albums}}"
+msgstr "{0, plural, one {# album} other {# albums}}"
+
+#. placeholder {0}: tracks.length
+#: apps/web/src/library/track-table.tsx
+msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
+msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
+
 #. placeholder {0}: tracks.length
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/playback/queue-list.tsx
@@ -19,6 +30,10 @@ msgstr "{0, plural, one {# Track} other {# Tracks}}"
 #: packages/text/src/index.ts
 msgid "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
+
+#: apps/web/src/library/track-table.tsx
+msgid "{count} Tracks"
+msgstr "{count} Tracks"
 
 #: packages/text/src/index.ts
 msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
@@ -90,8 +105,13 @@ msgstr "{total} s"
 
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/web/src/library/add-to-queue-items.tsx
+#: apps/web/src/library/track-table.tsx
 msgid "Add to Queue"
 msgstr "Add to Queue"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Added"
+msgstr "Added"
 
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/web/src/library/add-to-queue-items.tsx
@@ -100,12 +120,14 @@ msgstr "Added to the Queue"
 
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/sort-select.tsx
+#: apps/web/src/library/track-table.tsx
 msgid "Album"
 msgstr "Album"
 
 #: apps/android/src/library/favourites-screen.tsx
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Albums"
 msgstr "Albums"
@@ -134,6 +156,17 @@ msgstr "API key (recommended)"
 #: apps/web/src/settings/settings-page.tsx
 msgid "Appearance"
 msgstr "Appearance"
+
+#: apps/web/src/library/group-pages.tsx
+#: apps/web/src/library/sort-select.tsx
+#: apps/web/src/library/track-table.tsx
+msgid "Artist"
+msgstr "Artist"
+
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Artists"
+msgstr "Artists"
 
 #: packages/text/src/index.ts
 msgid "Audiobooks"
@@ -170,6 +203,10 @@ msgstr "Check the address and make sure the server runs Audiobookshelf v3 or lat
 #: packages/text/src/index.ts
 msgid "Check the address and make sure the server runs Navidrome 0.65.0 or later."
 msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or later."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Clear the selection"
+msgstr "Clear the selection"
 
 #: apps/android/src/components/menu.tsx
 msgid "Close the menu"
@@ -262,6 +299,10 @@ msgstr "Dismiss"
 msgid "Enter a server address that starts with https:// or http://."
 msgstr "Enter a server address that starts with https:// or http://."
 
+#: apps/web/src/library/track-table.tsx
+msgid "Favourite"
+msgstr "Favourite"
+
 #: apps/android/src/library/favourite-button.tsx
 #: apps/web/src/library/favourite-button.tsx
 msgid "Favourite: {title}"
@@ -269,7 +310,7 @@ msgstr "Favourite: {title}"
 
 #: apps/android/src/library/favourites-screen.tsx
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Favourites"
 msgstr "Favourites"
@@ -279,16 +320,32 @@ msgstr "Favourites"
 msgid "Follow the device"
 msgstr "Follow the device"
 
+#: apps/web/src/library/group-pages.tsx
+msgid "Genre"
+msgstr "Genre"
+
+#: apps/web/src/library/library-page.tsx
+msgid "Genres"
+msgstr "Genres"
+
 #: packages/text/src/index.ts
 msgid "Go back"
 msgstr "Go back"
 
+#: apps/web/src/library/go-to-artist-items.tsx
+msgid "Go to {title}"
+msgstr "Go to {title}"
+
 #: apps/android/src/library/track-row.tsx
 #: apps/android/src/playback/queue-list.tsx
-#: apps/web/src/library/track-row.tsx
+#: apps/web/src/library/track-menu-items.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Go to album"
 msgstr "Go to album"
+
+#: apps/web/src/library/go-to-artist-items.tsx
+msgid "Go to artist"
+msgstr "Go to artist"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -299,7 +356,7 @@ msgstr "Go to Home"
 #: apps/android/src/library/favourites-screen.tsx
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/album-page.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/group-pages.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Go to Library"
 msgstr "Go to Library"
@@ -318,6 +375,10 @@ msgstr "I confirm that {address} is my local server and want to connect without 
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "It can run in only one tab at a time."
 msgstr "It can run in only one tab at a time."
+
+#: apps/web/src/library/sort-select.tsx
+msgid "Length"
+msgstr "Length"
 
 #: apps/android/src/library/library-screen.tsx
 #: apps/android/src/shell/bottom-bar.tsx
@@ -345,10 +406,18 @@ msgstr "Main"
 msgid "Medium"
 msgstr "Medium"
 
+#: apps/web/src/library/track-table.tsx
+msgid "More"
+msgstr "More"
+
 #: apps/android/src/components/menu.tsx
 #: apps/web/src/components/with-menu.tsx
 msgid "More for {name}"
 msgstr "More for {name}"
+
+#: apps/web/src/library/track-table.tsx
+msgid "More for {title}"
+msgstr "More for {title}"
 
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
@@ -372,7 +441,7 @@ msgid "Music"
 msgstr "Music"
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/web/src/library/sort-select.tsx
 msgid "Name"
 msgstr "Name"
 
@@ -392,14 +461,22 @@ msgid "Next"
 msgstr "Next"
 
 #: apps/android/src/library/favourites-screen.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/favourites-view.tsx
 msgid "No favourite albums yet."
 msgstr "No favourite albums yet."
 
+#: apps/web/src/library/favourites-view.tsx
+msgid "No favourite artists yet."
+msgstr "No favourite artists yet."
+
 #: apps/android/src/library/favourites-screen.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/favourites-view.tsx
 msgid "No favourite Tracks yet."
 msgstr "No favourite Tracks yet."
+
+#: apps/web/src/library/library-page.tsx
+msgid "None of your albums has a genre."
+msgstr "None of your albums has a genre."
 
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
@@ -460,6 +537,7 @@ msgstr "Play"
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/add-to-queue-items.tsx
+#: apps/web/src/library/track-table.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Play next"
 msgstr "Play next"
@@ -480,6 +558,10 @@ msgstr "Playback proof"
 #: apps/android/src/playback/playback-proof.ts
 msgid "Playback speed"
 msgstr "Playback speed"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Played"
+msgstr "Played"
 
 #: apps/web/src/player/bottom-bar.tsx
 #: apps/web/src/player/player-page.tsx
@@ -536,12 +618,12 @@ msgid "Recent Queues"
 msgstr "Recent Queues"
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/web/src/library/sort-select.tsx
 msgid "Recently added"
 msgstr "Recently added"
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/web/src/library/sort-select.tsx
 msgid "Recently played"
 msgstr "Recently played"
 
@@ -613,6 +695,18 @@ msgstr "Search"
 msgid "Seek into the second file"
 msgstr "Seek into the second file"
 
+#: apps/web/src/library/track-table.tsx
+msgid "Select"
+msgstr "Select"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Select {title}"
+msgstr "Select {title}"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Selection"
+msgstr "Selection"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Server address"
@@ -666,7 +760,7 @@ msgid "Some Recent Queues could not be read on this device."
 msgstr "Some Recent Queues could not be read on this device."
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/web/src/library/sort-select.tsx
 msgid "Sort by"
 msgstr "Sort by"
 
@@ -750,6 +844,10 @@ msgstr "There is nothing to search yet."
 msgid "This album isn't in your library."
 msgstr "This album isn't in your library."
 
+#: apps/web/src/library/group-pages.tsx
+msgid "This artist isn't in your library."
+msgstr "This artist isn't in your library."
+
 #: apps/web/src/sources/source-settings.tsx
 msgid "This browser couldn't remember the server address and account name."
 msgstr "This browser couldn't remember the server address and account name."
@@ -762,13 +860,30 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
 
+#: apps/web/src/library/group-pages.tsx
+msgid "This genre isn't in your library."
+msgstr "This genre isn't in your library."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Time"
+msgstr "Time"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Title"
+msgstr "Title"
+
+#: packages/text/src/index.ts
+msgid "Today"
+msgstr "Today"
+
 #: apps/android/src/playback/recent-queues.tsx
 #: apps/web/src/player/recent-queues.tsx
 msgid "Track {position} of {trackCount}"
 msgstr "Track {position} of {trackCount}"
 
 #: apps/android/src/library/favourites-screen.tsx
-#: apps/web/src/library/favourites-page.tsx
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
 msgid "Tracks"
 msgstr "Tracks"
 
@@ -810,6 +925,10 @@ msgstr "Use it here"
 msgid "Username"
 msgstr "Username"
 
+#: apps/web/src/library/library-page.tsx
+msgid "View"
+msgstr "View"
+
 #: apps/web/src/player/volume.tsx
 msgid "Volume"
 msgstr "Volume"
@@ -825,9 +944,13 @@ msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/web/src/library/sort-select.tsx
 msgid "Year"
 msgstr "Year"
+
+#: packages/text/src/index.ts
+msgid "Yesterday"
+msgstr "Yesterday"
 
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."

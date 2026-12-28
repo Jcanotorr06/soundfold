@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 
+import { queueDropClassName, useQueueDrop } from "../library/dragged-tracks.ts";
 import { QueueList } from "./queue-list.tsx";
 
 const PANEL = "queue-panel";
@@ -17,18 +18,21 @@ export function QueueButton({
   readonly show: (shown: boolean) => void;
 }) {
   const { t } = useLingui();
+  const drop = useQueueDrop();
   return (
-    <Button
-      id={BUTTON}
-      variant="ghost"
-      size="icon"
-      aria-label={t`Queue`}
-      aria-expanded={shown}
-      aria-controls={shown ? PANEL : undefined}
-      onClick={() => show(!shown)}
-    >
-      <Icon name="queue" />
-    </Button>
+    <div className={`rounded-full ${queueDropClassName}`} {...drop}>
+      <Button
+        id={BUTTON}
+        variant="ghost"
+        size="icon"
+        aria-label={t`Queue`}
+        aria-expanded={shown}
+        aria-controls={shown ? PANEL : undefined}
+        onClick={() => show(!shown)}
+      >
+        <Icon name="queue" />
+      </Button>
+    </div>
   );
 }
 
@@ -38,6 +42,7 @@ export function QueueButton({
  */
 export function QueuePanel({ close }: { readonly close: () => void }) {
   const { t } = useLingui();
+  const drop = useQueueDrop();
   function closeAndGoBack() {
     document.getElementById(BUTTON)?.focus();
     close();
@@ -47,7 +52,8 @@ export function QueuePanel({ close }: { readonly close: () => void }) {
     <aside
       id={PANEL}
       aria-label={t`Queue`}
-      className="fixed end-0 top-(--covered-top) bottom-(--covered-bottom) w-88 border-s bg-background wrap-anywhere max-md:hidden"
+      className={`fixed end-0 top-(--covered-top) bottom-(--covered-bottom) w-88 border-s bg-background wrap-anywhere max-md:hidden ${queueDropClassName}`}
+      {...drop}
       onKeyDown={(event) => {
         // An open menu closes first.
         if (event.key === "Escape" && !document.querySelector("[role=menu]")) closeAndGoBack();

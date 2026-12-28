@@ -1,4 +1,5 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
+import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 export function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
@@ -15,14 +16,31 @@ export function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
   );
 }
 
-export function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+const variants = cva(
+  "inline-flex min-h-11 items-center justify-center py-2 transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+  {
+    variants: {
+      variant: {
+        default:
+          "rounded-full bg-secondary px-6 text-secondary-foreground hover:bg-secondary/70 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary",
+        // For tabs inside a tab.
+        underline:
+          "border-y-2 border-transparent px-3 text-muted-foreground hover:text-foreground data-active:border-b-primary data-active:font-bold data-active:text-foreground",
+      },
+    },
+    defaultVariants: { variant: "default" },
+  },
+);
+
+export function TabsTrigger({
+  className,
+  variant,
+  ...props
+}: TabsPrimitive.Tab.Props & VariantProps<typeof variants>) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
-      className={cn(
-        "inline-flex min-h-11 items-center justify-center rounded-full bg-secondary px-6 py-2 text-secondary-foreground transition-colors select-none hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary motion-reduce:transition-none",
-        className,
-      )}
+      className={cn(variants({ variant }), className)}
       {...props}
     />
   );

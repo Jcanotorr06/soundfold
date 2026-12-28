@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { Checkbox } from "#components/ui/checkbox.tsx";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -89,12 +90,26 @@ const radios = (
   </RadioGroup>
 );
 
+const checkboxStates = {
+  on: { defaultChecked: true },
+  empty: {},
+  offAndOn: { defaultChecked: true, disabled: true },
+  off: { disabled: true },
+};
+const checkboxes = (
+  <div className="flex gap-6">
+    {Object.entries(checkboxStates).map(([name, state]) => (
+      <Checkbox key={name} aria-label={name} {...state} />
+    ))}
+  </div>
+);
+
 const tabNames = ["active", "waiting"];
-const tabs = (
-  <Tabs defaultValue="active">
-    <TabsList aria-label={tabNames.join(" ")}>
+const tabs = (["default", "underline"] as const).map((variant) => (
+  <Tabs key={variant} defaultValue="active">
+    <TabsList aria-label={variant}>
       {tabNames.map((name) => (
-        <TabsTrigger key={name} value={name}>
+        <TabsTrigger key={name} value={name} variant={variant}>
           {name}
         </TabsTrigger>
       ))}
@@ -105,7 +120,7 @@ const tabs = (
       </TabsContent>
     ))}
   </Tabs>
-);
+));
 
 const selects = [false, true].map((disabled) => (
   <NativeSelect key={String(disabled)} aria-label={String(disabled)} disabled={disabled}>
@@ -152,6 +167,7 @@ createRoot(root).render(
         {icon}
       </Button>
       {radios}
+      {checkboxes}
       {tabs}
       {selects}
       {sliders}
