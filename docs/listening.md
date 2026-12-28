@@ -107,9 +107,11 @@ A change to a Queue that isn't playing, such as adding an album while a Book pla
 
 - Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`). The listener can change it in Settings. A notice can then say "Continued from Pixel 9".
 - When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
-- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. This is untested, so the ticket that builds it must prove on a real server that two devices of one account can tell each other apart, with an API key and with a password.
+- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. Match entries by account (`username`) and device name (`playerName`). Navidrome assigns `playerId` from the entry's position in the response, so it can change between reads. [Navidrome response code](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/album_lists.go#L211-L236)
 - A Queue can read as empty while another device is saving it, so read again before believing it.
 - A shuffled Queue is saved in its shuffled order. Another device sees an ordinary Queue, and only the original device can un-shuffle it.
+
+Two clients on one account used different `c` values against Navidrome 0.65.0 and 0.66.0 in Docker. Each read the other's Queue save with `getPlayQueue`, which returned the writer's name in `changedBy`. After both sent `scrobble` with `submission=false`, each read two `getNowPlaying` entries with distinct `playerName` values, even when both played the same Track. This worked with a separate API key per client and with the same password using a fresh salt for each request. [Issue #184](https://github.com/Jcanotorr06/soundfold/issues/184)
 
 ## Syncing listening after reconnecting
 
