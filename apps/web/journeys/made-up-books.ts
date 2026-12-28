@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { madeUpCover } from "./made-up-library.ts";
+import { episodeNotes, heardEpisodes, showDetails, showLibraries } from "./made-up-shows.ts";
 
 const booksAddress = "https://audiobookshelf.test";
 const DAY = Date.UTC(2025, 0, 1);
@@ -67,6 +68,7 @@ const mediaProgress = [
   heard("first-light", 1800, 1),
   heard("quiet-room", 7200, 2, { isFinished: true }),
   heard("old-map", 60, 3, { hideFromContinueListening: true }),
+  ...heardEpisodes,
 ];
 
 const details = ({ numTracks = 1, ...book }: MadeUpBook, index: number) => ({
@@ -92,7 +94,7 @@ const details = ({ numTracks = 1, ...book }: MadeUpBook, index: number) => ({
     tracks: [{ duration: 7200 }],
   },
 });
-const allDetails = books.map(details);
+const allDetails = [...books.map(details), ...showDetails];
 
 const wholePage = (results: ReadonlyArray<unknown>) => ({ results, total: results.length });
 
@@ -126,6 +128,7 @@ const user = {
 
 function replyTo({ pathname, searchParams }: URL, body: string | null): unknown {
   const [, , kind, id, part] = pathname.split("/");
+  if (kind === "podcasts") return { id: pathname.split("/").at(-1), description: episodeNotes };
   if (pathname === "/status") return { app: "audiobookshelf", serverVersion: "3.0.1" };
   if (pathname === "/login" || pathname === "/auth/refresh" || kind === "authorize")
     return { user };
@@ -137,7 +140,7 @@ function replyTo({ pathname, searchParams }: URL, body: string | null): unknown 
     return {
       libraries: [
         { id: "main", mediaType: "book", lastScan: 1 },
-        { id: "shows", mediaType: "podcast", lastScan: 1 },
+        ...showLibraries.map((library) => ({ id: library, mediaType: "podcast", lastScan: 1 })),
         { id: "more", mediaType: "book", lastScan: 1 },
       ],
     };
@@ -149,7 +152,7 @@ function replyTo({ pathname, searchParams }: URL, body: string | null): unknown 
   return { results: listed.slice(page * limit, (page + 1) * limit), total: listed.length };
 }
 
-/** Answers as Audiobookshelf does, with four Books and an ebook. */
+/** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
 export const routeAudiobookshelf = (page: Page) =>
   page.route(`${booksAddress}/**`, (route: Route) => {
     const request = route.request();

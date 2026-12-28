@@ -1,13 +1,14 @@
 import { it } from "@effect/vitest";
 import {
   checkBooksLibrary,
+  checkShowsLibrary,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendCovers,
   makePretendSecureStorage,
   makePretendStorage,
   NetworkFailure,
-  startBooksLibrary,
+  startBooksAndShows,
   startSourceConnection,
 } from "@soundfold/core";
 import { makeAudiobookshelf } from "@soundfold/sources";
@@ -15,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
 
 const address = "http://127.0.0.1:14378";
@@ -139,7 +141,7 @@ fixture("Audiobookshelf's Books satisfy the shared checks, and its libraries app
     yield* connection.signIn(address, credentials, address);
     yield* checkBooksLibrary(source);
 
-    const library = yield* startBooksLibrary(source, connection.state, {
+    const { books: library } = yield* startBooksAndShows(source, connection.state, {
       storage,
       openCovers: () => makePretendCovers,
     });
@@ -182,6 +184,66 @@ fixture("Audiobookshelf's Books satisfy the shared checks, and its libraries app
     const picture = yield* Effect.promise(() => fetch(Redacted.value(cover)));
     expect(picture.headers.get("content-type")).toContain("image/");
     yield* Effect.promise(() => picture.arrayBuffer());
+  }).pipe(Effect.scoped),
+);
+
+fixture("Audiobookshelf's Shows satisfy the shared checks, and its libraries appear as one", () =>
+  Effect.gen(function* () {
+    // The date of one Episode is set anew each time that the server is prepared.
+    yield* TestClock.setTime(Date.now());
+    const source = yield* makeAudiobookshelf(network);
+    const storage = yield* makePretendStorage;
+    const connection = yield* startSourceConnection(
+      "books-and-shows",
+      source,
+      (url) => new URL(url),
+      { local: storage },
+    );
+    yield* connection.signIn(address, credentials, address);
+    yield* checkShowsLibrary(source);
+
+    const { shows } = yield* startBooksAndShows(source, connection.state, {
+      storage,
+      openCovers: () => makePretendCovers,
+    });
+    const changed = yield* Queue.unbounded<void>();
+    shows.state.subscribe(() => Queue.offerUnsafe(changed, undefined));
+    while (shows.state.getState().status !== "whole" || shows.unfinished().length === 0)
+      yield* Queue.take(changed);
+
+    const [tide, signal] = shows.shows("name");
+    expect(tide).toMatchObject({ title: "Low Tide", author: "Ben Ode" });
+    expect(signal).toMatchObject({ title: "The Signal 2", sortTitle: "Signal 2, The" });
+    expect(shows.episodesOf(signal?.id ?? "")).toMatchObject([
+      { title: "Épisode 10", durationSeconds: 20 },
+      { title: "Épisode 2", publishedAt: Date.UTC(2019, 2, 12) },
+    ]);
+    expect(titles(shows.newEpisodes("published"))).toEqual(["Épisode 10"]);
+    expect(shows.unfinished()).toMatchObject([
+      { title: "Slack Water", show: { title: "Low Tide" }, heard: { share: 0.25 } },
+    ]);
+
+    const [latest] = shows.newEpisodes("published");
+    if (!latest) return yield* Effect.die("There is no new Episode");
+    expect(yield* shows.readNotes(latest)).toEqual([
+      {
+        kind: "paragraph",
+        content: [
+          { text: "Ana meets " },
+          { text: "Ben Ode", bold: true },
+          { text: ". See " },
+          { text: "the tides", href: "https://example.com/tides" },
+          { text: "." },
+        ],
+      },
+      {
+        kind: "list",
+        ordered: false,
+        items: ["High water", "Low water"].map((text) => [
+          { kind: "paragraph", content: [{ text }] },
+        ]),
+      },
+    ]);
   }).pipe(Effect.scoped),
 );
 

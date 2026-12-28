@@ -34,7 +34,7 @@ const Counts = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown
  * which they are loaded.
  */
 export const makeLibraryCopy = Effect.fnUntraced(function* (
-  name: "music" | "books",
+  name: "music" | "books" | "shows",
   storage: StorageService,
   kinds: Readonly<Record<string, StoredKind>>,
 ) {

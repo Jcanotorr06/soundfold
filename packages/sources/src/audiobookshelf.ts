@@ -18,7 +18,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { type Ask, coverPath, readAllProgress, readBooks } from "./audiobookshelf-library.ts";
+import { readAllProgress, readBooks } from "./audiobookshelf-library.ts";
+import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
+import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
 
 const Status = Schema.Struct({
   app: Schema.Literal("audiobookshelf"),
@@ -224,6 +226,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
 
   return {
     readBooks: readBooks(ask),
+    readShows: readShows(ask),
+    readEpisodeNotes: readEpisodeNotes(ask),
     readAllProgress: readAllProgress(ask),
     // Pictures need no sign-in, so an address holds none.
     resolveCover: (coverId) =>
@@ -300,5 +304,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       }),
     ),
   } satisfies SourceAccountConnection &
-    Pick<BooksAndShowsSourceService, "readBooks" | "readAllProgress" | "resolveCover">;
+    Pick<
+      BooksAndShowsSourceService,
+      "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
+    >;
 });

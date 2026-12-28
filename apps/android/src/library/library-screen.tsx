@@ -25,6 +25,7 @@ import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
 import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
+import { Shows } from "./shows.tsx";
 import { TrackList } from "./track-list.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -58,6 +59,7 @@ export function LibraryScreen() {
   );
   if (medium === "music") return <Music>{heading}</Music>;
   if (medium === "audiobook") return <Books>{heading}</Books>;
+  if (medium === "podcast") return <Shows>{heading}</Shows>;
   return (
     <Screen heading={t`Library`}>
       {choice}

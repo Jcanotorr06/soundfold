@@ -17,6 +17,7 @@ export function SortSelect({
   const { t } = useLingui();
   const names: Readonly<Record<Order, string>> = {
     playlist: t`Playlist order`,
+    published: t`Recently published`,
     name: t`Name`,
     year: t`Year`,
     artist: t`Artist`,

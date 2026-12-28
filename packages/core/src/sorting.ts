@@ -1,4 +1,4 @@
-import type { Album, LibraryName, Track } from "./sources.ts";
+import type { Album, Episode, LibraryName, Track } from "./sources.ts";
 
 // Each list has the orders as a listener chooses between them.
 
@@ -7,6 +7,8 @@ export const libraryOrders = ["name", "recently-added", "recently-played"] as co
 export type LibraryOrder = (typeof libraryOrders)[number];
 export const albumOrders = ["name", "year", "recently-added", "recently-played"] as const;
 export type AlbumOrder = (typeof albumOrders)[number];
+export const episodeOrders = ["published", "name", "recently-added"] as const;
+export type EpisodeOrder = (typeof episodeOrders)[number];
 /** The table of Tracks sorts by each of its columns. */
 export const trackOrders = [
   "name",
@@ -185,6 +187,15 @@ export const sortAlbums = (
   order === "year"
     ? sortBy(byName, { value: ({ year }) => year, highestFirst: true })
     : sortItems(byName, order, played);
+
+/** By the date they were published, the newest first. That isn't when the server got them. */
+export const sortEpisodes = (
+  byName: ReadonlyArray<Episode>,
+  order: EpisodeOrder,
+): ReadonlyArray<Episode> =>
+  order === "published"
+    ? sortBy(byName, { value: ({ publishedAt }) => publishedAt, highestFirst: true })
+    : sortItems(byName, order);
 
 /** By number, such as "2" or "1.5". Those without one come last. */
 export const sortBySequence = <Item>(

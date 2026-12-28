@@ -1,0 +1,77 @@
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import type { Show } from "@soundfold/core";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+
+import { Checkbox } from "#components/ui/checkbox.tsx";
+
+import { EpisodeList } from "./episode-list.tsx";
+import { ItemPage } from "./item-page.tsx";
+import { showSearch } from "./library-search.ts";
+import { LoadingLine } from "./loading-line.tsx";
+import { MissingPage } from "./missing-page.tsx";
+import { useShowsLibrary } from "./use-shows-library.ts";
+
+export function ShowPage() {
+  const { t } = useLingui();
+  const { showId } = useParams({ from: "/library/shows/$showId" });
+  const show = useShowsLibrary((library) => library.show(showId));
+  if (show) return <ShownShow show={show} />;
+  return <MissingPage name={t`Show`} intro={t`This Show isn't in your library.`} library="shows" />;
+}
+
+function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonly show: Show }) {
+  const { t } = useLingui();
+  const navigate = useNavigate();
+  const { unfinished = false } = useSearch({ from: "/library/shows/$showId" });
+  const listed = useShowsLibrary((library) => library.episodesOf(id, unfinished)) ?? [];
+  return (
+    <ItemPage
+      name={title}
+      coverId={coverId}
+      library="shows"
+      intro={author}
+      about={
+        <p className="mt-2 text-body text-muted-foreground">
+          <Plural value={episodes.length} one="# Episode" other="# Episodes" />
+        </p>
+      }
+    >
+      <LoadingLine library="shows" />
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h2 className="text-title">
+            <Trans>Episodes</Trans>
+          </h2>
+          {episodes.length > 0 && (
+            <label className="flex min-h-11 items-center gap-3 text-body">
+              <Checkbox
+                checked={unfinished}
+                onCheckedChange={(checked) =>
+                  void navigate({
+                    to: "/library/shows/$showId",
+                    params: { showId: id },
+                    search: showSearch({ unfinished: checked }),
+                    replace: true,
+                    resetScroll: false,
+                  })
+                }
+              />
+              {t`Unfinished only`}
+            </label>
+          )}
+        </div>
+        {listed.length > 0 ? (
+          <EpisodeList episodes={listed} isOfOneShow />
+        ) : (
+          <p className="mt-6 text-muted-foreground">
+            {episodes.length === 0 ? (
+              <Trans>Your server has no Episodes of this Show yet.</Trans>
+            ) : (
+              <Trans>You finished every Episode.</Trans>
+            )}
+          </p>
+        )}
+      </section>
+    </ItemPage>
+  );
+}

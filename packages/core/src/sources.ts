@@ -118,12 +118,6 @@ export type MusicScan = {
   readonly trackCount: number;
 };
 
-export type LibraryPage = {
-  readonly offset: number;
-  readonly limit: number;
-  readonly order?: "recently-added";
-};
-
 const playlistSummary = {
   ...libraryName,
   /** Whose it is, when it isn't the listener's own. */
@@ -250,14 +244,37 @@ export type BooksLibraryPart = {
   /** How much of the whole has arrived with this part, from 0 to 1. */
   readonly share: number;
 };
-/** @public */
-export type Episode = LibraryName & {
-  readonly showId: string;
-  readonly publishedAt: number;
-  readonly durationSeconds: number;
+
+export const Episode = Schema.Struct({
+  ...libraryName,
+  showId: Schema.String,
+  /** Missing when neither its feed nor its file says so. */
+  publishedAt: Schema.optionalKey(Schema.Finite),
+  durationSeconds: Schema.Finite,
+});
+export type Episode = typeof Episode.Type;
+
+export const Show = Schema.Struct({
+  ...libraryName,
+  author: Schema.optionalKey(Schema.String),
+  /** Those that the server holds, in no order. They are kept with their Show, because both change at once. */
+  episodes: Schema.Array(Episode),
+  /** How many the server says that it holds. */
+  episodeCount: Schema.Finite,
+  updatedAt: Schema.Finite,
+});
+export type Show = typeof Show.Type;
+
+/** Part of the Shows Library, so that the first ones can be used while the rest arrive. */
+export type ShowsLibraryPart = {
+  readonly shows: ReadonlyArray<Show>;
+  /** The Shows that the device already has as they are now, by ID. */
+  readonly unchanged: ReadonlyArray<string>;
+  /** The Shows that the server listed but Soundfold couldn't read, by ID if they had one. */
+  readonly unreadable: ReadonlyArray<string | undefined>;
+  /** How much of the whole has arrived with this part, from 0 to 1. */
+  readonly share: number;
 };
-/** @public */
-export type Show = LibraryName & { readonly updatedAt: number };
 export type SpokenItem = { readonly kind: "book" | "episode"; readonly id: string };
 export type Progress = {
   readonly positionSeconds: number;
@@ -291,7 +308,10 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readBooks: (
     known: (bookId: string) => Book | undefined,
   ) => Stream.Stream<BooksLibraryPart, SourceFailure>;
-  readonly readShows: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Show>>;
+  /** All the Shows with their Episodes, in the same way. An Episode's notes aren't part of it. */
+  readonly readShows: (
+    known: (showId: string) => Show | undefined,
+  ) => Stream.Stream<ShowsLibraryPart, SourceFailure>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   /** Live notifications are a prompt to refresh the cached Library. */
   readonly libraryChanges: Effect.Effect<
@@ -299,8 +319,10 @@ export interface BooksAndShowsSourceService extends SourceConnection<
     SourceFailure,
     Scope.Scope
   >;
-  readonly readEpisodes: (showId: string) => SourceEffect<ReadonlyArray<Episode>>;
-  readonly readEpisodeNotes: (episodeId: string) => SourceEffect<string | undefined>;
+  /** As the server has them, which can be HTML that anyone wrote. */
+  readonly readEpisodeNotes: (
+    episode: Pick<Episode, "id" | "showId">,
+  ) => SourceEffect<string | undefined>;
   /** Of every Book and Episode that was begun. */
   readonly readAllProgress: SourceEffect<AllProgress>;
   readonly readProgress: (item: SpokenItem) => SourceEffect<Progress | undefined>;

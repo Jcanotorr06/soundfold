@@ -54,6 +54,15 @@ export function useGoToBook() {
   });
 }
 
+export function useGoToShow() {
+  const { t } = useLingui();
+  const open = useOpen("library");
+  return (id: string): MenuItem => ({
+    name: t`Go to Show`,
+    onPress: () => open({ pathname: "/library/shows/[id]", params: { id } }),
+  });
+}
+
 /** One for each author that a Book names. */
 export function useGoToAuthor() {
   const { t } = useLingui();

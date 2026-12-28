@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { AlbumOrder, LibraryOrder } from "@soundfold/core";
+import type { AlbumOrder, EpisodeOrder, LibraryOrder } from "@soundfold/core";
 import type { ReactElement, ReactNode } from "react";
 import { View } from "react-native";
 
@@ -50,7 +50,7 @@ export function LibraryTop<Name extends string>({
   );
 }
 
-export function SortRow<Order extends AlbumOrder>({
+export function SortRow<Order extends AlbumOrder | EpisodeOrder>({
   orders,
   order,
   onChange,
@@ -60,7 +60,8 @@ export function SortRow<Order extends AlbumOrder>({
   readonly onChange: (order: Order) => void;
 }) {
   const { t } = useLingui();
-  const names: Readonly<Record<AlbumOrder, string>> = {
+  const names: Readonly<Record<AlbumOrder | EpisodeOrder, string>> = {
+    published: t`Recently published`,
     name: t`Name`,
     year: t`Year`,
     "recently-added": t`Recently added`,

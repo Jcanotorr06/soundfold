@@ -21,6 +21,12 @@ msgstr "{0, plural, one {# album} other {# albums}}"
 msgid "{0, plural, one {# Book} other {# Books}}"
 msgstr "{0, plural, one {# Book} other {# Books}}"
 
+#. placeholder {0}: episodes.length
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "{0, plural, one {# Episode} other {# Episodes}}"
+msgstr "{0, plural, one {# Episode} other {# Episodes}}"
+
 #. placeholder {0}: tracks.length
 #: apps/web/src/library/track-table.tsx
 msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
@@ -61,7 +67,8 @@ msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
 
 #: apps/android/src/library/unfinished-books.tsx
-#: apps/web/src/library/unfinished-books.tsx
+#: apps/android/src/library/use-how-much.ts
+#: apps/web/src/library/how-far.tsx
 msgid "{length} left"
 msgstr "{length} left"
 
@@ -118,7 +125,8 @@ msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
 #: apps/android/src/library/unfinished-books.tsx
-#: apps/web/src/library/unfinished-books.tsx
+#: apps/android/src/library/use-how-much.ts
+#: apps/web/src/library/how-far.tsx
 msgid "{spoken} left"
 msgstr "{spoken} left"
 
@@ -386,6 +394,15 @@ msgstr "Dismiss"
 msgid "Enter a server address that starts with https:// or http://."
 msgstr "Enter a server address that starts with https:// or http://."
 
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+msgid "Episode"
+msgstr "Episode"
+
+#: apps/web/src/library/show-page.tsx
+msgid "Episodes"
+msgstr "Episodes"
+
 #: apps/web/src/library/track-table.tsx
 msgid "Favourite"
 msgstr "Favourite"
@@ -401,6 +418,11 @@ msgstr "Favourite: {title}"
 #: apps/web/src/library/library-page.tsx
 msgid "Favourites"
 msgstr "Favourites"
+
+#: apps/android/src/library/use-how-much.ts
+#: apps/web/src/library/episode-list.tsx
+msgid "Finished"
+msgstr "Finished"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -460,6 +482,11 @@ msgstr "Go to Home"
 msgid "Go to Library"
 msgstr "Go to Library"
 
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-show-item.tsx
+msgid "Go to Show"
+msgstr "Go to Show"
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -491,6 +518,11 @@ msgstr "Library"
 msgid "Light"
 msgstr "Light"
 
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "Loading the notes…"
+msgstr "Loading the notes…"
+
 #: apps/android/src/library/loading-line.tsx
 #: apps/web/src/library/loading-line.tsx
 msgid "Loading your library"
@@ -508,6 +540,11 @@ msgstr "Medium"
 #: apps/web/src/library/track-table.tsx
 msgid "More"
 msgstr "More"
+
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+msgid "More Episodes"
+msgstr "More Episodes"
 
 #: apps/android/src/components/menu.tsx
 #: apps/web/src/components/with-menu.tsx
@@ -554,6 +591,11 @@ msgstr "Navidrome"
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
 
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
+msgid "New Episodes"
+msgstr "New Episodes"
+
 #: apps/android/src/playback/player-controls.tsx
 #: apps/web/src/player/player-controls.tsx
 msgid "Next"
@@ -574,6 +616,11 @@ msgstr "No favourite artists yet."
 msgid "No favourite Tracks yet."
 msgstr "No favourite Tracks yet."
 
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
+msgid "No new Episodes in the last 30 days."
+msgstr "No new Episodes in the last 30 days."
+
 #: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "None of its Tracks are in your library."
@@ -593,6 +640,11 @@ msgstr "None of your Books is in a series."
 #: apps/web/src/library/books-view.tsx
 msgid "None of your Books names its author."
 msgstr "None of your Books names its author."
+
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "Notes"
+msgstr "Notes"
 
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
@@ -764,6 +816,11 @@ msgstr "Recently added"
 msgid "Recently played"
 msgstr "Recently played"
 
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Recently published"
+msgstr "Recently published"
+
 #: apps/android/src/playback/android-engine.ts
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
@@ -868,6 +925,13 @@ msgstr "Server address"
 msgid "Settings"
 msgstr "Settings"
 
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Show"
+msgstr "Show"
+
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
 #: packages/text/src/index.ts
 msgid "Shows"
 msgstr "Shows"
@@ -961,6 +1025,11 @@ msgstr "The development core could not start."
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
 
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "The notes couldn't be loaded."
+msgstr "The notes couldn't be loaded."
+
 #: packages/text/src/index.ts
 msgid "The play could not be saved on this device."
 msgstr "The play could not be saved on this device."
@@ -992,6 +1061,11 @@ msgstr "There are no collections on your server yet."
 #: apps/web/src/library/library-page.tsx
 msgid "There are no playlists on your server yet."
 msgstr "There are no playlists on your server yet."
+
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
+msgid "There are no Shows on your server yet."
+msgstr "There are no Shows on your server yet."
 
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
@@ -1050,6 +1124,16 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
 
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "This Episode has no notes."
+msgstr "This Episode has no notes."
+
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+msgid "This Episode isn't in your library."
+msgstr "This Episode isn't in your library."
+
 #: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "This genre isn't in your library."
@@ -1064,6 +1148,11 @@ msgstr "This playlist isn't in your library."
 #: apps/web/src/library/book-group-pages.tsx
 msgid "This series isn't in your library."
 msgstr "This series isn't in your library."
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "This Show isn't in your library."
+msgstr "This Show isn't in your library."
 
 #: apps/web/src/library/track-table.tsx
 msgid "Time"
@@ -1089,7 +1178,9 @@ msgstr "Track {position} of {trackCount}"
 msgid "Tracks"
 msgstr "Tracks"
 
+#: apps/android/src/library/episode-notes.tsx
 #: apps/android/src/playback/android-engine.ts
+#: apps/web/src/library/episode-notes.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -1113,6 +1204,16 @@ msgstr "Undo"
 #: apps/web/src/library/unfinished-books.tsx
 msgid "Unfinished Books"
 msgstr "Unfinished Books"
+
+#: apps/android/src/library/unfinished-episodes.tsx
+#: apps/web/src/library/unfinished-episodes.tsx
+msgid "Unfinished Episodes"
+msgstr "Unfinished Episodes"
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Unfinished only"
+msgstr "Unfinished only"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -1147,7 +1248,6 @@ msgid "Welcome to Soundfold"
 msgstr "Welcome to Soundfold"
 
 #: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
 
@@ -1160,9 +1260,19 @@ msgstr "Year"
 msgid "Yesterday"
 msgstr "Yesterday"
 
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "You finished every Episode."
+msgstr "You finished every Episode."
+
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."
 msgstr "Your server could not record the play."
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Your server has no Episodes of this Show yet."
+msgstr "Your server has no Episodes of this Show yet."
 
 #: packages/text/src/index.ts
 msgid "Your server refused the favourite change."
