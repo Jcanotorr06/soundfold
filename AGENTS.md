@@ -20,6 +20,7 @@ Read every guide whose row matches the task, before you start it.
 | Add a Show, or bring in Episodes the server lacks | [`docs/subscribing-and-fetching.md`](docs/subscribing-and-fetching.md) |
 | Build or change home, the library, search, the player, a notice, or what a tap does | [`docs/screens.md`](docs/screens.md) |
 | Style anything, or change color, covers, progress lines, type or motion | [`docs/visual-design.md`](docs/visual-design.md) |
+| Use an agent to design or style a Soundfold interface | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Build or change a screen, a car or notification label, or any text, date or length a listener sees or hears | [`docs/accessibility-and-text.md`](docs/accessibility-and-text.md) |
 | Build or change a TV screen, or how focus or a remote key behaves | [`docs/tv-interface.md`](docs/tv-interface.md) |
 | Change what the car lists, plays by voice, or shows as a button or message | [`docs/android-auto.md`](docs/android-auto.md) |
