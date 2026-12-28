@@ -33,7 +33,7 @@ Stored Tracks are checked with Schema even though it takes most of 2.3 seconds. 
 
 On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 
-Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address. Covers of another account are dropped when a different one connects.
+Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address. Covers of another account are dropped when a different one connects. Each Source keeps its covers apart, so that connecting one never drops the other's.
 
 ## Keeping the copy up to date
 
@@ -70,11 +70,19 @@ Episodes match by title only, not by their notes.
 - **Genres** come from the albums, and a genre's name is also its ID. Navidrome gives an album the genres of its Tracks.
 - **Their dates** are the latest of their albums. An artist's last play also counts Tracks on somebody else's album.
 
+## Authors, series and collections
+
+- **Authors and series** are those that the Books name. Audiobookshelf keeps them apart for each of its libraries, so Soundfold joins them by name, ignoring capitals. If only one of them has a picture, that one is shown.
+- **Collections** keep their own IDs, so two with the same name stay apart. Their Books stay in the order that the server gives.
+- None is shown without a Book to hear. Their dates are the latest of their Books.
+- Renaming an author or a series doesn't always change the `updatedAt` of its Books. The check therefore also compares the names that the server lists with each Book.
+- **Unfinished Books** are those begun and neither finished nor Dismissed, the latest first. "Recently played" goes by the time that Audiobookshelf last saved progress.
+
 ## Sorting
 
 The core sorts every view, so the order is the same on every device.
 
-By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name. By album, the Tracks of each one are in the order on the record.
+By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name. By album, the Tracks of each one are in the order on the record. On the page of a series, its Books go by their number in it, and those without a number come last.
 
 ### Names
 
