@@ -34,10 +34,15 @@ for (const type of ["flac", "wav"] as const) {
         ["first", "next", "last", "replacement"].map((id) => [`${id}.${type}`, minute[type]]),
       ),
     );
-    await page.goto(`/core-checks/?audio=${audio.address}`);
-    await page.getByRole("button", { name: type }).click();
-    await expect(page.getByRole("listitem")).toHaveText([`${type}: passed`], { timeout: 80_000 });
-    await audio.close();
+    try {
+      await page.goto(`/core-checks/?audio=${audio.address}`);
+      await page.getByRole("button", { name: type }).click();
+      const result = page.getByRole("listitem");
+      await expect(result).toHaveCount(1, { timeout: 80_000 });
+      expect(await result.textContent()).toBe(`${type}: passed`);
+    } finally {
+      await audio.close();
+    }
   });
 }
 
