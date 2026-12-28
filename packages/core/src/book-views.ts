@@ -1,0 +1,192 @@
+import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
+import type { makeKeptItems } from "./kept-items.ts";
+import {
+  later,
+  type LibraryOrder,
+  noteTime,
+  sortByName,
+  sortBySequence,
+  sortItems,
+} from "./sorting.ts";
+import type { Book, BookCollection, LibraryName, Progress, SpokenItem } from "./sources.ts";
+
+/** An author, a series or a collection, with its Books. */
+export type BookGroup = Group & { readonly books: ReadonlyArray<Book> };
+
+export type UnfinishedBook = {
+  readonly book: Book;
+  readonly positionSeconds: number;
+  /** How much of it was heard, from 0 to 1. */
+  readonly share: number;
+};
+
+/** A series that a Book is in, and which one of it the Book is. */
+type InSeries = Pick<LibraryName, "id" | "title"> & { readonly sequence?: string };
+
+/** One item's progress, by what `progressId` gives. */
+export type KeptProgress = Progress & { readonly id: string };
+export const progressId = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
+
+type Kept<Item extends { readonly id: string }> = Pick<
+  ReturnType<typeof makeKeptItems<Item>>,
+  "all" | "get"
+>;
+
+/**
+ * A server that divides its Books keeps the authors and series of each part apart, so only their names
+ * can tell that two are the same.
+ */
+const idOf = (name: string) => name.trim().toLowerCase();
+
+/** What the server knows about each name. One that has a picture goes before one that doesn't. */
+function byName(names: ReadonlyArray<LibraryName>) {
+  const known = new Map<string, LibraryName>();
+  for (const name of sortByName(names)) {
+    const id = idOf(name.title);
+    const other = known.get(id);
+    if (!other || (other.coverId === undefined && name.coverId !== undefined)) known.set(id, name);
+  }
+  return known;
+}
+
+/** A Book's Chapters with how long each one is, because only where they start is known. */
+export const chaptersOf = ({ chapters, durationSeconds }: Book) =>
+  chapters.map(({ title, startSeconds }, index) => ({
+    title,
+    startSeconds,
+    durationSeconds: Math.max(
+      0,
+      (chapters[index + 1]?.startSeconds ?? durationSeconds) - startSeconds,
+    ),
+  }));
+
+/**
+ * What the screens show of the Books. Each list is worked out when a screen asks for it, and is the same
+ * one until something in it changes, so that screens can compare them.
+ */
+export function makeBookViews(kept: {
+  readonly books: Kept<Book>;
+  readonly authors: Kept<LibraryName>;
+  readonly series: Kept<LibraryName>;
+  readonly collections: Kept<BookCollection>;
+  readonly progress: Kept<KeptProgress>;
+}) {
+  type Kind = "authors" | "series" | "collections";
+  const lists = makeMemo<LibraryOrder, ReadonlyArray<Book>>();
+  const groups = makeMemo<Kind, ReadonlyMap<string, BookGroup>>();
+  const groupLists = makeMemo<`${Kind} ${LibraryOrder}`, ReadonlyArray<BookGroup>>();
+  const credited = makeMemo<string, ReadonlyArray<BookGroup>>();
+  const inSeries = makeMemo<string, ReadonlyArray<InSeries>>();
+  const unfinished = makeMemo<"all", ReadonlyArray<UnfinishedBook>>();
+
+  const progressOf = (book: Book) => kept.progress.get(progressId({ kind: "book", id: book.id }));
+
+  function playTimes(books: ReadonlyArray<Book>) {
+    const times = new Map<string, number>();
+    for (const book of books) noteTime(times, book.id, progressOf(book)?.updatedAt);
+    return times;
+  }
+
+  const booksIn = (order: LibraryOrder): ReadonlyArray<Book> =>
+    lists.get(order, () =>
+      order === "name"
+        ? sortByName(kept.books.all())
+        : sortItems(booksIn("name"), order, playTimes(booksIn("name"))),
+    );
+
+  function group(name: LibraryName, books: ReadonlyArray<Book>): BookGroup {
+    const playedAt = books.reduce<number | undefined>(
+      (latest, book) => later(latest, progressOf(book)?.updatedAt),
+      undefined,
+    );
+    return { ...makeGroup(name, books, playedAt), books };
+  }
+
+  /** Those that the Books name, with what the server knows about them. */
+  function groupBy(
+    namesOf: (book: Book) => ReadonlyArray<string>,
+    known: ReadonlyMap<string, LibraryName>,
+    inOrder: (books: ReadonlyArray<Book>, id: string) => ReadonlyArray<Book> = (books) => books,
+  ) {
+    const booksOf = new Map<string, Array<Book>>();
+    const titles = new Map<string, string>();
+    for (const book of booksIn("name")) {
+      const names = new Map(namesOf(book).map((title) => [idOf(title), title]));
+      for (const [id, title] of names) {
+        addTo(booksOf, id, book);
+        if (!titles.has(id)) titles.set(id, title);
+      }
+    }
+    return new Map(
+      Array.from(booksOf, ([id, books]) => {
+        const name = { title: titles.get(id) ?? id, ...known.get(id), id };
+        return [id, group(name, inOrder(books, id))];
+      }),
+    );
+  }
+
+  const work: Readonly<Record<Kind, () => ReadonlyMap<string, BookGroup>>> = {
+    authors: () => groupBy(({ authors }) => authors, byName(kept.authors.all())),
+    series: () =>
+      groupBy(
+        ({ series }) => series.map(({ title }) => title),
+        byName(kept.series.all()),
+        (books, id) =>
+          sortBySequence(
+            books,
+            (book) => book.series.find(({ title }) => idOf(title) === id)?.sequence,
+          ),
+      ),
+    collections: () =>
+      new Map(
+        kept.collections.all().flatMap(({ bookIds, ...name }) => {
+          const books = bookIds.flatMap((id) => kept.books.get(id) ?? []);
+          return books.length === 0 ? [] : [[name.id, group(name, books)] as const];
+        }),
+      ),
+  };
+  const all = (kind: Kind) => groups.get(kind, work[kind]);
+  const groupsIn = (kind: Kind) => (order: LibraryOrder) =>
+    groupLists.get(`${kind} ${order}`, () => sortItems(sortByName(all(kind).values()), order));
+  const groupWith = (kind: Kind) => (id: string) => all(kind).get(id);
+
+  return {
+    books: booksIn,
+    book: kept.books.get,
+    authors: groupsIn("authors"),
+    series: groupsIn("series"),
+    collections: groupsIn("collections"),
+    /** An author with their Books, by name. */
+    author: groupWith("authors"),
+    /** A series with its Books, by their number in it. */
+    oneSeries: groupWith("series"),
+    /** A collection with its Books, in its own order. */
+    collection: groupWith("collections"),
+    /** The authors that a Book names. */
+    authorsOf: (names: ReadonlyArray<string>) =>
+      credited.get(names.join("\n"), () =>
+        Array.from(new Set(names.map(idOf))).flatMap((id) => all("authors").get(id) ?? []),
+      ),
+    seriesOf: (book: Book) =>
+      inSeries.get(book.id, () =>
+        book.series.map((series) => ({ ...series, id: idOf(series.title) })),
+      ),
+    /** What was begun and not Dismissed, the latest first. */
+    unfinished: () =>
+      unfinished.get("all", () =>
+        booksIn("recently-played").flatMap((book) => {
+          const progress = progressOf(book);
+          if (!progress || progress.finished || progress.dismissed) return [];
+          const { positionSeconds } = progress;
+          if (positionSeconds <= 0) return [];
+          const share = book.durationSeconds > 0 ? positionSeconds / book.durationSeconds : 0;
+          return [{ book, positionSeconds, share: Math.min(1, share) }];
+        }),
+      ),
+
+    /** Call this when something changes, so that the lists are worked out again. */
+    forget: () => {
+      for (const memo of [lists, groups, groupLists, credited, inSeries, unfinished]) memo.forget();
+    },
+  };
+}

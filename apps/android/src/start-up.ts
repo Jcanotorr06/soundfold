@@ -14,6 +14,7 @@ import {
   noStorage,
   Player,
   type RunningMusicLibrary,
+  startBooksLibrary,
   startCore,
   startMusicLibrary,
   startPretendCore,
@@ -82,19 +83,30 @@ export const appOpened = Effect.runPromise(
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
     const persistence = { device: makeDeviceCredentials("source") };
     const music = yield* startSourceConnection("music", navidrome, parse, persistence);
+    const spoken = yield* startSourceConnection(
+      "books-and-shows",
+      audiobookshelf,
+      parse,
+      persistence,
+    );
     const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
       storage,
-      openCovers: openDeviceCovers,
+      openCovers: openDeviceCovers("covers"),
       tell: notices.show,
       clearNotice: notices.clear,
+    });
+    const booksLibrary = yield* startBooksLibrary(audiobookshelf, spoken.state, {
+      storage,
+      openCovers: openDeviceCovers("book-covers"),
     });
     const run = yield* FiberSet.makeRuntime();
     yield* Effect.acquireRelease(
       Effect.sync(() =>
-        AppState.addEventListener(
-          "change",
-          (state) => void run(musicLibrary.setForeground(state === "active")),
-        ),
+        AppState.addEventListener("change", (state) => {
+          // Side by side, so that neither waits for the other.
+          void run(musicLibrary.setForeground(state === "active"));
+          void run(booksLibrary.setForeground(state === "active"));
+        }),
       ),
       (listener) => Effect.sync(() => listener.remove()),
     );
@@ -122,16 +134,8 @@ export const appOpened = Effect.runPromise(
     );
     return {
       core,
-      musicLibrary,
-      sources: {
-        music,
-        "books-and-shows": yield* startSourceConnection(
-          "books-and-shows",
-          audiobookshelf,
-          parse,
-          persistence,
-        ),
-      },
+      libraries: { music: musicLibrary, books: booksLibrary },
+      sources: { music, "books-and-shows": spoken },
     };
   }).pipe(Scope.provide(app)),
 );

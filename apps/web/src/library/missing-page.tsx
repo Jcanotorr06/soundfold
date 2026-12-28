@@ -5,24 +5,26 @@ import { buttonVariants } from "#components/ui/button.tsx";
 
 import { Page } from "../shell/page.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { useMusicLibrary } from "./use-music-library.ts";
+import { type LibraryKind, useLibrary } from "./use-library.ts";
 
 /** It may still arrive, until the library is whole. */
 export function MissingPage({
   name,
   intro,
+  library = "music",
   isKnown = true,
 }: {
   readonly name: string;
   readonly intro: string;
+  readonly library?: LibraryKind;
   /** For what arrives beside the library: whether that is there. */
   readonly isKnown?: boolean;
 }) {
-  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
+  const isWhole = useLibrary(library, ({ state }) => state.getState().status === "whole");
   if (!isWhole || !isKnown)
     return (
       <Page name={name}>
-        <LoadingLine />
+        <LoadingLine library={library} />
       </Page>
     );
   return (

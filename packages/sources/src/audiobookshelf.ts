@@ -2,6 +2,7 @@ import {
   Network,
   requestServer,
   SourceFailure,
+  type BooksAndShowsSourceService,
   type NetworkService,
   type SaveSourceSession,
   type SignInState,
@@ -16,6 +17,8 @@ import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+
+import { type Ask, coverPath, readAllProgress, readBooks } from "./audiobookshelf-library.ts";
 
 const Status = Schema.Struct({
   app: Schema.Literal("audiobookshelf"),
@@ -49,24 +52,35 @@ const readSession = (session: SourceSession) =>
 const fail = (reason: SourceFailure["reason"]) => new SourceFailure({ reason });
 const invalidReply = () => fail("invalid-reply");
 
+interface Request {
+  /** For the log, without the IDs that a path can hold. */
+  readonly name: string;
+  readonly path: string;
+  readonly method: "GET" | "POST";
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string | undefined;
+}
+
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint: "/status" | "/login" | "/auth/refresh" | "/api/authorize",
-  headers?: Readonly<Record<string, string>>,
-  body?: string,
+  { name, path, method, headers, body }: Request,
 ) {
-  const reply = yield* requestServer(`audiobookshelf${endpoint.replaceAll("/", ".")}`, {
-    url: Redacted.make(address + endpoint),
-    method: endpoint === "/status" ? "GET" : "POST",
+  const reply = yield* requestServer(`audiobookshelf.${name}`, {
+    url: Redacted.make(address + path),
+    method,
     ...(headers ? { headers: Redacted.make(headers) } : {}),
     ...(body ? { body: Redacted.make(body) } : {}),
   }).pipe(Effect.mapError(({ reason }) => fail(reason)));
   if (reply.status === 401) return yield* fail("sign-in-required");
   if (reply.status === 403 || reply.status === 429) return yield* fail("refused");
+  if (reply.status === 404) return yield* fail("missing");
   if (reply.status >= 500) return yield* fail("server-error");
   if (reply.status !== 200) return yield* invalidReply();
   return reply.body;
 });
+
+const json = { "Content-Type": "application/json" };
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** Audiobookshelf's local-account connection. Library and playback use this session. */
 export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkService) {
@@ -106,7 +120,12 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   });
 
   const authorize = (address: string, token: string) =>
-    send(address, "/api/authorize", { Authorization: `Bearer ${token}` }).pipe(
+    send(address, {
+      name: "api.authorize",
+      path: "/api/authorize",
+      method: "POST",
+      headers: bearer(token),
+    }).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Authorized)),
       Effect.catchTag("SchemaError", () => Effect.fail(invalidReply())),
       Effect.asVoid,
@@ -119,7 +138,12 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       if (Option.isNone(decoded)) return yield* fail("sign-in-required");
       const { refreshToken, username } = decoded.value;
       // A lost response leaves the prior saved token usable during the server's grace period.
-      const body = yield* send(address, "/auth/refresh", { "x-refresh-token": refreshToken });
+      const body = yield* send(address, {
+        name: "auth.refresh",
+        path: "/auth/refresh",
+        method: "POST",
+        headers: { "x-refresh-token": refreshToken },
+      });
       const { user } = yield* Schema.decodeUnknownEffect(TokenReply)(body).pipe(
         Effect.mapError(invalidReply),
       );
@@ -157,7 +181,58 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     Effect.forever,
   );
 
+  const signedIn = Effect.suspend(() => {
+    const tokens = account && Option.getOrUndefined(readSession(account.session));
+    return account && tokens
+      ? Effect.succeed({
+          current: account,
+          token: tokens.accessToken,
+          owner: `${tokens.username} ${account.address}`,
+        })
+      : Effect.fail(fail("sign-in-required"));
+  });
+
+  /** Asks for something that needs the listener to be signed in, and renews the session if it must. */
+  const ask: Ask = Effect.fnUntraced(function* (name, path, body) {
+    const sending = (address: string, token: string) =>
+      send(address, {
+        name,
+        path,
+        method: body === undefined ? "GET" : "POST",
+        headers: { ...bearer(token), ...(body === undefined ? {} : json) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const { current, token, owner } = yield* signedIn;
+    return yield* sending(current.address, token).pipe(
+      Effect.catchIf(
+        ({ reason }) => reason === "sign-in-required",
+        () =>
+          lock
+            .withPermit(
+              Effect.gen(function* () {
+                const latest = yield* signedIn;
+                // Another account may have signed in, which this was not meant for.
+                if (latest.owner !== owner) return yield* fail("sign-in-required");
+                // Another request can have renewed it while this one waited.
+                return latest.token === token ? yield* refresh(latest.current) : latest.token;
+              }),
+            )
+            .pipe(Effect.flatMap((renewed) => sending(current.address, renewed))),
+      ),
+    );
+  });
+
   return {
+    readBooks: readBooks(ask),
+    readAllProgress: readAllProgress(ask),
+    // Pictures need no sign-in, so an address holds none.
+    resolveCover: (coverId) =>
+      Effect.flatMap(signedIn, ({ current }) => {
+        const path = coverPath(coverId);
+        return path === undefined
+          ? Effect.fail(fail("missing"))
+          : Effect.succeed(Redacted.make(current.address + path));
+      }),
     maintainSession: refreshWhenDue,
     signIn: (address, credentials, save) =>
       lock.withPermit(
@@ -167,7 +242,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
           const password = Redacted.value(credentials.password);
           if (!username || !password) return yield* fail("sign-in-required");
 
-          const status = yield* send(address, "/status");
+          const status = yield* send(address, { name: "status", path: "/status", method: "GET" });
           const { serverVersion } = yield* Schema.decodeUnknownEffect(Status)(status).pipe(
             Effect.mapError(invalidReply),
           );
@@ -175,12 +250,13 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
           if (!version) return yield* invalidReply();
           if (Number(version[1]) < 3) return yield* fail("unsupported-version");
 
-          const body = yield* send(
-            address,
-            "/login",
-            { "Content-Type": "application/json", "x-return-tokens": "true" },
-            JSON.stringify({ username, password }),
-          );
+          const body = yield* send(address, {
+            name: "login",
+            path: "/login",
+            method: "POST",
+            headers: { ...json, "x-return-tokens": "true" },
+            body: JSON.stringify({ username, password }),
+          });
           const { user } = yield* Schema.decodeUnknownEffect(TokenReply)(body).pipe(
             Effect.mapError(invalidReply),
           );
@@ -223,5 +299,6 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         state = "signed-out";
       }),
     ),
-  } satisfies SourceAccountConnection;
+  } satisfies SourceAccountConnection &
+    Pick<BooksAndShowsSourceService, "readBooks" | "readAllProgress" | "resolveCover">;
 });

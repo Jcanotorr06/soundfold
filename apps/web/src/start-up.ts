@@ -5,6 +5,7 @@ import {
   MusicOnDevice,
   MusicSource,
   Player,
+  startBooksLibrary,
   startCore,
   startMusicLibrary,
   startSourceConnection,
@@ -57,15 +58,29 @@ export const activeTab = Effect.runSync(
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
         const music = yield* startSourceConnection("music", navidrome, parse, { local: storage });
+        const spoken = yield* startSourceConnection("books-and-shows", audiobookshelf, parse, {
+          local: storage,
+        });
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,
-          openCovers: openBrowserCovers,
+          openCovers: openBrowserCovers("covers"),
           tell: notices.show,
           clearNotice: notices.clear,
         });
+        const booksLibrary = yield* startBooksLibrary(audiobookshelf, spoken.state, {
+          storage,
+          openCovers: openBrowserCovers("book-covers"),
+        });
         const runLibrary = yield* FiberSet.makeRuntime();
-        const visibility = () => void runLibrary(musicLibrary.setForeground(!document.hidden));
-        const refresh = () => void runLibrary(musicLibrary.refreshEdits);
+        // Side by side, so that neither waits for the other.
+        const visibility = () => {
+          void runLibrary(musicLibrary.setForeground(!document.hidden));
+          void runLibrary(booksLibrary.setForeground(!document.hidden));
+        };
+        const refresh = () => {
+          void runLibrary(musicLibrary.refreshEdits);
+          void runLibrary(booksLibrary.refresh);
+        };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             document.addEventListener("visibilitychange", visibility);
@@ -102,16 +117,8 @@ export const activeTab = Effect.runSync(
               ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
             }),
           ),
-          musicLibrary,
-          sources: {
-            music,
-            "books-and-shows": yield* startSourceConnection(
-              "books-and-shows",
-              audiobookshelf,
-              parse,
-              { local: storage },
-            ),
-          },
+          libraries: { music: musicLibrary, books: booksLibrary },
+          sources: { music, "books-and-shows": spoken },
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

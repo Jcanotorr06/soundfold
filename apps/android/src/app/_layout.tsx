@@ -8,7 +8,7 @@ import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
-import { MusicLibraryContext, useCoverSource } from "../library/use-music-library.ts";
+import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
 import { CoreContext, useCurrentTrack } from "../playback/use-player.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
@@ -23,7 +23,7 @@ export default function RootLayout() {
       <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
         <StatusBar style="auto" />
         <SourceContext.Provider value={running.sources}>
-          <MusicLibraryContext.Provider value={running.musicLibrary}>
+          <LibrariesContext.Provider value={running.libraries}>
             <CoreContext.Provider value={running.core}>
               <PlayerLight>
                 <Stack screenOptions={{ headerShown: false }}>
@@ -31,7 +31,7 @@ export default function RootLayout() {
                 </Stack>
               </PlayerLight>
             </CoreContext.Provider>
-          </MusicLibraryContext.Provider>
+          </LibrariesContext.Provider>
         </SourceContext.Provider>
       </SafeAreaListener>
     </I18nProvider>

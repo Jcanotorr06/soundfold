@@ -28,7 +28,12 @@ function rows(value: unknown): Record<string, unknown>[] {
   return value.map(record);
 }
 
-function request(url: string, body?: object, headers: Record<string, string> = {}) {
+function request(
+  url: string,
+  body?: object,
+  headers: Record<string, string> = {},
+  method = "POST",
+) {
   const signal = AbortSignal.any([deadline, AbortSignal.timeout(5000)]);
   return fetch(
     url,
@@ -36,7 +41,7 @@ function request(url: string, body?: object, headers: Record<string, string> = {
       ? { headers, signal, redirect: "error" }
       : {
           headers: { ...headers, "Content-Type": "application/json" },
-          method: "POST",
+          method,
           body: JSON.stringify(body),
           signal,
           redirect: "error",
@@ -215,6 +220,9 @@ async function bookshelfLogin(credentials: typeof admin) {
   return { Authorization: `Bearer ${accessToken}` };
 }
 
+const media = (items: ReadonlyArray<Record<string, unknown>>) =>
+  items.map((item) => record(item.media));
+
 async function prepareAudiobookshelf() {
   await online(`${audiobookshelf}/status`);
   const status = await json(await request(`${audiobookshelf}/status`));
@@ -260,17 +268,52 @@ async function prepareAudiobookshelf() {
         return result.total === count;
       });
     }
-    return rows(result.results).map((item) => record(item.media));
+    return { id: library.id, items: rows(result.results) };
   }
-  const books = await prepareLibrary("Fixture Books", "book", "books", 3);
+  const first = await prepareLibrary("Fixture Books", "book", "books", 3);
+  const books = media(first.items);
   assert.deepEqual(
     new Set(books.map((book) => book.numAudioFiles)),
     new Set([0, 1, 2]),
     "Audiobookshelf should index an ebook, a single-file Book and a two-file Book",
   );
-  const shows = await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1);
+  const more = await prepareLibrary("Fixture More Books", "book", "more-books", 3);
+  const idOf = (library: typeof more, title: string) => {
+    const found = library.items.find((item) => record(record(item.media).metadata).title === title);
+    assert(typeof found?.id === "string", `Audiobookshelf should have ${title}`);
+    return found.id;
+  };
+
+  // Against the order of their names, so that a collection shows its own.
+  const { results: collections } = await json(
+    await request(`${api}/libraries/${more.id}/collections`, undefined, headers),
+  );
+  if (rows(collections).length === 0) {
+    const collection = {
+      libraryId: more.id,
+      name: "Fixture Collection",
+      books: [idOf(more, "Night Tide"), idOf(more, "A Quiet Room")],
+    };
+    const created = await check(await request(`${api}/collections`, collection, headers));
+    await created.body?.cancel();
+  }
+  const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
+  const begun = idOf(first, "The Atlas 2");
+  if (!rows(mediaProgress).some(({ libraryItemId }) => libraryItemId === begun)) {
+    const saved = await check(
+      await request(
+        `${api}/me/progress/${begun}`,
+        { currentTime: 60, duration: 90, progress: 60 / 90 },
+        listenerHeaders,
+        "PATCH",
+      ),
+    );
+    await saved.body?.cancel();
+  }
+
+  const shows = media((await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1)).items);
   assert.equal(shows[0]?.numEpisodes, 2, "Audiobookshelf should index both Episodes");
-  console.log("Audiobookshelf is ready with 2 Books, 1 ebook and 1 Show");
+  console.log("Audiobookshelf is ready with 5 Books, 1 ebook and 1 Show");
 }
 
 await Promise.all([prepareNavidrome(), prepareAudiobookshelf()]);

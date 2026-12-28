@@ -13,7 +13,7 @@ import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@s
 import { Icon } from "#components/icon.tsx";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
-import { useCoverSource } from "../library/use-music-library.ts";
+import { useCoverSource } from "../library/use-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
 import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
 import { useCore, useCurrentTrack } from "../player/use-player.ts";

@@ -10,10 +10,11 @@ const RECORD_SIZE = 500;
  * that a change to one of them rewrites only its own record.
  */
 export function makeKeptItems<Item extends { readonly id: string }>(
-  kind: string,
+  /** Which library, and which kind of item in it. */
+  name: `${"music" | "books"}/${string}`,
   schema: Schema.Codec<ReadonlyArray<Item>, string>,
 ) {
-  const keyOf = (index: number): StorageKey => ({ area: "library", key: `music/${kind}/${index}` });
+  const keyOf = (index: number): StorageKey => ({ area: "library", key: `${name}/${index}` });
   let records: Array<Map<string, Item>> = [];
   const recordOf = new Map<string, Map<string, Item>>();
   const unsaved = new Set<number>();
@@ -67,16 +68,17 @@ export function makeKeptItems<Item extends { readonly id: string }>(
       unsaved.clear();
     },
 
-    /** What to write to bring storage up to date. Call `saved` with it once it is written. */
-    unsaved: (): ReadonlyMap<number, StorageChange> =>
-      new Map(
-        Array.from(unsaved, (index) => [
-          index,
-          { ...keyOf(index), value: JSON.stringify(Array.from(records[index]?.values() ?? [])) },
-        ]),
-      ),
-    saved(written: ReadonlyMap<number, StorageChange>) {
-      for (const index of written.keys()) unsaved.delete(index);
+    /** What to write to bring storage up to date. Call `putBack` if it then can't be written. */
+    takeUnsaved() {
+      const taken = Array.from(unsaved);
+      unsaved.clear();
+      return {
+        changes: taken.map((index): StorageChange => ({
+          ...keyOf(index),
+          value: JSON.stringify(Array.from(records[index]?.values() ?? [])),
+        })),
+        putBack: () => taken.forEach((index) => unsaved.add(index)),
+      };
     },
 
     /** Reads as many records as were saved. Says whether they were all in order. */
@@ -103,3 +105,9 @@ export function makeKeptItems<Item extends { readonly id: string }>(
       Array.from({ length: count }, (_, index) => ({ ...keyOf(index), value: undefined })),
   };
 }
+
+/** What a library copy needs of each kind, whatever its items are. */
+export type StoredKind = Pick<
+  ReturnType<typeof makeKeptItems>,
+  "recordCount" | "clear" | "takeUnsaved" | "load" | "remove"
+>;

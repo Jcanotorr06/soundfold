@@ -1,9 +1,9 @@
+import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
   type AlbumOrder,
   type LibraryOrder,
   lastPlayed,
-  later,
   noteTime,
   type PlaylistOrder,
   type PlayTimes,
@@ -28,13 +28,8 @@ export type AlbumWithTracks = {
   readonly durationSeconds: number;
 };
 
-/** An artist or a genre, with their albums. Its dates are the latest of what it has. */
-export type AlbumGroup = LibraryName & {
-  /** Its own cover, or else that of its first album. */
-  readonly pictureId?: string;
-  readonly playedAt?: number;
-  readonly albums: ReadonlyArray<Album>;
-};
+/** An artist or a genre, with their albums. */
+export type AlbumGroup = Group & { readonly albums: ReadonlyArray<Album> };
 
 /** A playlist with those of its Tracks that the library has, in its own order. */
 export type PlaylistWithTracks = Playlist & {
@@ -68,21 +63,6 @@ interface OnDevice {
   readonly playlists: () => ReadonlyArray<Playlist> | undefined;
 }
 
-/** Works a value out when it is first asked for, and gives that one until it is forgotten. */
-function makeMemo<Key, Value>() {
-  const known = new Map<Key, { readonly value: Value }>();
-  return {
-    get(key: Key, work: () => Value): Value {
-      const entry = known.get(key) ?? { value: work() };
-      known.set(key, entry);
-      return entry.value;
-    },
-    forget(isOld: (key: Key) => boolean = () => true) {
-      for (const key of Array.from(known.keys())) if (isOld(key)) known.delete(key);
-    },
-  };
-}
-
 const noTracks: ReadonlyArray<Track> = [];
 
 const lengthOf = (tracks: ReadonlyArray<Track>) =>
@@ -105,31 +85,6 @@ function itemsWithIds<Item>(
   get: (id: string) => Item | undefined,
 ) {
   return Array.from(ids ?? []).flatMap((id) => get(id) ?? []);
-}
-
-function addTo<Id, Item>(groups: Map<Id, Array<Item>>, id: Id, item: Item) {
-  const group = groups.get(id);
-  if (group) group.push(item);
-  else groups.set(id, [item]);
-}
-
-function makeGroup(
-  name: LibraryName,
-  albums: ReadonlyArray<Album>,
-  playedAt: number | undefined,
-): AlbumGroup {
-  const pictureId = name.coverId ?? albums.find(({ coverId }) => coverId !== undefined)?.coverId;
-  const addedAt = albums.reduce<number | undefined>(
-    (latest, album) => later(latest, album.addedAt),
-    undefined,
-  );
-  return {
-    ...name,
-    albums,
-    ...(pictureId === undefined ? {} : { pictureId }),
-    ...(addedAt === undefined ? {} : { addedAt }),
-    ...(playedAt === undefined ? {} : { playedAt }),
-  };
 }
 
 const goesByPlays = (order: AlbumOrder | TrackOrder) => order === "recently-played";
@@ -214,7 +169,7 @@ export function makeLibraryViews(
     return new Map(
       artists.all().map((artist) => {
         const byYear = sortAlbums(sortByName(albumsOf.get(artist.id) ?? []), "year");
-        return [artist.id, makeGroup(artist, byYear, played.get(artist.id))];
+        return [artist.id, { ...makeGroup(artist, byYear, played.get(artist.id)), albums: byYear }];
       }),
     );
   }
@@ -231,7 +186,7 @@ export function makeLibraryViews(
     return new Map(
       Array.from(albumsOf, ([genre, inGenre]) => [
         genre,
-        makeGroup({ id: genre, title: genre }, inGenre, played.get(genre)),
+        { ...makeGroup({ id: genre, title: genre }, inGenre, played.get(genre)), albums: inGenre },
       ]),
     );
   }

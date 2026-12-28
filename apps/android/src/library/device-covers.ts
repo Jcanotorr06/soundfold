@@ -12,40 +12,46 @@ const nameOf = (text: string) =>
   text.replace(/[^\w-]/gu, (letter) => `~${letter.codePointAt(0)?.toString(16) ?? ""}~`);
 
 /** Drops what other accounts left. */
-function openFolder(name: string) {
-  const covers = new Directory(Paths.cache, "covers");
+function openFolder(kind: string, name: string) {
+  const covers = new Directory(Paths.cache, kind);
   const folder = new Directory(covers, name);
   folder.create({ intermediates: true, idempotent: true });
   for (const other of covers.list()) if (other.name !== name) other.delete();
   return folder;
 }
 
-/** Keeps covers as files in Android's cache, which it empties by itself when space runs out. */
-export const openDeviceCovers: OpenCovers = ({ address, username }) =>
-  Effect.sync(() => {
-    const account = nameOf(`${username} ${address}`);
-    let folder: Directory | undefined;
-    let writes = 0;
-    const fileOf = (coverId: string) => new File((folder ??= openFolder(account)), nameOf(coverId));
+/**
+ * Keeps covers as files in Android's cache, which it empties by itself when space runs out. Each library
+ * keeps its own, because opening one account's covers drops those of any other.
+ */
+export const openDeviceCovers =
+  (kind: "covers" | "book-covers"): OpenCovers =>
+  ({ address, username }) =>
+    Effect.sync(() => {
+      const account = nameOf(`${username} ${address}`);
+      let folder: Directory | undefined;
+      let writes = 0;
+      const fileOf = (coverId: string) =>
+        new File((folder ??= openFolder(kind, account)), nameOf(coverId));
 
-    return {
-      find: (coverId) =>
-        attempt(() => {
-          const file = fileOf(coverId);
-          return file.exists ? file.uri : undefined;
-        }),
-      keep: (coverId, remote) =>
-        attempt(async (signal) => {
-          const reply = await fetch(Redacted.value(remote), { signal, credentials: "omit" });
-          // Navidrome also answers "200 OK" when something went wrong.
-          if (!reply.ok || !reply.headers.get("content-type")?.startsWith("image/"))
-            throw new Error("Not a cover.");
-          const file = fileOf(coverId);
-          // If the app closes halfway, only the file with the temporary name is damaged.
-          const partial = new File(file.parentDirectory, `${(writes += 1)}.part`);
-          await partial.write(await reply.bytes());
-          await partial.move(file, { overwrite: true });
-          return file.uri;
-        }),
-    };
-  });
+      return {
+        find: (coverId) =>
+          attempt(() => {
+            const file = fileOf(coverId);
+            return file.exists ? file.uri : undefined;
+          }),
+        keep: (coverId, remote) =>
+          attempt(async (signal) => {
+            const reply = await fetch(Redacted.value(remote), { signal, credentials: "omit" });
+            // Navidrome also answers "200 OK" when something went wrong.
+            if (!reply.ok || !reply.headers.get("content-type")?.startsWith("image/"))
+              throw new Error("Not a cover.");
+            const file = fileOf(coverId);
+            // If the app closes halfway, only the file with the temporary name is damaged.
+            const partial = new File(file.parentDirectory, `${(writes += 1)}.part`);
+            await partial.write(await reply.bytes());
+            await partial.move(file, { overwrite: true });
+            return file.uri;
+          }),
+      };
+    });

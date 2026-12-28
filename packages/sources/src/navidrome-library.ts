@@ -12,6 +12,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { reader } from "./read-items.ts";
+
 /** The parts of a reply that hold the library. Its items are checked one by one, later. */
 export const libraryReply = {
   scanStatus: Schema.optional(
@@ -111,36 +113,9 @@ function toTrack(raw: typeof RawSong.Type): Track {
   };
 }
 
-const idOf = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
-
-/** Reads each item on its own, so that a malformed one can't break the rest. */
-const reader =
-  <Raw, Item>(
-    kind: "artist" | "album" | "track",
-    decode: (raw: unknown) => Option.Option<Raw>,
-    convert: (raw: Raw) => Item,
-  ) =>
-  (raws: ReadonlyArray<unknown>, unreadable: Array<string | undefined>) =>
-    Effect.gen(function* () {
-      const items: Array<Item> = [];
-      for (const raw of raws) {
-        const decoded = decode(raw);
-        if (Option.isSome(decoded)) {
-          items.push(convert(decoded.value));
-          continue;
-        }
-        const id = Option.getOrUndefined(idOf(raw))?.id;
-        unreadable.push(id);
-        yield* Effect.logWarning("skipped a malformed item").pipe(
-          Effect.annotateLogs({ kind, id: id ?? "none" }),
-        );
-      }
-      return items;
-    });
-
-const readArtists = reader("artist", Schema.decodeUnknownOption(RawArtist), nameOf);
-const readAlbums = reader("album", Schema.decodeUnknownOption(RawAlbum), toAlbum);
-const readTracks = reader("track", Schema.decodeUnknownOption(RawSong), toTrack);
+const readArtists = reader("artist", RawArtist, nameOf);
+const readAlbums = reader("album", RawAlbum, toAlbum);
+const readTracks = reader("track", RawSong, toTrack);
 
 type Send = (
   endpoint: "search3" | "getScanStatus",
@@ -210,12 +185,16 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
         if (length === 0) yield* checkEnd(kind, offset);
         else if (length === PAGE) next[kind] = offset + PAGE;
       }
-      const unreadable: Array<string | undefined> = [];
+      const [artists, albums, tracks] = [
+        yield* readArtists(found.artist ?? []),
+        yield* readAlbums(found.album ?? []),
+        yield* readTracks(found.song ?? []),
+      ];
       const part: MusicLibraryPart = {
-        artists: yield* readArtists(found.artist ?? [], unreadable),
-        albums: yield* readAlbums(found.album ?? [], unreadable),
-        tracks: yield* readTracks(found.song ?? [], unreadable),
-        unreadable,
+        artists: artists.items,
+        albums: albums.items,
+        tracks: tracks.items,
+        unreadable: [...artists.unreadable, ...albums.unreadable, ...tracks.unreadable],
       };
       return [[part], Object.keys(next).length > 0 ? Option.some(next) : Option.none()] as const;
     }),

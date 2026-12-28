@@ -58,7 +58,9 @@ Every page has the same shape: cover, title, a line or two about it, the main bu
 | Show | Speed, auto-play, automatic Downloads, and an "Unfinished only" filter | Its Episodes, newest first |
 | Episode | Play or Resume, Up Next, Download | Its notes, then the Show's other Episodes |
 
-An artist's albums are those by them and those with a Track by them, the newest year first. A genre's albums are in order of name.
+An artist's albums are those by them and those with a Track by them, the newest year first. A genre's albums are in order of name. An author's Books are in order of name too, a series lists its Books [by number](library-data.md#sorting), and a collection keeps [its own order](library-data.md#authors-series-and-collections).
+
+A Book's page names its authors, who reads it, its year and its length. A button for each series says which Book of it this is, and opens the series. Each Chapter shows how long it is. One without a name is called by its number.
 
 Download and automatic Downloads are on Android phone only. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
 
@@ -76,7 +78,7 @@ Each item has a menu button. Holding the item, or right-clicking it in the brows
 
 A playlist's menu in the Playlists view starts with Play and Shuffle. **Add to playlist** lists the playlists that the listener can edit, except the one whose own menu it is, and is left out when there are none.
 
-A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out.
+A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out. Books do the same with their authors. **Go to Book** isn't in the menu of the Book's own page.
 
 A playlist the listener owns can also be renamed and deleted.
 
@@ -94,9 +96,11 @@ The Favourites view has separate lists for Tracks, albums and artists. Its Track
 
 A playlist by somebody else shows whose it is, in the view and on its page. An empty playlist, whoever owns it, has no menu and no Play.
 
-An artist or genre is shown by its own picture, or else by the cover of its first album.
+An artist or genre is shown by its own picture, or else by the cover of its first album. An author, series or collection is shown in the same way, with its first Book.
 
-Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the view and its order, so that going back finds both.
+Each unfinished Book in the row shows its progress as a line, and how much is left.
+
+Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out.
 
 ### The table of Tracks
 

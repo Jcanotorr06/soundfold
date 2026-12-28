@@ -3,14 +3,15 @@ import { type RunningMusicLibrary, Track } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { useLocalSearchParams } from "expo-router";
-import { useContext, useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { appOpened, startedAt } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumLink } from "./album-grid.tsx";
-import { MusicLibraryContext, useMusicLibrary } from "./use-music-library.ts";
+import { useRunningLibrary } from "./use-library.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 // Measures the library copy on a real device, at soundfold://library-measurements in builds made with
 // EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1. It isn't part of the app. Add ?list= and one of the lists below
@@ -20,7 +21,7 @@ let albumsAfter: number | undefined;
 let readyAfter: number | undefined;
 /** Notes when the stored albums, and then the whole stored copy, could first be used. */
 export const watchLibrary = async () => {
-  const { state, albums } = (await appOpened).musicLibrary;
+  const { state, albums } = (await appOpened).libraries.music;
   const note = () => {
     if (albums("name").length > 0) albumsAfter ??= performance.now() - startedAt;
     if (state.getState().status !== "opening") readyAfter ??= performance.now() - startedAt;
@@ -81,7 +82,7 @@ const names = { measure: "measure" };
 export function LibraryMeasurementsScreen() {
   const { list } = useLocalSearchParams<{ list?: string }>();
   const run = useCommand();
-  const library = useContext(MusicLibraryContext);
+  const library = useRunningLibrary("music");
   const albums = useMusicLibrary((running) => running.albums("name")) ?? [];
   const [results, setResults] = useState("");
   const allTracks = () => albums.flatMap(({ id }) => library?.album(id)?.tracks ?? []);

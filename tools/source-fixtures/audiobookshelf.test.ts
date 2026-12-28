@@ -1,14 +1,20 @@
 import { it } from "@effect/vitest";
 import {
+  checkBooksLibrary,
   checkSourceConnection,
   makeFetchNetwork,
-  NetworkFailure,
+  makePretendCovers,
   makePretendSecureStorage,
+  makePretendStorage,
+  NetworkFailure,
+  startBooksLibrary,
   startSourceConnection,
 } from "@soundfold/core";
 import { makeAudiobookshelf } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
 const address = "http://127.0.0.1:14378";
@@ -28,6 +34,9 @@ const network = makeFetchNetwork(
   },
   () => "unreachable",
 );
+
+const titles = (items: ReadonlyArray<{ readonly title: string }>) =>
+  items.map(({ title }) => title);
 
 const fixture = it.effect.skipIf(process.env.SOUNDFOLD_SOURCE_FIXTURES !== "1");
 
@@ -114,5 +123,91 @@ fixture("recovers a rotating Audiobookshelf session after a lost refresh respons
       }),
     );
     expect(rotations).toBe(2);
+  }),
+);
+
+fixture("Audiobookshelf's Books satisfy the shared checks, and its libraries appear as one", () =>
+  Effect.gen(function* () {
+    const source = yield* makeAudiobookshelf(network);
+    const storage = yield* makePretendStorage;
+    const connection = yield* startSourceConnection(
+      "books-and-shows",
+      source,
+      (url) => new URL(url),
+      { local: storage },
+    );
+    yield* connection.signIn(address, credentials, address);
+    yield* checkBooksLibrary(source);
+
+    const library = yield* startBooksLibrary(source, connection.state, {
+      storage,
+      openCovers: () => makePretendCovers,
+    });
+    const changed = yield* Queue.unbounded<void>();
+    library.state.subscribe(() => Queue.offerUnsafe(changed, undefined));
+    while (library.state.getState().status !== "whole" || library.unfinished().length === 0)
+      yield* Queue.take(changed);
+
+    // By the names that Audiobookshelf supplies, such as "Atlas 2, The". The ebook has no audio.
+    expect(titles(library.books("name"))).toEqual([
+      "The Atlas 2",
+      "First Light",
+      "A Long Séjour",
+      "Night Tide",
+      "A Quiet Room",
+    ]);
+    // She has a record of her own in each of the server's libraries.
+    expect(titles(library.authors("name"))).toEqual(["Ana Núñez", "Ben Ode"]);
+    expect(library.authors("name")[0]?.books).toHaveLength(4);
+    const [voyages] = library.series("name");
+    expect(voyages).toMatchObject({ title: "The Voyages", sortTitle: "Voyages, The" });
+    expect(titles(voyages?.books ?? [])).toEqual(["First Light", "Night Tide"]);
+    const [collection] = library.collections("name");
+    expect(titles(collection?.books ?? [])).toEqual(["Night Tide", "A Quiet Room"]);
+
+    const [atlas, light] = library.books("name");
+    expect(atlas).toMatchObject({ durationSeconds: 90, parts: [45, 45] });
+    expect(atlas?.chapters).toEqual([
+      { title: "Chapter 1", startSeconds: 0 },
+      { title: "Chapter 2", startSeconds: 45 },
+    ]);
+    expect(light?.series).toEqual([{ title: "The Voyages", sequence: "2" }]);
+    expect(light?.year).toBe("2011");
+    expect(library.books("name").at(-1)?.narrators).toEqual(["Cleo Wren"]);
+    expect(library.unfinished()).toMatchObject([
+      { book: { title: "The Atlas 2" }, share: 60 / 90 },
+    ]);
+
+    const cover = yield* source.resolveCover(atlas?.coverId ?? "");
+    const picture = yield* Effect.promise(() => fetch(Redacted.value(cover)));
+    expect(picture.headers.get("content-type")).toContain("image/");
+    yield* Effect.promise(() => picture.arrayBuffer());
+  }).pipe(Effect.scoped),
+);
+
+fixture("reads Books with a session that has to be renewed first", () =>
+  Effect.gen(function* () {
+    let refreshes = 0;
+    let expired: string | undefined;
+    const source = yield* makeAudiobookshelf({
+      fetch: (request) => {
+        const headers = request.headers && Redacted.value(request.headers);
+        if (Redacted.value(request.url).endsWith("/auth/refresh")) refreshes += 1;
+        expired ??= headers?.["Authorization"];
+        return network.fetch(
+          expired !== undefined && headers?.["Authorization"] === expired
+            ? { ...request, headers: Redacted.make({ Authorization: "Bearer expired" }) }
+            : request,
+        );
+      },
+    });
+    yield* source.signIn(address, credentials, () => Effect.void);
+    // Both find the session expired, and its refresh token works only once.
+    const [progress] = yield* Effect.all(
+      [source.readAllProgress, Stream.runDrain(source.readBooks(() => undefined))],
+      { concurrency: "unbounded" },
+    );
+    expect(progress.items).not.toHaveLength(0);
+    expect(refreshes).toBe(1);
   }),
 );

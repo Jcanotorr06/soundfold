@@ -1,0 +1,94 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { type Book, chaptersOf } from "@soundfold/core";
+import { chapterText, lengthText, namesText, seriesText, spokenLength } from "@soundfold/text";
+import { Link, useParams } from "@tanstack/react-router";
+
+import { buttonVariants } from "#components/ui/button.tsx";
+import { MenuButton } from "#components/with-menu.tsx";
+
+import { GoToAuthorItems } from "./go-to-author-items.tsx";
+import { ItemPage } from "./item-page.tsx";
+import { Length } from "./length.tsx";
+import { LoadingLine } from "./loading-line.tsx";
+import { MissingPage } from "./missing-page.tsx";
+import { useBooksLibrary } from "./use-books-library.ts";
+
+export function BookPage() {
+  const { t } = useLingui();
+  const { bookId } = useParams({ from: "/library/books/$bookId" });
+  const book = useBooksLibrary((library) => library.book(bookId));
+  if (book) return <ShownBook book={book} />;
+  return <MissingPage name={t`Book`} intro={t`This Book isn't in your library.`} library="books" />;
+}
+
+function ShownBook({ book }: { readonly book: Book }) {
+  const { title, authors, narrators, year, durationSeconds, coverId } = book;
+  const series = useBooksLibrary((library) => library.seriesOf(book)) ?? [];
+  const chapters = chaptersOf(book);
+  const readers = namesText(narrators);
+  return (
+    <ItemPage
+      name={title}
+      coverId={coverId}
+      library="books"
+      intro={namesText(authors) || undefined}
+      about={
+        <>
+          {narrators.length > 0 && (
+            <p className="mt-2 text-body text-muted-foreground">
+              <Trans>Read by {readers}</Trans>
+            </p>
+          )}
+          <p className="mt-2 text-body text-muted-foreground">
+            {year}
+            {year !== undefined && " · "}
+            <span aria-hidden>{lengthText(durationSeconds)}</span>
+            <span className="sr-only">{spokenLength(durationSeconds)}</span>
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {series.map(({ id, title: name, sequence }) => (
+              <Link
+                key={id}
+                to="/library/series/$seriesId"
+                params={{ seriesId: id }}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                {seriesText(name, sequence)}
+              </Link>
+            ))}
+            {authors.length > 0 && (
+              // By itself, its dots are below the text.
+              <div className="first:-ms-3">
+                <MenuButton name={title} items={<GoToAuthorItems names={authors} />} />
+              </div>
+            )}
+          </div>
+        </>
+      }
+    >
+      <LoadingLine library="books" />
+      {chapters.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-title">
+            <Trans>Chapters</Trans>
+          </h2>
+          <ol>
+            {chapters.map((chapter, index) => (
+              <li
+                key={`${chapter.startSeconds} ${chapter.title}`}
+                className="flex min-h-14 items-baseline gap-4 border-b py-3 last:border-0"
+              >
+                <span className="min-w-0 grow text-body">
+                  {chapterText(chapter.title, index + 1)}
+                </span>
+                <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
+                  <Length seconds={chapter.durationSeconds} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </ItemPage>
+  );
+}

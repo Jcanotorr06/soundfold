@@ -3,11 +3,12 @@ import {
   albumOrders,
   connectedMediums,
   libraryOrders,
+  type Medium,
   mediumToBrowse,
   trackOrders,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
-import type { ReactNode } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
@@ -19,18 +20,13 @@ import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
+import { Books } from "./books-view.tsx";
 import { FavouritesView } from "./favourites-view.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
-import {
-  oneOf,
-  type LibraryView,
-  libraryViews,
-  type Order,
-  useLibrarySearch,
-} from "./library-search.ts";
+import { libraryViews, oneOf, useLibrarySearch } from "./library-search.ts";
+import { OneList, ViewTabs } from "./library-views.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
-import { SortSelect } from "./sort-select.tsx";
 import { TrackTable } from "./track-table.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -40,20 +36,31 @@ export function LibraryPage() {
   const music = useSource("music", (status) => status?.source);
   const spoken = useSource("books-and-shows", (status) => status?.source);
   const last = useSetting((state) => state.libraryMedium);
+  const [{ medium: asked }, change] = useLibrarySearch();
   const mediums = connectedMediums(music.state, spoken.state);
-  const medium = mediumToBrowse(mediums, last);
+  const medium = oneOf(mediums, asked) ?? mediumToBrowse(mediums, last);
+  const hasChoice = mediums.length > 1;
+
+  // Going back can lead to another Medium than the last one, so the address says which one it was.
+  const keepMedium = useEffectEvent((shown: Medium, inAddress: Medium | undefined) => {
+    if (inAddress === undefined) change({ medium: shown });
+    else if (inAddress === shown && last !== shown)
+      void run(settings.change({ libraryMedium: shown }));
+  });
+  useEffect(() => {
+    if (hasChoice && medium !== undefined) keepMedium(medium, asked);
+  }, [hasChoice, medium, asked]);
   return (
     <Page name={t`Library`} wide>
       <Tabs
         className="mt-8"
         value={medium}
-        onValueChange={(chosen) => {
-          const libraryMedium = mediums.find((connected) => connected === chosen);
-          if (libraryMedium) void run(settings.change({ libraryMedium }));
-        }}
+        onValueChange={(chosen) =>
+          change({ medium: chosen, view: undefined, sort: undefined, reversed: undefined })
+        }
       >
         {/* With one Medium there is nothing to choose. */}
-        {mediums.length > 1 && (
+        {hasChoice && (
           <TabsList aria-label={t`Medium`} className="mb-8">
             {mediums.map((connected) => (
               <TabsTrigger key={connected} value={connected}>
@@ -66,6 +73,8 @@ export function LibraryPage() {
           <TabsContent key={connected} value={connected} tabIndex={-1}>
             {connected === "music" ? (
               <Music />
+            ) : connected === "audiobook" ? (
+              <Books />
             ) : (
               <p className="text-title text-muted-foreground">
                 <Trans>What is on your servers will appear here.</Trans>
@@ -78,82 +87,24 @@ export function LibraryPage() {
   );
 }
 
-const views: Readonly<Record<LibraryView, () => ReactNode>> = {
-  albums: Albums,
-  artists: Artists,
-  tracks: Tracks,
-  playlists: Playlists,
-  genres: Genres,
-  favourites: FavouritesView,
-};
-
 function Music() {
   const { t } = useLingui();
-  const [{ view: shown = "albums" }, change] = useLibrarySearch();
-  const names: Readonly<Record<LibraryView, string>> = {
-    albums: t`Albums`,
-    artists: t`Artists`,
-    tracks: t`Tracks`,
-    playlists: t`Playlists`,
-    genres: t`Genres`,
-    favourites: t`Favourites`,
-  };
+  const [{ view }] = useLibrarySearch();
   return (
     <>
       <LoadingLine />
       <RecentQueuesRow />
-      <Tabs
-        className="mt-4"
-        value={shown}
-        // Each view starts in its usual order.
-        onValueChange={(view) => change({ view, sort: undefined, reversed: undefined })}
-      >
-        <TabsList aria-label={t`View`} className="-mx-3">
-          {libraryViews.map((view) => (
-            <TabsTrigger key={view} value={view} variant="underline">
-              {names[view]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {libraryViews.map((view) => {
-          const View = views[view];
-          return (
-            <TabsContent key={view} value={view} tabIndex={-1}>
-              <View />
-            </TabsContent>
-          );
-        })}
-      </Tabs>
-    </>
-  );
-}
-
-/** A view that has one list: how it is sorted, and what is in it, or that there is nothing. */
-function OneList({
-  orders,
-  isEmpty,
-  empty,
-  children,
-}: {
-  readonly orders: ReadonlyArray<Order>;
-  readonly isEmpty: boolean;
-  readonly empty: ReactNode;
-  readonly children: ReactNode;
-}) {
-  const [{ sort = "name" }, change] = useLibrarySearch();
-  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  return (
-    <>
-      <div className="mt-4 flex justify-end">
-        <SortSelect
-          orders={orders}
-          value={sort}
-          onChange={(chosen) => change({ sort: chosen, reversed: undefined })}
-        />
-      </div>
-      {isEmpty
-        ? isWhole && <p className="mt-6 text-title text-muted-foreground">{empty}</p>
-        : children}
+      <ViewTabs
+        shown={oneOf(libraryViews, view) ?? "albums"}
+        views={[
+          { view: "albums", name: t`Albums`, Content: Albums },
+          { view: "artists", name: t`Artists`, Content: Artists },
+          { view: "tracks", name: t`Tracks`, Content: Tracks },
+          { view: "playlists", name: t`Playlists`, Content: Playlists },
+          { view: "genres", name: t`Genres`, Content: Genres },
+          { view: "favourites", name: t`Favourites`, Content: FavouritesView },
+        ]}
+      />
     </>
   );
 }

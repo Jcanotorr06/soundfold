@@ -8,6 +8,7 @@ import { Text } from "../components/text.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import type { LibraryKind } from "./use-library.ts";
 
 export function ArtistGrid({
   artists,
@@ -23,6 +24,7 @@ export function ArtistGrid({
         <>
           <GroupLink
             group={artist}
+            count={albumCount(artist)}
             onPress={() =>
               router.push({ pathname: "/library/artists/[id]", params: { id: artist.id } })
             }
@@ -49,6 +51,7 @@ export function GenreGrid({
       {(genre) => (
         <GroupLink
           group={genre}
+          count={albumCount(genre)}
           onPress={() =>
             router.push({ pathname: "/library/genres/[id]", params: { id: genre.id } })
           }
@@ -58,14 +61,21 @@ export function GenreGrid({
   );
 }
 
-function GroupLink({
-  group: { title, pictureId, albums },
+const albumCount = ({ albums }: AlbumGroup) =>
+  plural(albums.length, { one: "# album", other: "# albums" });
+
+export function GroupLink({
+  group: { title, pictureId },
+  library,
+  count,
   onPress,
 }: {
-  readonly group: AlbumGroup;
+  readonly group: { readonly title: string; readonly pictureId?: string };
+  readonly library?: LibraryKind;
+  /** How much is in it. */
+  readonly count: string;
   readonly onPress: () => void;
 }) {
-  const count = plural(albums.length, { one: "# album", other: "# albums" });
   return (
     <Pressable
       accessibilityRole="link"
@@ -73,7 +83,7 @@ function GroupLink({
       className="active:opacity-80"
       onPress={onPress}
     >
-      <LibraryCover coverId={pictureId} />
+      <LibraryCover coverId={pictureId} library={library} />
       <Text className="mt-3 text-body text-foreground">{title}</Text>
       <Text className="text-caption text-muted-foreground">{count}</Text>
     </Pressable>

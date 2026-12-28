@@ -90,18 +90,19 @@ const coverColors: Readonly<Record<string, readonly [number, number, number]>> =
   "grey-cover": [120, 120, 120],
 };
 
-/** A picture of one color, which is small enough to write by hand. */
-export function madeUpCover(id: string | null) {
-  const bitmap = Buffer.alloc(58);
+/** A picture of one color, which is small enough to write by hand. It can be taller than it is wide. */
+export function madeUpCover(id: string | null, height = 1) {
+  const bitmap = Buffer.alloc(54 + 4 * height);
   bitmap.write("BM");
-  bitmap.writeUInt32LE(58, 2);
+  bitmap.writeUInt32LE(bitmap.length, 2);
   bitmap.writeUInt32LE(54, 10);
   bitmap.writeUInt32LE(40, 14);
   bitmap.writeInt32LE(1, 18);
-  bitmap.writeInt32LE(1, 22);
+  bitmap.writeInt32LE(height, 22);
   bitmap.writeUInt16LE(1, 26);
   bitmap.writeUInt16LE(24, 28);
-  bitmap.set(coverColors[id ?? ""] ?? [30, 30, 200], 54);
+  const color = coverColors[id ?? ""] ?? [30, 30, 200];
+  for (let row = 0; row < height; row++) bitmap.set(color, 54 + 4 * row);
   return bitmap;
 }
 

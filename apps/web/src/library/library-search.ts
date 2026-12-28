@@ -2,11 +2,14 @@ import {
   albumOrders,
   type AlbumOrder,
   libraryOrders,
+  type Medium,
   playlistOrders,
   type PlaylistOrder,
   trackOrders,
 } from "@soundfold/core";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+
+const mediums = ["music", "audiobook", "podcast"] as const satisfies ReadonlyArray<Medium>;
 
 export const libraryViews = [
   "albums",
@@ -18,17 +21,24 @@ export const libraryViews = [
 ] as const;
 export type LibraryView = (typeof libraryViews)[number];
 
+export const bookViews = ["all", "authors", "series", "collections"] as const;
+export type BookView = (typeof bookViews)[number];
+
 const favouriteKinds = ["tracks", "albums", "artists"] as const;
 
 export type Order = AlbumOrder | PlaylistOrder;
 
-const ordersOf: Readonly<Record<LibraryView, ReadonlyArray<Order>>> = {
+const ordersOf: Readonly<Record<LibraryView | BookView, ReadonlyArray<Order>>> = {
   albums: albumOrders,
   artists: libraryOrders,
   tracks: trackOrders,
   playlists: libraryOrders,
   genres: libraryOrders,
   favourites: libraryOrders,
+  all: libraryOrders,
+  authors: libraryOrders,
+  series: libraryOrders,
+  collections: libraryOrders,
 };
 
 /** The one that the address asks for, if there is such a one. */
@@ -36,7 +46,10 @@ export const oneOf = <Value extends string>(values: ReadonlyArray<Value>, asked:
   values.find((value) => value === asked);
 
 export interface LibrarySearch {
-  readonly view?: LibraryView;
+  /** Missing until the page puts it there, and where there is only one. */
+  readonly medium?: Medium;
+  /** Missing for the first view of a library. */
+  readonly view?: LibraryView | BookView;
   /** Which Favourites are shown. */
   readonly list?: (typeof favouriteKinds)[number];
   readonly sort?: Order;
@@ -46,11 +59,13 @@ export interface LibrarySearch {
 
 /** What the address says about the library. It is there so that going back finds the same view and order. */
 export function librarySearch(asked: Readonly<Record<string, unknown>>): LibrarySearch {
-  const view = oneOf(libraryViews, asked["view"]) ?? "albums";
+  const view = oneOf([...libraryViews, ...bookViews], asked["view"]) ?? "albums";
+  const medium = oneOf(mediums, asked["medium"]);
   const list = view === "favourites" ? oneOf(favouriteKinds, asked["list"]) : undefined;
   const sort = oneOf(ordersOf[view], asked["sort"]);
   return {
-    ...(view === "albums" ? {} : { view }),
+    ...(medium === undefined ? {} : { medium }),
+    ...(view === "albums" || view === "all" ? {} : { view }),
     ...(list === undefined || list === "tracks" ? {} : { list }),
     ...(sort === undefined || sort === "name" ? {} : { sort }),
     ...(view === "tracks" && asked["reversed"] === true ? { reversed: true } : {}),

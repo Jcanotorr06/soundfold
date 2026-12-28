@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 
 import { AlbumPage } from "./library/album-page.tsx";
+import { AuthorPage, CollectionPage, SeriesPage } from "./library/book-group-pages.tsx";
+import { BookPage } from "./library/book-page.tsx";
 import { ArtistPage, GenrePage } from "./library/group-pages.tsx";
 import { LibraryPage } from "./library/library-page.tsx";
 import {
@@ -41,6 +43,14 @@ const pages = [
     path: "/library/playlists/$playlistId",
     component: PlaylistPage,
     validateSearch: (asked: PlaylistSearch) => playlistSearch({ ...asked }),
+  }),
+  createRoute({ getParentRoute, path: "/library/books/$bookId", component: BookPage }),
+  createRoute({ getParentRoute, path: "/library/authors/$authorId", component: AuthorPage }),
+  createRoute({ getParentRoute, path: "/library/series/$seriesId", component: SeriesPage }),
+  createRoute({
+    getParentRoute,
+    path: "/library/collections/$collectionId",
+    component: CollectionPage,
   }),
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),

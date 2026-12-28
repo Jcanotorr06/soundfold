@@ -64,7 +64,7 @@ Teal and blue are darker in light, because the originals are too pale to read th
 ## Covers
 
 - Always show a cover whole, on every device. Books arrive with both square and tall covers, so no fixed crop is safe.
-- Covers side by side share one height, and their width follows. In the albums grid and in the row of Recent Queues, every column is as wide as the next, so a cover that is wider than it is tall fills the width instead.
+- Covers side by side share one height, and their width follows. In a grid of covers and in the row at the top of a library, every column is as wide as the next, so a cover that is wider than it is tall fills the width instead.
 - In the player, the cover's colors glow outwards from it, by 16% of its size. Text stays clear of the glow.
 - A faint edge keeps a white cover visible on a white screen.
 

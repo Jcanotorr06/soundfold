@@ -5,7 +5,7 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
-import type { AudioCapabilities, BookParts, PlaybackMedia } from "./player.ts";
+import type { AudioCapabilities, PlaybackMedia } from "./player.ts";
 import type { SecureStorageFailure } from "./storage.ts";
 
 export class SourceFailure extends Data.TaggedError("SourceFailure")<{
@@ -206,17 +206,49 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn>, Musi
   // Lyrics, Instant mix and the rest of playlist editing are later releases.
 }
 
-/** @public */
-export type Chapter = { readonly title: string; readonly startSeconds: number };
-/** @public */
-export type Book = LibraryName & {
-  readonly authors: ReadonlyArray<string>;
-  readonly narrators: ReadonlyArray<string>;
-  readonly durationSeconds: number;
-  readonly chapters: ReadonlyArray<Chapter>;
-  readonly parts?: BookParts;
-  readonly series?: string;
-  readonly updatedAt: number;
+export const Book = Schema.Struct({
+  ...libraryName,
+  // By name, because a server that divides its Books gives the same author an ID in each part.
+  authors: Schema.Array(Schema.String),
+  narrators: Schema.Array(Schema.String),
+  series: Schema.Array(
+    Schema.Struct({
+      title: Schema.String,
+      /** Which one it is, as the server writes it, such as "2" or "1.5". */
+      sequence: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  year: Schema.optionalKey(Schema.String),
+  durationSeconds: Schema.Finite,
+  chapters: Schema.Array(Schema.Struct({ title: Schema.String, startSeconds: Schema.Finite })),
+  /** How long each file is, when there are several. */
+  parts: Schema.optionalKey(
+    Schema.TupleWithRest(Schema.Tuple([Schema.Finite, Schema.Finite]), [Schema.Finite]),
+  ),
+  updatedAt: Schema.Finite,
+});
+export type Book = typeof Book.Type;
+
+export const BookCollection = Schema.Struct({
+  ...libraryName,
+  /** In the collection's own order. */
+  bookIds: Schema.Array(Schema.String),
+});
+export type BookCollection = typeof BookCollection.Type;
+
+/** Part of the Books Library, so that the first ones can be used while the rest arrive. */
+export type BooksLibraryPart = {
+  readonly books: ReadonlyArray<Book>;
+  /** The Books that the device already has as they are now, by ID. */
+  readonly unchanged: ReadonlyArray<string>;
+  /** What the server knows beyond their names. Each can be there more than once. */
+  readonly authors: ReadonlyArray<LibraryName>;
+  readonly series: ReadonlyArray<LibraryName>;
+  readonly collections: ReadonlyArray<BookCollection>;
+  /** What the server listed but Soundfold couldn't read, by its ID if it had one. */
+  readonly unreadable: ReadonlyArray<string | undefined>;
+  /** How much of the whole has arrived with this part, from 0 to 1. */
+  readonly share: number;
 };
 /** @public */
 export type Episode = LibraryName & {
@@ -233,6 +265,11 @@ export type Progress = {
   readonly finished: boolean;
   readonly dismissed: boolean;
 };
+interface AllProgress {
+  readonly items: ReadonlyArray<SpokenItem & Progress>;
+  /** What couldn't be read, or nothing for one that doesn't say what it is about. */
+  readonly unreadable: ReadonlyArray<SpokenItem | undefined>;
+}
 export type Bookmark = { readonly positionSeconds: number; readonly title: string };
 /** @public */
 export type UpNextEdit =
@@ -246,7 +283,14 @@ export type UpNextEdit =
 export interface BooksAndShowsSourceService extends SourceConnection<
   Extract<SourceSignIn, { kind: "password" }>
 > {
-  readonly readBooks: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Book>>;
+  /**
+   * All the Books that can be heard, in parts, however the server divides them. It reads again only
+   * those that differ from what `known` gives. It ends without a failure only when nothing was left
+   * out, so a Source must fail if the list changed while it was read.
+   */
+  readonly readBooks: (
+    known: (bookId: string) => Book | undefined,
+  ) => Stream.Stream<BooksLibraryPart, SourceFailure>;
   readonly readShows: (page?: LibraryPage) => SourceEffect<ReadonlyArray<Show>>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   /** Live notifications are a prompt to refresh the cached Library. */
@@ -257,6 +301,8 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   >;
   readonly readEpisodes: (showId: string) => SourceEffect<ReadonlyArray<Episode>>;
   readonly readEpisodeNotes: (episodeId: string) => SourceEffect<string | undefined>;
+  /** Of every Book and Episode that was begun. */
+  readonly readAllProgress: SourceEffect<AllProgress>;
   readonly readProgress: (item: SpokenItem) => SourceEffect<Progress | undefined>;
   readonly saveProgress: (
     item: SpokenItem,

@@ -1,11 +1,12 @@
 import type { RunningCore, RunningMusicLibrary } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import { useLocalSearchParams } from "expo-router";
-import { useContext, useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { Pressable, ScrollView } from "react-native";
 
 import { Text } from "../components/text.tsx";
-import { MusicLibraryContext, useMusicLibrary } from "../library/use-music-library.ts";
+import { useRunningLibrary } from "../library/use-library.ts";
+import { useMusicLibrary } from "../library/use-music-library.ts";
 import { useCommand } from "../use-command.ts";
 import { loadAlbum } from "./player-development.ts";
 import { useCore } from "./use-player.ts";
@@ -58,7 +59,7 @@ export function PlayerDevelopmentScreen() {
 
 function Controls({ core }: { readonly core: RunningCore }) {
   const run = useCommand();
-  const library = useContext(MusicLibraryContext);
+  const library = useRunningLibrary("music");
   const isReady = useMusicLibrary((running) => running.albums("name").length > 0);
   const params = useLocalSearchParams<Request>();
   const { subscribe, getState } = core.state;
