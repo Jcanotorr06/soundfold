@@ -6,7 +6,7 @@ What is tested where, what CI runs, and what needs the owner.
 
 - Keep a test only if it catches a realistic mistake that the types and lint would miss. There is no coverage target.
 - Every bug fix shows proof in its PR that it works. It adds a permanent test when the bug could lose a Place, an edit or a Download, or stop playback.
-- A PR that changes a screen includes before and after images. There are no screenshot-comparison tests.
+- A PR that changes a screen includes before and after images. Capture the before images before the first change to the screen. [Add both sets to the PR](branching-and-releases.md#pictures-in-a-pr). There are no screenshot-comparison tests.
 - Fix or remove a test that fails at random, with a ticket. Never retry it automatically.
 - Wait for the event a test needs, never for a fixed time. Lint checks this and retries.
 

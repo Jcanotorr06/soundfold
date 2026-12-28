@@ -34,6 +34,18 @@ The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) has one issue 
 
 Every change goes through a PR, docs included, and always as a merge commit. `git log --first-parent develop` shows one line per PR.
 
+## Pictures in a PR
+
+After the PR has a number, run this from the repo root with the [before and after images](testing.md#what-earns-a-test):
+
+```sh
+pnpm --silent pr:evidence 123 ./library-before.png ./library-after.png
+```
+
+Pass relative or absolute paths and give the files in each upload distinct names. Set `origin` to push to the GitHub repository that holds the PR. The command pushes an image commit outside the branches under `evidence/pr-<number>`. It leaves the checkout and index untouched. Paste the printed Markdown into the PR's Evidence section and describe what each picture shows in its alt text.
+
+Run the same command with more images to add another batch. Previous links use their own commit IDs and keep working. If another upload moves the tag while your upload is running, run the command again.
+
 ## Versions
 
 All the apps share one version number, so a version means the same code everywhere.
