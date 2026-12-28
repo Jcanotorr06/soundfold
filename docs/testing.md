@@ -37,7 +37,7 @@ The Android versions need a device, so they run from a hidden screen in developm
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
-The web player runs from the same page, once with FLAC and once with WAV, which takes the path with two audio elements. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute.
+The web player runs from the same page, once with FLAC and once with WAV, which takes the path with two audio elements. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute. If the shared Player checks reach their 55-second deadline, they report the check that was in progress.
 
 ### Sources
 

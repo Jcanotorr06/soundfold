@@ -28,6 +28,7 @@ import type { SecureStorageService, StorageFailure, StorageService } from "./sto
 
 export class ContractViolation extends Data.TaggedError("ContractViolation")<{
   readonly check: string;
+  readonly timedOut?: true;
 }> {}
 
 function check(passed: boolean, name: string) {
@@ -171,8 +172,9 @@ export const finishItem = (player: PlayerService) =>
   }).pipe(Effect.scoped);
 
 export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) {
-  return Effect.scoped(
-    Effect.gen(function* () {
+  return Effect.gen(function* () {
+    let step = "observe-player";
+    yield* Effect.gen(function* () {
       const changed = yield* player.observe;
       const requests: string[] = [];
       const first = {
@@ -186,6 +188,7 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       const next = { ...first, id: "next" };
       const last = { ...first, id: "last" };
       const replacement = { ...last, id: "replacement" };
+      step = "prepare-at-starting-position";
       yield* player.prepare({
         items: [first, next, last],
         start: { index: 0, positionSeconds: 35 },
@@ -199,15 +202,19 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       const start = yield* player.snapshot;
       yield* check(
         start.status === "paused" && start.item?.id === first.id && start.positionSeconds === 35,
-        "prepare-at-starting-position",
+        step,
       );
+      step = "play-prepared-item";
       yield* player.play;
-      yield* check((yield* player.snapshot).status === "playing", "play-prepared-item");
+      yield* check((yield* player.snapshot).status === "playing", step);
+      step = "pause-playing-item";
       yield* player.pause;
       const paused = yield* player.snapshot;
-      yield* check(paused.status === "paused", "pause-playing-item");
+      yield* check(paused.status === "paused", step);
+      step = "seek-within-track";
       yield* player.seek(42);
-      yield* check((yield* player.snapshot).positionSeconds === 42, "seek-within-track");
+      yield* check((yield* player.snapshot).positionSeconds === 42, step);
+      step = "edit-upcoming-while-playing";
       yield* player.play;
       yield* player.changeList([first, next, replacement], 0);
       const current = yield* player.snapshot;
@@ -215,17 +222,21 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
         current.status === "playing" &&
           current.item?.id === first.id &&
           current.positionSeconds >= 42,
-        "edit-upcoming-while-playing",
+        step,
       );
+      step = "skip-loads-next-item";
       yield* player.skipTo(1);
       yield* check(
         (yield* player.snapshot).item?.id === next.id && requests.includes(next.id),
-        "skip-loads-next-item",
+        step,
       );
+      step = "player-owns-item-joins";
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).item?.id === replacement.id, "player-owns-item-joins");
+      yield* check((yield* player.snapshot).item?.id === replacement.id, step);
+      step = "report-end-of-list";
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).status === "ended", "report-end-of-list");
+      yield* check((yield* player.snapshot).status === "ended", step);
+      step = "emit-play-pause-position-and-item-changes";
       const states = yield* changed.pipe(
         Stream.filter((event) => event.type === "state"),
         Stream.takeUntil(({ state }) => state.status === "ended"),
@@ -242,18 +253,17 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
           states.some(
             ({ state }) => state.status === "playing" && state.item?.id === replacement.id,
           ),
-        "emit-play-pause-position-and-item-changes",
+        step,
       );
+      step = "report-remote-play";
       const remoteEvents = yield* player.observe;
       yield* fixture.press({ type: "play" });
       const remote = yield* Stream.runHead(
         Stream.filter(remoteEvents, (event) => event.type === "remote"),
       );
-      yield* check(
-        Option.isSome(remote) && remote.value.command.type === "play",
-        "report-remote-play",
-      );
+      yield* check(Option.isSome(remote) && remote.value.command.type === "play", step);
 
+      step = "stop-after-failed-join";
       yield* player.prepare({
         items: [first, next],
         start: { index: 0, positionSeconds: 0 },
@@ -265,35 +275,34 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* player.play;
       const errors = yield* player.observe;
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).status === "failed", "stop-after-failed-join");
+      yield* check((yield* player.snapshot).status === "failed", step);
+      step = "report-stream-failure";
       const failure = yield* Stream.runHead(
         Stream.filter(errors, (event) => event.type === "failure"),
       );
-      yield* check(
-        Option.isSome(failure) && failure.value.error.reason === "connection",
-        "report-stream-failure",
-      );
+      yield* check(Option.isSome(failure) && failure.value.error.reason === "connection", step);
+      step = "return-typed-player-failure";
       const retry = yield* Effect.result(player.play);
-      yield* check(
-        Result.isFailure(retry) && retry.failure.reason === "connection",
-        "return-typed-player-failure",
-      );
+      yield* check(Result.isFailure(retry) && retry.failure.reason === "connection", step);
+      step = "events-continue-after-failure";
       yield* player.pause;
       const afterError = yield* player.observe;
       yield* fixture.press({ type: "pause" });
       const afterFailure = yield* Stream.runHead(
         Stream.filter(afterError, (event) => event.type === "remote"),
       );
-      yield* check(Option.isSome(afterFailure), "events-continue-after-failure");
+      yield* check(Option.isSome(afterFailure), step);
 
       const resolve = (item: PlaybackItem) => Effect.succeed(fixture.media(item.id));
       const beginning = { index: 0, positionSeconds: 0 };
+      step = "end-a-list-that-got-shorter";
       yield* player.prepare({ items: [first, next], start: beginning, resolve });
       yield* player.play;
       yield* player.changeList([first], 0);
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).status === "ended", "end-a-list-that-got-shorter");
+      yield* check((yield* player.snapshot).status === "ended", step);
 
+      step = "change-the-list-on-both-sides-while-playing";
       yield* player.prepare({
         items: [last, first, next],
         start: { index: 1, positionSeconds: 20 },
@@ -307,11 +316,13 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
           moved.index === 2 &&
           moved.item?.id === first.id &&
           moved.positionSeconds >= 20,
-        "change-the-list-on-both-sides-while-playing",
+        step,
       );
+      step = "skip-back-in-a-changed-list";
       yield* player.skipTo(1);
-      yield* check((yield* player.snapshot).item?.id === next.id, "skip-back-in-a-changed-list");
+      yield* check((yield* player.snapshot).item?.id === next.id, step);
 
+      step = "change-thousands-of-items-while-playing";
       // As when the longest Queue is shuffled. One by one, that took a phone most of a minute.
       const many = Array.from({ length: 2500 }, (_, at) => ({ ...replacement, id: `many-${at}` }));
       const longest = [...many, first, ...many];
@@ -329,36 +340,39 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
           shuffled.index === 0 &&
           shuffled.item?.id === first.id &&
           shuffled.positionSeconds >= 20,
-        "change-thousands-of-items-while-playing",
+        step,
       );
+      step = "skip-in-a-long-changed-list";
       yield* player.skipTo(1);
-      yield* check((yield* player.snapshot).item?.id === next.id, "skip-in-a-long-changed-list");
+      yield* check((yield* player.snapshot).item?.id === next.id, step);
 
+      step = "repeat-the-list";
       yield* player.changeList([first, next], 1);
       yield* player.setRepeat("queue");
       yield* fixture.finishItem;
       const wrapped = yield* player.snapshot;
-      yield* check(wrapped.status === "playing" && wrapped.index === 0, "repeat-the-list");
+      yield* check(wrapped.status === "playing" && wrapped.index === 0, step);
+      step = "repeat-an-item";
       yield* player.setRepeat("track");
       yield* fixture.finishItem;
       yield* fixture.finishItem;
       const repeated = yield* player.snapshot;
-      yield* check(repeated.status === "playing" && repeated.index === 0, "repeat-an-item");
+      yield* check(repeated.status === "playing" && repeated.index === 0, step);
+      step = "stop-repeating";
       yield* player.setRepeat("off");
       yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).index === 1, "stop-repeating");
+      yield* check((yield* player.snapshot).index === 1, step);
 
+      step = "replace-a-list-that-still-loads";
       yield* player
         .prepare({ items: [first], start: beginning, resolve: () => Effect.never })
         .pipe(Effect.ignore, Effect.forkScoped({ startImmediately: true }));
       // A player that makes this wait for the address never gets past here.
       yield* player.pause;
       yield* player.prepare({ items: [last], start: beginning, resolve });
-      yield* check(
-        (yield* player.snapshot).item?.id === last.id,
-        "replace-a-list-that-still-loads",
-      );
+      yield* check((yield* player.snapshot).item?.id === last.id, step);
 
+      step = "play-a-list-that-still-loads";
       const address = yield* Deferred.make<void>();
       const loading = yield* player
         .prepare({
@@ -372,12 +386,16 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* Fiber.join(loading);
       yield* Fiber.join(playing);
       const played = yield* player.snapshot;
-      yield* check(
-        played.status === "playing" && played.item?.id === first.id,
-        "play-a-list-that-still-loads",
-      );
-    }),
-  );
+      yield* check(played.status === "playing" && played.item?.id === first.id, step);
+    }).pipe(
+      Effect.scoped,
+      // The real players take about half a minute, including two connection timeouts.
+      Effect.timeoutOrElse({
+        duration: "55 seconds",
+        orElse: () => Effect.fail(new ContractViolation({ check: step, timedOut: true })),
+      }),
+    );
+  });
 }
 
 /** Run in addition to the music checks once an adapter supports multi-file Books. */
