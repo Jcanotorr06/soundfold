@@ -2,13 +2,22 @@ import { useLingui } from "@lingui/react/macro";
 
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 
-import { type Order, useLibrarySearch } from "./library-search.ts";
+import type { Order } from "./library-search.ts";
 
-/** Chooses the order of a view. The Tracks' table can also be sorted by its headings. */
-export function SortSelect({ orders }: { readonly orders: ReadonlyArray<Order> }) {
+/** Chooses the order of a view or a playlist. A table can also be sorted by its headings. */
+export function SortSelect({
+  orders,
+  value,
+  onChange,
+}: {
+  readonly orders: ReadonlyArray<Order>;
+  readonly value: Order;
+  /** Nothing else can be chosen, but the browser gives plain text. */
+  readonly onChange: (order: string) => void;
+}) {
   const { t } = useLingui();
-  const [{ sort = "name" }, change] = useLibrarySearch();
   const names: Readonly<Record<Order, string>> = {
+    playlist: t`Playlist order`,
     name: t`Name`,
     year: t`Year`,
     artist: t`Artist`,
@@ -20,8 +29,8 @@ export function SortSelect({ orders }: { readonly orders: ReadonlyArray<Order> }
   return (
     <NativeSelect
       aria-label={t`Sort by`}
-      value={sort}
-      onChange={({ target }) => change({ sort: target.value, reversed: undefined })}
+      value={value}
+      onChange={({ target }) => onChange(target.value)}
     >
       {orders.map((order) => (
         <NativeSelectOption key={order} value={order}>

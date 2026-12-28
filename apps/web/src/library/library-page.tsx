@@ -29,6 +29,7 @@ import {
   useLibrarySearch,
 } from "./library-search.ts";
 import { LoadingLine } from "./loading-line.tsx";
+import { PlaylistGrid } from "./playlist-grid.tsx";
 import { SortSelect } from "./sort-select.tsx";
 import { TrackTable } from "./track-table.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
@@ -81,6 +82,7 @@ const views: Readonly<Record<LibraryView, () => ReactNode>> = {
   albums: Albums,
   artists: Artists,
   tracks: Tracks,
+  playlists: Playlists,
   genres: Genres,
   favourites: FavouritesView,
 };
@@ -92,6 +94,7 @@ function Music() {
     albums: t`Albums`,
     artists: t`Artists`,
     tracks: t`Tracks`,
+    playlists: t`Playlists`,
     genres: t`Genres`,
     favourites: t`Favourites`,
   };
@@ -137,11 +140,16 @@ function OneList({
   readonly empty: ReactNode;
   readonly children: ReactNode;
 }) {
+  const [{ sort = "name" }, change] = useLibrarySearch();
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   return (
     <>
       <div className="mt-4 flex justify-end">
-        <SortSelect orders={orders} />
+        <SortSelect
+          orders={orders}
+          value={sort}
+          onChange={(chosen) => change({ sort: chosen, reversed: undefined })}
+        />
       </div>
       {isEmpty
         ? isWhole && <p className="mt-6 text-title text-muted-foreground">{empty}</p>
@@ -203,6 +211,22 @@ function Tracks() {
         onSort={(sorting) => change({ sort: sorting.order, reversed: sorting.reversed })}
         onPlay={(index) => core && void run(core.commands.player.playTracks(tracks, index))}
       />
+    </OneList>
+  );
+}
+
+function Playlists() {
+  const [{ sort }] = useLibrarySearch();
+  const order = oneOf(libraryOrders, sort) ?? "name";
+  const playlists = useMusicLibrary((library) => library.playlists(order));
+  return (
+    <OneList
+      orders={libraryOrders}
+      isEmpty={!playlists?.length}
+      // Nothing is certain until the server has answered.
+      empty={playlists && <Trans>There are no playlists on your server yet.</Trans>}
+    >
+      <PlaylistGrid playlists={playlists ?? []} />
     </OneList>
   );
 }

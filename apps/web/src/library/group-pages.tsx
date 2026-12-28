@@ -64,9 +64,18 @@ function GroupPage({
 }
 
 /** It may still arrive, until the library is whole. */
-function Missing({ name, intro }: { readonly name: string; readonly intro: string }) {
+export function Missing({
+  name,
+  intro,
+  isKnown = true,
+}: {
+  readonly name: string;
+  readonly intro: string;
+  /** For what arrives beside the library: whether that is there. */
+  readonly isKnown?: boolean;
+}) {
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  if (!isWhole)
+  if (!isWhole || !isKnown)
     return (
       <Page name={name}>
         <LoadingLine />

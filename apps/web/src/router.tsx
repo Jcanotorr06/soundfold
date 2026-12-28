@@ -8,7 +8,13 @@ import {
 import { AlbumPage } from "./library/album-page.tsx";
 import { ArtistPage, GenrePage } from "./library/group-pages.tsx";
 import { LibraryPage } from "./library/library-page.tsx";
-import { type LibrarySearch, librarySearch } from "./library/library-search.ts";
+import {
+  type LibrarySearch,
+  librarySearch,
+  type PlaylistSearch,
+  playlistSearch,
+} from "./library/library-search.ts";
+import { PlaylistPage } from "./library/playlist-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
@@ -30,6 +36,12 @@ const pages = [
   createRoute({ getParentRoute, path: "/library/albums/$albumId", component: AlbumPage }),
   createRoute({ getParentRoute, path: "/library/artists/$artistId", component: ArtistPage }),
   createRoute({ getParentRoute, path: "/library/genres/$genre", component: GenrePage }),
+  createRoute({
+    getParentRoute,
+    path: "/library/playlists/$playlistId",
+    component: PlaylistPage,
+    validateSearch: (asked: PlaylistSearch) => playlistSearch({ ...asked }),
+  }),
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),

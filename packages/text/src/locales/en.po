@@ -24,6 +24,8 @@ msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "{0, plural, one {# Track} other {# Tracks}}"
 msgstr "{0, plural, one {# Track} other {# Tracks}}"
@@ -105,6 +107,11 @@ msgstr "{server} returned a server error. Try again when the server is ready."
 msgid "{total} s"
 msgstr "{total} s"
 
+#: apps/web/src/library/add-to-playlist-items.tsx
+#: apps/web/src/library/track-table.tsx
+msgid "Add to playlist"
+msgstr "Add to playlist"
+
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/web/src/library/add-to-queue-items.tsx
 #: apps/web/src/library/track-table.tsx
@@ -114,6 +121,10 @@ msgstr "Add to Queue"
 #: apps/web/src/library/track-table.tsx
 msgid "Added"
 msgstr "Added"
+
+#: apps/web/src/library/add-to-playlist-items.tsx
+msgid "Added to {title}"
+msgstr "Added to {title}"
 
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/web/src/library/add-to-queue-items.tsx
@@ -195,6 +206,11 @@ msgstr "Automatic: by album when one plays in order"
 #: packages/text/src/index.ts
 msgid "Books"
 msgstr "Books"
+
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
+msgid "By {owner}"
+msgstr "By {owner}"
 
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/source-settings.tsx
@@ -540,6 +556,8 @@ msgstr "Paused"
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/playback/player-controls.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
 msgid "Play"
@@ -584,6 +602,18 @@ msgstr "Player"
 #: apps/web/src/player/core-development-page.tsx
 msgid "Playing"
 msgstr "Playing"
+
+#: apps/web/src/library/playlist-page.tsx
+msgid "Playlist"
+msgstr "Playlist"
+
+#: apps/web/src/library/sort-select.tsx
+msgid "Playlist order"
+msgstr "Playlist order"
+
+#: apps/web/src/library/library-page.tsx
+msgid "Playlists"
+msgstr "Playlists"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -742,6 +772,8 @@ msgstr "Shows"
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -843,6 +875,10 @@ msgstr "The playlist change could not be saved on this device."
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
 
+#: apps/web/src/library/library-page.tsx
+msgid "There are no playlists on your server yet."
+msgstr "There are no playlists on your server yet."
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "There is no music on your server yet."
@@ -852,6 +888,10 @@ msgstr "There is no music on your server yet."
 #: apps/web/src/shell/not-found-page.tsx
 msgid "There is no page here"
 msgstr "There is no page here"
+
+#: apps/web/src/library/playlist-page.tsx
+msgid "There is nothing in this playlist yet."
+msgstr "There is nothing in this playlist yet."
 
 #: apps/android/src/shell/search-screen.tsx
 #: apps/web/src/shell/search-page.tsx
@@ -884,6 +924,10 @@ msgstr "This device is offline. Connect to a network and try again."
 #: apps/web/src/library/group-pages.tsx
 msgid "This genre isn't in your library."
 msgstr "This genre isn't in your library."
+
+#: apps/web/src/library/playlist-page.tsx
+msgid "This playlist isn't in your library."
+msgstr "This playlist isn't in your library."
 
 #: apps/web/src/library/track-table.tsx
 msgid "Time"

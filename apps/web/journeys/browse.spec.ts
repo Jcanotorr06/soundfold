@@ -82,17 +82,23 @@ test("an artist or a genre that isn't there leads back to the library", async ({
 test("menus lead to each artist, but not to the one whose page it is", async ({ page }) => {
   await openShell(page, "/library");
   await page.getByRole("button", { name: "More for Album 01" }).click();
-  await expect(menuItems(page)).toHaveText(["Play next", "Add to Queue", "Go to artist"]);
+  await expect(menuItems(page)).toHaveText([
+    "Play next",
+    "Add to Queue",
+    "Add to playlist",
+    "Go to artist",
+  ]);
   await menuItems(page).filter({ hasText: "Go to artist" }).click();
   await expect(heading(page, "Made Up")).toBeFocused();
   await page.getByRole("button", { name: "More for Album 01" }).click();
-  await expect(menuItems(page)).toHaveText(["Play next", "Add to Queue"]);
+  await expect(menuItems(page)).toHaveText(["Play next", "Add to Queue", "Add to playlist"]);
   await page.keyboard.press("Escape");
   await tile(page, "Album 01").click();
   await page.getByRole("button", { name: "More for Track 2 of Album 01" }).click();
   await expect(menuItems(page)).toHaveText([
     "Play next",
     "Add to Queue",
+    "Add to playlist",
     "Go to A Guest",
     "Go to Made Up",
   ]);
@@ -222,7 +228,7 @@ test("a key opens the menu of a row, which then has focus again", async ({ page,
   await openView(page, "Tracks");
   await row(page, "Track 1 of Album 02").focus();
   await page.keyboard.press("Shift+F10");
-  await expect(menuItems(page)).toHaveCount(4);
+  await expect(menuItems(page)).toHaveCount(5);
   await page.keyboard.press("Escape");
   await expect(menuItems(page)).toHaveCount(0);
   await expect(row(page, "Track 1 of Album 02")).toBeFocused();
@@ -240,7 +246,7 @@ test("Ctrl, Shift and the boxes select, and the menu is for all that is selected
   await expectNoAxeViolations(page);
 
   await row(page, "Track 1 of Album 03").click({ button: "right" });
-  await expect(menuItems(page)).toHaveText(["Play next", "Add to Queue"]);
+  await expect(menuItems(page)).toHaveText(["Play next", "Add to Queue", "Add to playlist"]);
   await menuItems(page).filter({ hasText: "Add to Queue" }).click();
   // The first ones in the Queue, because nothing was playing.
   await queueButton(page).click();
@@ -258,6 +264,7 @@ test("Ctrl, Shift and the boxes select, and the menu is for all that is selected
   await expect(menuItems(page)).toHaveText([
     "Play next",
     "Add to Queue",
+    "Add to playlist",
     "Go to album",
     "Go to artist",
   ]);
@@ -267,7 +274,7 @@ test("Ctrl, Shift and the boxes select, and the menu is for all that is selected
   await row(page, "Track 1 of Album 02").click({ modifiers: ["Control"] });
   await expect(selected(page)).toHaveCount(1);
   await row(page, "Track 1 of Album 03").getByRole("button", { name: /^More/u }).click();
-  await expect(menuItems(page)).toHaveCount(4);
+  await expect(menuItems(page)).toHaveCount(5);
   await expect(selected(page)).toHaveCount(0);
 });
 

@@ -35,7 +35,11 @@ export function FavouritesView() {
             <Trans>Artists</Trans>
           </TabsTrigger>
         </TabsList>
-        <SortSelect orders={libraryOrders} />
+        <SortSelect
+          orders={libraryOrders}
+          value={order}
+          onChange={(chosen) => change({ sort: chosen })}
+        />
       </div>
       <TabsContent value="tracks" tabIndex={-1}>
         {lists?.tracks.length ? (

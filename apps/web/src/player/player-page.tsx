@@ -6,11 +6,15 @@ import { useState } from "react";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { MenuButton } from "#components/with-menu.tsx";
 
 import { Colors } from "../cover-light/colors.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
+import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
+import { GoToArtistItems } from "../library/go-to-artist-items.tsx";
+import { GoToAlbumItem } from "../library/track-menu-items.tsx";
 import { useCoverSource } from "../library/use-music-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
@@ -37,17 +41,31 @@ export function PlayerPage() {
         <h1 tabIndex={-1} className="sr-only">
           {name}
         </h1>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Close the player`}
-          onClick={() => {
-            if (canGoBack) router.history.back();
-            else void router.navigate({ to: "/" });
-          }}
-        >
-          <Icon name="caretDown" />
-        </Button>
+        <div className="flex justify-between">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t`Close the player`}
+            onClick={() => {
+              if (canGoBack) router.history.back();
+              else void router.navigate({ to: "/" });
+            }}
+          >
+            <Icon name="caretDown" />
+          </Button>
+          {track && (
+            <MenuButton
+              name={track.title}
+              items={
+                <>
+                  <AddToPlaylistItem tracks={() => [track]} />
+                  <GoToAlbumItem albumId={track.albumId} />
+                  <GoToArtistItems artistIds={track.artistIds} />
+                </>
+              }
+            />
+          )}
+        </div>
         <div className="mx-auto max-w-xl">{track ? <Playing track={track} /> : <NothingYet />}</div>
       </main>
     </Lit>

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { AddToPlaylistItem } from "./add-to-playlist-items.tsx";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
 import { CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
@@ -21,6 +22,7 @@ function AlbumTile({
   readonly album: Album;
 }) {
   const library = useMusicLibrary((running) => running);
+  const tracks = () => library?.album(id)?.tracks ?? [];
   return (
     <WithMenu
       name={title}
@@ -29,7 +31,8 @@ function AlbumTile({
       buttonClassName="absolute -end-3 top-1 mt-[100%]"
       items={
         <>
-          <AddToQueueItems tracks={() => library?.album(id)?.tracks ?? []} />
+          <AddToQueueItems tracks={tracks} />
+          <AddToPlaylistItem tracks={tracks} />
           <GoToArtistItems artistIds={artistIds} />
         </>
       }

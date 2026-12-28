@@ -2,22 +2,31 @@ import {
   albumOrders,
   type AlbumOrder,
   libraryOrders,
+  playlistOrders,
+  type PlaylistOrder,
   trackOrders,
-  type TrackOrder,
 } from "@soundfold/core";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
-export const libraryViews = ["albums", "artists", "tracks", "genres", "favourites"] as const;
+export const libraryViews = [
+  "albums",
+  "artists",
+  "tracks",
+  "playlists",
+  "genres",
+  "favourites",
+] as const;
 export type LibraryView = (typeof libraryViews)[number];
 
 const favouriteKinds = ["tracks", "albums", "artists"] as const;
 
-export type Order = AlbumOrder | TrackOrder;
+export type Order = AlbumOrder | PlaylistOrder;
 
 const ordersOf: Readonly<Record<LibraryView, ReadonlyArray<Order>>> = {
   albums: albumOrders,
   artists: libraryOrders,
   tracks: trackOrders,
+  playlists: libraryOrders,
   genres: libraryOrders,
   favourites: libraryOrders,
 };
@@ -46,6 +55,18 @@ export function librarySearch(asked: Readonly<Record<string, unknown>>): Library
     ...(sort === undefined || sort === "name" ? {} : { sort }),
     ...(view === "tracks" && asked["reversed"] === true ? { reversed: true } : {}),
   };
+}
+
+export interface PlaylistSearch {
+  readonly sort?: PlaylistOrder;
+  readonly reversed?: true;
+}
+
+/** What the address says about the order of a playlist's Tracks. */
+export function playlistSearch(asked: Readonly<Record<string, unknown>>): PlaylistSearch {
+  const sort = oneOf(playlistOrders, asked["sort"]);
+  if (sort === undefined || sort === "playlist") return {};
+  return { sort, ...(asked["reversed"] === true ? { reversed: true } : {}) };
 }
 
 export function useLibrarySearch() {

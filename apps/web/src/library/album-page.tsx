@@ -15,6 +15,7 @@ import { FavouriteButton } from "./favourite-button.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
+import { AddToPlaylistItem } from "./add-to-playlist-items.tsx";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
 import { GoToArtistItems } from "./go-to-artist-items.tsx";
 
@@ -91,6 +92,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
                   items={
                     <>
                       <AddToQueueItems tracks={() => tracks} />
+                      <AddToPlaylistItem tracks={() => tracks} />
                       <GoToArtistItems artistIds={album.artistIds} />
                     </>
                   }

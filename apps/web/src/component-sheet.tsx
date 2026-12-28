@@ -15,6 +15,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
@@ -138,9 +141,18 @@ const sliders = [false, true].map((disabled) => (
   />
 ));
 
-const menuItems = ["one", "two"].map((name) => (
+const plainItems = ["one", "two"].map((name) => (
   <DropdownMenuItem key={name}>{name}</DropdownMenuItem>
 ));
+const menuItems = (
+  <>
+    {plainItems}
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>{"more"}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>{plainItems}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  </>
+);
 const menus = (
   <>
     <DropdownMenu>
