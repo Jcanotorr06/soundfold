@@ -186,6 +186,19 @@ export const sortAlbums = (
     ? sortBy(byName, { value: ({ year }) => year, highestFirst: true })
     : sortItems(byName, order, played);
 
+/** By number, such as "2" or "1.5". Those without one come last. */
+export const sortBySequence = <Item>(
+  byName: ReadonlyArray<Item>,
+  sequenceOf: (item: Item) => string | undefined,
+): ReadonlyArray<Item> =>
+  sortBy(byName, {
+    value: (item) => {
+      const number = Number.parseFloat(sequenceOf(item) ?? "");
+      return Number.isNaN(number) ? undefined : number;
+    },
+    highestFirst: false,
+  });
+
 /** By disc, then by number. */
 export const compareOnRecord = (one: Track, other: Track) =>
   compare(one.discNumber ?? 1, other.discNumber ?? 1) ||

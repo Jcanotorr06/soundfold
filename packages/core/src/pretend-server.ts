@@ -63,6 +63,7 @@ const books: ReadonlyArray<Book> = [
     addedAt: 1,
     authors: ["Fixture Author"],
     narrators: [],
+    series: [],
     chapters: [
       { title: "Chapter 1", startSeconds: 0 },
       { title: "Chapter 2", startSeconds: 30 },
@@ -113,7 +114,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
   const favourites = new Map<string, Favourite>();
   const lastPlayed = new Map<string, number>();
   const nowPlaying = new Map<string, { trackId: string; device: string; startedAt: number }>();
-  const progress = new Map<string, Progress>();
+  const progress = new Map<string, SpokenItem & Progress>();
   const bookmarks = new Map<string, Map<number, Bookmark>>();
 
   function connection(kind: "music" | "books-and-shows") {
@@ -277,7 +278,21 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
     const { request, methods } = connection("books-and-shows");
     return {
       ...methods,
-      readBooks: (page) => request("read-books", Effect.succeed(pageOf(books, page))),
+      readBooks: (known) =>
+        Stream.fromEffect(
+          request(
+            "read-books",
+            Effect.sync(() => ({
+              books: books.filter(({ id }) => !known(id)),
+              unchanged: books.flatMap(({ id }) => (known(id) ? [id] : [])),
+              authors: [{ id: "author", title: "Fixture Author" }],
+              series: [],
+              collections: [{ id: "collection", title: "Fixture Collection", bookIds: ["book"] }],
+              unreadable: [],
+              share: 1,
+            })),
+          ),
+        ),
       readShows: (page) => request("read-shows", Effect.succeed(pageOf(shows, page))),
       resolveCover: (id) =>
         request(
@@ -295,6 +310,13 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         ),
       readEpisodeNotes: (id) =>
         request("read-episode-notes", id === "episode" ? Effect.succeed("Fixture notes") : missing),
+      readAllProgress: request(
+        "read-all-progress",
+        Effect.sync(() => ({
+          items: Array.from(progress.values()),
+          unreadable: [],
+        })),
+      ),
       readProgress: (item) =>
         request(
           "read-progress",
@@ -304,7 +326,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         request(
           "save-progress",
           Effect.map(Clock.currentTimeMillis, (updatedAt) => {
-            progress.set(spokenKey(item), { ...value, updatedAt });
+            progress.set(spokenKey(item), { ...item, ...value, updatedAt });
           }),
         ),
       readBookmarks: (id) =>

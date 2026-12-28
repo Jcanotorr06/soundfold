@@ -204,6 +204,27 @@ function makeBooks(root: string) {
   makeEbook(ebook);
 }
 
+/** A second library, with an author who is also in the first one, and a series. */
+function makeMoreBooks(root: string) {
+  for (const { author, folder, title, narrator } of [
+    { author: "Ana Núñez", folder: "The Voyages/Vol 2 - First Light", title: "First Light" },
+    { author: "Ana Núñez", folder: "The Voyages/Vol 10 - Night Tide", title: "Night Tide" },
+    { author: "Ben Ode", folder: "A Quiet Room", title: "A Quiet Room", narrator: "Cleo Wren" },
+  ]) {
+    const directory = join(root, "more-books", author, folder);
+    mkdirSync(directory, { recursive: true });
+    // One has no cover.
+    if (title !== "Night Tide") cover(directory, "320x320", "orange");
+    audio(join(directory, `${title}.mp3`), "sine=frequency=330:duration=20", "libmp3lame", {
+      title,
+      album: title,
+      artist: author,
+      date: "2011",
+      ...(narrator === undefined ? {} : { composer: narrator }),
+    });
+  }
+}
+
 function makeShow(root: string) {
   const directory = join(root, "podcasts", "The Signal 2");
   mkdirSync(directory, { recursive: true });
@@ -234,6 +255,7 @@ const staging = mkdtempSync(join(dirname(output), ".source-fixtures-"));
 try {
   makeAlbums(staging);
   makeBooks(staging);
+  makeMoreBooks(staging);
   makeShow(staging);
   if (size === "large") makeLargeMusic(staging);
   renameSync(staging, output);

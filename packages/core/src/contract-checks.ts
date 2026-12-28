@@ -586,6 +586,44 @@ export function checkMusicSource(input: {
   });
 }
 
+/** Reads a signed-in Source's Books, and gives one of them. */
+export const checkBooksLibrary = Effect.fnUntraced(function* (
+  source: Pick<BooksAndShowsSourceService, "readBooks" | "readAllProgress" | "resolveCover">,
+) {
+  const parts = yield* Stream.runCollect(source.readBooks(() => undefined));
+  const books = new Map(parts.flatMap((part) => part.books).map((book) => [book.id, book]));
+  // One with a cover and Chapters, because a library can have some without.
+  const book = Array.from(books.values()).find(
+    ({ coverId, chapters }) => coverId !== undefined && chapters.length > 1,
+  );
+  if (!book) return yield* new ContractViolation({ check: "spoken-fixture-has-book" });
+  yield* check(parts.flatMap((part) => part.books).length === books.size, "read-books-once");
+  yield* check(
+    Array.from(books.values()).every(({ durationSeconds }) => durationSeconds > 0),
+    "leave-out-books-without-audio",
+  );
+  yield* check(
+    parts
+      .flatMap((part) => part.collections)
+      .some(({ bookIds }) => bookIds.some((id) => books.has(id))),
+    "read-books-of-a-collection",
+  );
+  if (book.coverId)
+    yield* check(
+      Redacted.isRedacted(yield* source.resolveCover(book.coverId)),
+      "resolve-spoken-cover",
+    );
+
+  const again = yield* Stream.runCollect(source.readBooks((id) => books.get(id)));
+  yield* check(
+    again.every((part) => part.books.length === 0) &&
+      new Set(again.flatMap((part) => part.unchanged)).size === books.size,
+    "read-unchanged-books-only-once",
+  );
+  yield* source.readAllProgress;
+  return book;
+});
+
 export function checkBooksAndShowsSource(input: {
   readonly source: BooksAndShowsSourceService;
   readonly signIn: readonly [string, Parameters<BooksAndShowsSourceService["signIn"]>[1]];
@@ -600,15 +638,9 @@ export function checkBooksAndShowsSource(input: {
         yield* changeLibrary;
         yield* check(Option.isSome(yield* Stream.runHead(changes)), "report-library-change");
       }
-      const book = (yield* source.readBooks({ offset: 0, limit: 1, order: "recently-added" }))[0];
+      const book = yield* checkBooksLibrary(source);
       const show = (yield* source.readShows())[0];
-      if (!book || !show)
-        return yield* new ContractViolation({ check: "spoken-fixture-has-book-and-show" });
-      if (book.coverId)
-        yield* check(
-          Redacted.isRedacted(yield* source.resolveCover(book.coverId)),
-          "resolve-spoken-cover",
-        );
+      if (!show) return yield* new ContractViolation({ check: "spoken-fixture-has-show" });
       const episode = (yield* source.readEpisodes(show.id))[0];
       if (!episode) return yield* new ContractViolation({ check: "spoken-fixture-has-episode" });
       const item = { kind: "book", id: book.id } as const;
@@ -618,6 +650,13 @@ export function checkBooksAndShowsSource(input: {
       yield* check(
         (yield* source.readProgress(item))?.positionSeconds === 35,
         "read-written-book-progress",
+      );
+      yield* check(
+        (yield* source.readAllProgress).items.some(
+          ({ kind, id, positionSeconds }) =>
+            kind === "book" && id === book.id && positionSeconds === 35,
+        ),
+        "read-all-written-progress",
       );
       yield* check(
         (yield* source.readProgress({ kind: "episode", id: episode.id })) === undefined,
