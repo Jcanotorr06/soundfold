@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -17,7 +18,7 @@ import { makePretendStorage } from "./pretend-storage.ts";
 import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { MusicSource, type Track } from "./sources.ts";
-import { StorageFailure, type StorageService } from "./storage.ts";
+import { noStorage, StorageFailure, type StorageService } from "./storage.ts";
 
 const track = (id: string): Track => ({
   id,
@@ -93,6 +94,7 @@ const openApp = Effect.fnUntraced(function* (
     connection,
     settings,
     items: () => items,
+    notices,
     notice: () => notices.state.getState().notice,
     state: core.state.getState,
   };
@@ -611,6 +613,8 @@ it.effect(
       yield* toggleShuffle;
       const numbers = state().queue?.map(({ id }) => Number(id)) ?? [];
       expect(numbers.every((number, at) => at === 0 || number > (numbers[at - 1] ?? 0))).toBe(true);
+      // Only the Undo of what was replaced.
+      yield* TestClock.adjust("10 seconds");
       expect(notice()).toBeUndefined();
 
       yield* remove(4999);
@@ -637,6 +641,7 @@ it.effect("the album's gain is used where the Queue plays an album in order", ()
       trackNumber: at + 1,
     }));
     const single = { ...track("s"), albumId: "another" };
+    const playAgain = Effect.andThen(TestClock.adjust("1 second"), playAlbum(numbered));
     yield* playAlbum(numbered);
     expect(gains(state(), items())).toEqual([-6, -6, -6, -6]);
     // One from another album comes in between, and the album goes on.
@@ -649,12 +654,12 @@ it.effect("the album's gain is used where the Queue plays an album in order", ()
     expect(gains(state(), items())).toEqual([-3, -6, -6, -6, -6]);
 
     // A Track that comes once more doesn't change how the album sounds.
-    yield* playAlbum(numbered);
+    yield* playAgain;
     yield* add(numbered.slice(1, 2), "last");
     yield* add(numbered.slice(1, 2), "last");
     expect(gains(state(), items())).toEqual([-6, -6, -6, -6, -3, -3]);
 
-    yield* playAlbum(numbered);
+    yield* playAgain;
     yield* toggleShuffle;
     expect(gains(state(), items())).toEqual([-6, -3, -3, -3]);
     yield* toggleShuffle;
@@ -675,5 +680,325 @@ it.effect("the album's gain is used where the Queue plays an album in order", ()
     yield* TestClock.adjust(0);
     yield* playAlbum([single, ...numbered]);
     expect(gains(state(), items())).toEqual([-6, -6, -6, -6, -6]);
+  }),
+);
+
+const recentIds = ({ recentQueues }: ListeningState) =>
+  recentQueues.map(({ track: { id }, place }) => `${id}@${place.positionSeconds}`).join(" ");
+const accept = Effect.fnUntraced(function* ({
+  notices,
+}: Effect.Success<ReturnType<typeof openApp>>) {
+  const { notice } = notices.state.getState();
+  if (notice) yield* notices.act(notice.id);
+});
+
+it.effect("Undo puts back the Queue, Track, position, shuffle and repeat, and plays on", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { core, player, state, notice, advance } = app;
+    const { playAlbum, shuffleAlbum, stepRepeat, skip, toggleShuffle } = core.commands.player;
+    yield* playAlbum(album);
+    expect(notice()).toBeUndefined();
+    yield* shuffleAlbum(longAlbum);
+    yield* stepRepeat;
+    yield* skip(1);
+    yield* advance(23);
+    const before = state();
+
+    yield* playAlbum(others);
+    expect(state()).toMatchObject({ queue: others, shuffled: false, repeat: "off" });
+    expect(notice()).toMatchObject({ type: "queue-replaced" });
+    yield* accept(app);
+    expect(notice()).toBeUndefined();
+    expect(state()).toMatchObject({ queue: before.queue, shuffled: true, repeat: "queue" });
+    expect(yield* player.snapshot).toMatchObject({
+      status: "playing",
+      index: 1,
+      item: { id: before.queue?.[1]?.id },
+      positionSeconds: 23,
+    });
+    // What Undo took away can still be brought back.
+    expect(recentIds(state())).toBe("a@0 1@0");
+    yield* toggleShuffle;
+    expect(state().queue).toEqual(longAlbum);
+  }),
+);
+
+it.effect("Undo leaves a Queue paused that was paused, and is there for 10 seconds", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { core, player, state, notice } = app;
+    const { playAlbum, pause, seek, play } = core.commands.player;
+    yield* playAlbum(album, 1);
+    yield* seek(30);
+    yield* pause;
+    yield* playAlbum(others);
+    yield* TestClock.adjust("9 seconds");
+    yield* accept(app);
+    expect(state()).toMatchObject({
+      queue: album,
+      player: { status: "paused", index: 1, positionSeconds: 30 },
+    });
+    // The lock screen shows what the player has.
+    const paused = { status: "paused", item: { id: "2" }, positionSeconds: 30 };
+    expect(yield* player.snapshot).toMatchObject(paused);
+    yield* play;
+    expect(yield* player.snapshot).toMatchObject({ ...paused, status: "playing" });
+
+    yield* playAlbum(others);
+    yield* TestClock.adjust("10 seconds");
+    expect(notice()).toBeUndefined();
+  }),
+);
+
+it.effect("Play right after an Undo plays, also without a cover yet", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage, emile, {
+      shown: () => undefined,
+      load: () => Effect.never,
+    });
+    const { core, player } = app;
+    const { add, playAlbum, play } = core.commands.player;
+    yield* add(album, "last");
+    yield* Effect.forkScoped(playAlbum(others));
+    yield* TestClock.adjust("1 second");
+    yield* Effect.forkScoped(accept(app));
+    yield* Effect.forkScoped(play);
+    yield* TestClock.adjust("1 second");
+    expect(yield* player.snapshot).toMatchObject({ status: "playing", item: { id: "1" } });
+  }),
+);
+
+it.effect("a Recent Queue resumes at its Place, and the current one takes its turn there", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const running = yield* Scope.make();
+    const first = yield* Scope.provide(openApp(storage), running);
+    const { playAlbum, stepRepeat } = first.core.commands.player;
+    yield* playAlbum(album, 1);
+    yield* stepRepeat;
+    yield* first.advance(12);
+    yield* playAlbum(longAlbum, 6);
+    yield* first.advance(7);
+    yield* playAlbum(others);
+    yield* first.advance(4);
+    yield* Scope.close(running, Exit.void);
+
+    const { core, player, state, notice } = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(recentIds(state())).toBe("7@7 2@12");
+    expect(state().recentQueues[1]).toMatchObject({ trackCount: 3, place: { index: 1 } });
+    yield* core.commands.player.resumeQueue(state().recentQueues[1]?.id ?? "");
+    expect(state()).toMatchObject({ queue: album, repeat: "queue", shuffled: false });
+    expect(yield* player.snapshot).toMatchObject({
+      status: "playing",
+      index: 1,
+      item: { id: "2" },
+      positionSeconds: 12,
+    });
+    expect(recentIds(state())).toBe("a@4 7@7");
+    expect(notice()).toMatchObject({ type: "queue-replaced" });
+  }),
+);
+
+it.effect("the device keeps the last 10 replaced Queues, and no others in its storage", () =>
+  Effect.gen(function* () {
+    const pretend = yield* makePretendStorage;
+    const stored = new Set<string>();
+    const storage: StorageService = {
+      read: pretend.read,
+      write: (changes) => {
+        for (const { key, value } of changes)
+          if (value === undefined) stored.delete(key);
+          else stored.add(key);
+        return pretend.write(changes);
+      },
+    };
+    const { core, state } = yield* openApp(storage);
+    const { playAlbum, resumeQueue } = core.commands.player;
+    const keptQueues = () => [...stored].filter((key) => key.startsWith("music/recent-queue/"));
+    for (const one of longAlbum) {
+      yield* playAlbum([one]);
+      yield* TestClock.adjust(0);
+    }
+    expect(recentIds(state())).toBe("11@0 10@0 9@0 8@0 7@0 6@0 5@0 4@0 3@0 2@0");
+    expect(keptQueues()).toHaveLength(10);
+    // Bringing one back makes room for the current one.
+    yield* resumeQueue(state().recentQueues[4]?.id ?? "");
+    yield* TestClock.adjust(0);
+    expect(recentIds(state())).toBe("12@0 11@0 10@0 9@0 8@0 6@0 5@0 4@0 3@0 2@0");
+    expect(keptQueues()).toHaveLength(10);
+
+    const restarted = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(recentIds(restarted.state())).toBe(recentIds(state()));
+    yield* restarted.core.commands.player.resumeQueue(state().recentQueues[9]?.id ?? "");
+    expect(ids(restarted.state())).toBe("2");
+  }),
+);
+
+it.effect("a Queue that is replaced is never lost, whenever the app is killed", () =>
+  Effect.gen(function* () {
+    for (const count of [1, 2, 3, 4, 5, 6]) {
+      const storage = yield* makePretendStorage;
+      const { core, state, advance } = yield* openApp(killedAfter(count, storage)).pipe(
+        Scope.provide(Scope.makeUnsafe()),
+      );
+      const { playAlbum, resumeQueue } = core.commands.player;
+      const settle = TestClock.adjust(0);
+      yield* Effect.andThen(playAlbum(album, 1), settle);
+      yield* Effect.andThen(advance(8), settle);
+      yield* Effect.andThen(playAlbum(others), settle);
+      yield* Effect.andThen(advance(6), settle);
+      yield* Effect.andThen(resumeQueue(state().recentQueues[0]?.id ?? ""), settle);
+      yield* Effect.andThen(advance(6), settle);
+
+      const restarted = yield* openApp(storage);
+      yield* settle;
+      const queues = [
+        ids(restarted.state()),
+        ...restarted.state().recentQueues.map(({ trackCount }) => trackCount),
+      ];
+      // The first two saves are from before anything was replaced.
+      expect(queues).toEqual(
+        [["1 2 3"], ["1 2 3"], ["a b", 3], ["a b", 3], ["1 2 3", 2]][count - 1] ?? ["1 2 3", 2],
+      );
+    }
+  }),
+);
+
+it.effect("tapping an album before the last Queue was found doesn't lose it", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const first = yield* openApp(storage);
+    yield* first.core.commands.player.playAlbum(album, 2);
+    yield* TestClock.adjust(0);
+
+    const opening = yield* Effect.forkScoped(
+      openApp({
+        ...storage,
+        read: (key) => Effect.delay(storage.read(key), "20 millis"),
+      }),
+    );
+    // Its version has been read, and the Queue hasn't.
+    yield* TestClock.adjust("20 millis");
+    const { core, state } = yield* Fiber.join(opening);
+    const playing = yield* Effect.forkScoped(core.commands.player.playAlbum(others));
+    yield* TestClock.adjust("1 second");
+    yield* Fiber.join(playing);
+    expect(ids(state())).toBe("a b");
+    expect(recentIds(state())).toBe("3@0");
+  }),
+);
+
+it.effect("another account's Queue becomes a Recent Queue that only that account sees", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { core, connection, state, notice } = yield* openApp(storage);
+    const { playAlbum } = core.commands.player;
+    yield* playAlbum(longAlbum);
+    yield* playAlbum(album, 1);
+    connection.setState({ source: { ...emile, username: "Zoé" } });
+    yield* TestClock.adjust(0);
+    expect(state().recentQueues).toEqual([]);
+    expect(notice()).toBeUndefined();
+    yield* playAlbum(others);
+    yield* TestClock.adjust(0);
+    // It isn't this account's, so there is nothing to undo.
+    expect(state().recentQueues).toEqual([]);
+    expect(notice()).toBeUndefined();
+
+    connection.setState({ source: emile });
+    yield* TestClock.adjust(0);
+    expect(state().queue).toBeUndefined();
+    expect(recentIds(state())).toBe("2@0 1@0");
+  }),
+);
+
+it.effect("a Recent Queue that was damaged goes with a notice, and what plays goes on", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const first = yield* openApp(storage);
+    yield* first.core.commands.player.playAlbum(album);
+    yield* first.core.commands.player.playAlbum(others);
+    yield* TestClock.adjust(0);
+    const { core, player, state, notice } = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    yield* core.commands.player.play;
+    const id = state().recentQueues[0]?.id ?? "";
+    yield* storage.write([{ area: "places", key: `music/recent-queue/${id}`, value: "{" }]);
+    expect(yield* Effect.flip(core.commands.player.resumeQueue(id))).toMatchObject({
+      reason: "unavailable",
+    });
+    expect(state()).toMatchObject({ queue: others, recentQueues: [] });
+    expect((yield* player.snapshot).status).toBe("playing");
+    expect(notice()).toMatchObject({ type: "recent-queues-unreadable" });
+    const restarted = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(restarted.state()).toMatchObject({ queue: others, recentQueues: [] });
+  }),
+);
+
+it.effect("a double tap counts once, also when something else moves under it", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { core, state } = app;
+    const { playAlbum, shuffleAlbum, resumeQueue, playAt, seek } = core.commands.player;
+    yield* playAlbum(album, 1);
+    yield* seek(30);
+    yield* playAlbum(others, 1);
+    yield* TestClock.adjust("300 millis");
+    yield* playAlbum(others, 1);
+    expect(recentIds(state())).toBe("2@30");
+    yield* accept(app);
+    expect(state().player).toMatchObject({ item: { id: "2" }, positionSeconds: 30 });
+
+    yield* shuffleAlbum(longAlbum);
+    yield* shuffleAlbum(longAlbum);
+    expect(state().recentQueues).toHaveLength(2);
+
+    // The Queue that was playing is now where the tapped one was, and a Track may be too.
+    yield* resumeQueue(state().recentQueues[0]?.id ?? "");
+    yield* resumeQueue(state().recentQueues[0]?.id ?? "");
+    yield* playAt(0);
+    expect(state().player).toMatchObject({ item: { id: "2" }, positionSeconds: 30 });
+    yield* TestClock.adjust("1 second");
+    yield* playAt(0);
+    expect(state().player).toMatchObject({ item: { id: "1" }, positionSeconds: 0 });
+  }),
+);
+
+it.effect("an Undo goes when the app stops in this tab", () =>
+  Effect.gen(function* () {
+    const running = yield* Scope.make();
+    const { core, notice } = yield* openApp(yield* makePretendStorage).pipe(Scope.provide(running));
+    yield* core.commands.player.playAlbum(album);
+    yield* core.commands.player.playAlbum(others);
+    expect(notice()).toBeDefined();
+    yield* Scope.close(running, Exit.void);
+    expect(notice()).toBeUndefined();
+  }),
+);
+
+it.effect("a damaged list of Recent Queues is told once", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    yield* storage.write([{ area: "places", key: "music/recent-queues", value: "[{" }]);
+    const { notice, state } = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(notice()).toMatchObject({ type: "recent-queues-unreadable" });
+    expect(state().recentQueues).toEqual([]);
+  }),
+);
+
+it.effect("without storage, Undo and Recent Queues work until the app closes", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(noStorage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.core.commands.player.playAlbum(others);
+    yield* accept(app);
+    expect(ids(app.state())).toBe("1 2 3");
+    yield* app.core.commands.player.resumeQueue(app.state().recentQueues[0]?.id ?? "");
+    expect(ids(app.state())).toBe("a b");
   }),
 );

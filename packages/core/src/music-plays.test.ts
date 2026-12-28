@@ -98,7 +98,13 @@ const scenario = Effect.gen(function* () {
       return Effect.sync(stop);
     });
     yield* TestClock.adjust(0);
-    return { advance, commands: core.commands.player, library, refresh: library.plays.refresh };
+    return {
+      advance,
+      commands: core.commands.player,
+      recentQueues: () => core.state.getState().recentQueues,
+      library,
+      refresh: library.plays.refresh,
+    };
   });
   return {
     open,
@@ -170,6 +176,35 @@ it.effect("a changed Queue goes on counting, and a Track that repeats counts eac
     yield* advance(29);
     yield* TestClock.adjust(0);
     expect(reports).toHaveLength(2);
+  }),
+);
+
+it.effect("a Track in a Queue that is brought back goes on with the same pass", () =>
+  Effect.gen(function* () {
+    const { open, reports } = yield* scenario;
+    const { commands, advance, recentQueues } = yield* open;
+    // A second later, because sooner would be a double tap.
+    const bringBack = Effect.andThen(
+      TestClock.adjust("1 second"),
+      Effect.suspend(() => commands.resumeQueue(recentQueues()[0]?.id ?? "")),
+    );
+    yield* commands.playAlbum([track]);
+    yield* advance(20);
+    yield* TestClock.adjust(0);
+    yield* commands.playAlbum([track, track]);
+    yield* bringBack;
+    yield* advance(9);
+    yield* TestClock.adjust(0);
+    expect(reports).toEqual([]);
+    yield* advance(1);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(1);
+    // Once it was counted, the rest of it isn't another time through.
+    yield* bringBack;
+    yield* bringBack;
+    yield* advance(30);
+    yield* TestClock.adjust(0);
+    expect(reports).toHaveLength(1);
   }),
 );
 

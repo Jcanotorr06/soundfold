@@ -16,11 +16,12 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 
 - Starting new music replaces the Queue without asking, and offers [**Undo**](screens.md#notices).
 - Each device keeps its last 10 replaced Queues, with their Places, as Recent Queues.
+- **Undo** and Recent Queues both bring back the whole Queue: its Tracks, Place, shuffle and repeat. The current Queue then becomes a Recent Queue in turn. After **Undo**, music plays only if it was playing before.
 - Shuffle and repeat belong to the Queue. A new Queue starts with both off, apart from one started with **Shuffle**.
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
 - The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place. Resuming a saved Track continues the same pass for [counting plays](library-data.md#edits).
 - A Queue that has ended is kept too, and Play starts it over.
-- The Queue belongs to one account. Another one doesn't see it, and playing something there replaces it.
+- The Queue belongs to one account. Another one doesn't see it. Playing something there replaces it, and it becomes a Recent Queue that only its own account sees.
 
 ### What goes in the Queue
 

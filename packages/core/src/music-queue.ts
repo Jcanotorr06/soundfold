@@ -1,6 +1,8 @@
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
@@ -9,9 +11,15 @@ import type { Notice } from "./notices.ts";
 import type { PlaybackStart, Repeat } from "./player.ts";
 import type { QueueOrder } from "./queue-order.ts";
 import type { Settings } from "./settings.ts";
-import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
-import { noStorage, Storage, type StorageService } from "./storage.ts";
+import {
+  noStorage,
+  Storage,
+  type StorageChange,
+  type StorageKey,
+  type StorageService,
+} from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
 /** What the core needs to play albums and to keep the Queue on the device. */
@@ -46,27 +54,78 @@ const TrackListening = Schema.Struct({
 });
 export type TrackListening = typeof TrackListening.Type;
 
+/** How many replaced Queues the device keeps. docs/listening.md#the-queue */
+const MOST_RECENT = 10;
+
+/** Tells apart what is made at the same moment. */
+export const makeId = Effect.gen(function* () {
+  const time = yield* Clock.currentTimeMillis;
+  return `${time}-${yield* Random.nextIntBetween(0, 2 ** 32)}`;
+});
+
 const QUEUE = { area: "places", key: "music/queue" } as const;
 /** Apart from the Queue, because it changes every few seconds and a Queue can be long. */
 const PLACE = { area: "places", key: "music/place" } as const;
+/** Apart from their Tracks, so that finding them after a restart stays quick. */
+const RECENT = { area: "places", key: "music/recent-queues" } as const;
+const tracksOf = ({ id }: RecentQueue): StorageKey => ({
+  area: "places",
+  key: `music/recent-queue/${id}`,
+});
+
+const TracksFields = {
+  tracks: Schema.Array(Track),
+  unshuffled: Schema.optionalKey(Schema.Array(Schema.Int)),
+};
+const TracksRecord = Schema.fromJsonString(Schema.Struct(TracksFields));
 const QueueRecord = Schema.fromJsonString(
-  Schema.Struct({
-    address: Schema.String,
-    username: Schema.String,
-    tracks: Schema.Array(Track),
-    unshuffled: Schema.optionalKey(Schema.Array(Schema.Int)),
-  }),
+  Schema.Struct({ address: Schema.String, username: Schema.String, ...TracksFields }),
 );
+const Place = Schema.Struct({ index: Schema.Int, positionSeconds: Schema.Finite });
+const RepeatWay = Schema.Literals(["off", "queue", "track"]);
 const PlaceRecord = Schema.fromJsonString(
   Schema.Struct({
-    index: Schema.Int,
-    positionSeconds: Schema.Finite,
-    repeat: Schema.optionalKey(Schema.Literals(["off", "queue", "track"])),
+    ...Place.fields,
+    repeat: Schema.optionalKey(RepeatWay),
     listening: Schema.optionalKey(TrackListening),
   }),
 );
 
-/** Saves the Queue and the Place in it, and finds them again after a restart. */
+/** A Queue that another one replaced. Its Tracks are read when it is brought back. */
+const RecentQueue = Schema.Struct({
+  id: Schema.String,
+  owner: Schema.Struct({ address: Schema.String, username: Schema.String }),
+  /** The one it carries on with, which it is shown by. */
+  track: Track,
+  trackCount: Schema.Int,
+  repeat: RepeatWay,
+  place: Place,
+  listening: Schema.optionalKey(TrackListening),
+});
+export type RecentQueue = typeof RecentQueue.Type;
+const RecentRecord = Schema.fromJsonString(Schema.Array(RecentQueue));
+
+type QueueTracks = Pick<KeptQueue, "tracks" | "unshuffled">;
+
+/** Without numbers for every Track, the order from before shuffling is lost. */
+const orderOf = ({ tracks, unshuffled }: typeof TracksRecord.Type): QueueTracks => ({
+  tracks,
+  unshuffled: unshuffled?.length === tracks.length ? unshuffled : undefined,
+});
+
+/** Writes the Tracks of a Recent Queue, or removes them. */
+const changeTracks = (queue: RecentQueue, tracks?: QueueTracks): StorageChange => ({
+  ...tracksOf(queue),
+  value: tracks && JSON.stringify(tracks),
+});
+
+/** A player can say a little more than the length that the server gave, and nothing starts from there. */
+const placeIn = ({ durationSeconds }: Track, { index, positionSeconds }: PlaybackStart) => ({
+  index,
+  positionSeconds: Math.min(Math.max(positionSeconds, 0), durationSeconds),
+});
+
+/** Saves the Queue and the Place in it, with the Recent Queues, and finds them again after a restart. */
 export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService) {
   const storage = yield* openStoredData().pipe(
     Effect.provideService(Storage, device),
@@ -75,23 +134,74 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
   const turn = yield* Semaphore.make(1);
   let latest: KeptQueue | undefined;
   let saved: KeptQueue | undefined;
+  /** The latest first, of every account. */
+  let recent: ReadonlyArray<RecentQueue> = [];
+  let savedRecent = recent;
+  let hasReadRecent = false;
+  let isRecentDamaged = false;
+  /** The Tracks of those that were replaced since the app opened. */
+  const replacedTracks = new WeakMap<RecentQueue, QueueTracks>();
+
+  /** Writes only the Tracks of the Recent Queues that came or went. */
+  function recentChanges(): ReadonlyArray<StorageChange> {
+    if (recent === savedRecent) return [];
+    const came = recent.filter((queue) => !savedRecent.includes(queue));
+    const went = savedRecent.filter((queue) => !recent.includes(queue));
+    return [
+      { ...RECENT, value: JSON.stringify(recent) },
+      ...came.map((queue) => changeTracks(queue, replacedTracks.get(queue))),
+      ...went.map((queue) => changeTracks(queue)),
+    ];
+  }
+
+  function queueChanges({
+    owner: { address, username },
+    tracks,
+    unshuffled,
+    place,
+    repeat,
+    listening,
+  }: KeptQueue): ReadonlyArray<StorageChange> {
+    const queue = { address, username, tracks, unshuffled };
+    return [
+      // A Place without its Queue would be one in another Queue, so a new one takes both.
+      ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
+      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening }) },
+    ];
+  }
 
   const write = Effect.suspend(() => {
     const saving = latest;
-    if (!saving || saving === saved) return Effect.void;
-    const { owner, tracks, unshuffled, repeat, place } = saving;
-    const queue = { address: owner.address, username: owner.username, tracks, unshuffled };
-    return storage
-      .write([
-        // A Place without its Queue would be one in another Queue, so a new one takes both.
-        ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-        { ...PLACE, value: JSON.stringify({ ...place, repeat, listening: saving.listening }) },
-      ])
-      .pipe(Effect.tap(() => Effect.sync(() => (saved = saving))));
+    const savingRecent = recent;
+    // Along with the Queue that took its place, so that neither is lost.
+    const changes = [
+      ...(saving && saving !== saved ? queueChanges(saving) : []),
+      ...recentChanges(),
+    ];
+    if (changes.length === 0) return Effect.void;
+    return storage.write(changes).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          saved = saving ?? saved;
+          savedRecent = savingRecent;
+        }),
+      ),
+    );
   });
 
   return {
-    find: Effect.fnUntraced(function* (owner: SourceDetails) {
+    recent: () => recent,
+    isRecentDamaged: () => isRecentDamaged,
+    /** Reads what was kept, whoever it belongs to. */
+    find: Effect.gen(function* () {
+      // Only once, because what is in memory can be newer.
+      if (!hasReadRecent) {
+        const stored = Option.getOrUndefined(yield* Effect.option(storage.read(RECENT)));
+        const found = Schema.decodeUnknownOption(RecentRecord)(stored);
+        hasReadRecent = true;
+        isRecentDamaged = stored !== undefined && Option.isNone(found);
+        if (Option.isSome(found)) savedRecent = recent = found.value;
+      }
       const queue = Schema.decodeUnknownOption(QueueRecord)(
         Option.getOrUndefined(yield* Effect.option(storage.read(QUEUE))),
       );
@@ -99,29 +209,52 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         Option.getOrUndefined(yield* Effect.option(storage.read(PLACE))),
       );
       if (Option.isNone(queue) || Option.isNone(place)) return undefined;
-      const { tracks, unshuffled, ...account } = queue.value;
-      const { index, repeat = "off" } = place.value;
-      const track = tracks[index];
-      if (!track || !isSameAccount(account, owner)) return undefined;
-      const positionSeconds = Math.min(
-        Math.max(place.value.positionSeconds, 0),
-        track.durationSeconds,
-      );
+      const { address, username } = queue.value;
+      const { repeat = "off" } = place.value;
+      const track = queue.value.tracks[place.value.index];
+      if (!track) return undefined;
       saved = {
-        owner,
-        tracks,
-        unshuffled: unshuffled?.length === tracks.length ? unshuffled : undefined,
+        owner: { address, username },
+        ...orderOf(queue.value),
         repeat,
-        place: { index, positionSeconds },
+        place: placeIn(track, place.value),
         ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
       };
       return saved;
     }),
-    /** Saves one at a time, and always the latest. */
-    save: (queue: KeptQueue) =>
+    /** Saves one at a time, and always the latest. Without a Queue, only the Recent Queues. */
+    save: (queue = latest) =>
       Effect.suspend(() => {
         latest = queue;
         return turn.withPermit(write);
       }),
+    /** Makes a Queue a Recent Queue. The next save has it. */
+    setAside: Effect.fnUntraced(function* ({ owner, tracks, unshuffled, ...rest }: KeptQueue) {
+      const track = tracks[rest.place.index];
+      if (!track) return undefined;
+      const replaced: RecentQueue = {
+        ...rest,
+        id: yield* makeId,
+        owner,
+        track,
+        trackCount: tracks.length,
+        place: placeIn(track, rest.place),
+      };
+      replacedTracks.set(replaced, { tracks, unshuffled });
+      recent = [replaced, ...recent].slice(0, MOST_RECENT);
+      return replaced;
+    }),
+    /** Takes one out, because it is brought back or can't be. The next save leaves it out. */
+    takeOut: (queue: RecentQueue) => {
+      recent = recent.filter((other) => other !== queue);
+    },
+    /** Its Tracks, or nothing if they were damaged. */
+    readTracks: Effect.fnUntraced(function* (queue: RecentQueue) {
+      const known = replacedTracks.get(queue);
+      if (known) return known;
+      const stored = yield* storage.read(tracksOf(queue));
+      const record = Option.getOrUndefined(Schema.decodeUnknownOption(TracksRecord)(stored));
+      return record?.tracks[queue.place.index] && orderOf(record);
+    }),
   };
 });

@@ -23,6 +23,11 @@ appId: io.github.jcanotorr06.soundfold
     element: "I confirm that http://localhost:14533 is my local server and want to connect without HTTPS."
     centerElement: true
 - tapOn: "I confirm that http://localhost:14533 is my local server and want to connect without HTTPS."
+# With large text, the middle of the screen, where Maestro swipes, is the address field, and a swipe
+# that starts there does not move the page. This one starts beside the fields.
+- swipe:
+    start: 97%, 60%
+    end: 97%, 25%
 - scrollUntilVisible:
     element:
       text: "^Connect$"

@@ -71,6 +71,11 @@ msgstr "{position} of {duration} seconds"
 msgid "{position} of {whole}"
 msgstr "{position} of {whole}"
 
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "{recentCount, plural, one {# Queue} other {# Queues}}"
+msgstr "{recentCount, plural, one {# Queue} other {# Queues}}"
+
 #: packages/text/src/index.ts
 msgid "{rest, plural, one {# second} other {# seconds}}"
 msgstr "{rest, plural, one {# second} other {# seconds}}"
@@ -523,6 +528,13 @@ msgstr "Queue"
 msgid "Queue replaced"
 msgstr "Queue replaced"
 
+#: apps/android/src/playback/queue-list.tsx
+#: apps/android/src/playback/recent-queues.tsx
+#: apps/web/src/player/queue-list.tsx
+#: apps/web/src/player/recent-queues.tsx
+msgid "Recent Queues"
+msgstr "Recent Queues"
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Recently added"
@@ -649,6 +661,10 @@ msgstr "Skip Track"
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
 
+#: packages/text/src/index.ts
+msgid "Some Recent Queues could not be read on this device."
+msgstr "Some Recent Queues could not be read on this device."
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Sort by"
@@ -745,6 +761,11 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 #: packages/text/src/index.ts
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
+
+#: apps/android/src/playback/recent-queues.tsx
+#: apps/web/src/player/recent-queues.tsx
+msgid "Track {position} of {trackCount}"
+msgstr "Track {position} of {trackCount}"
 
 #: apps/android/src/library/favourites-screen.tsx
 #: apps/web/src/library/favourites-page.tsx

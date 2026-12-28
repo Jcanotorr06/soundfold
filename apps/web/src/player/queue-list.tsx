@@ -13,6 +13,7 @@ import { WithMenu } from "#components/with-menu.tsx";
 
 import { announce } from "../shell/announcer.tsx";
 import { useCommand } from "../use-command.ts";
+import { RecentQueuesList, useRecentQueues } from "./recent-queues.tsx";
 import { useCore, useListening } from "./use-player.ts";
 import { useRowDrag } from "./use-row-drag.ts";
 
@@ -23,30 +24,58 @@ const HEADING = "queue-heading";
 
 const nothing: ReadonlyArray<Track> = [];
 
-/** The Queue, with shuffle and repeat. It fills the height that it gets, and scrolls inside it. */
+/** The Queue, with shuffle and repeat, or the Recent Queues. It fills the height that it gets, and scrolls inside it. */
 export function QueueList({
   close,
 }: {
   /** The button that closes it, where it has one of its own. */
   readonly close?: ReactNode;
 }) {
+  const { t } = useLingui();
   const tracks = useListening(({ queue }) => queue) ?? nothing;
   const keys = rowKeys(tracks);
+  const recentCount = useRecentQueues().length;
+  const [isRecentShown, showRecent] = useState(false);
+  // So that it doesn't open by itself once there are some again.
+  if (isRecentShown && recentCount === 0) showRecent(false);
+  const isEmpty = tracks.length === 0;
+  function goToQueue() {
+    showRecent(false);
+    // The button that was pressed goes.
+    document.getElementById(HEADING)?.focus();
+  }
   return (
     <section aria-labelledby={HEADING} className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-1 ps-4 pe-2">
         <div className="min-w-0 grow py-2">
           <h2 id={HEADING} tabIndex={-1} className="text-title outline-none">
-            <Trans>Queue</Trans>
+            {isRecentShown ? <Trans>Recent Queues</Trans> : <Trans>Queue</Trans>}
           </h2>
           <p className="text-caption text-muted-foreground">
-            <Plural value={tracks.length} one="# Track" other="# Tracks" />
+            {isRecentShown ? (
+              <Plural value={recentCount} one="# Queue" other="# Queues" />
+            ) : (
+              <Plural value={tracks.length} one="# Track" other="# Tracks" />
+            )}
           </p>
         </div>
-        {tracks.length > 0 && <Modes />}
+        {!isEmpty && !isRecentShown && <Modes />}
+        {recentCount > 0 && (
+          <Button
+            variant="toggle"
+            size="icon"
+            aria-label={t`Recent Queues`}
+            aria-pressed={isRecentShown}
+            onClick={() => showRecent(!isRecentShown)}
+          >
+            <Icon name="clockCounterClockwise" />
+          </Button>
+        )}
         {close}
       </div>
-      {tracks.length === 0 ? (
+      {isRecentShown ? (
+        <RecentQueuesList onResume={goToQueue} />
+      ) : isEmpty ? (
         <p className="px-4 py-2 text-body text-muted-foreground">
           <Trans>Nothing is in the Queue.</Trans>
         </p>
