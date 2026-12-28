@@ -98,7 +98,17 @@ Long lists on Android use LegendList. [Measured](testing.md#library-measurements
 | 50,000 Tracks, LegendList | 0 of 352 | 7 ms | 202 MB |
 | 50,000 Tracks, FlatList | 0 of 337 | 9 ms | 258 MB |
 
-Both scroll smoothly there and showed no empty patches in the albums. LegendList uses about 55 MB less memory. The browser app uses TanStack Virtual.
+Both scroll smoothly there and showed no empty patches in the albums. LegendList uses about 55 MB less memory.
+
+The browser app uses TanStack Virtual. [Measured](testing.md#audio-output) on a PC at 60 Hz on December 27, 2026, in the table of 50,000 Tracks, for 5 seconds each:
+
+| Late frames | Chromium | Edge | Firefox |
+| --- | --- | --- | --- |
+| Scrolling slowly, 20 pixels a frame | 0 of 299 | 0 of 299 | 4 of 297 |
+| Scrolling fast, 400 pixels a frame | 0 of 299 | 0 of 299 | 62 of 233 |
+| Jumping several windows a frame | 40 of 258 | 15 of 284 | 60 of 237 |
+
+Sorting all of them took 0.12 to 0.28 seconds.
 
 ## Kotlin
 
