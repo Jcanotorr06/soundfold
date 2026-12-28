@@ -82,15 +82,21 @@ async function online(url: string) {
   });
 }
 
-async function subsonic(endpoint: string, params: Record<string, string> = {}) {
+async function subsonic(
+  endpoint: string,
+  params: Record<string, string> = {},
+  account = listener,
+  songIds: ReadonlyArray<string> = [],
+) {
   const query = new URLSearchParams({
-    u: listener.username,
-    p: listener.password,
+    u: account.username,
+    p: account.password,
     v: "1.16.1",
     c: "soundfold-fixtures",
     f: "json",
     ...params,
   });
+  for (const id of songIds) query.append("songId", id);
   const response = await json(
     await request(`${navidrome}/rest/${endpoint}.view?${query.toString()}`),
   );
@@ -117,6 +123,45 @@ async function prepareNavidromeKey() {
     ),
   );
   await created.body?.cancel();
+}
+
+/** One playlist of the listener's own, a smart one, and one of somebody else's that is public. */
+async function preparePlaylists() {
+  const { song } = record(
+    (await subsonic("search3", { query: "", artistCount: "0", albumCount: "0", songCount: "3" }))
+      .searchResult3,
+  );
+  const songIds = rows(song).map(({ id }) => String(id));
+  const { playlist = [] } = record((await subsonic("getPlaylists")).playlists);
+  const names = new Set(rows(playlist).map(({ name }) => name));
+
+  if (!names.has("Fixture Own")) {
+    const { status } = await subsonic("createPlaylist", { name: "Fixture Own" }, listener, songIds);
+    assert.equal(status, "ok", "Navidrome did not create the listener's playlist");
+  }
+  if (!names.has("Fixture Shared")) {
+    const { playlist: created } = await subsonic(
+      "createPlaylist",
+      { name: "Fixture Shared" },
+      admin,
+      songIds,
+    );
+    const playlistId = String(record(created).id);
+    const { status } = await subsonic("updatePlaylist", { playlistId, public: "true" }, admin);
+    assert.equal(status, "ok", "Navidrome did not make a playlist public");
+  }
+  if (!names.has("Fixture Smart")) {
+    const { token } = await json(await request(`${navidrome}/auth/login`, listener));
+    // Navidrome makes smart playlists only through its own app or a file.
+    const created = await check(
+      await request(
+        `${navidrome}/api/playlist`,
+        { name: "Fixture Smart", rules: { all: [{ gt: { duration: 0 } }], sort: "title" } },
+        { "X-ND-Authorization": `Bearer ${String(token)}` },
+      ),
+    );
+    await created.body?.cancel();
+  }
 }
 
 async function prepareNavidrome() {
@@ -159,6 +204,7 @@ async function prepareNavidrome() {
       .searchResult3,
   );
   assert(rows(search.song).length > 0, "Navidrome fixture account cannot read Tracks");
+  await preparePlaylists();
   console.log(`Navidrome is ready with ${trackCount} Tracks`);
 }
 
