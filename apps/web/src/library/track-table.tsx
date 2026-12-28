@@ -155,12 +155,14 @@ export function TrackTable({
     }
     event.preventDefault();
   }
-  function startMenu(event: MouseEvent | React.TouchEvent) {
+  function onContextMenu(event: MouseEvent) {
     const track = tracks[rowOf(event) ?? -1];
+    // The headings have no menu.
     if (!track) return false;
     // A menu for one row that isn't selected would be mistaken for one for those that are.
     if (selected.size > 0 && !selected.has(track.id)) clear();
     setMenuTrack(track);
+    setActive(track.id);
     return true;
   }
   function onDragStart(event: DragEvent) {
@@ -191,9 +193,10 @@ export function TrackTable({
           onKeyDown={onKeyDown}
           onDragStart={onDragStart}
           onDragEnd={endTrackDrag}
-          onTouchStart={startMenu}
+          // On an iPhone, holding a row opens the menu without a contextmenu event.
+          onTouchStart={(event) => setMenuTrack(tracks[rowOf(event) ?? -1])}
           onContextMenu={(event) => {
-            if (!startMenu(event)) event.preventBaseUIHandler();
+            if (!onContextMenu(event)) event.preventBaseUIHandler();
           }}
         >
           <Headings sorting={sorting} onSort={onSort} />

@@ -62,7 +62,19 @@ One ranked list for all three Mediums, ignoring capitals and accents. No Medium 
 
 Episodes match by title only, not by their notes.
 
-## Sorting names
+## Artists and genres
+
+- **Artists** come from the server's own list. Those without an album aren't shown, because Navidrome also lists people who only wrote or produced something. A Track or album names its artists by ID, so a page can find every artist of a duet.
+- **Genres** come from the albums, and a genre's name is also its ID. Navidrome gives an album the genres of its Tracks.
+- **Their dates** are the latest of their albums. An artist's last play also counts Tracks on somebody else's album.
+
+## Sorting
+
+The core sorts every view, so the order is the same on every device.
+
+By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name, and Tracks of the same album in the order on the record.
+
+### Names
 
 Sort by the name the server supplies for sorting, so that its own choice of ignored words stands. The two servers differ:
 
@@ -75,8 +87,6 @@ So "La Bamba" sorts under B in music and under L in Books. Audiobookshelf may wr
 
 Ignore capitals and accents, and compare numbers by value, so that "Track 2" comes before "Track 10". The order is the same on every device, whatever its language, because Soundfold compares names itself instead of asking the browser or phone.
 
-By year or recently added, the newest comes first, and items without a date come last. Equals are in order of name.
-
 ## Edits
 
 An edit shows at once and is stored on the device until the server accepts it, even if the app closes. If the server refuses it, undo it and show a short notice. Retry after a failed connection, never after a refusal.
@@ -86,5 +96,5 @@ Soundfold saves a pending edit before sending it. It keeps the server's last con
 - **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Smart playlists play but can't be edited, because Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).
 - **Favourites.** Tracks, albums and artists can be favourites. Audiobookshelf has none for Books and Shows. Star ratings aren't used. Navidrome can accept a request for a missing item without saving it, so Soundfold reads favourites back before treating the change as accepted.
 - **Long lists.** Navidrome takes just under 10,000 Tracks in one request. A longer playlist can be extended in parts. A Queue can't, which is why [its length is limited](listening.md#what-goes-in-the-queue).
-- **Plays.** A Track counts once each time through after half its length or four minutes of audio heard, whichever comes first. A seek adds no listening time. The album moves in **Recently played** as soon as the play is saved on the device, including when the Source is unreachable. That order uses the latest of the device's plays and the dates in its copy of the library.
+- **Plays.** A Track counts once each time through after half its length or four minutes of audio heard, whichever comes first. A seek adds no listening time. The Track, its album, artists and genres move in **Recently played** as soon as the play is saved on the device, including when the Source is unreachable. That order uses the latest of the device's plays and the dates in its copy of the library. The device keeps the last play of each album, and of the 2,000 Tracks played most recently.
 - **Sending plays.** Keep unsent plays with their original times. Navidrome counts a repeated report twice and can answer "ok" without saving it. Save that a submission was attempted before sending it. Check the Track's last-played time after an "ok" or a lost reply. If the reply was lost and the time doesn't settle it, leave the play in the device's history and end the attempt. An "ok" with an unchanged older time is a refusal.

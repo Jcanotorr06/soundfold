@@ -12,7 +12,7 @@ Color from a cover means one of two things: this is playing, or this page is abo
 | --- | --- |
 | The open player, with the lists inside it | Lit by the cover of what is playing: background, text, buttons and borders |
 | The collapsed player, and the bar in a wide browser | The same, but the background never moves |
-| The page of an album, Book, Show or Episode, or of an artist or author with a picture | A [fade](#item-pages) from its own cover, whatever is playing |
+| The page of an album, Book, Show or Episode, or of an artist or author with a picture of their own | A [fade](#item-pages) from its own cover, whatever is playing |
 | Everything else, such as Home, the library, search, Settings, the navigation, notices, and the browser's side panel | The [base palette](#base-palette) |
 
 On TV, the color follows the cover in focus on every screen. Whether TV should be calmer too is decided when its stage starts.
@@ -43,9 +43,9 @@ One shared calculation in `packages/design` works out the background, every colo
 - The color is the cover's main hue at one strength: in OKLCH, lightness 0.86 and chroma 0.085 in light, 0.36 and 0.105 in dark.
 - It is strongest behind the cover and title, and has faded into the background before the list starts. It scrolls with the page and never moves by itself.
 - The main button takes the cover's color too. Text, links, borders, the other buttons and the list keep the base palette.
-- A page made of several covers, such as a playlist, genre, series or collection, stays neutral, because no single color is right.
+- A page made of several covers, such as a playlist, genre, series or collection, stays neutral, because no single color is right. So does the page of an artist who only borrows the cover of an album.
 - When the device asks for more contrast, the page is plain.
-- Every such page is built from one part: `ItemPage` in the browser and `ItemScreen` on Android.
+- Every such page is built from one part: `ItemPage` in the browser and `ItemHeader` on Android.
 
 ### Base palette
 
@@ -128,7 +128,7 @@ Use Tailwind for the browser and Windows UI. Use Tailwind through Uniwind in the
 
 Reusable controls own their appearance and states. When a treatment is useful across features, give the control a named variant. Keep feature-specific styling with the feature and layout with the component arranging its children.
 
-- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The Tracks table, used for the Tracks view and playlists, is rendered in the DOM, with keyboard navigation, pointer selection, context menus and drag and drop.
+- **Browser and Windows** use semantic HTML and app-local primitives for common controls. The primitives start as [shadcn](https://ui.shadcn.com/) components on Base UI, copied into `apps/web` and restyled for Fluid. Its linter, `@shadcn/lint`, rejects hardcoded colors and restyling a primitive from a screen. Cover colors reach components through theme variables. TanStack Router handles pages and links. Put Tailwind classes with the component that renders the element. Use CSS for runtime theme variables and cases such as animations or browser integration that component utilities cannot express. The [table of Tracks](screens.md#the-table-of-tracks), used for the Tracks view and playlists, is rendered in the DOM. It draws only the rows near the window, and has one menu for all of them.
   To add a primitive, run `pnpm exec shadcn add <name>` in `apps/web`, never copy its source by hand. The CLI reads `apps/web/components.json` and writes to `apps/web/src/components/ui`. Keep our file when it offers to overwrite one. Then restyle the variants for Fluid, and show each one in `apps/web/src/component-sheet.tsx`. That page is at `/component-sheet/` in development, and the [journeys](testing.md#web-app) check it. Colors for light and dark come from the theme variables in `apps/web/src/tokens.css`, which follow a theme forced in Settings. A link that looks like a button is a `Link` with `buttonVariants`, because `Button` is always announced as a button. [Lint checks](code-rules.md#accessibility-and-text) the last two.
 - **Android phone and TV** both use [Expo Router](adr/0014-expo-router-with-our-own-focus-memory.md) and share one list of routes.
 - **Android phone** uses native controls and app-local primitives styled with Uniwind. Screens use touch interactions. Its theme variables in `apps/android/src/tokens.css` have the web app's names and values, set with `@variant light` and `@variant dark`, because Uniwind can't read `light-dark()`. A color it can't read fails `pnpm --filter @soundfold/android bundle`, but not a Gradle build.

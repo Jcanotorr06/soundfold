@@ -4,7 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 export const libraryViews = ["albums", "artists", "tracks", "genres", "favourites"] as const;
 export type LibraryView = (typeof libraryViews)[number];
 
-export const favouriteKinds = ["tracks", "albums", "artists"] as const;
+const favouriteKinds = ["tracks", "albums", "artists"] as const;
 
 export const albumOrders: ReadonlyArray<AlbumOrder> = [
   "name",

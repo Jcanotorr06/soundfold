@@ -193,6 +193,17 @@ test("the table works from the keyboard", async ({ page }) => {
   await expect(at("Track 1 of Album 02")).toBeFocused();
 });
 
+test("a key opens the menu of a row, which then has focus again", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Playwright's other browsers don't open menus from keys.");
+  await openView(page, "Tracks");
+  await row(page, "Track 1 of Album 02").focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menuItems(page)).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(menuItems(page)).toHaveCount(0);
+  await expect(row(page, "Track 1 of Album 02")).toBeFocused();
+});
+
 test("Ctrl, Shift and the boxes select, and the menu is for all that is selected", async ({
   page,
 }) => {

@@ -19,7 +19,7 @@ export function ArtistPage() {
   if (!artist) return <Missing name={t`Artist`} intro={t`This artist isn't in your library.`} />;
   return (
     <GroupPage group={artist}>
-      <div className="mt-6">
+      <div className="-ms-3 mt-6">
         <FavouriteButton kind="artist" id={artist.id} title={artist.title} />
       </div>
     </GroupPage>
