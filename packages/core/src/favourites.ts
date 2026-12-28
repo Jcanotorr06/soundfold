@@ -1,19 +1,15 @@
 ﻿import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { openEditJournal } from "./edit-journal.ts";
+import { isRefusal, startEditSync } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
 import { logOperation } from "./observability.ts";
-import { lessAndLessOften } from "./retrying.ts";
-import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
-import { type Favourite, type MusicSourceService, type SourceFailure } from "./sources.ts";
-import { noStorage, Storage, type StorageService } from "./storage.ts";
-import { openStoredData } from "./stored-data.ts";
+import type { SourceStatus } from "./source-connection.ts";
+import type { Favourite, MusicSourceService } from "./sources.ts";
+import type { StorageService } from "./storage.ts";
 
 const Item = Schema.Struct({
   kind: Schema.Literals(["track", "album", "artist"]),
@@ -61,28 +57,20 @@ function shown(snapshot: Snapshot): FavouritesState {
   return { trackIds, albumIds, artistIds };
 }
 
-const refused = ({ reason }: SourceFailure) => reason === "refused" || reason === "missing";
-
 export const startFavourites = Effect.fnUntraced(function* (
   source: Pick<MusicSourceService, "readFavourites" | "setFavourite">,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   deviceStorage: StorageService,
   tell: (notice: Notice) => Effect.Effect<void> = () => Effect.void,
 ) {
-  const storage = yield* openStoredData().pipe(
-    Effect.provideService(Storage, deviceStorage),
-    Effect.orElseSucceed(() => noStorage),
-  );
   const state = createStore<FavouritesState | undefined>(() => undefined);
-  const wake = yield* Queue.sliding<void>(1);
-  const refresh = Effect.asVoid(Queue.offer(wake, undefined));
-  let foreground = true;
 
-  const openAccount = (owner: SourceDetails) =>
-    openEditJournal(
-      storage,
-      { area: "pending-edits", key: JSON.stringify(["favourites", owner.address, owner.username]) },
-      (saved) => {
+  const sync = yield* startEditSync<Snapshot["confirmed"], typeof Edit.Type>(
+    connection,
+    deviceStorage,
+    {
+      name: "favourites",
+      decode: (saved) => {
         const empty: Snapshot = { confirmed: [], pending: [] };
         if (saved === undefined) return Effect.succeed(empty);
         const decoded = Schema.decodeOption(Saved)(saved);
@@ -90,115 +78,68 @@ export const startFavourites = Effect.fnUntraced(function* (
           ? Effect.succeed(decoded.value)
           : Effect.as(tell({ type: "favourites-damaged" }), empty);
       },
-      (snapshot) => state.setState(shown(snapshot), true),
-    );
-
-  let active:
-    | { owner: SourceDetails; journal: Effect.Success<ReturnType<typeof openAccount>> }
-    | undefined;
-
-  const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
-    const journal = yield* openAccount(owner);
-    active = { owner, journal };
-    const sameAccount = () => connection.getState().source === owner;
-
-    const synchronise = Effect.gen(function* () {
-      while (sameAccount()) {
-        const sending = journal.read().pending[0];
-        // A fresh baseline includes changes elsewhere and settles an accepted write whose reply
-        // or local acknowledgement was lost. Each queued edit gets its own check.
-        const { items, unreadable } = yield* source.readFavourites;
-        const remote = index(items);
-        const confirmed = index([
-          ...journal.read().confirmed.filter(({ kind }) => unreadable.includes(kind)),
-          ...items,
-        ]);
-        if (!sameAccount()) return;
-        const saveConfirmed = journal.refresh((before) => {
-          const saved = index(before);
-          if (
-            saved.size === confirmed.size &&
-            Array.from(confirmed.keys()).every((id) => saved.has(id))
-          )
-            return before;
-          return Array.from(confirmed.values());
-        });
-        if (!sending) {
-          yield* saveConfirmed;
-          return;
-        }
-
-        const found = remote.has(keyOf(sending.item));
-        const known = found || !unreadable.includes(sending.item.kind);
-        const result = yield* Effect.result(
-          known && found === sending.value
-            ? Effect.void
-            : source.setFavourite(sending.item, sending.value),
-        );
-        if (Result.isFailure(result) && !refused(result.failure)) {
-          yield* saveConfirmed;
-          return yield* result.failure;
-        }
-        if (Result.isSuccess(result)) apply(confirmed, sending);
-
-        yield* journal.finish(Array.from(confirmed.values()));
-        if (Result.isFailure(result)) {
-          yield* tell({ type: "favourite-refused" });
-        }
-        if (!journal.read().pending.length) return;
-      }
-    });
-
-    let delay = 1000;
-    while (sameAccount()) {
-      const result = yield* Effect.result(logOperation("command.favourites.sync", synchronise));
-      const after = Result.isSuccess(result) ? "3 minutes" : delay;
-      delay = Result.isSuccess(result) ? 1000 : Math.min(delay * 2, 300_000);
-      yield* Effect.raceFirst(
-        Queue.take(wake),
-        foreground &&
-          !(
-            Result.isFailure(result) &&
-            "reason" in result.failure &&
-            result.failure.reason === "sign-in-required"
-          )
-          ? Effect.sleep(after)
-          : Effect.never,
-      );
-    }
-  });
-
-  yield* accountsOf(connection).pipe(
-    Stream.switchMap((owner) =>
-      Stream.fromEffectDrain(
-        Effect.gen(function* () {
-          active = undefined;
-          state.setState(undefined, true);
-          if (owner) {
-            yield* keep(owner).pipe(Effect.retry(lessAndLessOften));
+      publish: (snapshot) => state.setState(snapshot && shown(snapshot), true),
+      synchronise: Effect.fnUntraced(function* (journal, isCurrent) {
+        while (isCurrent()) {
+          const sending = journal.read().pending[0];
+          // A fresh baseline includes changes elsewhere and settles an accepted write whose reply
+          // or local acknowledgement was lost. Each queued edit gets its own check.
+          const { items, unreadable } = yield* source.readFavourites;
+          const remote = index(items);
+          const confirmed = index([
+            ...journal.read().confirmed.filter(({ kind }) => unreadable.includes(kind)),
+            ...items,
+          ]);
+          if (!isCurrent()) return;
+          const saveConfirmed = journal.refresh((before) => {
+            const saved = index(before);
+            if (
+              saved.size === confirmed.size &&
+              Array.from(confirmed.keys()).every((id) => saved.has(id))
+            )
+              return before;
+            return Array.from(confirmed.values());
+          });
+          if (!sending) {
+            yield* saveConfirmed;
+            return;
           }
-        }),
-      ),
-    ),
-    Stream.runDrain,
-    Effect.forkScoped,
+
+          const found = remote.has(keyOf(sending.item));
+          const known = found || !unreadable.includes(sending.item.kind);
+          const result = yield* Effect.result(
+            known && found === sending.value
+              ? Effect.void
+              : source.setFavourite(sending.item, sending.value),
+          );
+          if (Result.isFailure(result) && !isRefusal(result.failure)) {
+            yield* saveConfirmed;
+            return yield* result.failure;
+          }
+          if (Result.isSuccess(result)) apply(confirmed, sending);
+
+          yield* journal.finish(Array.from(confirmed.values()));
+          if (Result.isFailure(result)) {
+            yield* tell({ type: "favourite-refused" });
+          }
+          if (!journal.read().pending.length) return;
+        }
+      }),
+    },
   );
 
   const set = (item: Favourite, value?: boolean) =>
     logOperation(
       "command.favourites.set",
-      Effect.gen(function* () {
-        if (!active || active.owner !== connection.getState().source) return;
-        yield* active.journal
-          .enqueue((before) => {
-            const current = withPending(before).has(keyOf(item));
-            return value === current ? undefined : { item, value: value ?? !current };
-          })
-          .pipe(
-            Effect.tap(refresh),
-            Effect.catch(() => tell({ type: "favourite-unsaved" })),
-          );
-      }),
+      sync
+        .enqueue((before) => {
+          const current = withPending(before).has(keyOf(item));
+          return value === current ? [] : [{ item, value: value ?? !current }];
+        })
+        .pipe(
+          Effect.asVoid,
+          Effect.catch(() => tell({ type: "favourite-unsaved" })),
+        ),
     );
 
   return {
@@ -215,10 +156,7 @@ export const startFavourites = Effect.fnUntraced(function* (
       }
     },
     set,
-    setForeground: (visible: boolean) =>
-      Effect.sync(() => {
-        foreground = visible;
-      }).pipe(Effect.andThen(refresh)),
-    refresh,
+    setForeground: sync.setForeground,
+    refresh: sync.refresh,
   };
 });
