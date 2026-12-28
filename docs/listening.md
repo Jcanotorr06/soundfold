@@ -111,7 +111,7 @@ A change to a Queue that isn't playing, such as adding an album while a Book pla
 - A Queue can read as empty while another device is saving it, so read again before believing it.
 - A shuffled Queue is saved in its shuffled order. Another device sees an ordinary Queue, and only the original device can un-shuffle it.
 
-Two clients on one account used different `c` values against Navidrome 0.65.0 and 0.66.0 in Docker. Each read the other's Queue save with `getPlayQueue`, which returned the writer's name in `changedBy`. After both sent `scrobble` with `submission=false`, each read two `getNowPlaying` entries with distinct `playerName` values, even when both played the same Track. This worked with a separate API key per client and with the same password using a fresh salt for each request. [Device identity proof](https://github.com/Jcanotorr06/soundfold/issues/184)
+Two clients on one account used different `c` values against Navidrome 0.65.0 and 0.66.0 in Docker. Each read the other's Queue save with `getPlayQueue`, which returned the writer's name in `changedBy`. After both sent `scrobble` with `submission=false`, each read two `getNowPlaying` entries with distinct `playerName` values, even when both played the same Track. This worked with a separate API key per client and with the same password using a fresh salt for each request. [Issue #184](https://github.com/Jcanotorr06/soundfold/issues/184)
 
 ## Syncing listening after reconnecting
 
