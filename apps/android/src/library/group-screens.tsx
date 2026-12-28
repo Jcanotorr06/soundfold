@@ -12,7 +12,7 @@ import { AlbumGrid } from "./album-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { ArtistPageContext } from "./use-go-to-artist.ts";
+import { ArtistPageContext } from "./use-go-to.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 export function ArtistScreen() {
@@ -75,10 +75,19 @@ function GroupScreen({
 }
 
 /** It may still arrive, until the library is whole. */
-function Missing({ heading, intro }: { readonly heading: string; readonly intro: string }) {
+export function Missing({
+  heading,
+  intro,
+  isKnown = true,
+}: {
+  readonly heading: string;
+  readonly intro: string;
+  /** For what arrives beside the library: whether that is there. */
+  readonly isKnown?: boolean;
+}) {
   const { t } = useLingui();
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  if (!isWhole)
+  if (!isWhole || !isKnown)
     return (
       <Screen heading={heading}>
         <LoadingLine />

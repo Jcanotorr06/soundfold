@@ -36,7 +36,7 @@ const songs = albums.flatMap((album) =>
   })),
 );
 
-export interface MadeUpPlaylist {
+interface MadeUpPlaylist {
   readonly id: string;
   readonly name: string;
   readonly owner?: string;

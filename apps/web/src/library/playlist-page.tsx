@@ -3,9 +3,7 @@ import { playlistOrders, type PlaylistWithTracks } from "@soundfold/core";
 import { lengthText, spokenLength } from "@soundfold/text";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
-import { Icon } from "#components/icon.tsx";
 import { MenuButton } from "#components/with-menu.tsx";
-import { Button } from "#components/ui/button.tsx";
 
 import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -14,6 +12,7 @@ import { AddToQueueItems } from "./add-to-queue-items.tsx";
 import { Missing } from "./group-pages.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { playlistSearch } from "./library-search.ts";
+import { PlayButtons } from "./play-buttons.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { SortSelect } from "./sort-select.tsx";
 import { TrackTable } from "./track-table.tsx";
@@ -72,18 +71,10 @@ function ShownPlaylist({ playlist }: { readonly playlist: PlaylistWithTracks }) 
               <span className="sr-only">{`, ${spokenLength(durationSeconds)}`}</span>
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button size="lg" onClick={() => playFrom(0)}>
-                <Icon name="playFill" />
-                <Trans>Play</Trans>
-              </Button>
-              <Button
-                size="lg"
-                variant="secondary"
-                onClick={() => core && void run(core.commands.player.playShuffled(tracks))}
-              >
-                <Icon name="shuffle" />
-                <Trans>Shuffle</Trans>
-              </Button>
+              <PlayButtons
+                onPlay={() => playFrom(0)}
+                onShuffle={() => core && void run(core.commands.player.playShuffled(tracks))}
+              />
               <MenuButton
                 name={title}
                 items={

@@ -17,10 +17,13 @@ const rowHeight = (fontScale: number) => Math.ceil((25 + 43.6 * fontScale) / 8) 
 /** Tracks from many albums, below a header that scrolls with them. Only what is near the screen is drawn. */
 export function TrackList({
   tracks,
+  keys,
   header,
   onPlay,
 }: {
   readonly tracks: ReadonlyArray<Track>;
+  /** One for each row, where the same Track can be in several. */
+  readonly keys?: ReadonlyArray<string>;
   /** As wide as the screen. */
   readonly header: ReactElement;
   readonly onPlay: (index: number) => void;
@@ -32,7 +35,7 @@ export function TrackList({
       <LegendList
         ref={ref}
         data={tracks}
-        keyExtractor={({ id }) => id}
+        keyExtractor={({ id }, index) => keys?.[index] ?? id}
         recycleItems
         estimatedItemSize={minHeight}
         ListHeaderComponent={header}

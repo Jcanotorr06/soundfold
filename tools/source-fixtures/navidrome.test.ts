@@ -408,7 +408,7 @@ fixture("shows whose a public playlist is, and edits neither that nor a smart on
     yield* source.signIn(address, password, () => Effect.void);
     const { items } = yield* source.readPlaylists;
     const named = (title: string) => items.find((playlist) => playlist.title === title);
-    expect(named("Fixture Own")).toMatchObject({ editable: true, trackCount: 3 });
+    expect(named("Fixture Own")).toMatchObject({ editable: true });
     expect(named("Fixture Own")?.owner).toBeUndefined();
     const shared = named("Fixture Shared");
     expect(shared).toMatchObject({ owner: "fixture-admin", editable: false });

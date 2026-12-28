@@ -1,0 +1,86 @@
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { PlaylistWithTracks } from "@soundfold/core";
+import { useRouter } from "expo-router";
+import type { ReactElement } from "react";
+import { Pressable } from "react-native";
+
+import { WithMenu } from "../components/menu.tsx";
+import { Text } from "../components/text.tsx";
+import { useCore } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
+import { CoverGrid } from "./cover-grid.tsx";
+import { LibraryCover } from "./library-cover.tsx";
+import { useAddToPlaylist } from "./use-add-to-playlist.ts";
+import { useAddToQueue } from "./use-add-to-queue.ts";
+
+export function PlaylistGrid({
+  playlists,
+  header,
+}: {
+  readonly playlists: ReadonlyArray<PlaylistWithTracks>;
+  readonly header: ReactElement;
+}) {
+  return (
+    <CoverGrid items={playlists} header={header}>
+      {(playlist) => <PlaylistTile playlist={playlist} />}
+    </CoverGrid>
+  );
+}
+
+function PlaylistTile({
+  playlist: { id, title, owner, coverId, tracks },
+}: {
+  readonly playlist: PlaylistWithTracks;
+}) {
+  const { t } = useLingui();
+  const router = useRouter();
+  const run = useCommand();
+  const core = useCore();
+  const addToQueue = useAddToQueue();
+  const addToPlaylist = useAddToPlaylist();
+  const facts = [
+    plural(tracks.length, { one: "# Track", other: "# Tracks" }),
+    ...(owner === undefined ? [] : [t`By ${owner}`]),
+  ];
+  const link = (openMenu?: () => void) => (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={[title, ...facts].join(", ")}
+      className="active:opacity-80"
+      onPress={() => router.push({ pathname: "/library/playlists/[id]", params: { id } })}
+      onLongPress={openMenu}
+    >
+      <LibraryCover coverId={coverId} />
+      <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
+      {facts.map((fact) => (
+        <Text key={fact} className="pe-9 text-caption text-muted-foreground">
+          {fact}
+        </Text>
+      ))}
+    </Pressable>
+  );
+  // Nothing can be done with an empty one.
+  if (tracks.length === 0) return link();
+  return (
+    <WithMenu
+      name={title}
+      items={() => [
+        {
+          name: t`Play`,
+          onPress: () => core && void run(core.commands.player.playTracks(tracks, 0)),
+        },
+        {
+          name: t`Shuffle`,
+          onPress: () => core && void run(core.commands.player.playShuffled(tracks)),
+        },
+        ...addToQueue(() => tracks),
+        ...addToPlaylist(() => tracks, id),
+      ]}
+      className="relative"
+      belowCover
+    >
+      {link}
+    </WithMenu>
+  );
+}

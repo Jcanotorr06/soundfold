@@ -24,6 +24,7 @@ import { ChoiceRow } from "./choice-row.tsx";
 import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { PlaylistGrid } from "./playlist-grid.tsx";
 import { TrackList } from "./track-list.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -67,7 +68,7 @@ export function LibraryScreen() {
   );
 }
 
-type LibraryView = "albums" | "artists" | "tracks" | "genres" | "favourites";
+type LibraryView = "albums" | "artists" | "tracks" | "playlists" | "genres" | "favourites";
 
 /** What each view gets: its order, and what is above its list and scrolls with it. */
 interface ViewProps<Order = LibraryOrder> {
@@ -103,6 +104,7 @@ function Music({ children }: { readonly children: ReactNode }) {
             { value: "albums", label: t`Albums` },
             { value: "artists", label: t`Artists` },
             { value: "tracks", label: t`Tracks` },
+            { value: "playlists", label: t`Playlists` },
             { value: "genres", label: t`Genres` },
             { value: "favourites", label: t`Favourites` },
           ]}
@@ -140,6 +142,8 @@ function Music({ children }: { readonly children: ReactNode }) {
       return <Artists key={order} order={shared} header={header} />;
     case "tracks":
       return <Tracks key={order} order={shared} header={header} />;
+    case "playlists":
+      return <Playlists key={order} order={shared} header={header} />;
     case "genres":
       return <Genres key={order} order={shared} header={header} />;
     case "favourites":
@@ -192,6 +196,24 @@ function Genres({ order, header }: ViewProps) {
           above={header}
           isEmpty={genres.length === 0}
           empty={t`None of your albums has a genre.`}
+        />
+      }
+    />
+  );
+}
+
+function Playlists({ order, header }: ViewProps) {
+  const { t } = useLingui();
+  const playlists = useMusicLibrary((library) => library.playlists(order));
+  return (
+    <PlaylistGrid
+      playlists={playlists ?? []}
+      header={
+        <Header
+          above={header}
+          // Nothing is certain until the server has answered.
+          isEmpty={playlists?.length === 0}
+          empty={t`There are no playlists on your server yet.`}
         />
       }
     />

@@ -22,6 +22,8 @@ msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 
 #. placeholder {0}: tracks.length
 #: apps/android/src/library/album-screen.tsx
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/library/playlist-screen.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/album-page.tsx
 #: apps/web/src/library/playlist-grid.tsx
@@ -107,6 +109,7 @@ msgstr "{server} returned a server error. Try again when the server is ready."
 msgid "{total} s"
 msgstr "{total} s"
 
+#: apps/android/src/library/use-add-to-playlist.ts
 #: apps/web/src/library/add-to-playlist-items.tsx
 #: apps/web/src/library/track-table.tsx
 msgid "Add to playlist"
@@ -122,6 +125,7 @@ msgstr "Add to Queue"
 msgid "Added"
 msgstr "Added"
 
+#: apps/android/src/library/use-add-to-playlist.ts
 #: apps/web/src/library/add-to-playlist-items.tsx
 msgid "Added to {title}"
 msgstr "Added to {title}"
@@ -207,6 +211,8 @@ msgstr "Automatic: by album when one plays in order"
 msgid "Books"
 msgstr "Books"
 
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-grid.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "By {owner}"
@@ -355,19 +361,18 @@ msgstr "Genres"
 msgid "Go back"
 msgstr "Go back"
 
-#: apps/android/src/library/use-go-to-artist.ts
+#: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/go-to-artist-items.tsx
 msgid "Go to {title}"
 msgstr "Go to {title}"
 
-#: apps/android/src/library/track-row.tsx
-#: apps/android/src/playback/queue-list.tsx
+#: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/track-menu-items.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Go to album"
 msgstr "Go to album"
 
-#: apps/android/src/library/use-go-to-artist.ts
+#: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/go-to-artist-items.tsx
 msgid "Go to artist"
 msgstr "Go to artist"
@@ -553,11 +558,11 @@ msgid "Paused"
 msgstr "Paused"
 
 #: apps/android/src/app/core-development.tsx
-#: apps/android/src/library/album-screen.tsx
+#: apps/android/src/library/play-buttons.tsx
+#: apps/android/src/library/playlist-grid.tsx
 #: apps/android/src/playback/player-controls.tsx
-#: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/play-buttons.tsx
 #: apps/web/src/library/playlist-grid.tsx
-#: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
 msgid "Play"
@@ -603,6 +608,7 @@ msgstr "Player"
 msgid "Playing"
 msgstr "Playing"
 
+#: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "Playlist"
 msgstr "Playlist"
@@ -611,6 +617,7 @@ msgstr "Playlist"
 msgid "Playlist order"
 msgstr "Playlist order"
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Playlists"
 msgstr "Playlists"
@@ -769,11 +776,11 @@ msgstr "Settings"
 msgid "Shows"
 msgstr "Shows"
 
-#: apps/android/src/library/album-screen.tsx
+#: apps/android/src/library/play-buttons.tsx
+#: apps/android/src/library/playlist-grid.tsx
 #: apps/android/src/playback/queue-list.tsx
-#: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/play-buttons.tsx
 #: apps/web/src/library/playlist-grid.tsx
-#: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -875,6 +882,7 @@ msgstr "The playlist change could not be saved on this device."
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "There are no playlists on your server yet."
 msgstr "There are no playlists on your server yet."
@@ -889,6 +897,7 @@ msgstr "There is no music on your server yet."
 msgid "There is no page here"
 msgstr "There is no page here"
 
+#: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "There is nothing in this playlist yet."
 msgstr "There is nothing in this playlist yet."
@@ -925,6 +934,7 @@ msgstr "This device is offline. Connect to a network and try again."
 msgid "This genre isn't in your library."
 msgstr "This genre isn't in your library."
 
+#: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "This playlist isn't in your library."
 msgstr "This playlist isn't in your library."
