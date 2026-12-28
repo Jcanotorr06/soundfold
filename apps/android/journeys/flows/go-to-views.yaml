@@ -1,0 +1,10 @@
+appId: io.github.jcanotorr06.soundfold
+---
+# Back to the top of the library, where the views are.
+- scrollUntilVisible:
+    element: ^Albums$
+    direction: UP
+# It can still be behind the status bar.
+- swipe:
+    start: 97%, 40%
+    end: 97%, 80%

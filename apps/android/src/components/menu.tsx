@@ -27,7 +27,8 @@ export function WithMenu({
 }: {
   /** What the menu is for, such as a title. */
   readonly name: string;
-  readonly items: ReadonlyArray<MenuItem>;
+  /** Asked for once the menu opens, because a list draws many rows and opens few. */
+  readonly items: () => ReadonlyArray<MenuItem>;
   readonly className: string;
   /** Puts the button beside the text under a square cover, instead of after everything. */
   readonly belowCover?: boolean;
@@ -57,7 +58,7 @@ export function WithMenu({
       ) : (
         button
       )}
-      {isOpen && <Menu name={name} items={items} close={() => setOpen(false)} />}
+      {isOpen && <Menu name={name} items={items()} close={() => setOpen(false)} />}
     </View>
   );
 }

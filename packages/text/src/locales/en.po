@@ -8,6 +8,8 @@ msgstr ""
 "Language: en\n"
 
 #. placeholder {0}: albums.length
+#: apps/android/src/library/group-grid.tsx
+#: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-grid.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "{0, plural, one {# album} other {# albums}}"
@@ -125,7 +127,7 @@ msgstr "Added to the Queue"
 msgid "Album"
 msgstr "Album"
 
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/favourites.tsx
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
@@ -157,12 +159,15 @@ msgstr "API key (recommended)"
 msgid "Appearance"
 msgstr "Appearance"
 
+#: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 #: apps/web/src/library/sort-select.tsx
 #: apps/web/src/library/track-table.tsx
 msgid "Artist"
 msgstr "Artist"
 
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Artists"
@@ -308,7 +313,7 @@ msgstr "Favourite"
 msgid "Favourite: {title}"
 msgstr "Favourite: {title}"
 
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/favourites.tsx
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
@@ -320,10 +325,12 @@ msgstr "Favourites"
 msgid "Follow the device"
 msgstr "Follow the device"
 
+#: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "Genre"
 msgstr "Genre"
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Genres"
 msgstr "Genres"
@@ -332,6 +339,7 @@ msgstr "Genres"
 msgid "Go back"
 msgstr "Go back"
 
+#: apps/android/src/library/use-go-to-artist.ts
 #: apps/web/src/library/go-to-artist-items.tsx
 msgid "Go to {title}"
 msgstr "Go to {title}"
@@ -343,6 +351,7 @@ msgstr "Go to {title}"
 msgid "Go to album"
 msgstr "Go to album"
 
+#: apps/android/src/library/use-go-to-artist.ts
 #: apps/web/src/library/go-to-artist-items.tsx
 msgid "Go to artist"
 msgstr "Go to artist"
@@ -353,7 +362,7 @@ msgid "Go to Home"
 msgstr "Go to Home"
 
 #: apps/android/src/library/album-screen.tsx
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/group-screens.tsx
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/album-page.tsx
 #: apps/web/src/library/group-pages.tsx
@@ -460,20 +469,22 @@ msgstr "Navidrome rejected the sign-in. Check your API key or username and passw
 msgid "Next"
 msgstr "Next"
 
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite albums yet."
 msgstr "No favourite albums yet."
 
+#: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite artists yet."
 msgstr "No favourite artists yet."
 
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite Tracks yet."
 msgstr "No favourite Tracks yet."
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "None of your albums has a genre."
 msgstr "None of your albums has a genre."
@@ -844,6 +855,7 @@ msgstr "There is nothing to search yet."
 msgid "This album isn't in your library."
 msgstr "This album isn't in your library."
 
+#: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "This artist isn't in your library."
 msgstr "This artist isn't in your library."
@@ -860,6 +872,7 @@ msgstr "This device doesn't trust the server's certificate. Check the server's H
 msgid "This device is offline. Connect to a network and try again."
 msgstr "This device is offline. Connect to a network and try again."
 
+#: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "This genre isn't in your library."
 msgstr "This genre isn't in your library."
@@ -881,7 +894,8 @@ msgstr "Today"
 msgid "Track {position} of {trackCount}"
 msgstr "Track {position} of {trackCount}"
 
-#: apps/android/src/library/favourites-screen.tsx
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/favourites-view.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Tracks"
@@ -925,6 +939,7 @@ msgstr "Use it here"
 msgid "Username"
 msgstr "Username"
 
+#: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "View"
 msgstr "View"

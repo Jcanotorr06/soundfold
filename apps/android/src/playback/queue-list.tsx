@@ -212,7 +212,7 @@ function Rows({
             <WithMenu
               name={item.title}
               className="flex-row items-center"
-              items={itemsFor(index, item.albumId)}
+              items={() => itemsFor(index, item.albumId)}
             >
               {(openMenu) => (
                 <>
