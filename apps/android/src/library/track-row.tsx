@@ -4,11 +4,12 @@ import { currentTrack } from "@soundfold/core";
 import { clockText, spokenClock } from "@soundfold/text";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
-import { type MenuItem, WithMenu } from "../components/menu.tsx";
+import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useGoToArtist } from "./use-go-to-artist.ts";
 
 export function TrackRow({
   track,
@@ -26,18 +27,21 @@ export function TrackRow({
   const { t } = useLingui();
   const router = useRouter();
   const addToQueue = useAddToQueue();
+  const goToArtist = useGoToArtist();
   const { id, albumId, title, durationSeconds } = track;
   const trackNumber = showNumber ? track.trackNumber : undefined;
   const artist = track.artist === albumArtist ? "" : track.artist;
   const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);
-  const goToAlbum: MenuItem = {
-    name: t`Go to album`,
-    onPress: () => router.push({ pathname: "/library/albums/[id]", params: { id: albumId } }),
-  };
+  const goToAlbum = () =>
+    router.push({ pathname: "/library/albums/[id]", params: { id: albumId } });
   return (
     <WithMenu
       name={title}
-      items={[...addToQueue(() => [track]), ...(albumArtist === undefined ? [goToAlbum] : [])]}
+      items={() => [
+        ...addToQueue(() => [track]),
+        ...(albumArtist === undefined ? [{ name: t`Go to album`, onPress: goToAlbum }] : []),
+        ...goToArtist(track.artistIds),
+      ]}
       className="flex-row items-center border-b border-border"
     >
       {(openMenu) => (

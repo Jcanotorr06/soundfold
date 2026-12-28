@@ -17,6 +17,7 @@ import { FavouriteButton } from "./favourite-button.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useGoToArtist } from "./use-go-to-artist.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 export function AlbumScreen() {
@@ -46,6 +47,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
   const run = useCommand();
   const core = useCore();
   const addToQueue = useAddToQueue();
+  const goToArtist = useGoToArtist();
   const playFrom = (index: number) => {
     if (core) void run(core.commands.player.playAlbum(tracks, index));
   };
@@ -97,7 +99,11 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
             <View className="flex-row">
               <FavouriteButton kind="album" id={album.id} title={album.title} />
               {tracks.length > 0 && (
-                <WithMenu name={album.title} items={addToQueue(() => tracks)} className="" />
+                <WithMenu
+                  name={album.title}
+                  items={() => [...addToQueue(() => tracks), ...goToArtist(album.artistIds)]}
+                  className=""
+                />
               )}
             </View>
           </View>

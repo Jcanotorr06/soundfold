@@ -86,8 +86,8 @@ export const startCore = Effect.gen(function* () {
     player: {
       playAlbum: (...album: Parameters<typeof playTracks>) =>
         playerAction("play-album", playTracks(...album)),
-      playFavourites: (tracks: Parameters<typeof playTracks>[0], index: number) =>
-        playerAction("play-favourites", playTracks(tracks, index)),
+      playTracks: (tracks: Parameters<typeof playTracks>[0], index: number) =>
+        playerAction("play-tracks", playTracks(tracks, index)),
       shuffleAlbum: (tracks: Parameters<typeof shuffleAlbum>[0]) =>
         playerAction("shuffle-album", shuffleAlbum(tracks)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),

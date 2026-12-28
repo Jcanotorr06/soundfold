@@ -58,6 +58,8 @@ Every page has the same shape: cover, title, a line or two about it, the main bu
 | Show | Speed, auto-play, automatic Downloads, and an "Unfinished only" filter | Its Episodes, newest first |
 | Episode | Play or Resume, Up Next, Download | Its notes, then the Show's other Episodes |
 
+An artist's albums are those by them and those with a Track by them, the newest year first. A genre's albums are in order of name.
+
 Download and automatic Downloads are on Android phone only. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
 
 ### Menus
@@ -72,6 +74,8 @@ Each item has a menu button. Holding the item, or right-clicking it in the brows
 | Artist, genre | Start an instant mix |
 | In the Queue or Up Next | Move, and Remove. In the Queue, also Play next and Go to album |
 
+A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out.
+
 A playlist the listener owns can also be renamed and deleted.
 
 ## Library
@@ -84,11 +88,21 @@ One tab, switching between Music, Books and Shows at the top. It reopens on the 
 | Books | Unfinished Books | All, Authors, Series, Collections |
 | Shows | Unfinished Episodes | Shows, New Episodes, Up Next |
 
-The Favourites view has separate lists for Tracks and albums. Its Tracks play in the order shown. The heart is available on a Track row and in the player, and on an album cover tile and page.
+The Favourites view has separate lists for Tracks, albums and artists. Its Tracks play in the order shown. The heart is available on a Track row and in the player, and on the tile and page of an album or artist.
 
-Views sort by name, recently added or recently played. Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order.
+An artist or genre is shown by its own picture, or else by the cover of its first album.
 
-In the browser and on Windows, the Tracks view and playlists are [a sortable table](visual-design.md#building-it).
+Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the view and its order, so that going back finds both.
+
+### The table of Tracks
+
+In the browser and on Windows, the Tracks view and playlists are a table. Selecting a heading sorts by that column, and selecting it again turns the order round. When there is no room for every column, the dates go first, then the album, then the artist, which moves below the title. **Sort by** still offers each order.
+
+- A click or Enter plays from that Track. It never selects.
+- Ctrl+click, the box in front of a Track, or Space selects it or lets it go. Shift+click and Shift with the arrows select everything in between. Ctrl+A selects all, and Escape lets all go.
+- The arrows, Page Up, Page Down, Home and End move between Tracks. Tab goes on to the buttons of the current one.
+- While something is selected, a bar offers Play next and Add to Queue for all of it. So does the menu of any selected Track. The menu of another Track is for that one, and lets the selection go.
+- Dragging a selected Track takes all that is selected to the Queue's panel or its button, which adds them at the end. Without a Queue, nothing can be dragged. Everything that dragging does is in the menu too.
 
 On Android phone, a **Downloaded** filter works in all three.
 

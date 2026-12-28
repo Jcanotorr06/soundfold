@@ -169,20 +169,24 @@ test("an album that isn't there leads back to the library", async ({ page }) => 
 });
 test("the Library, Favourites and player show the same hearts", async ({ page }) => {
   await routeNavidrome(page);
-  const starred = { song: new Set<string>(["album-02-2"]), album: new Set<string>() };
+  const starred = {
+    song: new Set<string>(["album-02-2"]),
+    album: new Set<string>(),
+    artist: new Set<string>(),
+  };
   await page.route(/\/rest\/(getStarred2|star|unstar)$/u, async (route) => {
     const request = route.request();
     const endpoint = new URL(request.url()).pathname.split("/").at(-1);
     const params = new URLSearchParams(request.postData() ?? "");
-    const track = params.get("id");
-    const release = params.get("albumId");
-    if (track) {
-      if (endpoint === "star") starred.song.add(track);
-      else starred.song.delete(track);
-    }
-    if (release) {
-      if (endpoint === "star") starred.album.add(release);
-      else starred.album.delete(release);
+    for (const [kind, name] of [
+      ["song", "id"],
+      ["album", "albumId"],
+      ["artist", "artistId"],
+    ] as const) {
+      const id = params.get(name);
+      if (id === null) continue;
+      if (endpoint === "star") starred[kind].add(id);
+      else starred[kind].delete(id);
     }
     await route.fulfill({
       headers: { "access-control-allow-origin": "*" },
@@ -195,6 +199,7 @@ test("the Library, Favourites and player show the same hearts", async ({ page })
             starred2: {
               song: Array.from(starred.song, (id) => ({ id })),
               album: Array.from(starred.album, (id) => ({ id })),
+              artist: Array.from(starred.artist, (id) => ({ id })),
             },
           }),
         },
@@ -211,15 +216,23 @@ test("the Library, Favourites and player show the same hearts", async ({ page })
   await heart("Album 01").click();
   await expect(heart("Album 01")).toHaveAttribute("aria-pressed", "true");
   await heart("Track 1 of Album 01").click();
+  await page.getByRole("button", { name: "More for Album 01" }).click();
+  await page.getByRole("menuitem", { name: "Go to artist" }).click();
+  await expect(heading(page, "Made Up")).toBeVisible();
+  await heart("Made Up").click();
   await page.getByRole("link", { name: "Library", exact: true }).click();
-  await page.getByRole("link", { name: "Favourites" }).press("Enter");
-  await expect(heading(page, "Favourites")).toBeFocused();
+  await page.getByRole("tab", { name: "Favourites" }).click();
   await expect(heart("Track 1 of Album 01")).toHaveAttribute("aria-pressed", "true");
   await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("tab", { name: "Albums" }).click();
+  const lists = page.getByRole("tablist", { name: "Favourites" });
+  await lists.getByRole("tab", { name: "Artists" }).click();
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText([/^Made Up/u]);
+  await expect(heart("Made Up")).toHaveAttribute("aria-pressed", "true");
+  await lists.getByRole("tab", { name: "Albums" }).click();
   await expect(album(page, "01")).toBeVisible();
+  await expect(page).toHaveURL("/library?view=favourites&list=albums");
   await expectNoAxeViolations(page);
-  await page.getByRole("tab", { name: "Tracks" }).press("Enter");
+  await lists.getByRole("tab", { name: "Tracks" }).press("Enter");
   await expectNoAxeViolations(page);
   await page.getByRole("button", { name: "More for Track 1 of Album 01" }).click();
   await page.getByRole("menuitem", { name: "Go to album" }).click();

@@ -81,6 +81,31 @@ it.effect("reads every page, also when the last one is full", () =>
   }),
 );
 
+it.effect("reads an album's genres and when a Track was last played", () =>
+  Effect.gen(function* () {
+    const played = { ...song("played"), played: "2026-12-26T10:00:00Z" };
+    const source = yield* signedIn([played, song("never")], (query) => ({
+      artist: page([{ id: "artist", name: "Artist" }], query, "artist"),
+      album: page(
+        [
+          { ...album, genre: "Folk", genres: [{ name: "Folk" }, { name: "R&B / Soul" }] },
+          // What Navidrome sends for an album without any.
+          { ...album, id: "plain", genres: [] },
+        ],
+        query,
+        "album",
+      ),
+      song: page([played, song("never")], query, "song"),
+    }));
+    const [part] = yield* Stream.runCollect(source.readLibrary);
+    expect(part?.albums.map(({ genres }) => genres)).toEqual([["Folk", "R&B / Soul"], undefined]);
+    expect(part?.tracks.map(({ playedAt }) => playedAt)).toEqual([
+      Date.UTC(2026, 11, 26, 10),
+      undefined,
+    ]);
+  }),
+);
+
 it.effect("an empty page that may hide an error is a failure, not the end", () =>
   Effect.gen(function* () {
     // Navidrome logs a failed search and answers as if nothing matched.

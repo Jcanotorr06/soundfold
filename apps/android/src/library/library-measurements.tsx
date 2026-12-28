@@ -1,5 +1,5 @@
 import { LegendList } from "@legendapp/list/react-native";
-import { Track } from "@soundfold/core";
+import { type RunningMusicLibrary, Track } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { useLocalSearchParams } from "expo-router";
@@ -47,6 +47,14 @@ function usually(work: () => unknown) {
   const times = Array.from({ length: 5 }, () => timed(work)[0]);
   return times.sort((one, other) => one - other)[2];
 }
+
+/** What a view waits for when it first opens. After that, its order is kept. */
+const measureViews = (library: RunningMusicLibrary) => ({
+  tracksByNameMs: timed(() => library.tracks("name"))[0],
+  tracksByAddedMs: timed(() => library.tracks("recently-added"))[0],
+  artistsMs: timed(() => library.artists("name"))[0],
+  genresMs: timed(() => library.genres("name"))[0],
+});
 
 function measure(tracks: ReadonlyArray<Track>) {
   const records = Array.from({ length: Math.ceil(tracks.length / 500) }, (_, index) =>
@@ -99,7 +107,11 @@ export function LibraryMeasurementsScreen() {
         accessibilityRole="button"
         className="min-h-12 justify-center rounded-full bg-primary px-6"
         onPress={() => {
-          const measured = JSON.stringify(measure(allTracks()), undefined, 2);
+          const measured = JSON.stringify(
+            { ...(library && measureViews(library)), ...measure(allTracks()) },
+            undefined,
+            2,
+          );
           setResults(measured);
           void run(Effect.logInfo(`library-measurements ${measured}`));
         }}

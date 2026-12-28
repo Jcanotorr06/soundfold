@@ -1,6 +1,22 @@
 import type { Album, LibraryName, Track } from "./sources.ts";
 
-export type AlbumOrder = "name" | "year" | "recently-added" | "recently-played";
+// Each list has the orders as a listener chooses between them.
+
+/** How every view of the library can be sorted. */
+export const libraryOrders = ["name", "recently-added", "recently-played"] as const;
+export type LibraryOrder = (typeof libraryOrders)[number];
+export const albumOrders = ["name", "year", "recently-added", "recently-played"] as const;
+export type AlbumOrder = (typeof albumOrders)[number];
+/** The table of Tracks sorts by each of its columns. */
+export const trackOrders = [
+  "name",
+  "artist",
+  "album",
+  "length",
+  "recently-added",
+  "recently-played",
+] as const;
+export type TrackOrder = (typeof trackOrders)[number];
 
 // Intl's collators differ between Android and browsers, so names are turned into keys that compare the
 // same everywhere.
@@ -37,9 +53,17 @@ const byValue = (digits: string) => {
   return String(number.length).padStart(3, "0") + number;
 };
 
-function sortKey({ title, sortTitle }: LibraryName) {
-  const name = sortTitle ?? title.trim().replace(/^(?:the|an?)\s+(?=\S)/iu, "");
-  return plain(name).replace(/\d+/gu, byValue);
+const nameKey = (name: string) => plain(name).replace(/\d+/gu, byValue);
+const withoutArticle = (name: string) => name.trim().replace(/^(?:the|an?)\s+(?=\S)/iu, "");
+
+/** Kept, because working them out takes longer than sorting by them. */
+const sortKeys = new WeakMap<LibraryName, string>();
+function sortKey(item: LibraryName) {
+  const known = sortKeys.get(item);
+  if (known !== undefined) return known;
+  const key = nameKey(item.sortTitle ?? withoutArticle(item.title));
+  sortKeys.set(item, key);
+  return key;
 }
 
 const compare = <Value extends number | string>(one: Value, other: Value) =>
@@ -49,46 +73,115 @@ interface Keyed<Item> {
   readonly item: Item;
   readonly key: string;
 }
-
-const byName = (one: Keyed<LibraryName>, other: Keyed<LibraryName>) =>
+const withKey = <Item extends LibraryName>(item: Item): Keyed<Item> => ({
+  item,
+  key: sortKey(item),
+});
+const compareNames = (one: Keyed<LibraryName>, other: Keyed<LibraryName>) =>
   compare(one.key, other.key) ||
   compare(one.item.title, other.item.title) ||
   compare(one.item.id, other.item.id);
 
-function sortBy<Item extends LibraryName>(
+export const sortByName = <Item extends LibraryName>(items: Iterable<Item>): ReadonlyArray<Item> =>
+  Array.from(items, withKey)
+    .sort(compareNames)
+    .map(({ item }) => item);
+
+/**
+ * Sorts what was in order before, now that some of it has changed. A large library arrives in a
+ * hundred parts, and sorting all of it for each one would keep a phone busy.
+ */
+export function sortAgainByName<Item extends LibraryName>(
+  before: ReadonlyArray<Item>,
   items: Iterable<Item>,
-  order: (one: Keyed<Item>, other: Keyed<Item>) => number,
 ): ReadonlyArray<Item> {
-  return Array.from(items, (item) => ({ item, key: sortKey(item) }))
-    .sort((one, other) => order(one, other) || byName(one, other))
+  const added = new Set(items);
+  // Takes out those that were there already.
+  const kept = before.filter((item) => added.delete(item));
+  const sorted: Array<Item> = [];
+  let next = 0;
+  for (const item of sortByName(added)) {
+    const adding = withKey(item);
+    for (let one = kept[next]; one && compareNames(withKey(one), adding) < 0; one = kept[next]) {
+      sorted.push(one);
+      next += 1;
+    }
+    sorted.push(item);
+  }
+  return sorted.concat(kept.slice(next));
+}
+
+interface SortedBy<Item> {
+  readonly value: (item: Item) => number | string | undefined;
+  readonly highestFirst: boolean;
+  /** Decides between equals, which otherwise stay in the order that they were in. */
+  readonly between?: (one: Item, other: Item) => number;
+}
+
+/** What has no value comes last, whichever way it goes. */
+function sortBy<Item>(
+  items: ReadonlyArray<Item>,
+  { value, highestFirst, between }: SortedBy<Item>,
+): ReadonlyArray<Item> {
+  const direction = highestFirst ? -1 : 1;
+  return items
+    .map((item) => ({ item, value: value(item) }))
+    .sort((one, other) => {
+      if (one.value === undefined || other.value === undefined)
+        return Number(one.value === undefined) - Number(other.value === undefined);
+      return direction * compare(one.value, other.value) || (between?.(one.item, other.item) ?? 0);
+    })
     .map(({ item }) => item);
 }
 
-/** Highest first, and what has none last. */
-const descending = (one: number | undefined, other: number | undefined) =>
-  compare(other ?? Number.NEGATIVE_INFINITY, one ?? Number.NEGATIVE_INFINITY);
+/** When this device last played something, by ID. The server may not know yet. */
+export type PlayTimes = ReadonlyMap<string, number>;
 
-export function sortAlbums(
-  albums: Iterable<Album>,
-  order: AlbumOrder,
-  played?: ReadonlyMap<string, number>,
-) {
+type Dated = LibraryName & { readonly playedAt?: number };
+
+/** The later of two times, of which either can be missing. */
+export const later = (one: number | undefined, other: number | undefined) =>
+  one === undefined || other === undefined ? (one ?? other) : Math.max(one, other);
+
+/** Notes when something with this ID was played, unless a later time is there already. */
+export function noteTime(times: Map<string, number>, id: string, time: number | undefined) {
+  const latest = later(times.get(id), time);
+  if (latest !== undefined) times.set(id, latest);
+}
+
+/** The later of the server's time and the device's own. */
+export const lastPlayed = ({ id, playedAt }: Dated, onDevice: PlayTimes | undefined) =>
+  later(onDevice?.get(id), playedAt);
+
+// These take items that are in order of name already, so that equals stay in that order.
+
+export function sortItems<Item extends Dated>(
+  byName: ReadonlyArray<Item>,
+  order: LibraryOrder,
+  played?: PlayTimes,
+  reversed = false,
+): ReadonlyArray<Item> {
   switch (order) {
     case "name":
-      return sortBy(albums, () => 0);
-    case "year":
-      return sortBy(albums, (one, other) => descending(one.item.year, other.item.year));
+      return reversed ? byName.toReversed() : byName;
     case "recently-added":
-      return sortBy(albums, (one, other) => descending(one.item.addedAt, other.item.addedAt));
+      return sortBy(byName, { value: ({ addedAt }) => addedAt, highestFirst: !reversed });
     case "recently-played":
-      const time = (album: Album) =>
-        Math.max(
-          played?.get(album.id) ?? Number.NEGATIVE_INFINITY,
-          album.playedAt ?? Number.NEGATIVE_INFINITY,
-        );
-      return sortBy(albums, (one, other) => descending(time(one.item), time(other.item)));
+      return sortBy(byName, {
+        value: (item) => lastPlayed(item, played),
+        highestFirst: !reversed,
+      });
   }
 }
+
+export const sortAlbums = (
+  byName: ReadonlyArray<Album>,
+  order: AlbumOrder,
+  played?: PlayTimes,
+): ReadonlyArray<Album> =>
+  order === "year"
+    ? sortBy(byName, { value: ({ year }) => year, highestFirst: true })
+    : sortItems(byName, order, played);
 
 /** By disc, then by number. */
 export const compareOnRecord = (one: Track, other: Track) =>
@@ -96,7 +189,58 @@ export const compareOnRecord = (one: Track, other: Track) =>
   compare(one.trackNumber ?? 0, other.trackNumber ?? 0);
 
 /** The order on the record. */
-export const sortTracks = (tracks: Iterable<Track>) =>
-  sortBy(tracks, ({ item: one }, { item: other }) => compareOnRecord(one, other));
+export const sortOnRecord = (tracks: Iterable<Track>) =>
+  [...sortByName(tracks)].sort(compareOnRecord);
 
-export const sortTracksByName = (tracks: Iterable<Track>) => sortBy(tracks, () => 0);
+export function sortTracks(
+  byName: ReadonlyArray<Track>,
+  order: TrackOrder,
+  {
+    reversed,
+    played,
+    albumsByName,
+    artist: artistWithId,
+  }: {
+    readonly reversed: boolean;
+    readonly played: PlayTimes;
+    readonly albumsByName: () => ReadonlyArray<Album>;
+    readonly artist: (id: string) => LibraryName | undefined;
+  },
+): ReadonlyArray<Track> {
+  switch (order) {
+    case "artist": {
+      const keys = new Map<string, string>();
+      return sortBy(byName, {
+        value: ({ artist, artistIds: [first] }) => {
+          if (artist === "") return undefined;
+          // One artist sorts as in the list of artists. Several together have no name to sort by.
+          const only = first === undefined ? undefined : artistWithId(first);
+          const key =
+            only?.title === artist
+              ? sortKey(only)
+              : (keys.get(artist) ?? nameKey(withoutArticle(artist)));
+          keys.set(artist, key);
+          return key;
+        },
+        highestFirst: reversed,
+      });
+    }
+    case "album": {
+      const positions = new Map(albumsByName().map(({ id }, index) => [id, index]));
+      return sortBy(byName, {
+        value: ({ albumId }) => positions.get(albumId),
+        highestFirst: reversed,
+        between: compareOnRecord,
+      });
+    }
+    case "length":
+      return sortBy(byName, {
+        value: ({ durationSeconds }) => durationSeconds,
+        highestFirst: reversed,
+      });
+    case "name":
+    case "recently-added":
+    case "recently-played":
+      return sortItems(byName, order, played, reversed);
+  }
+}

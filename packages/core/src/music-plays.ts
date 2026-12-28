@@ -17,10 +17,14 @@ import {
   type SourceDetails,
   type SourceStatus,
 } from "./source-connection.ts";
+import { noteTime } from "./sorting.ts";
 import type { MusicSourceService, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 const AlbumPlay = Schema.Struct({ albumId: Schema.String, playedAt: Schema.Finite });
+const TrackPlay = Schema.Struct({ trackId: Schema.String, playedAt: Schema.Finite });
+/** The server has the older ones, and a long list would make each save slower. */
+const MOST_TRACK_PLAYS = 2000;
 const Play = Schema.Struct({
   trackId: Schema.String,
   albumId: Schema.optionalKey(Schema.String),
@@ -37,6 +41,8 @@ const Saved = Schema.fromJsonString(
   Schema.Struct({
     confirmed: Schema.Struct({
       albums: Schema.Array(AlbumPlay),
+      /** The latest last. */
+      tracks: Schema.optionalKey(Schema.Array(TrackPlay)),
       lastPass: Schema.optionalKey(Schema.String),
     }),
     pending: Schema.Array(Play),
@@ -52,6 +58,14 @@ function keepAlbum(confirmed: Saved["confirmed"]["albums"], { albumId, playedAt 
   const earlier = confirmed.find((album) => album.albumId === albumId);
   if (earlier && earlier.playedAt >= playedAt) return confirmed;
   return [...confirmed.filter((album) => album.albumId !== albumId), { albumId, playedAt }];
+}
+
+function keepTrack(confirmed: Saved["confirmed"]["tracks"] = [], { trackId, playedAt }: Play) {
+  const earlier = confirmed.find((track) => track.trackId === trackId);
+  if (earlier && earlier.playedAt >= playedAt) return confirmed;
+  return [...confirmed.filter((track) => track !== earlier), { trackId, playedAt }].slice(
+    -MOST_TRACK_PLAYS,
+  );
 }
 
 /** Save a play before submission, because scrobble increments a count on every request. */
@@ -101,7 +115,12 @@ export const startMusicPlays = Effect.fnUntraced(function* (
     return journal
       .finish({
         ...confirmed,
-        albums: rejected ? confirmed.albums : keepAlbum(confirmed.albums, play),
+        ...(rejected
+          ? {}
+          : {
+              albums: keepAlbum(confirmed.albums, play),
+              tracks: keepTrack(confirmed.tracks, play),
+            }),
         ...(play.passId === undefined ? {} : { lastPass: play.passId }),
       })
       .pipe(
@@ -242,17 +261,22 @@ export const startMusicPlays = Effect.fnUntraced(function* (
             );
         }),
       ),
-    albumTimes: () => {
+    /** When this account last played each album and Track here. */
+    times: () => {
       const owner = connection.getState().source;
       const saved = owner && loaded && isSameAccount(loaded.owner, owner) && loaded.journal.read();
-      const times = new Map<string, number>();
-      if (saved) {
-        for (const { albumId, playedAt } of [...saved.confirmed.albums, ...saved.pending]) {
-          if (albumId !== undefined)
-            times.set(albumId, Math.max(playedAt, times.get(albumId) ?? 0));
-        }
+      const albums = new Map<string, number>();
+      const tracks = new Map<string, number>();
+      if (!saved) return { albums, tracks };
+      const { confirmed, pending } = saved;
+      for (const { albumId, playedAt } of confirmed.albums) noteTime(albums, albumId, playedAt);
+      for (const { trackId, playedAt } of confirmed.tracks ?? [])
+        noteTime(tracks, trackId, playedAt);
+      for (const { albumId, trackId, playedAt } of pending) {
+        if (albumId !== undefined) noteTime(albums, albumId, playedAt);
+        noteTime(tracks, trackId, playedAt);
       }
-      return times;
+      return { albums, tracks };
     },
   };
 });

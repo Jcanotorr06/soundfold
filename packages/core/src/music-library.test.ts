@@ -275,6 +275,29 @@ it.effect("a damaged copy is read from the server again", () =>
   }),
 );
 
+it.effect("a copy from before genres were kept is used, and read from the server again", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makeStoredCopy(source);
+    yield* storage.write([{ area: "format", key: "version", value: "1" }]);
+    server.parts = [part({ ...first, albums: [{ ...album("1"), genres: ["Folk"] }] }), second];
+    const { promise: held, resolve: letGo } = Promise.withResolvers<void>();
+    server.whileReading = Effect.promise(() => held);
+    const library = yield* start(source, storage);
+    yield* until(() => server.reads === 2);
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    letGo();
+    yield* Effect.promise(() => held);
+    yield* whole(library);
+    expect(library.genre("Folk")?.albums.map(({ id }) => id)).toEqual(["1"]);
+
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(again.genre("Folk")).toBeDefined();
+    expect(server.reads).toBe(2);
+  }),
+);
+
 it.effect("the library works without storage", () =>
   Effect.gen(function* () {
     const { source } = makeServer();

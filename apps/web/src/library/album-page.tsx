@@ -16,6 +16,7 @@ import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
+import { GoToArtistItems } from "./go-to-artist-items.tsx";
 
 export function AlbumPage() {
   const { t } = useLingui();
@@ -85,7 +86,15 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
             <div className="flex">
               <FavouriteButton kind="album" id={album.id} title={album.title} />
               {tracks.length > 0 && (
-                <MenuButton name={album.title} items={<AddToQueueItems tracks={() => tracks} />} />
+                <MenuButton
+                  name={album.title}
+                  items={
+                    <>
+                      <AddToQueueItems tracks={() => tracks} />
+                      <GoToArtistItems artistIds={album.artistIds} />
+                    </>
+                  }
+                />
               )}
             </div>
           </div>

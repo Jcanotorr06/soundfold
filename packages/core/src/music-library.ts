@@ -8,10 +8,10 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
 import { makeKeptItems } from "./kept-items.ts";
+import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
-import { type AlbumOrder, sortAlbums, sortTracks, sortTracksByName } from "./sorting.ts";
 import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import {
   Album,
@@ -34,44 +34,6 @@ export type MusicLibraryState = {
   /** How much has arrived while it is loading, from 0 to 1. */
   readonly share: number;
 };
-
-export type AlbumWithTracks = {
-  readonly album: Album;
-  /** By disc and number. Those without a disc are on the first one. */
-  readonly tracks: ReadonlyArray<Track>;
-  readonly discs: ReadonlyArray<{
-    readonly number: number;
-    readonly tracks: ReadonlyArray<Track>;
-  }>;
-  readonly durationSeconds: number;
-};
-
-function itemsWithIds<Item>(
-  ids: ReadonlySet<string> | undefined,
-  get: (id: string) => Item | undefined,
-) {
-  return Array.from(ids ?? []).flatMap((id) => {
-    const item = get(id);
-    return item === undefined ? [] : [item];
-  });
-}
-
-function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTracks {
-  const tracks = sortTracks(unsorted);
-  const discs = new Map<number, Array<Track>>();
-  for (const track of tracks) {
-    const number = track.discNumber ?? 1;
-    const disc = discs.get(number);
-    if (disc) disc.push(track);
-    else discs.set(number, [track]);
-  }
-  return {
-    album,
-    tracks,
-    discs: Array.from(discs, ([number, onDisc]) => ({ number, tracks: onDisc })),
-    durationSeconds: tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0),
-  };
-}
 
 /** The server is looking for changed files, or did so while its library was being read. */
 class ServerBusy extends Data.TaggedError("ServerBusy")<{}> {}
@@ -128,10 +90,6 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           device.tell,
         )
       : undefined;
-  let favouriteLists:
-    | { readonly albums: ReadonlyArray<Album>; readonly tracks: ReadonlyArray<Track> }
-    | undefined;
-
   const covers = yield* makeCovers(source.resolveCover);
 
   /** Whose library it is. */
@@ -140,8 +98,6 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   /** What another account left in storage. */
   let leftovers: ReadonlyArray<StorageChange> = [];
 
-  // Worked out when a screen asks, and kept until something changes, so that screens can compare them.
-  const sorted = new Map<AlbumOrder, ReadonlyArray<Album>>();
   const { reportPlay, readLastPlayedAt } = source;
   const plays =
     reportPlay && readLastPlayedAt
@@ -150,38 +106,25 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           connection,
           storage,
           () => {
-            sorted.delete("recently-played");
+            forget.plays();
             store.setState(({ version }) => ({ version: version + 1 }));
           },
           device.tell,
           device.clearNotice,
         )
       : undefined;
-  const pages = new Map<string, AlbumWithTracks | undefined>();
-  let tracksByAlbum: Map<string, Array<Track>> | undefined;
+  const { forget, ...views } = makeLibraryViews(albums, tracks, artists, {
+    played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
+    favourites: () => favourites?.state.getState(),
+  });
 
   function publish(
-    changed: { readonly albums: boolean; readonly tracks: boolean },
+    changed: Parameters<typeof forget.items>[0],
     status: MusicLibraryState["status"] = scannedAt === undefined ? "loading" : "whole",
     share = 0,
   ) {
-    if (changed.albums) sorted.clear();
-    if (changed.tracks) tracksByAlbum = undefined;
-    if (changed.albums || changed.tracks) {
-      pages.clear();
-      favouriteLists = undefined;
-    }
+    forget.items(changed);
     store.setState(({ version }) => ({ version: version + 1, status, share }));
-  }
-
-  function groupTracks() {
-    const groups = new Map<string, Array<Track>>();
-    for (const track of tracks.all()) {
-      const group = groups.get(track.albumId);
-      if (group) group.push(track);
-      else groups.set(track.albumId, [track]);
-    }
-    return groups;
   }
 
   /** Without storage, the copy lasts until the app closes. */
@@ -227,7 +170,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     account = owner;
     scannedAt = undefined;
     leftovers = [];
-    publish({ albums: true, tracks: true }, "opening");
+    publish({ albums: true, tracks: true, artists: true }, "opening");
 
     const saved = yield* Effect.option(storage.read(HEAD));
     const head = Option.getOrUndefined(
@@ -244,7 +187,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     }
     // The albums first, because the library opens on them.
     const inOrder = [yield* albums.load(storage, head.albums)];
-    publish({ albums: true, tracks: false }, "opening");
+    publish({ albums: true, tracks: false, artists: false }, "opening");
     inOrder.push(yield* tracks.load(storage, head.tracks));
     inOrder.push(yield* artists.load(storage, head.artists));
     // A damaged copy is read from the server again.
@@ -269,7 +212,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     const unreadable = new Set<string | undefined>();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: MusicLibraryPart) {
-      let [newAlbums, newTracks] = [false, false];
+      let [newAlbums, newTracks, newArtists] = [false, false, false];
       for (const album of part.albums) {
         seen.albums.add(album.id);
         if (albums.put(album)) newAlbums = true;
@@ -280,11 +223,11 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       }
       for (const artist of part.artists) {
         seen.artists.add(artist.id);
-        artists.put(artist);
+        if (artists.put(artist)) newArtists = true;
       }
       for (const id of part.unreadable) unreadable.add(id);
       publish(
-        { albums: newAlbums, tracks: newTracks },
+        { albums: newAlbums, tracks: newTracks, artists: newArtists },
         undefined,
         Math.min(1, seen.tracks.size / Math.max(1, before.trackCount)),
       );
@@ -299,12 +242,12 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       return yield* new ServerBusy();
     // An unreadable item keeps its last good copy. One without an ID could be any of them. And a
     // library that is suddenly empty is more likely a disk that isn't there.
-    const gone = { albums: false, tracks: false };
+    const gone = { albums: false, tracks: false, artists: false };
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
       gone.albums = albums.keepOnly((id) => present(seen.albums, id));
       gone.tracks = tracks.keepOnly((id) => present(seen.tracks, id));
-      artists.keepOnly((id) => present(seen.artists, id));
+      gone.artists = artists.keepOnly((id) => present(seen.artists, id));
     }
     scannedAt = before.finishedAt;
     yield* Effect.ignore(save);
@@ -315,7 +258,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     yield* covers.open(device.openCovers(owner));
     yield* open(owner);
     readOnce = false;
-    publish({ albums: false, tracks: true });
+    publish({ albums: false, tracks: true, artists: true });
     yield* logOperation("command.library.check", check).pipe(
       Effect.retry({
         schedule: lessAndLessOften,
@@ -336,7 +279,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         favourites.state.subscribe(() => {
-          favouriteLists = undefined;
+          forget.favourites();
           store.setState(({ version }) => ({ version: version + 1 }));
         }),
       ),
@@ -354,36 +297,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         favourites?.setForeground(visible) ?? Effect.void,
         visible ? (plays?.refresh ?? Effect.void) : Effect.void,
       ),
-    favouriteLists: () => {
-      if (!favouriteLists) {
-        const shown = favourites?.state.getState();
-        favouriteLists = {
-          albums: sortAlbums(itemsWithIds(shown?.albumIds, albums.get), "name"),
-          tracks: sortTracksByName(itemsWithIds(shown?.trackIds, tracks.get)),
-        };
-      }
-      return favouriteLists;
-    },
-    albums: (order: AlbumOrder) => {
-      const known =
-        sorted.get(order) ??
-        sortAlbums(
-          albums.all(),
-          order,
-          order === "recently-played" ? plays?.albumTimes() : undefined,
-        );
-      sorted.set(order, known);
-      return known;
-    },
-    /** An album with the Tracks that have arrived so far. */
-    album: (id: string) => {
-      if (!pages.has(id)) {
-        const album = albums.get(id);
-        tracksByAlbum ??= groupTracks();
-        pages.set(id, album && withTracks(album, tracksByAlbum.get(id) ?? []));
-      }
-      return pages.get(id);
-    },
+    ...views,
     covers: { shown: covers.shown, load: covers.load },
   };
 });

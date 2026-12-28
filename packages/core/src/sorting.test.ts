@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { sortAlbums } from "./sorting.ts";
+import { sortAgainByName, sortAlbums, sortByName } from "./sorting.ts";
 
 const album = (title: string, more: object = {}) => ({
   id: title,
@@ -12,7 +12,7 @@ const album = (title: string, more: object = {}) => ({
 const titles = (
   order: Parameters<typeof sortAlbums>[1],
   ...albums: Array<ReturnType<typeof album>>
-) => sortAlbums(albums, order).map(({ title }) => title);
+) => sortAlbums(sortByName(albums), order).map(({ title }) => title);
 
 it("names ignore capitals and accents, and numbers go by value", () => {
   expect(
@@ -76,6 +76,23 @@ it("albums with the same name keep one order, whatever order they arrive in", ()
   const one = { ...album("Same"), id: "one" };
   const two = { ...album("same"), id: "two" };
   const three = { ...album("Same"), id: "three" };
-  const ids = (...albums: Array<typeof one>) => sortAlbums(albums, "name").map(({ id }) => id);
+  const ids = (...albums: Array<typeof one>) => sortByName(albums).map(({ id }) => id);
   expect(ids(one, two, three)).toEqual(ids(three, two, one));
+});
+
+it("adding to a list in order gives the same as sorting all of it", () => {
+  const [zoo, ann, two, ten] = ["Zoo", "The Ann", "Moss 2", "Moss 10"].map((title) => album(title));
+  const before = sortByName([zoo, ann, two, ten].flatMap((item) => item ?? []));
+  const [bee, last, renamed] = [album("Bee"), album("Zz"), album("A Cat", { id: "Zoo" })];
+  // Two are new, one was renamed, and one is gone.
+  const now = [renamed, last, ...before.filter((item) => item !== zoo && item !== ten), bee];
+  expect(sortAgainByName(before, now).map(({ title }) => title)).toEqual([
+    "The Ann",
+    "Bee",
+    "A Cat",
+    "Moss 2",
+    "Zz",
+  ]);
+  expect(sortAgainByName([], now)).toEqual(sortByName(now));
+  expect(sortAgainByName(before, [])).toEqual([]);
 });

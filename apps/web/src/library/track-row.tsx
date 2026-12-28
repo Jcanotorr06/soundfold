@@ -1,12 +1,9 @@
-import { useLingui } from "@lingui/react/macro";
 import { currentTrack, type Track } from "@soundfold/core";
-import { Link } from "@tanstack/react-router";
-import { clockText, spokenClock } from "@soundfold/text";
 import { WithMenu } from "#components/with-menu.tsx";
-import { DropdownMenuItem } from "#components/ui/dropdown-menu.tsx";
 import { useListening } from "../player/use-player.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
-import { AddToQueueItems } from "./add-to-queue-items.tsx";
+import { Length } from "./length.tsx";
+import { TrackMenuItems } from "./track-menu-items.tsx";
 
 export function TrackRow({
   track,
@@ -26,8 +23,7 @@ export function TrackRow({
   readonly rowCount?: number;
   readonly onPlay: () => void;
 }) {
-  const { t } = useLingui();
-  const { id, albumId, title, artist, trackNumber, durationSeconds } = track;
+  const { id, title, artist, trackNumber, durationSeconds } = track;
   const isCurrent = useListening((listening) => currentTrack(listening)?.id === id);
   return (
     <li
@@ -40,18 +36,7 @@ export function TrackRow({
       <WithMenu
         name={title}
         className="flex items-center"
-        items={
-          <>
-            <AddToQueueItems tracks={() => [track]} />
-            {albumArtist === undefined && (
-              <DropdownMenuItem
-                render={<Link to="/library/albums/$albumId" params={{ albumId }} />}
-              >
-                {t`Go to album`}
-              </DropdownMenuItem>
-            )}
-          </>
-        }
+        items={<TrackMenuItems tracks={[track]} isOnAlbum={albumArtist !== undefined} />}
       >
         <button
           type="button"
@@ -71,8 +56,7 @@ export function TrackRow({
             )}
           </span>
           <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
-            <span aria-hidden>{clockText(durationSeconds)}</span>
-            <span className="sr-only">{spokenClock(durationSeconds)}</span>
+            <Length seconds={durationSeconds} />
           </span>
         </button>
         <FavouriteButton kind="track" id={id} title={title} />

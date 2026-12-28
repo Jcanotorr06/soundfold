@@ -67,6 +67,8 @@ function makeAlbums(root: string) {
       const title = track === 1 ? "The Départ 2" : "The Départ 10";
       const trim = track === 1 ? `end_sample=${albumSplit}` : `start_sample=${albumSplit}`;
       const date = album.year === undefined ? {} : { date: album.year };
+      // Navidrome takes this apart into several genres.
+      const genre = album.genres === undefined ? {} : { genre: album.genres.join("; ") };
       const gain = album.replayGain
         ? {
             REPLAYGAIN_TRACK_GAIN: track === 1 ? "-6.00 dB" : "+3.00 dB",
@@ -85,6 +87,7 @@ function makeAlbums(root: string) {
           album: album.title,
           track: String(track),
           ...date,
+          ...genre,
           ...gain,
         },
         ["-af", `atrim=${trim},asetpts=PTS-STARTPTS`],
