@@ -78,11 +78,20 @@ Episodes match by title only, not by their notes.
 - Renaming an author, a narrator or a series doesn't always change the `updatedAt` of its Books. The check therefore also compares the names that the server lists with each Book.
 - **Unfinished Books** are those begun and neither finished nor Dismissed, the latest first. "Recently played" goes by the time that Audiobookshelf last saved progress.
 
+## Shows and Episodes
+
+- **When a Show is read again.** When its `updatedAt` or its number of Episodes differs from what the device has. During a scan, Audiobookshelf can save the date before the new Episodes are there, so the number is compared too. A Show's Episodes always arrive together with it.
+- **Edits to an Episode.** Changing its title or date in Audiobookshelf doesn't change the Show's `updatedAt`. The device sees such an edit once the Show changes for another reason. Its notes are always the latest, because they are read each time.
+- **New Episodes** were published in the last 30 days and haven't been started. One without a date isn't known to be new. An Episode counts as started once it has any progress, or was marked as finished.
+- **Unfinished Episodes** follow the same rule as unfinished Books. **Unfinished only**, on a Show's page, hides only what is finished, so it also keeps Episodes that weren't started.
+- **Titles.** An Episode without one goes by its file's name.
+- **Notes** can hold HTML that anybody wrote. `packages/core` turns them into paragraphs, lists, links, bold and italic, and the apps draw only those. They never put a Source's HTML on a page. Only web and email addresses become links, and pictures are left out.
+
 ## Sorting
 
 The core sorts every view, so the order is the same on every device.
 
-By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name. By album, the Tracks of each one are in the order on the record. On the page of a series, its Books go by their number in it, and those without a number come last.
+By year, date published, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name. By album, the Tracks of each one are in the order on the record. On the page of a series, its Books go by their number in it, and those without a number come last.
 
 ### Names
 

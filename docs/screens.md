@@ -78,7 +78,7 @@ Each item has a menu button. Holding the item, or right-clicking it in the brows
 
 A playlist's menu in the Playlists view starts with Play and Shuffle. **Add to playlist** lists the playlists that the listener can edit, except the one whose own menu it is, and is left out when there are none.
 
-A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out. Books do the same with their authors. **Go to Book** isn't in the menu of the Book's own page.
+A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out. Books do the same with their authors. **Go to Book** isn't in the menu of the Book's own page, and **Go to Show** isn't on the page of the Show or of one of its Episodes.
 
 A playlist the listener owns can also be renamed and deleted.
 
@@ -98,9 +98,11 @@ A playlist by somebody else shows whose it is, in the view and on its page. An e
 
 An artist or genre is shown by its own picture, or else by the cover of its first album. An author, series or collection is shown in the same way, with its first Book.
 
-Each unfinished Book in the row shows its progress as a line, and how much is left.
+Each unfinished Book or Episode in the row shows its progress as a line, and how much is left.
 
-Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out.
+An Episode in a list shows when it was published, then how long it is, how much is left, or that it is finished. It also names its Show, except on the page of that Show or of one of its Episodes. An Episode's own page has a button that opens its Show.
+
+Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year. New Episodes start with the latest published, and also sort by name or recently added. Up Next keeps its own order. In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out. On a Show's page, it holds **Unfinished only**.
 
 ### The table of Tracks
 

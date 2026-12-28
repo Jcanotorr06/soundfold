@@ -21,13 +21,13 @@ export const libraryViews = [
   "genres",
   "favourites",
 ] as const;
-export type LibraryView = (typeof libraryViews)[number];
+type LibraryView = (typeof libraryViews)[number];
 
 export const bookViews = ["all", "authors", "series", "collections"] as const;
-export type BookView = (typeof bookViews)[number];
+type BookView = (typeof bookViews)[number];
 
 export const showViews = ["shows", "new-episodes"] as const;
-export type ShowView = (typeof showViews)[number];
+type ShowView = (typeof showViews)[number];
 
 const favouriteKinds = ["tracks", "albums", "artists"] as const;
 
