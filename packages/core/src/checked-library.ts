@@ -8,17 +8,12 @@ import { type LibraryState, makeLibraryCopy } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import type { SourceDetails } from "./source-connection.ts";
-import type { SourceFailure } from "./sources.ts";
+import type { LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 /** The list of a library is read again at most this often. */
 const HOUR = 3_600_000;
 
-interface Part {
-  readonly unchanged: ReadonlyArray<string>;
-  readonly unreadable: ReadonlyArray<string | undefined>;
-  readonly share: number;
-}
 /** What is needed of a kind that the server lists, whatever its items are. */
 type ListedKind = Pick<ReturnType<typeof makeKeptItems>, "keepOnly">;
 /** Keeps what arrived of one kind. */
@@ -31,7 +26,7 @@ export type Put = <Item extends { readonly id: string }>(
  * The device's own copy of a library of Books or of Shows. It is held in memory, and storage only saves
  * and loads it. Once an hour at most, it is compared with the server's list.
  */
-export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends Part>({
+export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends LibraryPart>({
   name,
   storage,
   kinds,

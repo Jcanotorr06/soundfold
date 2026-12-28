@@ -452,6 +452,8 @@ it.effect("new Episodes are from the last 30 days and weren't started", () =>
             // It was just Fetched.
             episode("old", { publishedAt: 69 * DAY, addedAt: 100 * DAY }),
             episode("undated", { addedAt: 100 * DAY }),
+            // Its feed has a wrong date.
+            episode("future", { publishedAt: 9000 * DAY }),
           ]),
           show("b", [episode("Newest", { title: "Zebra", publishedAt: 98 * DAY, addedAt: 1 })]),
         ],

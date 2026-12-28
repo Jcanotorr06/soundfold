@@ -230,19 +230,22 @@ export const BookCollection = Schema.Struct({
 });
 export type BookCollection = typeof BookCollection.Type;
 
-/** Part of the Books Library, so that the first ones can be used while the rest arrive. */
-export type BooksLibraryPart = {
-  readonly books: ReadonlyArray<Book>;
-  /** The Books that the device already has as they are now, by ID. */
+/** Part of a Library, so that its first items can be used while the rest arrive. */
+export type LibraryPart = {
+  /** The Books or Shows that the device already has as they are now, by ID. */
   readonly unchanged: ReadonlyArray<string>;
-  /** What the server knows beyond their names. Each can be there more than once. */
-  readonly authors: ReadonlyArray<LibraryName>;
-  readonly series: ReadonlyArray<LibraryName>;
-  readonly collections: ReadonlyArray<BookCollection>;
   /** What the server listed but Soundfold couldn't read, by its ID if it had one. */
   readonly unreadable: ReadonlyArray<string | undefined>;
   /** How much of the whole has arrived with this part, from 0 to 1. */
   readonly share: number;
+};
+
+export type BooksLibraryPart = LibraryPart & {
+  readonly books: ReadonlyArray<Book>;
+  /** What the server knows beyond their names. Each can be there more than once. */
+  readonly authors: ReadonlyArray<LibraryName>;
+  readonly series: ReadonlyArray<LibraryName>;
+  readonly collections: ReadonlyArray<BookCollection>;
 };
 
 export const Episode = Schema.Struct({
@@ -265,16 +268,7 @@ export const Show = Schema.Struct({
 });
 export type Show = typeof Show.Type;
 
-/** Part of the Shows Library, so that the first ones can be used while the rest arrive. */
-export type ShowsLibraryPart = {
-  readonly shows: ReadonlyArray<Show>;
-  /** The Shows that the device already has as they are now, by ID. */
-  readonly unchanged: ReadonlyArray<string>;
-  /** The Shows that the server listed but Soundfold couldn't read, by ID if they had one. */
-  readonly unreadable: ReadonlyArray<string | undefined>;
-  /** How much of the whole has arrived with this part, from 0 to 1. */
-  readonly share: number;
-};
+export type ShowsLibraryPart = LibraryPart & { readonly shows: ReadonlyArray<Show> };
 export type SpokenItem = { readonly kind: "book" | "episode"; readonly id: string };
 export type Progress = {
   readonly positionSeconds: number;

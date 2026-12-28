@@ -49,7 +49,7 @@ From the repo root, with Docker running and the Docker Compose plugin installed,
 docker compose -f tools/source-fixtures/compose.yaml run --rm ready
 ```
 
-Navidrome is at `http://127.0.0.1:14533`, and Audiobookshelf is at `http://127.0.0.1:14378`. Sign in to either as `fixture` with password `soundfold-test`. Use `fixture-admin` with the same password for fixture administration. The stack publishes ports only on loopback and uses its own Docker volumes. To run the shared checks of connections and Books and the Audiobookshelf rotation and restart check against it, set `SOUNDFOLD_SOURCE_FIXTURES=1` and run `pnpm --filter @soundfold/tools test`.
+Navidrome is at `http://127.0.0.1:14533`, and Audiobookshelf is at `http://127.0.0.1:14378`. Sign in to either as `fixture` with password `soundfold-test`. Use `fixture-admin` with the same password for fixture administration. The stack publishes ports only on loopback and uses its own Docker volumes. To run the shared checks of connections, Books and Shows and the Audiobookshelf rotation and restart check against it, set `SOUNDFOLD_SOURCE_FIXTURES=1` and run `pnpm --filter @soundfold/tools test`.
 
 For release checks, select the oldest versions from [Connecting Sources](connecting-sources.md#signing-in):
 

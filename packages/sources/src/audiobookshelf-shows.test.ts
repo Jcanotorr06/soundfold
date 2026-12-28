@@ -134,6 +134,31 @@ it.effect("an Episode without a title or a date is there, and a malformed one is
     server.episodes = [episode("1"), episode("2"), episode("3", { duration: null })];
     const again = yield* read(shows);
     expect(again.shows[0]?.episodes.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+
+    // One without an ID could be any of them.
+    server.updatedAt = 3;
+    server.episodes = [episode("1"), episode("2"), { title: "Damaged" }];
+    const last = yield* read(again.shows);
+    expect(last.shows[0]?.episodes.map(({ id }) => id)).toEqual(["1", "2", "3"]);
+  }),
+);
+
+it.effect("the share that has arrived grows with each Show", () =>
+  Effect.gen(function* () {
+    const results = ["1", "2", "3", "4"].map((id) => ({
+      id,
+      updatedAt: 1,
+      media: { numEpisodes: 0 },
+    }));
+    const replies: Readonly<Record<string, unknown>> = {
+      "api.libraries": { libraries: [{ id: "shows", mediaType: "podcast", lastScan: 1 }] },
+      "api.libraries.items": { results, total: 4 },
+      "api.items.batch.get": { libraryItems: [] },
+    };
+    const parts = yield* Stream.runCollect(
+      readShows((name) => Effect.succeed(replies[name]))(() => undefined),
+    );
+    expect(parts.map(({ share }) => share)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   }),
 );
 

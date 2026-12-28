@@ -112,7 +112,7 @@ Home, Library, Search, Settings, navigation, notices, and the wide side panel us
 | `body` | Commissioner | 16 px | 400 | 1.5 | 0 | Lists, buttons, fields, and reading text |
 | `caption` | Commissioner | 14 px | 400 | 1.4 | 0 | Metadata, timestamps, and compact navigation |
 
-Use regular weight by default. Reserve bold for the current Track, the collapsed player's title, and the current tab. Use the system fallback for Greek and Cyrillic headings. On Android, use the app's `Text` and apply `font-sans` to a `TextInput` that displays readable text. [Type rules](visual-design.md#type)
+Use regular weight by default. Reserve bold for the current Track, the collapsed player's title, the current tab, and bold words in an Episode's notes. Use the system fallback for Greek and Cyrillic headings. On Android, use the app's `Text` and apply `font-sans` to a `TextInput` that displays readable text. [Type rules](visual-design.md#type)
 
 ## Layout
 

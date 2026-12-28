@@ -157,7 +157,9 @@ test("notes that can't be loaded can be asked for again", async ({ page }) => {
     });
   });
   await row(page).getByRole("link", { name: "Slack Water" }).click();
-  await expect(page.getByRole("alert")).toHaveText("The notes couldn't be loaded.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Soundfold couldn't reach Audiobookshelf to load the notes.",
+  );
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Notes" })).toBeFocused();
   await expect(page.getByText("This Episode has no notes.")).toBeVisible();

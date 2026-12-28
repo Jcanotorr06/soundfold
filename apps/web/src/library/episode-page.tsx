@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { EpisodeOfShow } from "@soundfold/core";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
 
 import { buttonVariants } from "#components/ui/button.tsx";
 
+import { useNow } from "../use-now.ts";
 import { EpisodeDetails, EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { ItemPage } from "./item-page.tsx";
@@ -24,7 +24,7 @@ export function EpisodePage() {
 }
 
 function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
   const { id, title, show } = episode;
   return (

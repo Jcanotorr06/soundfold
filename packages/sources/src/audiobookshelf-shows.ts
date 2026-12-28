@@ -76,7 +76,12 @@ export const readShows =
       const { title, titleIgnorePrefix, author } = media.metadata;
       const { items, unreadable } = yield* readRawEpisodes(media.episodes);
       // One that can't be read now stays as it was.
-      const kept = known(id)?.episodes.filter((episode) => unreadable.includes(episode.id)) ?? [];
+      const arrived = new Set(items.map((episode) => episode.id));
+      // Without an ID, it could be any of those that didn't arrive.
+      const isAny = unreadable.includes(undefined);
+      const kept = (known(id)?.episodes ?? []).filter(
+        (episode) => !arrived.has(episode.id) && (isAny || unreadable.includes(episode.id)),
+      );
       const show: Show = {
         id,
         title,

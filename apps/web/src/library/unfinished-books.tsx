@@ -13,9 +13,9 @@ export function UnfinishedBooksRow() {
   const unfinished = useBooksLibrary((library) => library.unfinished()) ?? nothing;
   return (
     <UnfinishedRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
-      {({ book, positionSeconds, share }) => (
+      {({ book, secondsLeft, share }) => (
         <BookTile book={book}>
-          <HowFar share={share} secondsLeft={Math.max(0, book.durationSeconds - positionSeconds)} />
+          <HowFar share={share} secondsLeft={secondsLeft} />
         </BookTile>
       )}
     </UnfinishedRow>

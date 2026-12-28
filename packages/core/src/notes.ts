@@ -31,6 +31,8 @@ const INLINE = listed(
 
 /** Without any of these, the lines are as somebody typed them. */
 const MARKUP = /<(?:br|p|div|[ou]l|li|h[1-6])\b/iu;
+/** In characters, with their markup. Tags that nobody closes take longer the more of them there are. */
+const LONGEST = 100_000;
 /** Lists inside one another, after which the rest stays in the last one. */
 const DEEPEST = 4;
 
@@ -61,7 +63,7 @@ export function readNotes(notes: string): ReadonlyArray<NoteBlock> {
     const collapsed = text.replace(/[ \t\n\r\f]+/gu, " ");
     const startsLine = /\s$/u.test(content.at(-1)?.text ?? "\n");
     const added = startsLine && collapsed.startsWith(" ") ? collapsed.slice(1) : collapsed;
-    if (added === "") return;
+    if (added === "" || (startsLine && added.trim() === "")) return;
     const href = links.at(-1);
     content.push({
       text: added,
@@ -119,7 +121,7 @@ export function readNotes(notes: string): ReadonlyArray<NoteBlock> {
     },
     { decodeEntities: true },
   );
-  parser.end(notes);
+  parser.end(notes.slice(0, LONGEST));
   endParagraph();
   return root;
 }

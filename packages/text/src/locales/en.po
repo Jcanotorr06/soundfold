@@ -67,7 +67,7 @@ msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
 
 #: apps/android/src/library/unfinished-books.tsx
-#: apps/android/src/library/use-how-much.ts
+#: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
 msgstr "{length} left"
@@ -125,7 +125,7 @@ msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
 #: apps/android/src/library/unfinished-books.tsx
-#: apps/android/src/library/use-how-much.ts
+#: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{spoken} left"
 msgstr "{spoken} left"
@@ -229,8 +229,16 @@ msgid "Audiobookshelf"
 msgstr "Audiobookshelf"
 
 #: packages/text/src/index.ts
+msgid "Audiobookshelf rejected the sign-in, so the notes couldn't be loaded."
+msgstr "Audiobookshelf rejected the sign-in, so the notes couldn't be loaded."
+
+#: packages/text/src/index.ts
 msgid "Audiobookshelf rejected the sign-in. Check your username and password."
 msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
+
+#: packages/text/src/index.ts
+msgid "Audiobookshelf returned an error instead of the notes."
+msgstr "Audiobookshelf returned an error instead of the notes."
 
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
@@ -419,7 +427,7 @@ msgstr "Favourite: {title}"
 msgid "Favourites"
 msgstr "Favourites"
 
-#: apps/android/src/library/use-how-much.ts
+#: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/episode-list.tsx
 msgid "Finished"
 msgstr "Finished"
@@ -600,6 +608,10 @@ msgstr "New Episodes"
 #: apps/web/src/player/player-controls.tsx
 msgid "Next"
 msgstr "Next"
+
+#: packages/text/src/index.ts
+msgid "No app on this device could open the link."
+msgstr "No app on this device could open the link."
 
 #: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
@@ -983,6 +995,10 @@ msgid "Soundfold couldn't reach {server}. Check the server address and your netw
 msgstr "Soundfold couldn't reach {server}. Check the server address and your network connection."
 
 #: packages/text/src/index.ts
+msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
+msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
+
+#: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
 msgstr "Soundfold couldn't save your sign-in. Check device storage and try again."
 
@@ -1025,8 +1041,7 @@ msgstr "The development core could not start."
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
 
-#: apps/android/src/library/episode-notes.tsx
-#: apps/web/src/library/episode-notes.tsx
+#: packages/text/src/index.ts
 msgid "The notes couldn't be loaded."
 msgstr "The notes couldn't be loaded."
 
@@ -1117,8 +1132,16 @@ msgid "This collection isn't in your library."
 msgstr "This collection isn't in your library."
 
 #: packages/text/src/index.ts
+msgid "This device doesn't trust the server's certificate, so the notes couldn't be loaded."
+msgstr "This device doesn't trust the server's certificate, so the notes couldn't be loaded."
+
+#: packages/text/src/index.ts
 msgid "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
 msgstr "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+
+#: packages/text/src/index.ts
+msgid "This device is offline, so the notes couldn't be loaded."
+msgstr "This device is offline, so the notes couldn't be loaded."
 
 #: packages/text/src/index.ts
 msgid "This device is offline. Connect to a network and try again."
@@ -1268,6 +1291,10 @@ msgstr "You finished every Episode."
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."
 msgstr "Your server could not record the play."
+
+#: packages/text/src/index.ts
+msgid "Your server doesn't have this Episode any more."
+msgstr "Your server doesn't have this Episode any more."
 
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx

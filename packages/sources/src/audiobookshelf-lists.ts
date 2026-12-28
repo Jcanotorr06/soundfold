@@ -70,8 +70,12 @@ export const pages = (ask: Ask, name: string, path: string, size: number) =>
         results.forEach((raw, index) => seen.add(idOf(raw) ?? `${page}/${index}`));
         const isLast = (page + 1) * size >= total;
         if (isLast && seen.size !== total) return yield* invalidReply();
-        const share = total === 0 ? 1 : Math.min(1, ((page + 1) * size) / total);
-        return [[{ results, share }], isLast ? Option.none() : Option.some(page + 1)] as const;
+        const shareOf = (read: number) => (total === 0 ? 1 : Math.min(1, read / total));
+        const [before, share] = [shareOf(page * size), shareOf((page + 1) * size)];
+        return [
+          [{ results, before, share }],
+          isLast ? Option.none() : Option.some(page + 1),
+        ] as const;
       }),
     );
   });
@@ -141,21 +145,22 @@ export const changedItems = <
   },
 ) =>
   pages(ask, "api.libraries.items", `${path}/items?minified=1&sort=addedAt`, LISTED).pipe(
-    Stream.flatMap(({ results, share }) =>
+    Stream.flatMap(({ results, before, share }) =>
       Stream.unwrap(
         Effect.map(readListed(results), ({ items: listed, unreadable }) => {
           const unchanged = listed.filter(isUnchanged);
           const isThere = new Set(unchanged);
           const changed = listed.filter((item) => !isThere.has(item)).map(({ id }) => id);
+          const chunks = chunksOf(changed, atOnce);
           return Stream.concat(
             Stream.succeed({
               items: new Array<Item>(),
               unchanged: unchanged.map(({ id }) => id),
               unreadable,
-              share: changed.length === 0 ? share : 0,
+              share: changed.length === 0 ? share : before,
             }),
-            Stream.fromIterable(chunksOf(changed, atOnce)).pipe(
-              Stream.mapEffect((ids) =>
+            Stream.fromIterable(chunks.entries()).pipe(
+              Stream.mapEffect(([index, ids]) =>
                 Effect.gen(function* () {
                   const { libraryItems } = yield* ask(
                     "api.items.batch.get",
@@ -169,7 +174,7 @@ export const changedItems = <
                     unchanged: [],
                     // One that the server listed and then left out may only just be gone.
                     unreadable: ids.filter((id) => !arrived.has(id)),
-                    share,
+                    share: before + ((share - before) * (index + 1)) / chunks.length,
                   };
                 }),
               ),

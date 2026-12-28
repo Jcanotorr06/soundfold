@@ -5,11 +5,12 @@ import { Pressable, View } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useNow } from "../use-now.ts";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { RowList } from "./row-list.tsx";
 import { useGoToShow } from "./use-go-to.ts";
-import { useDateAndLength } from "./use-how-much.ts";
+import { useEpisodeDetails } from "./use-episode-length.ts";
 
 /** The line and the space above it, in dp. */
 const LINE = 12;
@@ -63,7 +64,7 @@ function EpisodeLink({
   readonly onHold?: () => void;
 }) {
   const router = useRouter();
-  const [shown, spoken] = useDateAndLength()(episode);
+  const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const { id, title, show, heard } = episode;
   return (
     <Pressable

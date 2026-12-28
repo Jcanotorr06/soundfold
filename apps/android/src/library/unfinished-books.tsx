@@ -20,10 +20,9 @@ export function UnfinishedBooksRow() {
   );
 }
 
-function Unfinished({ book, positionSeconds, share }: UnfinishedBook) {
+function Unfinished({ book, secondsLeft, share }: UnfinishedBook) {
   const { t } = useLingui();
-  const seconds = Math.max(0, book.durationSeconds - positionSeconds);
-  const [length, spoken] = [lengthText(seconds), spokenLength(seconds)];
+  const [length, spoken] = [lengthText(secondsLeft), spokenLength(secondsLeft)];
   return (
     <BookLink book={book} spoken={t`${spoken} left`}>
       <HeardLine share={share} className="mt-2" />

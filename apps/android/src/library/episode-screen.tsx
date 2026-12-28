@@ -5,13 +5,14 @@ import { View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
+import { useNow } from "../use-now.ts";
 import { EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
-import { useDateAndLength } from "./use-how-much.ts";
+import { useEpisodeDetails } from "./use-episode-length.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
 export function EpisodeScreen() {
@@ -32,7 +33,7 @@ export function EpisodeScreen() {
 function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();
   const { id, title, show, heard } = episode;
-  const [shown, spoken] = useDateAndLength()(episode);
+  const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
   return (
     <EpisodeList

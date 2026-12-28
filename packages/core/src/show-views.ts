@@ -1,4 +1,4 @@
-import { type KeptProgress, progressId } from "./book-views.ts";
+import { episodeIdOf, type KeptProgress, progressId } from "./book-views.ts";
 import { makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
@@ -11,8 +11,9 @@ import {
 } from "./sorting.ts";
 import type { Episode, Show } from "./sources.ts";
 
+const HOUR = 3_600_000;
 /** An Episode is new for 30 days after it was published. */
-const NEW = 30 * 24 * 3_600_000;
+const NEW = 30 * 24 * HOUR;
 
 /** An Episode with what a screen shows of its Show, and how much of it was heard. */
 export type EpisodeOfShow = Episode & {
@@ -39,6 +40,7 @@ const noEpisodes: ReadonlyArray<EpisodeOfShow> = [];
  */
 export function makeShowViews(
   kept: { readonly shows: Kept<Show>; readonly progress: Kept<KeptProgress> },
+  /** Up to an hour ago. */
   now: () => number,
 ) {
   const lists = makeMemo<LibraryOrder, ReadonlyArray<Show>>();
@@ -117,10 +119,14 @@ export function makeShowViews(
     /** Those published lately that weren't started. One without a date isn't known to be new. */
     newEpisodes: (order: EpisodeOrder) =>
       fresh.get(order, () => {
-        const since = now() - NEW;
+        const [since, soon] = [now() - NEW, now() + HOUR];
         const listed = Array.from(episodes().values()).filter(
           (one) =>
-            one.publishedAt !== undefined && one.publishedAt >= since && heardOf(one) === undefined,
+            one.publishedAt !== undefined &&
+            one.publishedAt >= since &&
+            // A feed can have a date that is years away.
+            one.publishedAt < soon &&
+            heardOf(one) === undefined,
         );
         return withShows(sortEpisodes(sortByName(listed), order));
       }),
@@ -129,11 +135,10 @@ export function makeShowViews(
       unfinished.get("all", () => {
         const begun = kept.progress
           .all()
-          .flatMap(({ id, dismissed, updatedAt }) =>
-            dismissed || !id.startsWith("episode/")
-              ? []
-              : [{ id: id.slice("episode/".length), updatedAt }],
-          )
+          .flatMap(({ id: key, dismissed, updatedAt }) => {
+            const id = episodeIdOf(key);
+            return dismissed || id === undefined ? [] : [{ id, updatedAt }];
+          })
           .sort((one, other) => other.updatedAt - one.updatedAt);
         const listed = withShows(begun).filter(({ heard }) => heard && !heard.finished);
         return listed.length === 0 ? noEpisodes : listed;

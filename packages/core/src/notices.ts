@@ -25,7 +25,8 @@ export type Notice =
         | "playlist-refused"
         | "playlist-unsaved"
         | "playlists-damaged"
-        | "recent-queues-unreadable";
+        | "recent-queues-unreadable"
+        | "link-unopened";
     }
   /** So many Tracks couldn't be added. */
   | { readonly type: "queue-full"; readonly leftOut: number }

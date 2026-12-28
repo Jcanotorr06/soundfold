@@ -3,10 +3,11 @@ import type { EpisodeOfShow } from "@soundfold/core";
 import { dateText, lengthText, spokenLength } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { useNow } from "../use-now.ts";
 import { GoToShowItem } from "./go-to-show-item.tsx";
 import { HeardLine, TimeLeft } from "./how-far.tsx";
 import { keepHeights, keptHeights } from "./kept-heights.ts";
@@ -26,7 +27,7 @@ export function EpisodeList({
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- It is a directive, not text.
   "use no memo";
 
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const list = useRef<HTMLUListElement>(null);
   const { top, width } = usePlace(list);
   const shape = `${width}`;

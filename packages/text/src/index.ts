@@ -141,6 +141,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Saved playlists were damaged. Some unsent changes may have been lost.` };
     case "recent-queues-unreadable":
       return { message: t`Some Recent Queues could not be read on this device.` };
+    case "link-unopened":
+      return { message: t`No app on this device could open the link.` };
     case "queue-full":
       return {
         message: plural(notice.leftOut, {
@@ -156,6 +158,31 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Saved plays were damaged. Some unsent plays may have been lost.` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
+  }
+}
+
+/** Why an Episode's notes aren't there. */
+export function notesError(reason: SourceFailure["reason"]): string {
+  switch (reason) {
+    case "offline":
+      return t`This device is offline, so the notes couldn't be loaded.`;
+    case "unreachable":
+      return t`Soundfold couldn't reach Audiobookshelf to load the notes.`;
+    case "untrusted-certificate":
+      return t`This device doesn't trust the server's certificate, so the notes couldn't be loaded.`;
+    case "sign-in-required":
+      return t`Audiobookshelf rejected the sign-in, so the notes couldn't be loaded.`;
+    case "server-error":
+      return t`Audiobookshelf returned an error instead of the notes.`;
+    case "missing":
+      return t`Your server doesn't have this Episode any more.`;
+    case "invalid-address":
+    case "http-confirmation-required":
+    case "unsupported-version":
+    case "credential-storage":
+    case "refused":
+    case "invalid-reply":
+      return t`The notes couldn't be loaded.`;
   }
 }
 

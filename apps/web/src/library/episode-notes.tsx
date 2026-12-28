@@ -1,5 +1,6 @@
 import { Trans } from "@lingui/react/macro";
-import type { NoteBlock, NoteText } from "@soundfold/core";
+import type { NoteBlock, NoteText, SourceFailure } from "@soundfold/core";
+import { notesError } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -42,17 +43,14 @@ function Notes({
 }) {
   const library = useRunningLibrary("shows");
   const run = useCommand();
-  const [notes, setNotes] = useState<ReadonlyArray<NoteBlock> | "failed">();
+  const [notes, setNotes] = useState<Result.Result<ReadonlyArray<NoteBlock>, SourceFailure>>();
   useEffect(() => {
     if (!library) return;
     const left = new AbortController();
-    run(library.readNotes({ id, showId }), left.signal).then(
-      (result) => setNotes(Result.isSuccess(result) ? result.success : "failed"),
-      (defect: unknown) => {
-        // Leaving the page interrupts it, which is no failure.
-        if (!left.signal.aborted) throw defect;
-      },
-    );
+    run(library.readNotes({ id, showId }), left.signal).then(setNotes, (defect: unknown) => {
+      // Leaving the page interrupts it, which is no failure.
+      if (!left.signal.aborted) throw defect;
+    });
     return () => left.abort();
   }, [library, run, id, showId]);
   if (notes === undefined)
@@ -61,24 +59,22 @@ function Notes({
         <Trans>Loading the notes…</Trans>
       </p>
     );
-  if (notes === "failed")
+  if (Result.isFailure(notes))
     return (
       <>
-        <p role="alert">
-          <Trans>The notes couldn't be loaded.</Trans>
-        </p>
+        <p role="alert">{notesError(notes.failure.reason)}</p>
         <Button className="mt-4" variant="secondary" onClick={onTryAgain}>
           <Trans>Try again</Trans>
         </Button>
       </>
     );
-  if (notes.length === 0)
+  if (notes.success.length === 0)
     return (
       <p className="text-muted-foreground">
         <Trans>This Episode has no notes.</Trans>
       </p>
     );
-  return <Blocks blocks={notes} />;
+  return <Blocks blocks={notes.success} />;
 }
 
 function each<Part>(parts: ReadonlyArray<Part>, draw: (part: Part) => ReactNode) {
@@ -122,7 +118,7 @@ function Piece({ piece: { text, bold, italic, href } }: { readonly piece: NoteTe
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`${look} underline focus-visible:outline-2 focus-visible:outline-ring`}
+      className={`${look} text-link underline focus-visible:outline-2 focus-visible:outline-ring`}
     >
       {text}
     </a>

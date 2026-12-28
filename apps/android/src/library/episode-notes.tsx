@@ -1,10 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import type { NoteBlock, NoteText } from "@soundfold/core";
+import type { NoteBlock, NoteText, SourceFailure } from "@soundfold/core";
+import { notesError } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { AccessibilityInfo, Linking, Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { notices } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useRunningLibrary } from "./use-library.ts";
 
@@ -34,12 +36,17 @@ function Notes({
   const { t } = useLingui();
   const library = useRunningLibrary("shows");
   const run = useCommand();
-  const [notes, setNotes] = useState<ReadonlyArray<NoteBlock> | "failed">();
+  const [notes, setNotes] = useState<Result.Result<ReadonlyArray<NoteBlock>, SourceFailure>>();
   useEffect(() => {
     if (!library) return;
     const left = new AbortController();
     run(library.readNotes({ id, showId }), left.signal).then(
-      (result) => setNotes(Result.isSuccess(result) ? result.success : "failed"),
+      (result) => {
+        setNotes(result);
+        // TalkBack stays silent when a live region appears together with its text.
+        if (Result.isFailure(result))
+          AccessibilityInfo.announceForAccessibility(notesError(result.failure.reason));
+      },
       (defect: unknown) => {
         // Leaving the page interrupts it, which is no failure.
         if (!left.signal.aborted) throw defect;
@@ -49,12 +56,10 @@ function Notes({
   }, [library, run, id, showId]);
   if (notes === undefined)
     return <Text className="text-body text-muted-foreground">{t`Loading the notes…`}</Text>;
-  if (notes === "failed")
+  if (Result.isFailure(notes))
     return (
       <>
-        <Text accessibilityLiveRegion="polite" className="text-body text-foreground">
-          {t`The notes couldn't be loaded.`}
-        </Text>
+        <Text className="text-body text-foreground">{notesError(notes.failure.reason)}</Text>
         <Pressable
           accessibilityRole="button"
           className="mt-4 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
@@ -64,9 +69,9 @@ function Notes({
         </Pressable>
       </>
     );
-  if (notes.length === 0)
+  if (notes.success.length === 0)
     return <Text className="text-body text-muted-foreground">{t`This Episode has no notes.`}</Text>;
-  return <Blocks blocks={notes} />;
+  return <Blocks blocks={notes.success} />;
 }
 
 function each<Part>(parts: ReadonlyArray<Part>, draw: (part: Part, place: number) => ReactNode) {
@@ -104,14 +109,17 @@ const Blocks = ({ blocks }: { readonly blocks: ReadonlyArray<NoteBlock> }) => (
 );
 
 function Piece({ piece: { text, bold, italic, href } }: { readonly piece: NoteText }) {
+  const run = useCommand();
   const look = `${bold ? "font-bold" : ""} ${italic ? "italic" : ""}`;
   if (href === undefined) return <Text className={look}>{text}</Text>;
   return (
     <Text
       accessibilityRole="link"
-      className={`${look} underline`}
-      // Without an app for it, such as one for email, nothing opens.
-      onPress={() => void Linking.openURL(href).catch(() => {})}
+      className={`${look} text-link underline`}
+      onPress={() =>
+        // It fails without an app for it, such as one for email.
+        void Linking.openURL(href).catch(() => run(notices.show({ type: "link-unopened" })))
+      }
     >
       {text}
     </Text>

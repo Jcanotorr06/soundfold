@@ -58,10 +58,11 @@ it("nothing in notes can run, load or reach anything but a web page or an addres
 });
 
 it("no amount of empty lines, or of lists in lists, breaks the page", () => {
+  expect(readNotes(`<p>One${"<br>&nbsp;".repeat(500)}Two</p>`)).toEqual([paragraph("One\n\nTwo")]);
   expect(readNotes(`<p>One${"<br> ".repeat(500)}Two</p>${"<p>&nbsp;</p>".repeat(500)}`)).toEqual([
     paragraph("One\n\nTwo"),
   ]);
-  const deep = readNotes(`${"<ul><li>".repeat(20_000)}Deep`);
+  const deep = readNotes(`${"<ul><li>".repeat(5000)}Deep`);
   const depthOf = (blocks: ReadonlyArray<NoteBlock>): number =>
     Math.max(
       0,
@@ -70,4 +71,11 @@ it("no amount of empty lines, or of lists in lists, breaks the page", () => {
   expect(depthOf(deep)).toBeLessThan(6);
   expect(JSON.stringify(deep)).toContain("Deep");
   expect(readNotes("<p> </p><ul><li></li></ul>")).toEqual([]);
+});
+
+it("only the start of endless notes is read, because they are read while the listener waits", () => {
+  const [first, second, ...others] = readNotes(`<p>One</p><p>${"Two ".repeat(1_000_000)}</p>`);
+  expect(first).toEqual(paragraph("One"));
+  expect(JSON.stringify(second).length).toBeLessThan(110_000);
+  expect(others).toEqual([]);
 });

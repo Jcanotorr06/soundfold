@@ -8,7 +8,7 @@ import { Text } from "../components/text.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { UnfinishedRow } from "./unfinished-row.tsx";
-import { useHowMuch } from "./use-how-much.ts";
+import { useEpisodeLength } from "./use-episode-length.ts";
 import { useGoToShow } from "./use-go-to.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
@@ -27,7 +27,7 @@ export function UnfinishedEpisodesRow() {
 function Unfinished({ episode }: { readonly episode: EpisodeOfShow }) {
   const router = useRouter();
   const goToShow = useGoToShow();
-  const [shown, spoken] = useHowMuch()(episode);
+  const { shown, spoken } = useEpisodeLength()(episode);
   const { id, title, show, heard } = episode;
   return (
     <WithMenu name={title} items={() => [goToShow(show.id)]} className="relative" belowCover>
