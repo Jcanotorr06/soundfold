@@ -507,6 +507,34 @@ export const checkMusicFavourites = Effect.fnUntraced(function* (
   }
 });
 
+/** Adds Tracks to the listener's first own playlist, against every Music Source. */
+export const checkMusicPlaylists = Effect.fnUntraced(function* (
+  source: Pick<MusicSourceService, "readPlaylists" | "readPlaylist" | "addPlaylistTracks">,
+  trackId: string,
+) {
+  const listed = (yield* source.readPlaylists).items.find(({ editable }) => editable);
+  if (!listed) return yield* new ContractViolation({ check: "music-fixture-has-playlist" });
+  const before = yield* source.readPlaylist(listed.id);
+  yield* check(
+    listed.revision !== undefined &&
+      before.revision === listed.revision &&
+      before.trackIds.length === listed.trackCount,
+    "read-listed-playlist",
+  );
+  yield* source.addPlaylistTracks(listed.id, [trackId, "not-a-track", trackId]);
+  const after = yield* source.readPlaylist(listed.id);
+  yield* check(
+    after.trackIds.join() === [...before.trackIds, trackId, trackId].join(),
+    "add-known-tracks-at-the-end",
+  );
+  yield* check(after.revision !== before.revision, "revise-changed-playlist");
+  const missing = yield* Effect.result(source.addPlaylistTracks("not-a-playlist", [trackId]));
+  yield* check(
+    Result.isFailure(missing) && missing.failure.reason === "missing",
+    "miss-unknown-playlist",
+  );
+});
+
 /** Runs against both the pretend Music Source and Navidrome's disposable fixture account. */
 export const checkMusicPlays = Effect.fnUntraced(function* (
   source: Pick<MusicSourceService, "reportPlay" | "readLastPlayedAt">,
@@ -544,6 +572,7 @@ export function checkMusicSource(input: {
       "read-written-queue",
     );
     yield* checkMusicFavourites(source, track);
+    yield* checkMusicPlaylists(source, track.id);
     yield* checkMusicPlays(source, track.id);
     yield* source.disconnect;
     const read = yield* Effect.result(source.readQueue);

@@ -17,6 +17,9 @@ export const trackOrders = [
   "recently-played",
 ] as const;
 export type TrackOrder = (typeof trackOrders)[number];
+/** So does that of a playlist, which starts in the playlist's own order. */
+export const playlistOrders = ["playlist", ...trackOrders] as const;
+export type PlaylistOrder = (typeof playlistOrders)[number];
 
 // Intl's collators differ between Android and browsers, so names are turned into keys that compare the
 // same everywhere.

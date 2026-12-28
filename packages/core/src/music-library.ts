@@ -11,6 +11,7 @@ import { makeKeptItems } from "./kept-items.ts";
 import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
+import { startPlaylists } from "./playlists.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import {
@@ -59,7 +60,13 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     Partial<
       Pick<
         MusicSourceService,
-        "readFavourites" | "setFavourite" | "reportPlay" | "readLastPlayedAt"
+        | "readFavourites"
+        | "setFavourite"
+        | "readPlaylists"
+        | "readPlaylist"
+        | "addPlaylistTracks"
+        | "reportPlay"
+        | "readLastPlayedAt"
       >
     >,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
@@ -85,6 +92,16 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readFavourites && setFavourite
       ? yield* startFavourites(
           { readFavourites, setFavourite },
+          connection,
+          device.storage,
+          device.tell,
+        )
+      : undefined;
+  const { readPlaylists, readPlaylist, addPlaylistTracks } = source;
+  const playlists =
+    readPlaylists && readPlaylist && addPlaylistTracks
+      ? yield* startPlaylists(
+          { readPlaylists, readPlaylist, addPlaylistTracks },
           connection,
           device.storage,
           device.tell,
@@ -116,6 +133,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   const { forget, ...views } = makeLibraryViews(albums, tracks, artists, {
     played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
     favourites: () => favourites?.state.getState(),
+    playlists: () => playlists?.state.getState().all,
   });
 
   function publish(
@@ -275,27 +293,41 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     Effect.forkScoped,
   );
 
-  if (favourites) {
-    yield* Effect.acquireRelease(
+  const followEdits = (
+    state: { readonly subscribe: (changed: () => void) => () => void } | undefined,
+    forgetViews: () => void,
+  ) =>
+    Effect.acquireRelease(
       Effect.sync(() =>
-        favourites.state.subscribe(() => {
-          forget.favourites();
+        state?.subscribe(() => {
+          forgetViews();
           store.setState(({ version }) => ({ version: version + 1 }));
         }),
       ),
-      (unsubscribe) => Effect.sync(unsubscribe),
+      (unsubscribe) => Effect.sync(() => unsubscribe?.()),
     );
-  }
+  yield* followEdits(favourites?.state, forget.favourites);
+  yield* followEdits(playlists?.state, forget.playlists);
 
+  const none = Effect.void;
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     favourites,
+    /** Missing where the Source has no playlists. */
+    addToPlaylist: playlists?.add,
     plays: plays && { record: plays.record, refresh: plays.refresh },
-    refreshEdits: Effect.andThen(favourites?.refresh ?? Effect.void, plays?.refresh ?? Effect.void),
+    refreshEdits: Effect.all(
+      [favourites?.refresh ?? none, playlists?.refresh ?? none, plays?.refresh ?? none],
+      { discard: true },
+    ),
     setForeground: (visible: boolean) =>
-      Effect.andThen(
-        favourites?.setForeground(visible) ?? Effect.void,
-        visible ? (plays?.refresh ?? Effect.void) : Effect.void,
+      Effect.all(
+        [
+          favourites?.setForeground(visible) ?? none,
+          playlists?.setForeground(visible) ?? none,
+          visible ? (plays?.refresh ?? none) : none,
+        ],
+        { discard: true },
       ),
     ...views,
     covers: { shown: covers.shown, load: covers.load },

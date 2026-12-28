@@ -692,6 +692,10 @@ msgid "Saved favourites were damaged. Some unsent changes may have been lost."
 msgstr "Saved favourites were damaged. Some unsent changes may have been lost."
 
 #: packages/text/src/index.ts
+msgid "Saved playlists were damaged. Some unsent changes may have been lost."
+msgstr "Saved playlists were damaged. Some unsent changes may have been lost."
+
+#: packages/text/src/index.ts
 msgid "Saved plays were damaged. Some unsent plays may have been lost."
 msgstr "Saved plays were damaged. Some unsent plays may have been lost."
 
@@ -830,6 +834,10 @@ msgstr "The play could not be saved on this device."
 #: apps/web/src/player/core-development-page.tsx
 msgid "The playback command failed."
 msgstr "The playback command failed."
+
+#: packages/text/src/index.ts
+msgid "The playlist change could not be saved on this device."
+msgstr "The playlist change could not be saved on this device."
 
 #: packages/text/src/index.ts
 msgid "The server refused the connection. Check the address and the server's access settings."
@@ -974,6 +982,10 @@ msgstr "Your server could not record the play."
 #: packages/text/src/index.ts
 msgid "Your server refused the favourite change."
 msgstr "Your server refused the favourite change."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the playlist change."
+msgstr "Your server refused the playlist change."
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx

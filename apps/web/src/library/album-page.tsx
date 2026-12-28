@@ -49,7 +49,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
     if (core) void run(core.commands.player.playAlbum(tracks, index));
   };
   const shuffle = () => {
-    if (core) void run(core.commands.player.shuffleAlbum(tracks));
+    if (core) void run(core.commands.player.playShuffled(tracks));
   };
   return (
     <ItemPage

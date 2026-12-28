@@ -88,7 +88,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
                   accessibilityLabel={t`Shuffle`}
                   className="min-h-12 flex-row items-center gap-3 rounded-full bg-secondary px-5 py-2 active:opacity-80"
                   onPress={() => {
-                    if (core) void run(core.commands.player.shuffleAlbum(tracks));
+                    if (core) void run(core.commands.player.playShuffled(tracks));
                   }}
                 >
                   <Icon name="shuffle" />
