@@ -1,4 +1,4 @@
-﻿import { execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +45,7 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-test("publishes images by commit without changing a dirty checkout", () => {
+test("publishes images by commit without changing a dirty checkout", { timeout: 30_000 }, () => {
   const branch = git(["symbolic-ref", "HEAD"]);
   const head = git(["rev-parse", "HEAD"]);
   const tracked = join(directory, "tracked.txt");
@@ -77,22 +77,30 @@ test("publishes images by commit without changing a dirty checkout", () => {
   expect(readFileSync(join(directory, after), "utf8")).toBe("after bytes");
 });
 
-test("keeps earlier image links when another checkout uploads a new batch", () => {
-  const image = "library.png";
-  const tag = "refs/tags/evidence/pr-42";
-  writeFileSync(join(directory, image), "before bytes");
-  const before = publish(directory, image);
-  const first = git(["rev-parse", tag], remote);
+test(
+  "keeps earlier image links when another checkout uploads a new batch",
+  { timeout: 30_000 },
+  () => {
+    const image = "library.png";
+    const tag = "refs/tags/evidence/pr-42";
+    writeFileSync(join(directory, image), "before bytes");
+    const before = publish(directory, image);
+    const first = git(["rev-parse", tag], remote);
 
-  const secondCheckout = join(directory, "second-checkout");
-  initCheckout(secondCheckout);
-  writeFileSync(join(secondCheckout, image), "after bytes");
-  const after = publish(secondCheckout, image);
-  const second = git(["rev-parse", tag], remote);
+    const secondCheckout = join(directory, "second-checkout");
+    initCheckout(secondCheckout);
+    git(["remote", "set-url", "origin", "https://github.com/example/upstream.git"], secondCheckout);
+    git(["remote", "set-url", "--push", "origin", url], secondCheckout);
+    writeFileSync(join(secondCheckout, image), "after bytes");
+    const after = publish(secondCheckout, image);
+    const second = git(["rev-parse", tag], remote);
 
-  expect(before).toContain(`/blob/${first}/library.png?raw=true`);
-  expect(after).toContain(`/blob/${second}/library.png?raw=true`);
-  expect(git(["rev-list", second], remote).split(/\r?\n/)).toEqual([second, first]);
-  expect(git(["show", `${first}:${image}`], remote)).toBe("before bytes");
-  expect(git(["show", `${second}:${image}`], remote)).toBe("after bytes");
-});
+    expect(before).toContain(`/blob/${first}/library.png?raw=true`);
+    expect(after).toContain(
+      `https://github.com/example/soundfold/blob/${second}/library.png?raw=true`,
+    );
+    expect(git(["rev-list", second], remote).split(/\r?\n/)).toEqual([second, first]);
+    expect(git(["show", `${first}:${image}`], remote)).toBe("before bytes");
+    expect(git(["show", `${second}:${image}`], remote)).toBe("after bytes");
+  },
+);

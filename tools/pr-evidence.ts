@@ -1,4 +1,4 @@
-﻿import { spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 
 function git(args: string[], input?: string) {
@@ -23,12 +23,18 @@ function publishEvidence() {
     throw new Error("Give each image in this upload a different filename.");
   }
 
-  const origin = git(["config", "--get", "remote.origin.url"]);
-  const repository =
-    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+)\/?$/i
-      .exec(origin)?.[1]
-      ?.replace(/\.git$/i, "");
-  if (!repository) throw new Error("Set origin to the GitHub repository that holds the PR.");
+  const target = git(["remote", "get-url", "--push", "origin"]);
+  const githubRemote =
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
+  let repository = githubRemote.exec(target)?.[1];
+  if (!repository) {
+    // URL rewrites can replace the GitHub address with a different transport.
+    const origin = git(["config", "--get", "remote.origin.url"]);
+    const configuredPush = git(["config", "--default", origin, "--get", "remote.origin.pushurl"]);
+    repository = githubRemote.exec(configuredPush)?.[1];
+  }
+  if (!repository)
+    throw new Error("Set origin to push to the GitHub repository that holds the PR.");
 
   const entries = images.map(({ path, name }) => {
     const blob = git(["hash-object", "-w", "--no-filters", "--", path]);
@@ -36,7 +42,6 @@ function publishEvidence() {
   });
   const tree = git(["mktree", "-z"], entries.join(""));
   const tag = `refs/tags/evidence/pr-${pr}`;
-  const target = git(["remote", "get-url", "--push", "origin"]);
   const [previous] = git(["ls-remote", "--refs", target, tag]).split("\t");
   if (previous) {
     git([

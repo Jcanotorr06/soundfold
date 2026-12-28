@@ -42,7 +42,7 @@ After the PR has a number, run this from the repo root with the [before and afte
 pnpm --silent pr:evidence 123 ./library-before.png ./library-after.png
 ```
 
-Pass relative or absolute paths and give the files in each upload distinct names. The command pushes an image commit outside the branches to the PR's GitHub repository, `origin`, under `evidence/pr-<number>`. It leaves the checkout and index untouched. Paste the printed Markdown into the PR's Evidence section and describe what each picture shows in its alt text.
+Pass relative or absolute paths and give the files in each upload distinct names. Set `origin` to push to the GitHub repository that holds the PR. The command pushes an image commit outside the branches under `evidence/pr-<number>`. It leaves the checkout and index untouched. Paste the printed Markdown into the PR's Evidence section and describe what each picture shows in its alt text.
 
 Run the same command with more images to add another batch. Previous links use their own commit IDs and keep working. If another upload moves the tag while your upload is running, run the command again.
 
