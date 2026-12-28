@@ -10,6 +10,7 @@ import {
   checkSecureStorage,
   checkStorage,
   type ContractViolation,
+  type PlayerCheckFixture,
 } from "./contract-checks.ts";
 import { makePretendCovers, type CoverUnavailable } from "./covers.ts";
 import { Downloader, makePretendDownloader, type DownloadFailure } from "./downloader.ts";
@@ -29,8 +30,8 @@ type CheckFailure =
   | SecureStorageFailure
   | StorageFailure;
 
-export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = {
-  player: Effect.scoped(
+export const checkPretendPlayer = (pressButton?: PlayerCheckFixture["press"]) =>
+  Effect.scoped(
     Effect.gen(function* () {
       const { player, advance, press } = yield* makePretendPlayer;
       const file = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };
@@ -39,11 +40,14 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
         finishItem: Effect.flatMap(player.snapshot, ({ item, positionSeconds }) =>
           advance(item ? (item.durationSeconds - positionSeconds) / item.speed : 0),
         ),
-        press,
+        press: pressButton ?? press,
       });
       yield* checkMultiFileBook(player, { files: [file, file] });
     }),
-  ),
+  );
+
+export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = {
+  player: checkPretendPlayer(),
   music: Effect.flatMap(makePretendServer, (server) =>
     checkMusicSource({
       source: server.music(),
