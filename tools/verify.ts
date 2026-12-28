@@ -6,12 +6,14 @@ import { parse } from "yaml";
 
 import { requireJava } from "./android-sdk.ts";
 
-// Runs the steps of .github/workflows/pr.yml at the same time, and shows the output of those that
-// fail. The steps are read from that file, so a new one runs here too.
+// Runs the steps of .github/workflows/pr.yml, most of them at the same time, and shows the output of
+// those that fail. The steps are read from that file, so a new one runs here too.
 
 const BASE = "origin/develop";
 // It starts the servers that other steps test against.
 const FIRST = "Start test Sources";
+// They depend on real time, so they fail on a busy computer. Each runs by itself, after the others.
+const ALONE = ["Tests", "Web journeys"];
 
 interface Step {
   readonly name: string;
@@ -68,18 +70,25 @@ const steps = workflow.jobs.check.steps.flatMap(({ name, run: script }) =>
     : [{ name, run: script.replaceAll("${{ github.event.pull_request.head.sha }}", "HEAD") }],
 );
 
-const first = steps.filter(({ name }) => name === FIRST);
-const others = steps.filter(({ name }) => name !== FIRST);
-const unknown = steps.find((step) => step.run.includes("${{"));
-if (first.length !== 1 || unknown) {
-  console.error(`tools/verify.ts can't run ${unknown?.name ?? FIRST} as pr.yml has it now.`);
+const apart = [FIRST, ...ALONE];
+const named = (name: string) => steps.filter((step) => step.name === name);
+// A renamed step would otherwise run beside the others again.
+const unusable =
+  apart.find((name) => named(name).length !== 1) ??
+  steps.find((step) => step.run.includes("${{"))?.name;
+if (unusable !== undefined) {
+  console.error(`tools/verify.ts can't run ${unusable} as pr.yml has it now.`);
   process.exit(1);
 }
+const together = steps.filter(({ name }) => !apart.includes(name));
 
 const kotlinChanges = execFileSync("sh", ["tools/android-kotlin-changes.sh", BASE], {
   encoding: "utf8",
 }).trim();
 if (kotlinChanges) requireJava();
 
-const passed = [...(await Promise.all(first.map(run))), ...(await Promise.all(others.map(run)))];
-if (passed.includes(false)) process.exitCode = 1;
+for (const group of [named(FIRST), together, ...ALONE.map(named)]) {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- A group waits until the computer is free again.
+  const passed = await Promise.all(group.map(run));
+  if (passed.includes(false)) process.exitCode = 1;
+}
