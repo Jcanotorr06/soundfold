@@ -132,7 +132,11 @@ fixture("reads the names, dates, covers and gains that Navidrome keeps", () =>
       sortTitle: "echoes 2",
       artist: "Les Étincelles",
       year: 1998,
+      genres: ["Folk", "R&B"],
     });
+    const artists = parts.flatMap((part) => part.artists);
+    expect(artists).toMatchObject([{ title: "Les Étincelles", sortTitle: "etincelles" }]);
+    expect(echoes?.artistIds).toEqual(artists.map(({ id }) => id));
     expect(echoes?.addedAt).toBeGreaterThan(Date.UTC(2020, 0));
     const tracks = parts.flatMap((part) => part.tracks);
     const albumTracks = tracks
@@ -210,7 +214,7 @@ fixture("asks for the original, and converts only what the device can't play", (
   }),
 );
 
-fixture("checks whether Navidrome saved a Track or album favourite", () =>
+fixture("checks whether Navidrome saved a favourite Track, album or artist", () =>
   Effect.gen(function* () {
     const source = yield* makeNavidrome(network);
     yield* source.signIn(address, password, () => Effect.void);

@@ -49,6 +49,7 @@ const RawAlbum = Schema.Struct({
   name: Schema.String,
   year: number,
   played: text,
+  genres: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.NonEmptyString }))),
 });
 const RawSong = Schema.Struct({
   ...named,
@@ -56,6 +57,7 @@ const RawSong = Schema.Struct({
   title: Schema.String,
   albumId: Schema.NonEmptyString,
   duration: number,
+  played: text,
   track: number,
   discNumber: number,
   replayGain: Schema.optional(
@@ -79,21 +81,25 @@ const creditsOf = (raw: typeof RawAlbum.Type | typeof RawSong.Type) => ({
   artistIds: raw.artists?.map(({ id }) => id) ?? [],
 });
 
-const toAlbum = (raw: typeof RawAlbum.Type): Album => {
-  const playedAt = raw.played ? Date.parse(raw.played) : Number.NaN;
-  return {
-    ...nameOf(raw),
-    ...creditsOf(raw),
-    ...(raw.year ? { year: raw.year } : {}),
-    ...(Number.isFinite(playedAt) ? { playedAt } : {}),
-  };
-};
+function playedAtOf({ played }: typeof RawAlbum.Type | typeof RawSong.Type) {
+  const playedAt = played ? Date.parse(played) : Number.NaN;
+  return Number.isFinite(playedAt) ? { playedAt } : {};
+}
+
+const toAlbum = (raw: typeof RawAlbum.Type): Album => ({
+  ...nameOf(raw),
+  ...creditsOf(raw),
+  ...playedAtOf(raw),
+  ...(raw.year ? { year: raw.year } : {}),
+  ...(raw.genres?.length ? { genres: raw.genres.map(({ name }) => name) } : {}),
+});
 
 function toTrack(raw: typeof RawSong.Type): Track {
   const { trackGain, trackPeak, albumGain, albumPeak } = raw.replayGain ?? {};
   return {
     ...nameOf(raw),
     ...creditsOf(raw),
+    ...playedAtOf(raw),
     albumId: raw.albumId,
     durationSeconds: raw.duration ?? 0,
     ...(raw.track ? { trackNumber: raw.track } : {}),

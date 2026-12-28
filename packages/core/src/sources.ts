@@ -66,6 +66,8 @@ const libraryName = {
   libraryId: Schema.optionalKey(Schema.String),
   addedAt: Schema.optionalKey(Schema.Finite),
 };
+/** When the server last knew it to be played. The device's own plays can be later. */
+const playedAt = Schema.optionalKey(Schema.Finite);
 export const LibraryName = Schema.Struct(libraryName);
 export type LibraryName = typeof LibraryName.Type;
 
@@ -80,6 +82,7 @@ export const Track = Schema.Struct({
   ...credits,
   albumId: Schema.String,
   durationSeconds: Schema.Finite,
+  playedAt,
   trackNumber: Schema.optionalKey(Schema.Finite),
   discNumber: Schema.optionalKey(Schema.Finite),
   trackGainDb: Schema.optionalKey(Schema.Finite),
@@ -93,7 +96,9 @@ export const Album = Schema.Struct({
   ...libraryName,
   ...credits,
   year: Schema.optionalKey(Schema.Finite),
-  playedAt: Schema.optionalKey(Schema.Finite),
+  playedAt,
+  /** By name, which is all that tells one from another. */
+  genres: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type Album = typeof Album.Type;
 

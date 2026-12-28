@@ -22,6 +22,7 @@ import type {
   MusicSourceService,
   SourceConnection,
   SourceSession,
+  Track,
 } from "./sources.ts";
 import type { SecureStorageService, StorageFailure, StorageService } from "./storage.ts";
 
@@ -465,15 +466,16 @@ export function checkMusicLibrary(
   });
 }
 
-/** Runs the same Track and album edit checks against every Music Source. */
+/** Runs the same edit checks on a Track, its album and its artists against every Music Source. */
 export const checkMusicFavourites = Effect.fnUntraced(function* (
   source: Pick<MusicSourceService, "readFavourites" | "setFavourite">,
-  track: { readonly id: string; readonly albumId: string },
+  track: Pick<Track, "id" | "albumId" | "artistIds">,
 ) {
-  const items = [
+  const items: ReadonlyArray<Favourite> = [
     { kind: "track", id: track.id },
     { kind: "album", id: track.albumId },
-  ] as const;
+    ...track.artistIds.map((id) => ({ kind: "artist" as const, id })),
+  ];
   const { items: before } = yield* source.readFavourites;
   for (const item of items) {
     const matches = ({ kind, id }: Favourite) => kind === item.kind && id === item.id;

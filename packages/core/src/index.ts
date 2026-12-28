@@ -13,7 +13,8 @@ export {
   type ListeningState,
   playedShare,
 } from "./listening.ts";
-export { type AlbumOrder } from "./sorting.ts";
+export { type AlbumOrder, type LibraryOrder, type TrackOrder } from "./sorting.ts";
+export { type AlbumGroup, type AlbumWithTracks } from "./library-views.ts";
 export * from "./music-library.ts";
 export { MusicOnDevice, type RecentQueue } from "./music-queue.ts";
 export { droppedAt, type RowDrag, rowKeys } from "./queue-order.ts";

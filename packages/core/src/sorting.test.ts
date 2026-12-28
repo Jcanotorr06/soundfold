@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { sortAlbums } from "./sorting.ts";
+import { sortAlbums, sortByName } from "./sorting.ts";
 
 const album = (title: string, more: object = {}) => ({
   id: title,
@@ -12,7 +12,7 @@ const album = (title: string, more: object = {}) => ({
 const titles = (
   order: Parameters<typeof sortAlbums>[1],
   ...albums: Array<ReturnType<typeof album>>
-) => sortAlbums(albums, order).map(({ title }) => title);
+) => sortAlbums(sortByName(albums), order).map(({ title }) => title);
 
 it("names ignore capitals and accents, and numbers go by value", () => {
   expect(
@@ -76,6 +76,6 @@ it("albums with the same name keep one order, whatever order they arrive in", ()
   const one = { ...album("Same"), id: "one" };
   const two = { ...album("same"), id: "two" };
   const three = { ...album("Same"), id: "three" };
-  const ids = (...albums: Array<typeof one>) => sortAlbums(albums, "name").map(({ id }) => id);
+  const ids = (...albums: Array<typeof one>) => sortByName(albums).map(({ id }) => id);
   expect(ids(one, two, three)).toEqual(ids(three, two, one));
 });
