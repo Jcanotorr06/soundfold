@@ -44,6 +44,17 @@ export function lengthText(seconds: number): string {
   return rest === 0 ? t`${hours} h` : t`${hours} h ${rest} min`;
 }
 
+/** Several authors or narrators, as in "Ana Núñez, Ben Ode". */
+export const namesText = (names: ReadonlyArray<string>): string => names.join(", ");
+
+/** Which Book of a series one is, as in "Book 2 of The Atlas". */
+export const seriesText = (title: string, sequence: string | undefined): string =>
+  sequence === undefined ? title : t`Book ${sequence} of ${title}`;
+
+/** What a Chapter is called. Not every file names them. */
+export const chapterText = (title: string, number: number): string =>
+  title.trim() || t`Chapter ${number}`;
+
 function clockParts(seconds: number) {
   const total = Math.floor(seconds);
   return {

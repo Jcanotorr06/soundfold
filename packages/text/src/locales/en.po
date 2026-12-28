@@ -15,6 +15,12 @@ msgstr ""
 msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, one {# album} other {# albums}}"
 
+#. placeholder {0}: books.length
+#: apps/android/src/library/book-group-grid.tsx
+#: apps/web/src/library/book-group-grid.tsx
+msgid "{0, plural, one {# Book} other {# Books}}"
+msgstr "{0, plural, one {# Book} other {# Books}}"
+
 #. placeholder {0}: tracks.length
 #: apps/web/src/library/track-table.tsx
 msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
@@ -53,6 +59,11 @@ msgstr "{hours} h"
 #: packages/text/src/index.ts
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
+
+#: apps/android/src/library/unfinished-books.tsx
+#: apps/web/src/library/unfinished-books.tsx
+msgid "{length} left"
+msgstr "{length} left"
 
 #: apps/android/src/shell/notice-strip.tsx
 msgid "{message}. {action}"
@@ -106,6 +117,11 @@ msgstr "{rest, plural, one {# second} other {# seconds}}"
 msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
+#: apps/android/src/library/unfinished-books.tsx
+#: apps/web/src/library/unfinished-books.tsx
+msgid "{spoken} left"
+msgstr "{spoken} left"
+
 #: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
@@ -149,6 +165,11 @@ msgstr "Album"
 #: apps/web/src/library/library-page.tsx
 msgid "Albums"
 msgstr "Albums"
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "All"
+msgstr "All"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -203,10 +224,29 @@ msgstr "Audiobookshelf"
 msgid "Audiobookshelf rejected the sign-in. Check your username and password."
 msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
 
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "Author"
+msgstr "Author"
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "Authors"
+msgstr "Authors"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Automatic: by album when one plays in order"
 msgstr "Automatic: by album when one plays in order"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "Book"
+msgstr "Book"
+
+#: packages/text/src/index.ts
+msgid "Book {sequence} of {title}"
+msgstr "Book {sequence} of {title}"
 
 #: packages/text/src/index.ts
 msgid "Books"
@@ -223,6 +263,15 @@ msgstr "By {owner}"
 #: apps/web/src/sources/source-settings.tsx
 msgid "Cancel {name} sign-in"
 msgstr "Cancel {name} sign-in"
+
+#: packages/text/src/index.ts
+msgid "Chapter {number}"
+msgstr "Chapter {number}"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "Chapters"
+msgstr "Chapters"
 
 #: packages/text/src/index.ts
 msgid "Check the address and make sure the server runs Audiobookshelf v3 or later."
@@ -248,6 +297,16 @@ msgstr "Close the player"
 #: apps/web/src/player/queue-panel.tsx
 msgid "Close the Queue"
 msgstr "Close the Queue"
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "Collection"
+msgstr "Collection"
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "Collections"
+msgstr "Collections"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -364,6 +423,7 @@ msgstr "Go back"
 
 #: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/go-to-artist-items.tsx
+#: apps/web/src/library/go-to-author-items.tsx
 msgid "Go to {title}"
 msgstr "Go to {title}"
 
@@ -377,6 +437,16 @@ msgstr "Go to album"
 #: apps/web/src/library/go-to-artist-items.tsx
 msgid "Go to artist"
 msgstr "Go to artist"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-author-items.tsx
+msgid "Go to author"
+msgstr "Go to author"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/book-grid.tsx
+msgid "Go to Book"
+msgstr "Go to Book"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -469,7 +539,7 @@ msgstr "Moved to {0} of {1}"
 msgid "Music"
 msgstr "Music"
 
-#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Name"
 msgstr "Name"
@@ -513,6 +583,16 @@ msgstr "None of its Tracks are in your library."
 #: apps/web/src/library/library-page.tsx
 msgid "None of your albums has a genre."
 msgstr "None of your albums has a genre."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "None of your Books is in a series."
+msgstr "None of your Books is in a series."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "None of your Books names its author."
+msgstr "None of your Books names its author."
 
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
@@ -662,6 +742,11 @@ msgstr "Queue"
 msgid "Queue replaced"
 msgstr "Queue replaced"
 
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "Read by {readers}"
+msgstr "Read by {readers}"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/android/src/playback/recent-queues.tsx
 #: apps/web/src/player/queue-list.tsx
@@ -669,12 +754,12 @@ msgstr "Queue replaced"
 msgid "Recent Queues"
 msgstr "Recent Queues"
 
-#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Recently added"
 msgstr "Recently added"
 
-#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Recently played"
 msgstr "Recently played"
@@ -763,6 +848,13 @@ msgstr "Select {title}"
 msgid "Selection"
 msgstr "Selection"
 
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/book-group-pages.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "Series"
+msgstr "Series"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Server address"
@@ -817,7 +909,7 @@ msgstr "Skipped “{0}”: the file can't be played"
 msgid "Some Recent Queues could not be read on this device."
 msgstr "Some Recent Queues could not be read on this device."
 
-#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Sort by"
 msgstr "Sort by"
@@ -886,6 +978,16 @@ msgstr "The playlist change could not be saved on this device."
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
 
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "There are no Books on your server yet."
+msgstr "There are no Books on your server yet."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "There are no collections on your server yet."
+msgstr "There are no collections on your server yet."
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "There are no playlists on your server yet."
@@ -921,9 +1023,24 @@ msgstr "This album isn't in your library."
 msgid "This artist isn't in your library."
 msgstr "This artist isn't in your library."
 
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This author isn't in your library."
+msgstr "This author isn't in your library."
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "This Book isn't in your library."
+msgstr "This Book isn't in your library."
+
 #: apps/web/src/sources/source-settings.tsx
 msgid "This browser couldn't remember the server address and account name."
 msgstr "This browser couldn't remember the server address and account name."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This collection isn't in your library."
+msgstr "This collection isn't in your library."
 
 #: packages/text/src/index.ts
 msgid "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
@@ -942,6 +1059,11 @@ msgstr "This genre isn't in your library."
 #: apps/web/src/library/playlist-page.tsx
 msgid "This playlist isn't in your library."
 msgstr "This playlist isn't in your library."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This series isn't in your library."
+msgstr "This series isn't in your library."
 
 #: apps/web/src/library/track-table.tsx
 msgid "Time"
@@ -987,6 +1109,11 @@ msgstr "Two-file Book"
 msgid "Undo"
 msgstr "Undo"
 
+#: apps/android/src/library/unfinished-books.tsx
+#: apps/web/src/library/unfinished-books.tsx
+msgid "Unfinished Books"
+msgstr "Unfinished Books"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Use a password"
@@ -1005,8 +1132,8 @@ msgstr "Use it here"
 msgid "Username"
 msgstr "Username"
 
-#: apps/android/src/library/library-screen.tsx
-#: apps/web/src/library/library-page.tsx
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/library-views.tsx
 msgid "View"
 msgstr "View"
 
@@ -1024,7 +1151,7 @@ msgstr "Welcome to Soundfold"
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
 
-#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Year"
 msgstr "Year"

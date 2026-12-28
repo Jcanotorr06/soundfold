@@ -15,7 +15,7 @@ import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { GoToArtistItems } from "../library/go-to-artist-items.tsx";
 import { GoToAlbumItem } from "../library/track-menu-items.tsx";
-import { useCoverSource } from "../library/use-music-library.ts";
+import { useCoverSource } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
