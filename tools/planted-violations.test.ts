@@ -523,7 +523,7 @@ beforeAll(async () => {
       results[name] = await start();
     }),
   );
-  // About 90 seconds alone, and over two minutes beside the Android build in `pnpm verify`.
+  // About 90 seconds alone, and over two minutes beside an Android build.
 }, 300_000);
 
 // React Native alone is tens of thousands of files.

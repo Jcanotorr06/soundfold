@@ -14,7 +14,7 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 
 `pnpm check` runs format, lint and types across the repo. `pnpm fix` corrects what it can.
 
-`pnpm verify` runs every PR check except the PR title at the same time, and shows the output of those that fail. It must pass before you open a PR. Commit first, because the tests a change affects are found by comparing commits with `origin/develop`. It reads its steps from `.github/workflows/pr.yml`. When you change `packages/sources` or its fixtures, it needs Docker running.
+`pnpm verify` runs every PR check except the PR title, and shows the output of those that fail. Most run at the same time. The tests and the web journeys depend on real time and can fail on a busy computer, so each runs by itself after the others. It must pass before you open a PR. Commit first, because the tests a change affects are found by comparing commits with `origin/develop`. It reads its steps from `.github/workflows/pr.yml`. When you change `packages/sources` or its fixtures, it needs Docker running.
 
 Markdown isn't formatted, because the formatter pads every table row and one changed cell would then rewrite the whole table.
 
