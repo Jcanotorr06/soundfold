@@ -1,6 +1,6 @@
 import { clockText, spokenClock } from "@soundfold/text";
 
-/** How long a Track is, which a screen reader says in words. */
+/** How long a Track or a Chapter is, which a screen reader says in words. */
 export function Length({ seconds }: { readonly seconds: number }) {
   return (
     <>

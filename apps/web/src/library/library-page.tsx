@@ -3,10 +3,12 @@ import {
   albumOrders,
   connectedMediums,
   libraryOrders,
+  type Medium,
   mediumToBrowse,
   trackOrders,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
+import { useEffect, useEffectEvent } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
@@ -21,7 +23,7 @@ import { AlbumGrid } from "./album-grid.tsx";
 import { Books } from "./books-view.tsx";
 import { FavouritesView } from "./favourites-view.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
-import { bookViews, libraryViews, oneOf, useLibrarySearch } from "./library-search.ts";
+import { libraryViews, oneOf, useLibrarySearch } from "./library-search.ts";
 import { OneList, ViewTabs } from "./library-views.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
@@ -34,25 +36,31 @@ export function LibraryPage() {
   const music = useSource("music", (status) => status?.source);
   const spoken = useSource("books-and-shows", (status) => status?.source);
   const last = useSetting((state) => state.libraryMedium);
-  const [{ view }, change] = useLibrarySearch();
+  const [{ medium: asked }, change] = useLibrarySearch();
   const mediums = connectedMediums(music.state, spoken.state);
-  // Going back can lead to a view of another Medium than the last one.
-  const asked = view && (oneOf(bookViews, view) ? "audiobook" : "music");
   const medium = oneOf(mediums, asked) ?? mediumToBrowse(mediums, last);
+  const hasChoice = mediums.length > 1;
+
+  // Going back can lead to another Medium than the last one, so the address says which one it was.
+  const keepMedium = useEffectEvent((shown: Medium, inAddress: Medium | undefined) => {
+    if (inAddress === undefined) change({ medium: shown });
+    else if (inAddress === shown && last !== shown)
+      void run(settings.change({ libraryMedium: shown }));
+  });
+  useEffect(() => {
+    if (hasChoice && medium !== undefined) keepMedium(medium, asked);
+  }, [hasChoice, medium, asked]);
   return (
     <Page name={t`Library`} wide>
       <Tabs
         className="mt-8"
         value={medium}
-        onValueChange={(chosen) => {
-          const libraryMedium = mediums.find((connected) => connected === chosen);
-          if (!libraryMedium) return;
-          change({ view: undefined, sort: undefined, reversed: undefined });
-          void run(settings.change({ libraryMedium }));
-        }}
+        onValueChange={(chosen) =>
+          change({ medium: chosen, view: undefined, sort: undefined, reversed: undefined })
+        }
       >
         {/* With one Medium there is nothing to choose. */}
-        {mediums.length > 1 && (
+        {hasChoice && (
           <TabsList aria-label={t`Medium`} className="mb-8">
             {mediums.map((connected) => (
               <TabsTrigger key={connected} value={connected}>

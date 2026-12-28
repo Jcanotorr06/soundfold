@@ -12,8 +12,8 @@ const nameOf = (text: string) =>
   text.replace(/[^\w-]/gu, (letter) => `~${letter.codePointAt(0)?.toString(16) ?? ""}~`);
 
 /** Drops what other accounts left. */
-function openFolder(library: string, name: string) {
-  const covers = new Directory(Paths.cache, library);
+function openFolder(kind: string, name: string) {
+  const covers = new Directory(Paths.cache, kind);
   const folder = new Directory(covers, name);
   folder.create({ intermediates: true, idempotent: true });
   for (const other of covers.list()) if (other.name !== name) other.delete();
@@ -25,14 +25,14 @@ function openFolder(library: string, name: string) {
  * keeps its own, because opening one account's covers drops those of any other.
  */
 export const openDeviceCovers =
-  (library: "covers" | "book-covers"): OpenCovers =>
+  (kind: "covers" | "book-covers"): OpenCovers =>
   ({ address, username }) =>
     Effect.sync(() => {
       const account = nameOf(`${username} ${address}`);
       let folder: Directory | undefined;
       let writes = 0;
       const fileOf = (coverId: string) =>
-        new File((folder ??= openFolder(library, account)), nameOf(coverId));
+        new File((folder ??= openFolder(kind, account)), nameOf(coverId));
 
       return {
         find: (coverId) =>

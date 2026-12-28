@@ -63,7 +63,7 @@ test("an author, a series and a collection each have a page with their Books", a
   await view(page, "Authors").click();
   await expect(tiles(page)).toHaveCount(3);
   await sortBy(page).selectOption("Recently added");
-  await expect(page).toHaveURL("/library?view=authors&sort=recently-added");
+  await expect(page).toHaveURL("/library?medium=audiobook&view=authors&sort=recently-added");
   await tile(page, "Ana Núñez").click();
   await expect(heading(page, "Ana Núñez")).toBeFocused();
   await expect(tiles(page)).toHaveText([/^First Light/u, /^Night Tide/u]);
@@ -207,6 +207,42 @@ test("music doesn't wait for a slow server of Books, and Back finds the right Me
   await expect(heading(page, "The Voyages")).toBeFocused();
   await page.goBack();
   await expect(view(page, "Series")).toHaveAttribute("aria-selected", "true");
+});
+
+test("each page of the library keeps its Medium, also in its first view", async ({ page }) => {
+  const letGo = await openBoth(page, holdBackBooks);
+  letGo();
+  const library = page.getByRole("link", { name: "Library" }).first();
+  await expect(tiles(page).first()).toContainText("Album 01");
+  await sortBy(page).selectOption("Year");
+  await expect(tiles(page).first()).toContainText("Album 01");
+  await tile(page, "Album 02").click();
+  await library.click();
+  await view(page, "Books").click();
+  await sortBy(page).selectOption("Recently added");
+  await expect(tiles(page).first()).toContainText("Old Map");
+  await tile(page, "Old Map").click();
+  await library.click();
+  await expect(tile(page, "Old Map")).toBeVisible();
+  await view(page, "Music").click();
+  await expect(tile(page, "Album 01")).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, "Old Map")).toBeVisible();
+  await page.goBack();
+  await expect(tiles(page).first()).toContainText("Old Map");
+  await expect(sortBy(page)).toHaveValue("recently-added");
+  // Its other views are those of the same Medium.
+  await view(page, "Series").click();
+  await view(page, "All").click();
+  await expect(tile(page, "Old Map")).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, "Album 02")).toBeVisible();
+  await page.goBack();
+  await expect(tile(page, "Album 01")).toBeVisible();
+  await expect(sortBy(page)).toHaveValue("year");
+  // It opens on what was browsed last, also when Back led there.
+  await library.click();
+  await expect(view(page, "Music")).toHaveAttribute("aria-selected", "true");
 });
 
 test("a Book, author, series or collection that isn't there leads back to the library", async ({

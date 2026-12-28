@@ -100,7 +100,7 @@ An artist or genre is shown by its own picture, or else by the cover of its firs
 
 Each unfinished Book in the row shows its progress as a line, and how much is left.
 
-Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the view and its order, so that going back finds both, also when the view is of another Medium.
+Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year, and Episodes by the date they were published. Up Next keeps its own order. In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out.
 
 ### The table of Tracks
 

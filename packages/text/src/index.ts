@@ -66,7 +66,7 @@ function clockParts(seconds: number) {
 
 const pad = (part: number) => String(part).padStart(2, "0");
 
-/** A position, or how long a Track is, as in "3:05" or "1:02:45". */
+/** A position, or how long a Track or a Chapter is, as in "3:05" or "1:02:45". */
 export function clockText(seconds: number): string {
   const { hours, minutes, rest } = clockParts(seconds);
   return hours === 0 ? `${minutes}:${pad(rest)}` : `${hours}:${pad(minutes)}:${pad(rest)}`;

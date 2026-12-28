@@ -12,6 +12,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { idOf, reader } from "./read-items.ts";
+
 /** Sends a request for the account that is signed in. With a body, it is a POST. */
 export type Ask = (name: string, path: string, body?: object) => SourceEffect<unknown>;
 
@@ -38,7 +40,7 @@ const ListedBook = Schema.Struct({
   updatedAt: Schema.Finite,
   media: Schema.Struct({
     numTracks: Schema.Int,
-    metadata: Schema.Struct({ authorName: text, seriesName: text }),
+    metadata: Schema.Struct({ authorName: text, narratorName: text, seriesName: text }),
   }),
 });
 const RawBook = Schema.Struct({
@@ -146,16 +148,20 @@ const toCollection = ({ id, name, books }: typeof RawCollection.Type): BookColle
 });
 
 /**
- * Whether the device has the Book as it is listed. Renaming an author or a series doesn't count as a
- * change of the Book, so their names are compared too.
+ * Whether the device has the Book as it is listed. Renaming an author, a narrator or a series doesn't
+ * count as a change of the Book, so their names are compared too.
  */
 function isUnchanged(book: Book | undefined, { updatedAt, media }: typeof ListedBook.Type) {
   if (book?.updatedAt !== updatedAt) return false;
-  const { authorName, seriesName } = media.metadata;
+  const { authorName, narratorName, seriesName } = media.metadata;
   const series = book.series.map(({ title, sequence }) =>
     sequence === undefined ? title : `${title} #${sequence}`,
   );
-  return book.authors.join(", ") === authorName && series.join(", ") === seriesName;
+  return (
+    book.authors.join(", ") === authorName &&
+    book.narrators.join(", ") === narratorName &&
+    series.join(", ") === seriesName
+  );
 }
 
 const invalidReply = () => new SourceFailure({ reason: "invalid-reply" });
@@ -163,30 +169,6 @@ const decode =
   <Value>(schema: Schema.Codec<Value, unknown>) =>
   (reply: unknown) =>
     Schema.decodeUnknownEffect(schema)(reply).pipe(Effect.mapError(invalidReply));
-
-const idOf = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
-
-/** Reads each item on its own, so that a malformed one can't break the rest. */
-const reader =
-  <Raw, Item>(kind: string, schema: Schema.Codec<Raw, unknown>, convert: (raw: Raw) => Item) =>
-  (raws: ReadonlyArray<unknown>) =>
-    Effect.gen(function* () {
-      const items: Array<Item> = [];
-      const unreadable: Array<string | undefined> = [];
-      for (const raw of raws) {
-        const decoded = Schema.decodeUnknownOption(schema)(raw);
-        if (Option.isSome(decoded)) {
-          items.push(convert(decoded.value));
-          continue;
-        }
-        const id = Option.getOrUndefined(idOf(raw))?.id;
-        unreadable.push(id);
-        yield* Effect.logWarning("skipped a malformed item").pipe(
-          Effect.annotateLogs({ kind, id: id ?? "none" }),
-        );
-      }
-      return { items, unreadable };
-    });
 
 const readListed = reader("listed book", ListedBook, (listed) => listed);
 const readDetails = reader("book", RawBook, toBook);
@@ -240,9 +222,7 @@ export const readBooks =
             length ??= total;
             if (total !== length) return yield* invalidReply();
             // What has no ID counts too. It is reported as unreadable.
-            results.forEach((raw, index) =>
-              seen.add(Option.getOrUndefined(idOf(raw))?.id ?? `${page}/${index}`),
-            );
+            results.forEach((raw, index) => seen.add(idOf(raw) ?? `${page}/${index}`));
             const isLast = (page + 1) * size >= total;
             if (isLast && seen.size !== total) return yield* invalidReply();
             const share = total === 0 ? 1 : Math.min(1, ((page + 1) * size) / total);
@@ -342,10 +322,15 @@ export const readBooks =
     );
   };
 
+const ProgressItem = Schema.Struct({ libraryItemId: text, episodeId: text });
+function progressItem({ libraryItemId, episodeId }: typeof ProgressItem.Type) {
+  if (episodeId) return { kind: "episode" as const, id: episodeId };
+  return libraryItemId ? { kind: "book" as const, id: libraryItemId } : undefined;
+}
+
+const isProgress = Schema.is(RawProgress);
 const readProgress = reader("progress", RawProgress, (raw) => {
-  const item = raw.episodeId
-    ? { kind: "episode" as const, id: raw.episodeId }
-    : raw.libraryItemId && { kind: "book" as const, id: raw.libraryItemId };
+  const item = progressItem(raw);
   if (!item) return [];
   return [
     {
@@ -361,7 +346,14 @@ const readProgress = reader("progress", RawProgress, (raw) => {
 export const readAllProgress = (ask: Ask): BooksAndShowsSourceService["readAllProgress"] =>
   Effect.gen(function* () {
     const { mediaProgress } = yield* ask("api.me", "/api/me").pipe(Effect.flatMap(decode(Me)));
-    const { items, unreadable } = yield* readProgress(mediaProgress);
-    // The ID of malformed progress isn't that of what it is about.
-    return { items: items.flat(), unreadable: unreadable.map(() => undefined) };
+    const { items } = yield* readProgress(mediaProgress);
+    // By what the progress is of, because its own ID says nothing about that.
+    const unreadable = mediaProgress
+      .filter((raw) => !isProgress(raw))
+      .map((raw) =>
+        Option.getOrUndefined(
+          Option.map(Schema.decodeUnknownOption(ProgressItem)(raw), progressItem),
+        ),
+      );
+    return { items: items.flat(), unreadable };
   });

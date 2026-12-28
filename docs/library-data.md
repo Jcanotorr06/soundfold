@@ -75,7 +75,7 @@ Episodes match by title only, not by their notes.
 - **Authors and series** are those that the Books name. Audiobookshelf keeps them apart for each of its libraries, so Soundfold joins them by name, ignoring capitals. If only one of them has a picture, that one is shown.
 - **Collections** keep their own IDs, so two with the same name stay apart. Their Books stay in the order that the server gives.
 - None is shown without a Book to hear. Their dates are the latest of their Books.
-- Renaming an author or a series doesn't always change the `updatedAt` of its Books. The check therefore also compares the names that the server lists with each Book.
+- Renaming an author, a narrator or a series doesn't always change the `updatedAt` of its Books. The check therefore also compares the names that the server lists with each Book.
 - **Unfinished Books** are those begun and neither finished nor Dismissed, the latest first. "Recently played" goes by the time that Audiobookshelf last saved progress.
 
 ## Sorting

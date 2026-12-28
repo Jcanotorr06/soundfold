@@ -1,6 +1,13 @@
 import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
-import { type LibraryOrder, noteTime, sortByName, sortBySequence, sortItems } from "./sorting.ts";
+import {
+  later,
+  type LibraryOrder,
+  noteTime,
+  sortByName,
+  sortBySequence,
+  sortItems,
+} from "./sorting.ts";
 import type { Book, BookCollection, LibraryName, Progress, SpokenItem } from "./sources.ts";
 
 /** An author, a series or a collection, with its Books. */
@@ -88,9 +95,11 @@ export function makeBookViews(kept: {
     );
 
   function group(name: LibraryName, books: ReadonlyArray<Book>): BookGroup {
-    const played = new Map<string, number>();
-    for (const book of books) noteTime(played, name.id, progressOf(book)?.updatedAt);
-    return { ...makeGroup(name, books, played.get(name.id)), books };
+    const playedAt = books.reduce<number | undefined>(
+      (latest, book) => later(latest, progressOf(book)?.updatedAt),
+      undefined,
+    );
+    return { ...makeGroup(name, books, playedAt), books };
   }
 
   /** Those that the Books name, with what the server knows about them. */

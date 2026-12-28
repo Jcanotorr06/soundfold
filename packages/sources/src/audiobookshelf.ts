@@ -184,7 +184,11 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   const signedIn = Effect.suspend(() => {
     const tokens = account && Option.getOrUndefined(readSession(account.session));
     return account && tokens
-      ? Effect.succeed({ current: account, token: tokens.accessToken })
+      ? Effect.succeed({
+          current: account,
+          token: tokens.accessToken,
+          owner: `${tokens.username} ${account.address}`,
+        })
       : Effect.fail(fail("sign-in-required"));
   });
 
@@ -198,7 +202,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         headers: { ...bearer(token), ...(body === undefined ? {} : json) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    const { current, token } = yield* signedIn;
+    const { current, token, owner } = yield* signedIn;
     return yield* sending(current.address, token).pipe(
       Effect.catchIf(
         ({ reason }) => reason === "sign-in-required",
@@ -208,8 +212,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
               Effect.gen(function* () {
                 const latest = yield* signedIn;
                 // Another account may have signed in, which this was not meant for.
-                if (latest.current.address !== current.address)
-                  return yield* fail("sign-in-required");
+                if (latest.owner !== owner) return yield* fail("sign-in-required");
                 // Another request can have renewed it while this one waited.
                 return latest.token === token ? yield* refresh(latest.current) : latest.token;
               }),

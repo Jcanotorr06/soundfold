@@ -11,7 +11,7 @@ import { readAllProgress, readBooks } from "./audiobookshelf-library.ts";
 const listed = (id: string, more: object = {}) => ({
   id,
   updatedAt: 1,
-  media: { numTracks: 1, metadata: { authorName: "Ana", seriesName: "" } },
+  media: { numTracks: 1, metadata: { authorName: "Ana", narratorName: "", seriesName: "" } },
   ...more,
 });
 const detailed = (id: string) => ({
@@ -92,15 +92,20 @@ it.effect("a long list arrives whole, and only what changed is asked for again",
 
     server.asked = 0;
     server.books = [
-      ...many(1200),
-      listed("1200", {
-        // Renaming an author doesn't change the date of their Books.
-        media: { numTracks: 1, metadata: { authorName: "Ana Núñez", seriesName: "" } },
-      }),
+      ...many(1199),
+      // Renaming an author or a narrator doesn't change the date of their Books.
+      ...[
+        { authorName: "Ana Núñez", narratorName: "" },
+        { authorName: "Ana", narratorName: "Cleo Wren" },
+      ].map((names, index) =>
+        listed(String(1199 + index), {
+          media: { numTracks: 1, metadata: { ...names, seriesName: "" } },
+        }),
+      ),
     ];
     const second = yield* read(first.books);
-    expect(second.unchanged).toHaveLength(1200);
-    expect(server.asked).toBe(1);
+    expect(second.unchanged).toHaveLength(1199);
+    expect(server.asked).toBe(2);
   }),
 );
 
@@ -162,6 +167,7 @@ it.effect("progress says which Book or Episode it is of, and leaves out what is 
           progress,
           { ...progress, episodeId: "episode" },
           { ...progress, libraryItemId: null },
+          { id: "progress-id", libraryItemId: "damaged" },
           { id: "progress-id" },
         ],
       }),
@@ -171,6 +177,6 @@ it.effect("progress says which Book or Episode it is of, and leaves out what is 
       { kind: "book", id: "item", ...read },
       { kind: "episode", id: "episode", ...read },
     ]);
-    expect(unreadable).toEqual([undefined]);
+    expect(unreadable).toEqual([{ kind: "book", id: "damaged" }, undefined]);
   }),
 );
