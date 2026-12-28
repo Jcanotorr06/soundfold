@@ -100,6 +100,15 @@ Long lists on Android use LegendList. [Measured](testing.md#library-measurements
 
 Both scroll smoothly there and showed no empty patches in the albums. LegendList uses about 55 MB less memory.
 
+Frames can be on time while rows are still missing, so also look at pictures taken while it scrolls. On December 28, 2026, the Tracks view, whose rows also have buttons, had 1 late frame of 1,138 when flicked hard for 20 seconds, but showed empty space until its rows had a height that is a multiple of 8 dp:
+
+| 50,000 Tracks, flicked hard | Pictures with more than two rows missing |
+| --- | --- |
+| LegendList, rows about 62 dp high | 11 of 25 |
+| LegendList, rows 64 dp high | 0 of 29 |
+
+Such a height is a whole number of pixels on every screen. With others, the same row is a pixel higher in some places than in others, and LegendList moves all its rows for each new one. Longer titles wrap, and with many of them hard flicks still show empty space. Ordinary ones don't. FlatList showed none, but its memory grew to 800 MB while scrolling.
+
 The browser app uses TanStack Virtual. [Measured](testing.md#audio-output) on a PC at 60 Hz on December 27, 2026, in the table of 50,000 Tracks, for 5 seconds each:
 
 | Late frames | Chromium | Edge | Firefox |

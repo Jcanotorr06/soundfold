@@ -25,6 +25,7 @@ While the app runs, the core holds the list in memory, and storage only saves an
 | Stored albums can be used after that | 0.2 s | Under 0.1 s after signing in |
 | Everything stored can be used | 4.9 s | Not measured |
 | Reading the stored Tracks and checking them with Schema | 2.3 s, against 0.1 s for only reading the JSON | Not measured |
+| Sorting the Tracks when their view first opens, on December 28 | 0.4 s by name, then 0.1 s for another order | 0.1 to 0.3 s |
 | A plain text search | 16 ms, after 0.5 s to prepare the names once | Not measured |
 | Memory | 190 MB for the whole app | 68 MB of JavaScript memory |
 
