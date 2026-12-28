@@ -83,7 +83,23 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, and a sixth adds to the Queue and changes it.
 
-With the Android SDK, a JDK 17 or later and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. The command checks for Java and Android SDK Platform-Tools before it touches a device. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+
+#### Temporary emulator
+
+In Android Studio's SDK Manager, install Android Emulator, Android SDK Platform-Tools, Android SDK Command-line Tools and a phone system image for your computer's architecture. Use the installed image's package ID. For example, with the Google Play x86-64 image for Android API 37.0, run:
+
+```sh
+pnpm --filter @soundfold/tools emulator:start 'system-images;android-37.0;google_apis_playstore;x86_64'
+```
+
+The command creates an Android Virtual Device (AVD) in the system's temporary directory, prints its generated name and log path, and starts it without a window on a free port. When Android finishes booting, it prints the serial, such as `emulator-5556`. Set `ANDROID_SERIAL` to that value in the terminal where you run the journeys. When you finish, pass the name printed at startup to the removal command:
+
+```sh
+pnpm --filter @soundfold/tools emulator:remove soundfold-avd-ABC123
+```
+
+The command stops the emulator with that name if it is running and removes the temporary AVD and its log. Keep the name to remove the temporary files if startup fails.
 
 #### Cover light
 
@@ -178,6 +194,8 @@ Every PR runs the [checks in the code rules](code-rules.md#checks) and the core 
 | The web app, or a package it uses | The browser checks and journeys in Chromium |
 | The Android app, or a package it uses | A check that the app bundles |
 | Kotlin, the library patch or native settings | ktlint and the Kotlin compiler |
+
+When the Android Kotlin check applies, local `pnpm verify` checks for a JDK before running any PR check. Set `JAVA_HOME` to the JDK directory if Java is unavailable.
 
 While the repo is private, GitHub includes [$12 of build time a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 Linux minutes. Without a payment method, builds stop when it runs out.
 

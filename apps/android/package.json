@@ -9,7 +9,7 @@
     "start": "expo start",
     "prebuild": "expo prebuild --platform android --no-install --clean",
     "bundle": "node bundle.ts",
-    "journeys": "node run-journeys.ts"
+    "journeys": "node ../../tools/run-android-journeys.ts"
   },
   "dependencies": {
     "@formatjs/intl-locale": "5.6.1",

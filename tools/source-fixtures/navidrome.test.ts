@@ -135,7 +135,10 @@ fixture("reads the names, dates, covers and gains that Navidrome keeps", () =>
     });
     expect(echoes?.addedAt).toBeGreaterThan(Date.UTC(2020, 0));
     const tracks = parts.flatMap((part) => part.tracks);
-    expect(tracks.filter(({ albumId }) => albumId === echoes?.id)).toMatchObject([
+    const albumTracks = tracks
+      .filter(({ albumId }) => albumId === echoes?.id)
+      .toSorted((a, b) => (a.trackNumber ?? 0) - (b.trackNumber ?? 0));
+    expect(albumTracks).toMatchObject([
       { title: "The Départ 2", trackNumber: 1, trackGainDb: -6, albumGainDb: -2, trackPeak: 0.125 },
       { title: "The Départ 10", trackNumber: 2, trackGainDb: 3, albumGainDb: -2 },
     ]);
@@ -157,8 +160,11 @@ fixture("asks for the original, and converts only what the device can't play", (
     const listen = (album: string, capabilities: AudioCapabilities) =>
       Effect.gen(function* () {
         const { id } = albums.find(({ title }) => title === album) ?? {};
-        const track = tracks.find(({ albumId }) => albumId === id);
-        const { files } = yield* source.resolveTrack(track?.id ?? "", capabilities);
+        const track = tracks.find(
+          ({ albumId, trackNumber }) => albumId === id && trackNumber === 1,
+        );
+        if (!track) return yield* Effect.die(`Missing first Track in fixture album ${album}`);
+        const { files } = yield* source.resolveTrack(track.id, capabilities);
         const [{ url, contentType, codec, durationSeconds }] = files;
         expect(durationSeconds).toBeGreaterThan(4);
         const bytes = yield* Effect.promise(async () =>

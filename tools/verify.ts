@@ -4,6 +4,8 @@ import * as path from "node:path";
 
 import { parse } from "yaml";
 
+import { requireJava } from "./android-sdk.ts";
+
 // Runs the steps of .github/workflows/pr.yml at the same time, and shows the output of those that
 // fail. The steps are read from that file, so a new one runs here too.
 
@@ -73,6 +75,11 @@ if (first.length !== 1 || unknown) {
   console.error(`tools/verify.ts can't run ${unknown?.name ?? FIRST} as pr.yml has it now.`);
   process.exit(1);
 }
+
+const kotlinChanges = execFileSync("sh", ["tools/android-kotlin-changes.sh", BASE], {
+  encoding: "utf8",
+}).trim();
+if (kotlinChanges) requireJava();
 
 const passed = [...(await Promise.all(first.map(run))), ...(await Promise.all(others.map(run)))];
 if (passed.includes(false)) process.exitCode = 1;
