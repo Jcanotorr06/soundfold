@@ -1,0 +1,100 @@
+appId: io.github.jcanotorr06.soundfold
+name: Browses Books, authors, series and collections, and finds them there after a restart
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: flows/connect-audiobookshelf.yaml
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000
+- tapOn: Library
+# Only Audiobookshelf is connected, and Books come before Shows.
+- assertVisible:
+    text: Books
+    selected: true
+- extendedWaitUntil:
+    visible: The Atlas 2, Ana Núñez, 30 seconds left
+    timeout: 15000
+- takeScreenshot: books
+- scrollUntilVisible:
+    element: More for The Atlas 2
+    centerElement: true
+- tapOn: More for The Atlas 2
+- assertVisible: Go to Book
+- takeScreenshot: book-menu
+- tapOn: Go to author
+- scrollUntilVisible:
+    element: 4 Books
+- takeScreenshot: author
+- scrollUntilVisible:
+    element: More for The Atlas 2
+    centerElement: true
+- tapOn: More for The Atlas 2
+# This is that author's own page.
+- assertNotVisible: Go to author
+- tapOn: Go to Book
+- scrollUntilVisible:
+    element: 2 minutes
+- takeScreenshot: book
+- scrollUntilVisible:
+    element: Chapter 2, 45 seconds
+- back
+- back
+# From its number in the series to the series, whose Books are in the order of their numbers.
+- scrollUntilVisible:
+    element: Night Tide, Ana Núñez
+    centerElement: true
+- tapOn: Night Tide, Ana Núñez
+- scrollUntilVisible:
+    element: Book 10 of The Voyages
+    centerElement: true
+- tapOn: Book 10 of The Voyages
+- scrollUntilVisible:
+    element: 2 Books
+- takeScreenshot: series
+- scrollUntilVisible:
+    element: First Light, Ana Núñez
+- back
+- back
+- scrollUntilVisible:
+    element: ^Series$
+    direction: UP
+# It can still be behind the status bar.
+- swipe:
+    start: 97%, 40%
+    end: 97%, 80%
+- tapOn: ^Series$
+- scrollUntilVisible:
+    element: The Voyages, 2 Books
+- scrollUntilVisible:
+    element: ^Collections$
+    direction: UP
+- tapOn: ^Collections$
+- scrollUntilVisible:
+    element: Recently added
+- tapOn: Recently added
+# Another order starts at the top, where the row of unfinished Books leaves no room with large text.
+- scrollUntilVisible:
+    element:
+      text: Recently added
+      checked: true
+- scrollUntilVisible:
+    element: Fixture Collection, 2 Books
+    centerElement: true
+- takeScreenshot: collections
+- tapOn: Fixture Collection, 2 Books
+- scrollUntilVisible:
+    element: A Quiet Room, Ben Ode
+    centerElement: true
+- tapOn: A Quiet Room, Ben Ode
+- scrollUntilVisible:
+    element: Read by Cleo Wren
+- stopApp
+- launchApp
+- tapOn: Library
+- extendedWaitUntil:
+    visible: The Atlas 2, Ana Núñez, 30 seconds left
+    timeout: 5000

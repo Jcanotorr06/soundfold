@@ -3,10 +3,13 @@ import { type Href, useRouter } from "expo-router";
 import { createContext, useContext } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
-import { MusicLibraryContext } from "./use-music-library.ts";
+import { useRunningLibrary } from "./use-library.ts";
 
 /** The artist whose own page this is, which its menus don't lead to. */
 export const ArtistPageContext = createContext<string | undefined>(undefined);
+
+/** The author whose own page this is. */
+export const AuthorPageContext = createContext<string | undefined>(undefined);
 
 /** The player is over the other screens, so it gives way to where its menus lead. */
 type From = "library" | "player";
@@ -29,7 +32,7 @@ export function useGoToAlbum(from: From = "library") {
 export function useGoToArtist(from: From = "library") {
   const { t } = useLingui();
   const open = useOpen(from);
-  const library = useContext(MusicLibraryContext);
+  const library = useRunningLibrary("music");
   const here = useContext(ArtistPageContext);
   return (artistIds: ReadonlyArray<string>): ReadonlyArray<MenuItem> => {
     const artists = library?.artistsOf(artistIds) ?? [];
@@ -38,6 +41,33 @@ export function useGoToArtist(from: From = "library") {
       .map(({ id, title }) => ({
         name: artists.length === 1 ? t`Go to artist` : t`Go to ${title}`,
         onPress: () => open({ pathname: "/library/artists/[id]", params: { id } }),
+      }));
+  };
+}
+
+export function useGoToBook() {
+  const { t } = useLingui();
+  const open = useOpen("library");
+  return (id: string): MenuItem => ({
+    name: t`Go to Book`,
+    onPress: () => open({ pathname: "/library/books/[id]", params: { id } }),
+  });
+}
+
+/** One for each author that a Book names. */
+export function useGoToAuthor() {
+  const { t } = useLingui();
+  const open = useOpen("library");
+  const library = useRunningLibrary("books");
+  const here = useContext(AuthorPageContext);
+  return (names: ReadonlyArray<string>): ReadonlyArray<MenuItem> => {
+    const authors = library?.authorsOf(names) ?? [];
+    return authors
+      .filter(({ id }) => id !== here)
+      .map(({ id, title }) => ({
+        name: authors.length === 1 ? t`Go to author` : t`Go to ${title}`,
+        id,
+        onPress: () => open({ pathname: "/library/authors/[id]", params: { id } }),
       }));
   };
 }

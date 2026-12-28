@@ -1,12 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Track } from "@soundfold/core";
 import * as Result from "effect/Result";
-import { useContext } from "react";
 import { AccessibilityInfo } from "react-native";
 
 import type { MenuItem } from "../components/menu.tsx";
 import { useCommand } from "../use-command.ts";
-import { MusicLibraryContext } from "./use-music-library.ts";
+import { useRunningLibrary } from "./use-library.ts";
 
 /**
  * The menu item that lists the playlists to put Tracks at the end of. Missing without one that the
@@ -15,7 +14,7 @@ import { MusicLibraryContext } from "./use-music-library.ts";
 export function useAddToPlaylist() {
   const { t } = useLingui();
   const run = useCommand();
-  const library = useContext(MusicLibraryContext);
+  const library = useRunningLibrary("music");
   return (tracks: () => ReadonlyArray<Track>, except?: string): ReadonlyArray<MenuItem> => {
     const add = library?.addToPlaylist;
     const playlists = library?.playlistsToExtend(except) ?? [];

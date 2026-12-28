@@ -1,12 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { View } from "react-native";
 
-import { useMusicLibrary } from "./use-music-library.ts";
+import { type LibraryKind, useLibrary } from "./use-library.ts";
 
-/** How much of the library has arrived, the first time that it loads. */
-export function LoadingLine() {
+/** How much of a library has arrived, the first time that it loads. */
+export function LoadingLine({ library = "music" }: { readonly library?: LibraryKind | undefined }) {
   const { t } = useLingui();
-  const share = useMusicLibrary(({ state }) =>
+  const share = useLibrary(library, ({ state }) =>
     state.getState().status === "loading" ? state.getState().share : undefined,
   );
   return (

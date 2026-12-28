@@ -4,25 +4,27 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { LoadingLine } from "./loading-line.tsx";
-import { useMusicLibrary } from "./use-music-library.ts";
+import { type LibraryKind, useLibrary } from "./use-library.ts";
 
 /** It may still arrive, until the library is whole. */
 export function MissingScreen({
   heading,
   intro,
+  library = "music",
   isKnown = true,
 }: {
   readonly heading: string;
   readonly intro: string;
+  readonly library?: LibraryKind;
   /** For what arrives beside the library: whether that is there. */
   readonly isKnown?: boolean;
 }) {
   const { t } = useLingui();
-  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
+  const isWhole = useLibrary(library, ({ state }) => state.getState().status === "whole");
   if (!isWhole || !isKnown)
     return (
       <Screen heading={heading}>
-        <LoadingLine />
+        <LoadingLine library={library} />
       </Screen>
     );
   return (

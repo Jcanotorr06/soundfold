@@ -3,12 +3,11 @@ import {
   type AlbumOrder,
   albumOrders,
   connectedMediums,
-  type LibraryOrder,
   libraryOrders,
   mediumToBrowse,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 
 import { Text } from "../components/text.tsx";
@@ -20,10 +19,11 @@ import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
+import { Books } from "./books.tsx";
 import { ChoiceRow } from "./choice-row.tsx";
 import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
-import { LoadingLine } from "./loading-line.tsx";
+import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
 import { TrackList } from "./track-list.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
@@ -48,33 +48,27 @@ export function LibraryScreen() {
       />
     </View>
   );
-  if (medium !== "music") {
-    return (
-      <Screen heading={t`Library`}>
-        {choice}
-        <Text className="mt-8 text-title text-muted-foreground">
-          {t`What is on your servers will appear here.`}
-        </Text>
-      </Screen>
-    );
-  }
-  return (
-    <Music>
+  const heading = (
+    <>
       <Text accessibilityRole="header" className="text-display text-foreground">
         {t`Library`}
       </Text>
       {choice}
-    </Music>
+    </>
+  );
+  if (medium === "music") return <Music>{heading}</Music>;
+  if (medium === "audiobook") return <Books>{heading}</Books>;
+  return (
+    <Screen heading={t`Library`}>
+      {choice}
+      <Text className="mt-8 text-title text-muted-foreground">
+        {t`What is on your servers will appear here.`}
+      </Text>
+    </Screen>
   );
 }
 
 type LibraryView = "albums" | "artists" | "tracks" | "playlists" | "genres" | "favourites";
-
-/** What each view gets: its order, and what is above its list and scrolls with it. */
-interface ViewProps<Order = LibraryOrder> {
-  readonly order: Order;
-  readonly header: ReactElement;
-}
 
 function Music({ children }: { readonly children: ReactNode }) {
   const { t } = useLingui();
@@ -82,51 +76,32 @@ function Music({ children }: { readonly children: ReactNode }) {
   const [order, setOrder] = useState<AlbumOrder>("name");
   // Only albums have a year of their own.
   const shared = order === "year" ? "name" : order;
-  const orders = view === "albums" ? albumOrders : libraryOrders;
-  const names: Readonly<Record<AlbumOrder, string>> = {
-    name: t`Name`,
-    year: t`Year`,
-    "recently-added": t`Recently added`,
-    "recently-played": t`Recently played`,
-  };
   const top = (
-    <View className="px-gutter pt-safe-offset-16 pb-4">
-      {children}
-      <View className="mt-8">
-        <LoadingLine />
-        <RecentQueuesRow />
-        <ChoiceRow
-          name={t`View`}
-          kind="tab"
-          look="underline"
-          value={view}
-          options={[
-            { value: "albums", label: t`Albums` },
-            { value: "artists", label: t`Artists` },
-            { value: "tracks", label: t`Tracks` },
-            { value: "playlists", label: t`Playlists` },
-            { value: "genres", label: t`Genres` },
-            { value: "favourites", label: t`Favourites` },
-          ]}
-          onChange={(chosen) => {
-            setView(chosen);
-            // Each view starts in its usual order.
-            setOrder("name");
-          }}
-        />
-      </View>
-    </View>
+    <LibraryTop
+      heading={children}
+      row={<RecentQueuesRow />}
+      view={view}
+      views={[
+        { value: "albums", label: t`Albums` },
+        { value: "artists", label: t`Artists` },
+        { value: "tracks", label: t`Tracks` },
+        { value: "playlists", label: t`Playlists` },
+        { value: "genres", label: t`Genres` },
+        { value: "favourites", label: t`Favourites` },
+      ]}
+      onChange={(chosen) => {
+        setView(chosen);
+        // Each view starts in its usual order.
+        setOrder("name");
+      }}
+    />
   );
   const sort = (
-    <View className="px-gutter pb-6">
-      <ChoiceRow
-        name={t`Sort by`}
-        kind="radio"
-        value={order}
-        options={orders.map((one) => ({ value: one, label: names[one] }))}
-        onChange={setOrder}
-      />
-    </View>
+    <SortRow
+      orders={view === "albums" ? albumOrders : libraryOrders}
+      order={order}
+      onChange={setOrder}
+    />
   );
   const header = (
     <>
@@ -158,7 +133,7 @@ function Albums({ order, header }: ViewProps<AlbumOrder>) {
     <AlbumGrid
       albums={albums}
       header={
-        <Header
+        <ViewHeader
           above={header}
           isEmpty={albums.length === 0}
           empty={t`There is no music on your server yet.`}
@@ -175,7 +150,7 @@ function Artists({ order, header }: ViewProps) {
     <ArtistGrid
       artists={artists}
       header={
-        <Header
+        <ViewHeader
           above={header}
           isEmpty={artists.length === 0}
           empty={t`There is no music on your server yet.`}
@@ -192,7 +167,7 @@ function Genres({ order, header }: ViewProps) {
     <GenreGrid
       genres={genres}
       header={
-        <Header
+        <ViewHeader
           above={header}
           isEmpty={genres.length === 0}
           empty={t`None of your albums has a genre.`}
@@ -209,7 +184,7 @@ function Playlists({ order, header }: ViewProps) {
     <PlaylistGrid
       playlists={playlists ?? []}
       header={
-        <Header
+        <ViewHeader
           above={header}
           // Nothing is certain until the server has answered.
           isEmpty={playlists?.length === 0}
@@ -229,7 +204,7 @@ function Tracks({ order, header }: ViewProps) {
     <TrackList
       tracks={tracks}
       header={
-        <Header
+        <ViewHeader
           above={header}
           isEmpty={tracks.length === 0}
           empty={t`There is no music on your server yet.`}
@@ -237,26 +212,5 @@ function Tracks({ order, header }: ViewProps) {
       }
       onPlay={(index) => core && void run(core.commands.player.playTracks(tracks, index))}
     />
-  );
-}
-
-/** What is above a view, which says so once it is certain that there is nothing in it. */
-function Header({
-  above,
-  isEmpty,
-  empty,
-}: {
-  readonly above: ReactElement;
-  readonly isEmpty: boolean;
-  readonly empty: string;
-}) {
-  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  return (
-    <>
-      {above}
-      {isEmpty && isWhole && (
-        <Text className="px-gutter text-title text-muted-foreground">{empty}</Text>
-      )}
-    </>
   );
 }

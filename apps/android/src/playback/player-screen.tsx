@@ -15,7 +15,7 @@ import { Cover } from "../cover-light/cover.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useAddToPlaylist } from "../library/use-add-to-playlist.ts";
 import { useGoToAlbum, useGoToArtist } from "../library/use-go-to.ts";
-import { useCover } from "../library/use-music-library.ts";
+import { useCover } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { PlayerControls } from "./player-controls.tsx";
