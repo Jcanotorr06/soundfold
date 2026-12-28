@@ -57,15 +57,47 @@ function sortKey(item: LibraryName) {
 const compare = <Value extends number | string>(one: Value, other: Value) =>
   one < other ? -1 : one > other ? 1 : 0;
 
+interface Keyed<Item> {
+  readonly item: Item;
+  readonly key: string;
+}
+const withKey = <Item extends LibraryName>(item: Item): Keyed<Item> => ({
+  item,
+  key: sortKey(item),
+});
+const compareNames = (one: Keyed<LibraryName>, other: Keyed<LibraryName>) =>
+  compare(one.key, other.key) ||
+  compare(one.item.title, other.item.title) ||
+  compare(one.item.id, other.item.id);
+
 export const sortByName = <Item extends LibraryName>(items: Iterable<Item>): ReadonlyArray<Item> =>
-  Array.from(items, (item) => ({ item, key: sortKey(item) }))
-    .sort(
-      (one, other) =>
-        compare(one.key, other.key) ||
-        compare(one.item.title, other.item.title) ||
-        compare(one.item.id, other.item.id),
-    )
+  Array.from(items, withKey)
+    .sort(compareNames)
     .map(({ item }) => item);
+
+/**
+ * Sorts what was in order before, now that some of it has changed. A large library arrives in a
+ * hundred parts, and sorting all of it for each one would keep a phone busy.
+ */
+export function sortAgainByName<Item extends LibraryName>(
+  before: ReadonlyArray<Item>,
+  items: Iterable<Item>,
+): ReadonlyArray<Item> {
+  const added = new Set(items);
+  // Takes out those that were there already.
+  const kept = before.filter((item) => added.delete(item));
+  const sorted: Array<Item> = [];
+  let next = 0;
+  for (const item of sortByName(added)) {
+    const adding = withKey(item);
+    for (let one = kept[next]; one && compareNames(withKey(one), adding) < 0; one = kept[next]) {
+      sorted.push(one);
+      next += 1;
+    }
+    sorted.push(item);
+  }
+  return sorted.concat(kept.slice(next));
+}
 
 interface SortedBy<Item> {
   readonly value: (item: Item) => number | string | undefined;

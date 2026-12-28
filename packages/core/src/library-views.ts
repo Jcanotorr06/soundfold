@@ -5,6 +5,7 @@ import {
   lastPlayed,
   type PlayTimes,
   sortAlbums,
+  sortAgainByName,
   sortByName,
   sortItems,
   sortOnRecord,
@@ -143,6 +144,7 @@ export function makeLibraryViews(
   const favouriteLists = makeMemo<FavouriteLists>();
   const credited = makeMemo<ReadonlyArray<LibraryName>>();
   const pages = makeMemo<AlbumWithTracks | undefined>();
+  let tracksByName: ReadonlyArray<Track> = [];
   let playedHere: Played | undefined;
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
   let artistGroups: ReadonlyMap<string, AlbumGroup> | undefined;
@@ -160,7 +162,7 @@ export function makeLibraryViews(
   const tracksIn = (order: TrackOrder, reversed = false): ReadonlyArray<Track> =>
     trackLists.get(reversed ? `${order} reversed` : order, () =>
       order === "name" && !reversed
-        ? sortByName(tracks.all())
+        ? (tracksByName = sortAgainByName(tracksByName, tracks.all()))
         : sortTracks(tracksIn("name"), order, {
             reversed,
             played: playTimes().tracks,
