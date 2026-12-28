@@ -3,6 +3,8 @@ import {
   type AlbumOrder,
   type LibraryOrder,
   lastPlayed,
+  later,
+  noteTime,
   type PlayTimes,
   sortAlbums,
   sortAgainByName,
@@ -58,15 +60,15 @@ interface OnDevice {
 }
 
 /** Works a value out when it is first asked for, and gives that one until it is forgotten. */
-function makeMemo<Value>() {
-  const known = new Map<string, { readonly value: Value }>();
+function makeMemo<Key, Value>() {
+  const known = new Map<Key, { readonly value: Value }>();
   return {
-    get(key: string, work: () => Value): Value {
+    get(key: Key, work: () => Value): Value {
       const entry = known.get(key) ?? { value: work() };
       known.set(key, entry);
       return entry.value;
     },
-    forget(isOld: (key: string) => boolean = () => true) {
+    forget(isOld: (key: Key) => boolean = () => true) {
       for (const key of Array.from(known.keys())) if (isOld(key)) known.delete(key);
     },
   };
@@ -75,12 +77,7 @@ function makeMemo<Value>() {
 function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTracks {
   const tracks = sortOnRecord(unsorted);
   const discs = new Map<number, Array<Track>>();
-  for (const track of tracks) {
-    const number = track.discNumber ?? 1;
-    const disc = discs.get(number);
-    if (disc) disc.push(track);
-    else discs.set(number, [track]);
-  }
+  for (const track of tracks) addTo(discs, track.discNumber ?? 1, track);
   return {
     album,
     tracks,
@@ -96,13 +93,10 @@ function itemsWithIds<Item>(
   return Array.from(ids ?? []).flatMap((id) => get(id) ?? []);
 }
 
-/** The later of two times, of which either can be missing. */
-const later = (one: number | undefined, other: number | undefined) =>
-  one === undefined || other === undefined ? (one ?? other) : Math.max(one, other);
-
-function noteTime(times: Map<string, number>, id: string, time: number | undefined) {
-  const latest = later(times.get(id), time);
-  if (latest !== undefined) times.set(id, latest);
+function addTo<Id, Item>(groups: Map<Id, Array<Item>>, id: Id, item: Item) {
+  const group = groups.get(id);
+  if (group) group.push(item);
+  else groups.set(id, [item]);
 }
 
 function makeGroup(
@@ -124,8 +118,9 @@ function makeGroup(
   };
 }
 
-const RECENTLY_PLAYED: LibraryOrder = "recently-played";
-const goesByPlays = (order: string) => order.startsWith(RECENTLY_PLAYED);
+const goesByPlays = (order: AlbumOrder | TrackOrder) => order === "recently-played";
+/** These go by names that aren't in the Track itself. */
+const goesByOtherNames = (order: TrackOrder) => order === "album" || order === "artist";
 
 /**
  * What the screens show of the library copy. Each list is worked out when a screen asks for it, and is
@@ -137,13 +132,14 @@ export function makeLibraryViews(
   artists: Kept<LibraryName>,
   onDevice: OnDevice,
 ) {
-  const albumLists = makeMemo<ReadonlyArray<Album>>();
-  const trackLists = makeMemo<ReadonlyArray<Track>>();
-  const artistLists = makeMemo<ReadonlyArray<AlbumGroup>>();
-  const genreLists = makeMemo<ReadonlyArray<AlbumGroup>>();
-  const favouriteLists = makeMemo<FavouriteLists>();
-  const credited = makeMemo<ReadonlyArray<LibraryName>>();
-  const pages = makeMemo<AlbumWithTracks | undefined>();
+  const albumLists = makeMemo<AlbumOrder, ReadonlyArray<Album>>();
+  const trackLists = makeMemo<TrackOrder, ReadonlyArray<Track>>();
+  const reversedTrackLists = makeMemo<TrackOrder, ReadonlyArray<Track>>();
+  const artistLists = makeMemo<LibraryOrder, ReadonlyArray<AlbumGroup>>();
+  const genreLists = makeMemo<LibraryOrder, ReadonlyArray<AlbumGroup>>();
+  const favouriteLists = makeMemo<LibraryOrder, FavouriteLists>();
+  const credited = makeMemo<string, ReadonlyArray<LibraryName>>();
+  const pages = makeMemo<string, AlbumWithTracks | undefined>();
   let tracksByName: ReadonlyArray<Track> = [];
   let playedHere: Played | undefined;
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
@@ -160,7 +156,7 @@ export function makeLibraryViews(
     );
 
   const tracksIn = (order: TrackOrder, reversed = false): ReadonlyArray<Track> =>
-    trackLists.get(reversed ? `${order} reversed` : order, () =>
+    (reversed ? reversedTrackLists : trackLists).get(order, () =>
       order === "name" && !reversed
         ? (tracksByName = sortAgainByName(tracksByName, tracks.all()))
         : sortTracks(tracksIn("name"), order, {
@@ -173,11 +169,7 @@ export function makeLibraryViews(
 
   function groupTracks() {
     const groups = new Map<string, Array<Track>>();
-    for (const track of tracks.all()) {
-      const group = groups.get(track.albumId);
-      if (group) group.push(track);
-      else groups.set(track.albumId, [track]);
-    }
+    for (const track of tracks.all()) addTo(groups, track.albumId, track);
     return groups;
   }
 
@@ -211,9 +203,7 @@ export function makeLibraryViews(
     const played = new Map<string, number>();
     for (const album of albumsIn("name")) {
       for (const genre of album.genres ?? []) {
-        const group = albumsOf.get(genre);
-        if (group) group.push(album);
-        else albumsOf.set(genre, [album]);
+        addTo(albumsOf, genre, album);
         noteTime(played, genre, album.playedAt);
       }
     }
@@ -307,10 +297,11 @@ export function makeLibraryViews(
         if (changed.albums) albumLists.forget();
         if (changed.tracks) {
           trackLists.forget();
+          reversedTrackLists.forget();
           tracksByAlbum = undefined;
         } else {
-          // These two go by names that aren't in the Track itself.
-          trackLists.forget((key) => key.startsWith("album") || key.startsWith("artist"));
+          trackLists.forget(goesByOtherNames);
+          reversedTrackLists.forget(goesByOtherNames);
         }
         if (changed.albums || changed.tracks) pages.forget();
         artistGroups = undefined;
@@ -324,8 +315,9 @@ export function makeLibraryViews(
       },
       plays() {
         playedHere = undefined;
-        for (const lists of [albumLists, trackLists, artistLists, genreLists, favouriteLists])
+        for (const lists of [albumLists, artistLists, genreLists, favouriteLists])
           lists.forget(goesByPlays);
+        for (const lists of [trackLists, reversedTrackLists]) lists.forget(goesByPlays);
       },
       favourites: () => favouriteLists.forget(),
     },

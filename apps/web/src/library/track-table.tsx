@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { currentTrack, type Track, type TrackOrder } from "@soundfold/core";
-import { clockText, dateText, spokenClock } from "@soundfold/text";
+import { dateText } from "@soundfold/text";
 import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   type DragEvent,
@@ -34,8 +34,10 @@ import { useAddToQueue } from "./add-to-queue-items.tsx";
 import { endTrackDrag, startTrackDrag } from "./dragged-tracks.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { keepHeights, keptHeights } from "./kept-heights.ts";
+import { Length } from "./length.tsx";
 import { TrackMenuItems } from "./track-menu-items.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
+import { usePlace } from "./use-place.ts";
 
 /** One line of text, in pixels. Each row is measured once it is drawn. */
 const ROW = 57;
@@ -107,8 +109,7 @@ export function TrackTable({
     setAnchor(id);
     setActive(id);
   }
-  function selectTo(index: number) {
-    const from = indexOf(anchorId ?? activeId);
+  function selectTo(index: number, from = indexOf(anchorId ?? activeId)) {
     const range = tracks.slice(Math.min(from, index), Math.max(from, index) + 1);
     select(new Set(range.map(({ id }) => id)));
     setAnchor(tracks[from]?.id);
@@ -117,6 +118,11 @@ export function TrackTable({
   function clear() {
     select(none);
     setAnchor(undefined);
+  }
+
+  /** A menu for one row that isn't selected would be mistaken for one for those that are. */
+  function letGoUnlessIn(track: Track) {
+    if (selected.size > 0 && !selected.has(track.id)) clear();
   }
 
   function onClick(event: MouseEvent) {
@@ -136,11 +142,15 @@ export function TrackTable({
     const isCommand = event.ctrlKey || event.metaKey;
     const to = rowReached(key, index, tracks.length);
     if (to !== undefined) {
-      toFocus.current = to;
-      if (shiftKey) selectTo(to);
+      const row = event.currentTarget.querySelector<HTMLElement>(`[data-index="${to}"]`);
+      if (row) row.focus();
+      else toFocus.current = to;
+      // A selection grows from where it started, and a new one starts at this row.
+      if (shiftKey) selectTo(to, selected.has(tracks[index]?.id ?? "") ? undefined : index);
       else setActive(tracks[to]?.id);
     } else if (key.toLowerCase() === "a" && isCommand) {
       select(new Set(tracks.map(({ id }) => id)));
+      setAnchor(undefined);
     } else if (key === "Escape" && selected.size > 0) {
       clear();
     } else if (isOnControl(event)) {
@@ -159,8 +169,7 @@ export function TrackTable({
     const track = tracks[rowOf(event) ?? -1];
     // The headings have no menu.
     if (!track) return false;
-    // A menu for one row that isn't selected would be mistaken for one for those that are.
-    if (selected.size > 0 && !selected.has(track.id)) clear();
+    letGoUnlessIn(track);
     setMenuTrack(track);
     setActive(track.id);
     return true;
@@ -173,6 +182,8 @@ export function TrackTable({
     const [{ title }, count] = [track, dragged.length];
     label.textContent = count === 1 ? title : t`${count} Tracks`;
     startTrackDrag(event, dragged, label);
+    // The active row stays drawn. Without its row, a drag would never say that it ended.
+    setActive(track.id);
   }
 
   return (
@@ -214,7 +225,13 @@ export function TrackTable({
           {menuTrack && <TrackMenuItems tracks={actedOn(menuTrack)} />}
         </ContextMenuContent>
       </ContextMenu>
-      <DropdownMenu handle={rowMenu}>
+      <DropdownMenu
+        handle={rowMenu}
+        onOpenChange={(isOpen, { trigger }) => {
+          const track = isOpen && trigger ? tracks[rowOf({ target: trigger }) ?? -1] : undefined;
+          if (track) letGoUnlessIn(track);
+        }}
+      >
         {({ payload }) => (
           <DropdownMenuContent>
             {payload && <TrackMenuItems tracks={actedOn(payload)} />}
@@ -379,7 +396,7 @@ function Rows({
 }: {
   readonly tracks: ReadonlyArray<Track>;
   readonly active: number;
-  /** The row that the keyboard went to. It may only be drawn from now on. */
+  /** The row that the keyboard went to, when it is only drawn from now on. */
   readonly toFocus: RefObject<number | undefined>;
   readonly selected: ReadonlySet<string>;
   readonly menuId: string | undefined;
@@ -390,23 +407,9 @@ function Rows({
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- It is a directive, not text.
   "use no memo";
 
-  const body = useRef<HTMLTableSectionElement>(null);
-  const [{ top, width }, setPlace] = useState({ top: 0, width: 0 });
   const [today] = useState(() => Date.now());
-  useLayoutEffect(() => {
-    function measure() {
-      const bounds = body.current?.getBoundingClientRect();
-      if (!bounds) return;
-      const next = { top: Math.round(bounds.top + scrollY), width: Math.round(bounds.width) };
-      setPlace((last) => (last.top === next.top && last.width === next.width ? last : next));
-    }
-    measure();
-    // Also what is above the table can change its place.
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, []);
-
+  const body = useRef<HTMLTableSectionElement>(null);
+  const { top, width } = usePlace(body);
   const shape = String(width);
   const known = keptHeights(tracks, shape);
   // oxlint-disable-next-line react/incompatible-library -- The directive above deals with this.
@@ -557,15 +560,6 @@ function Row({
         </DropdownMenuTrigger>
       </td>
     </tr>
-  );
-}
-
-function Length({ seconds }: { readonly seconds: number }) {
-  return (
-    <>
-      <span aria-hidden>{clockText(seconds)}</span>
-      <span className="sr-only">{spokenClock(seconds)}</span>
-    </>
   );
 }
 

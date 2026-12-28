@@ -106,24 +106,24 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           connection,
           storage,
           () => {
-            views.forget.plays();
+            forget.plays();
             store.setState(({ version }) => ({ version: version + 1 }));
           },
           device.tell,
           device.clearNotice,
         )
       : undefined;
-  const views = makeLibraryViews(albums, tracks, artists, {
+  const { forget, ...views } = makeLibraryViews(albums, tracks, artists, {
     played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
     favourites: () => favourites?.state.getState(),
   });
 
   function publish(
-    changed: Parameters<typeof views.forget.items>[0],
+    changed: Parameters<typeof forget.items>[0],
     status: MusicLibraryState["status"] = scannedAt === undefined ? "loading" : "whole",
     share = 0,
   ) {
-    views.forget.items(changed);
+    forget.items(changed);
     store.setState(({ version }) => ({ version: version + 1, status, share }));
   }
 
@@ -279,7 +279,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         favourites.state.subscribe(() => {
-          views.forget.favourites();
+          forget.favourites();
           store.setState(({ version }) => ({ version: version + 1 }));
         }),
       ),
@@ -297,16 +297,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         favourites?.setForeground(visible) ?? Effect.void,
         visible ? (plays?.refresh ?? Effect.void) : Effect.void,
       ),
-    albums: views.albums,
-    tracks: views.tracks,
-    lastPlayedAt: views.lastPlayedAt,
-    artists: views.artists,
-    genres: views.genres,
-    favouriteLists: views.favouriteLists,
-    album: views.album,
-    artist: views.artist,
-    genre: views.genre,
-    artistsOf: views.artistsOf,
+    ...views,
     covers: { shown: covers.shown, load: covers.load },
   };
 });

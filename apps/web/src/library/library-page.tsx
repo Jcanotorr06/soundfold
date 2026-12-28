@@ -1,5 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { connectedMediums, mediumToBrowse } from "@soundfold/core";
+import {
+  albumOrders,
+  connectedMediums,
+  libraryOrders,
+  mediumToBrowse,
+  trackOrders,
+} from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
 import type { ReactNode } from "react";
 
@@ -16,13 +22,10 @@ import { AlbumGrid } from "./album-grid.tsx";
 import { FavouritesView } from "./favourites-view.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
 import {
-  albumOrders,
-  known,
+  oneOf,
   type LibraryView,
   libraryViews,
   type Order,
-  sharedOrders,
-  trackOrders,
   useLibrarySearch,
 } from "./library-search.ts";
 import { LoadingLine } from "./loading-line.tsx";
@@ -149,7 +152,7 @@ function OneList({
 
 function Albums() {
   const [{ sort }] = useLibrarySearch();
-  const order = known(albumOrders, sort) ?? "name";
+  const order = oneOf(albumOrders, sort) ?? "name";
   const albums = useMusicLibrary((library) => library.albums(order)) ?? [];
   return (
     <OneList orders={albumOrders} isEmpty={albums.length === 0} empty={<NoMusic />}>
@@ -160,10 +163,10 @@ function Albums() {
 
 function Artists() {
   const [{ sort }] = useLibrarySearch();
-  const order = known(sharedOrders, sort) ?? "name";
+  const order = oneOf(libraryOrders, sort) ?? "name";
   const artists = useMusicLibrary((library) => library.artists(order)) ?? [];
   return (
-    <OneList orders={sharedOrders} isEmpty={artists.length === 0} empty={<NoMusic />}>
+    <OneList orders={libraryOrders} isEmpty={artists.length === 0} empty={<NoMusic />}>
       <ArtistGrid artists={artists} />
     </OneList>
   );
@@ -171,11 +174,11 @@ function Artists() {
 
 function Genres() {
   const [{ sort }] = useLibrarySearch();
-  const order = known(sharedOrders, sort) ?? "name";
+  const order = oneOf(libraryOrders, sort) ?? "name";
   const genres = useMusicLibrary((library) => library.genres(order)) ?? [];
   return (
     <OneList
-      orders={sharedOrders}
+      orders={libraryOrders}
       isEmpty={genres.length === 0}
       empty={<Trans>None of your albums has a genre.</Trans>}
     >
@@ -189,7 +192,7 @@ function Tracks() {
   const run = useCommand();
   const core = useCore();
   const [{ sort, reversed = false }, change] = useLibrarySearch();
-  const order = known(trackOrders, sort) ?? "name";
+  const order = oneOf(trackOrders, sort) ?? "name";
   const tracks = useMusicLibrary((library) => library.tracks(order, reversed)) ?? [];
   return (
     <OneList orders={trackOrders} isEmpty={tracks.length === 0} empty={<NoMusic />}>

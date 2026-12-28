@@ -17,6 +17,7 @@ import {
   type SourceDetails,
   type SourceStatus,
 } from "./source-connection.ts";
+import { noteTime } from "./sorting.ts";
 import type { MusicSourceService, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
@@ -66,9 +67,6 @@ function keepTrack(confirmed: Saved["confirmed"]["tracks"] = [], { trackId, play
     -MOST_TRACK_PLAYS,
   );
 }
-
-const noteLatest = (times: Map<string, number>, id: string, playedAt: number) =>
-  times.set(id, Math.max(playedAt, times.get(id) ?? 0));
 
 /** Save a play before submission, because scrobble increments a count on every request. */
 export const startMusicPlays = Effect.fnUntraced(function* (
@@ -271,12 +269,12 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       const tracks = new Map<string, number>();
       if (!saved) return { albums, tracks };
       const { confirmed, pending } = saved;
-      for (const { albumId, playedAt } of confirmed.albums) noteLatest(albums, albumId, playedAt);
+      for (const { albumId, playedAt } of confirmed.albums) noteTime(albums, albumId, playedAt);
       for (const { trackId, playedAt } of confirmed.tracks ?? [])
-        noteLatest(tracks, trackId, playedAt);
+        noteTime(tracks, trackId, playedAt);
       for (const { albumId, trackId, playedAt } of pending) {
-        if (albumId !== undefined) noteLatest(albums, albumId, playedAt);
-        noteLatest(tracks, trackId, playedAt);
+        if (albumId !== undefined) noteTime(albums, albumId, playedAt);
+        noteTime(tracks, trackId, playedAt);
       }
       return { albums, tracks };
     },

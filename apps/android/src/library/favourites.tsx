@@ -69,7 +69,7 @@ export function Favourites({
           key={order}
           tracks={tracks}
           header={header}
-          onPlay={(index) => core && void run(core.commands.player.playFavourites(tracks, index))}
+          onPlay={(index) => core && void run(core.commands.player.playTracks(tracks, index))}
         />
       );
     }

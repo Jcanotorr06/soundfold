@@ -72,7 +72,7 @@ Episodes match by title only, not by their notes.
 
 The core sorts every view, so the order is the same on every device.
 
-By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name, and Tracks of the same album in the order on the record.
+By year, recently added or recently played, the newest comes first. In the browser's table, each column of Tracks can also be turned round. Items without a value come last either way. Equals are in order of name. By album, the Tracks of each one are in the order on the record.
 
 ### Names
 

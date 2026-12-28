@@ -1,8 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import {
   type AlbumOrder,
+  albumOrders,
   connectedMediums,
   type LibraryOrder,
+  libraryOrders,
   mediumToBrowse,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
@@ -79,12 +81,13 @@ function Music({ children }: { readonly children: ReactNode }) {
   const [order, setOrder] = useState<AlbumOrder>("name");
   // Only albums have a year of their own.
   const shared = order === "year" ? "name" : order;
-  const orders: ReadonlyArray<{ readonly value: AlbumOrder; readonly label: string }> = [
-    { value: "name", label: t`Name` },
-    ...(view === "albums" ? [{ value: "year", label: t`Year` } as const] : []),
-    { value: "recently-added", label: t`Recently added` },
-    { value: "recently-played", label: t`Recently played` },
-  ];
+  const orders = view === "albums" ? albumOrders : libraryOrders;
+  const names: Readonly<Record<AlbumOrder, string>> = {
+    name: t`Name`,
+    year: t`Year`,
+    "recently-added": t`Recently added`,
+    "recently-played": t`Recently played`,
+  };
   const top = (
     <View className="px-gutter pt-safe-offset-16 pb-4">
       {children}
@@ -118,7 +121,7 @@ function Music({ children }: { readonly children: ReactNode }) {
         name={t`Sort by`}
         kind="radio"
         value={order}
-        options={orders}
+        options={orders.map((one) => ({ value: one, label: names[one] }))}
         onChange={setOrder}
       />
     </View>
@@ -151,10 +154,11 @@ function Albums({ order, header }: ViewProps<AlbumOrder>) {
     <AlbumGrid
       albums={albums}
       header={
-        <>
-          {header}
-          {albums.length === 0 && <Nothing text={t`There is no music on your server yet.`} />}
-        </>
+        <Header
+          above={header}
+          isEmpty={albums.length === 0}
+          empty={t`There is no music on your server yet.`}
+        />
       }
     />
   );
@@ -167,10 +171,11 @@ function Artists({ order, header }: ViewProps) {
     <ArtistGrid
       artists={artists}
       header={
-        <>
-          {header}
-          {artists.length === 0 && <Nothing text={t`There is no music on your server yet.`} />}
-        </>
+        <Header
+          above={header}
+          isEmpty={artists.length === 0}
+          empty={t`There is no music on your server yet.`}
+        />
       }
     />
   );
@@ -183,10 +188,11 @@ function Genres({ order, header }: ViewProps) {
     <GenreGrid
       genres={genres}
       header={
-        <>
-          {header}
-          {genres.length === 0 && <Nothing text={t`None of your albums has a genre.`} />}
-        </>
+        <Header
+          above={header}
+          isEmpty={genres.length === 0}
+          empty={t`None of your albums has a genre.`}
+        />
       }
     />
   );
@@ -201,18 +207,34 @@ function Tracks({ order, header }: ViewProps) {
     <TrackList
       tracks={tracks}
       header={
-        <>
-          {header}
-          {tracks.length === 0 && <Nothing text={t`There is no music on your server yet.`} />}
-        </>
+        <Header
+          above={header}
+          isEmpty={tracks.length === 0}
+          empty={t`There is no music on your server yet.`}
+        />
       }
       onPlay={(index) => core && void run(core.commands.player.playTracks(tracks, index))}
     />
   );
 }
 
-/** Says so once it is certain. */
-function Nothing({ text }: { readonly text: string }) {
+/** What is above a view, which says so once it is certain that there is nothing in it. */
+function Header({
+  above,
+  isEmpty,
+  empty,
+}: {
+  readonly above: ReactElement;
+  readonly isEmpty: boolean;
+  readonly empty: string;
+}) {
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  return isWhole && <Text className="px-gutter text-title text-muted-foreground">{text}</Text>;
+  return (
+    <>
+      {above}
+      {isEmpty && isWhole && (
+        <Text className="px-gutter text-title text-muted-foreground">{empty}</Text>
+      )}
+    </>
+  );
 }

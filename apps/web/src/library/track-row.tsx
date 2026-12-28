@@ -1,8 +1,8 @@
 import { currentTrack, type Track } from "@soundfold/core";
-import { clockText, spokenClock } from "@soundfold/text";
 import { WithMenu } from "#components/with-menu.tsx";
 import { useListening } from "../player/use-player.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
+import { Length } from "./length.tsx";
 import { TrackMenuItems } from "./track-menu-items.tsx";
 
 export function TrackRow({
@@ -56,8 +56,7 @@ export function TrackRow({
             )}
           </span>
           <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
-            <span aria-hidden>{clockText(durationSeconds)}</span>
-            <span className="sr-only">{spokenClock(durationSeconds)}</span>
+            <Length seconds={durationSeconds} />
           </span>
         </button>
         <FavouriteButton kind="track" id={id} title={title} />

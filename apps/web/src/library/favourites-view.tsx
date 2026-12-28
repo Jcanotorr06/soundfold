@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Track } from "@soundfold/core";
+import { libraryOrders, type Track } from "@soundfold/core";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
@@ -9,16 +9,17 @@ import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
 import { ArtistGrid } from "./group-grid.tsx";
-import { known, sharedOrders, useLibrarySearch } from "./library-search.ts";
+import { oneOf, useLibrarySearch } from "./library-search.ts";
 import { SortSelect } from "./sort-select.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
+import { usePlace } from "./use-place.ts";
 
 /** What the listener marked with a heart: the Tracks, the albums and the artists, in a list each. */
 export function FavouritesView() {
   const { t } = useLingui();
   const [{ list = "tracks", sort }, change] = useLibrarySearch();
-  const order = known(sharedOrders, sort) ?? "name";
+  const order = oneOf(libraryOrders, sort) ?? "name";
   const lists = useMusicLibrary((library) => library.favouriteLists(order));
   return (
     <Tabs className="mt-4" value={list} onValueChange={(chosen) => change({ list: chosen })}>
@@ -34,7 +35,7 @@ export function FavouritesView() {
             <Trans>Artists</Trans>
           </TabsTrigger>
         </TabsList>
-        <SortSelect orders={sharedOrders} />
+        <SortSelect orders={libraryOrders} />
       </div>
       <TabsContent value="tracks" tabIndex={-1}>
         {lists?.tracks.length ? (
@@ -84,11 +85,7 @@ function FavouriteTracks({ tracks }: { readonly tracks: ReadonlyArray<Track> }) 
   const core = useCore();
   const run = useCommand();
   const list = useRef<HTMLUListElement>(null);
-  const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const element = list.current;
-    if (element) setTop(element.getBoundingClientRect().top + scrollY);
-  }, []);
+  const { top } = usePlace(list);
   // oxlint-disable-next-line react/incompatible-library -- The directive above handles the virtualizer.
   const virtual = useWindowVirtualizer({
     count: tracks.length,
@@ -119,7 +116,7 @@ function FavouriteTracks({ tracks }: { readonly tracks: ReadonlyArray<Track> }) 
               measure={virtual.measureElement}
               rowIndex={index}
               rowCount={tracks.length}
-              onPlay={() => core && void run(core.commands.player.playFavourites(tracks, index))}
+              onPlay={() => core && void run(core.commands.player.playTracks(tracks, index))}
             />
           )
         );

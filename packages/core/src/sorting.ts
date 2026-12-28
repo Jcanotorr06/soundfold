@@ -1,10 +1,22 @@
 import type { Album, LibraryName, Track } from "./sources.ts";
 
+// Each list has the orders as a listener chooses between them.
+
 /** How every view of the library can be sorted. */
-export type LibraryOrder = "name" | "recently-added" | "recently-played";
-export type AlbumOrder = LibraryOrder | "year";
+export const libraryOrders = ["name", "recently-added", "recently-played"] as const;
+export type LibraryOrder = (typeof libraryOrders)[number];
+export const albumOrders = ["name", "year", "recently-added", "recently-played"] as const;
+export type AlbumOrder = (typeof albumOrders)[number];
 /** The table of Tracks sorts by each of its columns. */
-export type TrackOrder = LibraryOrder | "artist" | "album" | "length";
+export const trackOrders = [
+  "name",
+  "artist",
+  "album",
+  "length",
+  "recently-added",
+  "recently-played",
+] as const;
+export type TrackOrder = (typeof trackOrders)[number];
 
 // Intl's collators differ between Android and browsers, so names are turned into keys that compare the
 // same everywhere.
@@ -127,13 +139,19 @@ export type PlayTimes = ReadonlyMap<string, number>;
 
 type Dated = LibraryName & { readonly playedAt?: number };
 
+/** The later of two times, of which either can be missing. */
+export const later = (one: number | undefined, other: number | undefined) =>
+  one === undefined || other === undefined ? (one ?? other) : Math.max(one, other);
+
+/** Notes when something with this ID was played, unless a later time is there already. */
+export function noteTime(times: Map<string, number>, id: string, time: number | undefined) {
+  const latest = later(times.get(id), time);
+  if (latest !== undefined) times.set(id, latest);
+}
+
 /** The later of the server's time and the device's own. */
-export const lastPlayed = ({ id, playedAt }: Dated, onDevice: PlayTimes | undefined) => {
-  const here = onDevice?.get(id);
-  return here === undefined || playedAt === undefined
-    ? (here ?? playedAt)
-    : Math.max(here, playedAt);
-};
+export const lastPlayed = ({ id, playedAt }: Dated, onDevice: PlayTimes | undefined) =>
+  later(onDevice?.get(id), playedAt);
 
 // These take items that are in order of name already, so that equals stay in that order.
 

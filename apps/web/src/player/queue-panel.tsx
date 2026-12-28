@@ -1,13 +1,45 @@
 import { useLingui } from "@lingui/react/macro";
+import { type DragEvent, useState } from "react";
 
 import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 
-import { queueDropClassName, useQueueDrop } from "../library/dragged-tracks.ts";
+import { useAddToQueue } from "../library/add-to-queue-items.tsx";
+import { endTrackDrag, useDraggedTracks } from "../library/dragged-tracks.ts";
 import { QueueList } from "./queue-list.tsx";
 
 const PANEL = "queue-panel";
 const BUTTON = "queue-button";
+
+/** For what adds Tracks to the Queue when they are dropped on it. */
+function useQueueDrop() {
+  const add = useAddToQueue();
+  const tracks = useDraggedTracks();
+  const [isOver, setIsOver] = useState(false);
+  if (!tracks) return {};
+  return {
+    "data-drop": isOver ? "over" : "ready",
+    onDragOver: (event: DragEvent) => {
+      // This is what allows the drop.
+      event.preventDefault();
+      setIsOver(true);
+    },
+    onDragLeave: ({ currentTarget, relatedTarget }: DragEvent) => {
+      if (!(relatedTarget instanceof Node && currentTarget.contains(relatedTarget)))
+        setIsOver(false);
+    },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault();
+      setIsOver(false);
+      endTrackDrag();
+      void add(tracks, "last");
+    },
+  } as const;
+}
+
+/** Shows where Tracks can be dropped while they are dragged. */
+const queueDropClassName =
+  "data-drop:outline-2 data-drop:-outline-offset-2 data-drop:outline-dashed data-drop:outline-ring data-[drop=over]:bg-secondary";
 
 /** Opens and closes the Queue beside the page of a wide window. */
 export function QueueButton({

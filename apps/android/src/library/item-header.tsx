@@ -11,7 +11,7 @@ import { ScreenHeading } from "../shell/screen.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useCoverSource } from "./use-music-library.ts";
 
-export interface Item {
+export interface ItemHeaderProps {
   readonly name: string;
   readonly coverId: string | undefined;
   /** Whether the cover isn't its own. */
@@ -26,7 +26,7 @@ export interface Item {
  * is playing, and its main button matches. With a grey cover, or one that can't be read, it is neutral.
  * So is the page of something that only borrows a cover.
  */
-export function ItemHeader({ name, coverId, colorless = false, intro, about }: Item) {
+export function ItemHeader({ name, coverId, colorless = false, intro, about }: ItemHeaderProps) {
   const theme = useTheme();
   const { item } = useLight(useCoverSource(colorless ? undefined : coverId));
   const button = useMeltingColors(item?.button ?? basePalette[theme], theme);

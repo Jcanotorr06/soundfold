@@ -4,7 +4,7 @@ import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { pressTimes } from "./keyboard.ts";
-import { openShell, signInForShell } from "./signed-in-shell.ts";
+import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const tile = (page: Page, name: string | RegExp) =>
@@ -100,7 +100,7 @@ test("menus lead to each artist, but not to the one whose page it is", async ({ 
   await expect(heading(page, "A Guest")).toBeFocused();
 });
 
-test("the table sorts by every column, both ways, and Back finds the same order", async ({
+test("the table sorts by its columns, both ways, and Back finds the same order", async ({
   page,
 }) => {
   await openView(page, "Tracks");
@@ -115,8 +115,12 @@ test("the table sorts by every column, both ways, and Back finds the same order"
   // "A Guest" is sorted without its article.
   await expect(first).toContainText("Track 2 of Album 01");
   await expect(column(page, "Title")).not.toHaveAttribute("aria-sort");
+  await column(page, "Artist").getByRole("button").click();
+  await expect(first).toContainText("Track 1 of Album 01");
   await column(page, "Album").getByRole("button").click();
   await expect(rows(page).nth(1)).toContainText("Track 2 of Album 01");
+  await column(page, "Album").getByRole("button").click();
+  await expect(first).toContainText("Track 1 of Album 60");
   await column(page, "Time").getByRole("button").click();
   await expect(first).toContainText("1:05");
   await column(page, "Time").getByRole("button").click();
@@ -178,6 +182,26 @@ test("the table works from the keyboard", async ({ page }) => {
   await expect(at("Track 1 of Album 01")).toBeFocused();
   await expect(at("Track 1 of Album 01")).toBeInViewport({ ratio: 1 });
 
+  // A key that can't go further doesn't take focus back later.
+  await page.keyboard.press("ArrowUp");
+  const title = column(page, "Title").getByRole("button");
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await expect(column(page, "Title")).toHaveAttribute("aria-sort", "descending");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(column(page, "Title")).toHaveAttribute("aria-sort", "ascending");
+  await at("Track 1 of Album 01").focus();
+
+  // Shift with an arrow starts where the listener is, not at a row that was let go.
+  await pressTimes(page, "Space", 2);
+  await expect(selected(page)).toHaveCount(0);
+  await pressTimes(page, "ArrowDown", 4);
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(selected(page)).toContainText(["Track 1 of Album 05", "Track 1 of Album 06"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Home");
+
   await page.keyboard.press("Space");
   await expect(selected(page)).toHaveCount(1);
   await pressTimes(page, "Shift+ArrowDown", 2);
@@ -238,6 +262,13 @@ test("Ctrl, Shift and the boxes select, and the menu is for all that is selected
     "Go to artist",
   ]);
   await expect(selected(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menuItems(page)).toHaveCount(0);
+  await row(page, "Track 1 of Album 02").click({ modifiers: ["Control"] });
+  await expect(selected(page)).toHaveCount(1);
+  await row(page, "Track 1 of Album 03").getByRole("button", { name: /^More/u }).click();
+  await expect(menuItems(page)).toHaveCount(4);
+  await expect(selected(page)).toHaveCount(0);
 });
 
 test("selected Tracks can be dragged to the Queue", async ({ page }) => {
@@ -251,6 +282,62 @@ test("selected Tracks can be dragged to the Queue", async ({ page }) => {
   // One that isn't selected goes alone.
   await row(page, "Track 1 of Album 04").dragTo(queue(page));
   await expect(queue(page)).toContainText("123 Tracks");
+});
+
+test("a dragged Track stays drawn, so that letting go anywhere ends the drag", async ({ page }) => {
+  await openView(page, "Tracks");
+  await row(page, "Track 1 of Album 01").click();
+  const dragged = row(page, "Track 1 of Album 03");
+  const target = page.locator("[data-drop]");
+  await expect(dragged).toHaveAttribute("draggable", "true");
+  // Playwright can't scroll or press Escape during a drag of its own.
+  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await dragged.dispatchEvent("dragstart", { dataTransfer });
+  await expect(target).toHaveCount(1);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(row(page, "Track 2 of Album 60")).toBeInViewport();
+  await dragged.dispatchEvent("dragend", { dataTransfer });
+  await expect(target).toHaveCount(0);
+});
+
+test("favourite Tracks are all drawn after a Recent Queue appears above them", async ({ page }) => {
+  await routeNavidrome(page);
+  const song = Array.from({ length: 60 }, (_, index) => ({
+    id: `album-${String(index + 1).padStart(2, "0")}-1`,
+  }));
+  await page.route("**/rest/getStarred2**", (route) =>
+    route.fulfill({
+      json: {
+        "subsonic-response": {
+          status: "ok",
+          type: "navidrome",
+          serverVersion: "0.66.0",
+          starred2: { song },
+        },
+      },
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await page.goto("/");
+  await signInForShell(page);
+  await page.getByRole("link", { name: "Library" }).click();
+  await page.getByRole("tab", { name: "Favourites" }).click();
+  await page.getByRole("button", { name: /^Track 1 of Album 01/u }).click();
+  await expect(page.getByRole("region", { name: "Recent Queues" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Track 1 of Album 04/u }).click();
+  await expect(page.getByRole("region", { name: "Recent Queues" })).toBeVisible();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));
+  // Whatever is right under the navigation is a Track.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const list = document.querySelector("[role=tabpanel] ul");
+        const covered = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+        const x = (list?.getBoundingClientRect().left ?? 0) + 20;
+        return document.elementFromPoint(x, covered + 5)?.closest("li") !== null;
+      }),
+    )
+    .toBe(true);
 });
 
 test("the table fits a narrow window and large text", async ({ page }) => {

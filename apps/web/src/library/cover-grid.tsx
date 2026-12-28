@@ -1,7 +1,8 @@
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { keepHeights, keptHeights } from "./kept-heights.ts";
+import { usePlace } from "./use-place.ts";
 
 declare module "react" {
   // React's types leave CSS variables out.
@@ -26,37 +27,15 @@ export function CoverGrid<Item extends { readonly id: string }>({
   "use no memo";
 
   const list = useRef<HTMLUListElement>(null);
-  const [layout, setLayout] = useState({ columns: 0, width: 0, top: 0 });
+  const { columns, columnWidth, top } = usePlace(list);
 
-  // The CSS decides how many columns fit, which also depends on the text size.
-  useLayoutEffect(() => {
-    const element = list.current;
-    if (!element) return undefined;
-    function measure() {
-      if (!element) return;
-      const columns = getComputedStyle(element).gridTemplateColumns.split(" ");
-      const top = Math.round(element.getBoundingClientRect().top + scrollY);
-      const next = { columns: columns.length, width: Number.parseFloat(columns[0] ?? "0"), top };
-      setLayout((last) =>
-        last.columns === next.columns && last.width === next.width && last.top === next.top
-          ? last
-          : next,
-      );
-    }
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const { columns, width, top } = layout;
-  const shape = `${columns} × ${width}`;
+  const shape = `${columns} × ${columnWidth}`;
   const known = keptHeights(items, shape);
   // oxlint-disable-next-line react/incompatible-library -- The directive above deals with this.
   const virtualizer = useWindowVirtualizer({
     count: columns === 0 ? 0 : Math.ceil(items.length / columns),
     // A cover, and about three lines of text. Each row is measured once it is drawn.
-    estimateSize: (row) => known?.get(row) ?? width + 80,
+    estimateSize: (row) => known?.get(row) ?? columnWidth + 80,
     gap: GAP,
     overscan: 3,
     scrollMargin: top,
