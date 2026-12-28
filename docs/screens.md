@@ -40,7 +40,8 @@ Closing the Windows app saves the Place and quits. There is no tray icon.
 
 - Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays. A Track [brings its list into the Queue](listening.md#what-goes-in-the-queue).
 - An Episode opens its notes. Its row has a play button and an Up Next button.
-- The three lines, Pick up again and Parked covers resume straight away.
+- The three lines, Pick up again, Recent Queues and Parked covers resume straight away.
+- A double-click or double tap that starts music counts as one tap.
 
 ## Pages
 
@@ -108,6 +109,7 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 - **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
 - **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.
 - Shuffle, repeat and Recent Queues are in the Queue list. Saved bookmarks are in the Chapters list.
+- **Recent Queues** take the place of the Tracks in the Queue list while their button is on. A Queue has no name, so each one shows the cover, title and artist of the Track it goes on with, and which one that is, such as "Track 3 of 12".
 - Bookmarks are for Books only. Audiobookshelf can't tell which Episode a bookmark belongs to.
 - Parked covers sit at the top, beside a "more" menu for the rest: add to playlist, instant mix, Download, mark as finished, and go to the album, artist, Book, author or Show.
 

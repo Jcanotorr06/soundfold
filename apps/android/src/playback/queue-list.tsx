@@ -5,7 +5,7 @@ import { rowKeys, type Track } from "@soundfold/core";
 import { clockText, spokenClock } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   type HostInstance,
@@ -18,6 +18,7 @@ import { Icon } from "../components/icon.tsx";
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCommand } from "../use-command.ts";
+import { RecentQueuesList, useRecentQueues } from "./recent-queues.tsx";
 import { useCore, useListening } from "./use-player.ts";
 import { useRowDrag } from "./use-row-drag.ts";
 
@@ -26,25 +27,47 @@ const ROW = 64;
 
 const nothing: ReadonlyArray<Track> = [];
 
-/** The Queue, with shuffle and repeat. It fills the height that it gets, and scrolls inside it. */
+/** The Queue, with shuffle and repeat, or the Recent Queues. It fills the height that it gets, and scrolls inside it. */
 export function QueueList() {
   const { t } = useLingui();
   const tracks = useListening(({ queue }) => queue) ?? nothing;
   const keys = rowKeys(tracks);
+  const recentCount = useRecentQueues().length;
+  const [isRecentShown, showRecent] = useState(false);
+  // So that it doesn't open by itself once there are some again.
+  if (isRecentShown && recentCount === 0) showRecent(false);
   return (
     <View className="flex-1">
       <View className="-me-3 flex-row flex-wrap items-center gap-1">
         <View className="shrink grow py-2">
           <Text accessibilityRole="header" className="text-title text-foreground">
-            {t`Queue`}
+            {isRecentShown ? t`Recent Queues` : t`Queue`}
           </Text>
           <Text className="text-caption text-muted-foreground">
-            {plural(tracks.length, { one: "# Track", other: "# Tracks" })}
+            {isRecentShown
+              ? plural(recentCount, { one: "# Queue", other: "# Queues" })
+              : plural(tracks.length, { one: "# Track", other: "# Tracks" })}
           </Text>
         </View>
-        <Modes />
+        {!isRecentShown && <Modes />}
+        {recentCount > 0 && (
+          <ToggleButton
+            name={t`Recent Queues`}
+            on={isRecentShown}
+            onPress={() => showRecent(!isRecentShown)}
+          >
+            <Icon
+              name="clockCounterClockwise"
+              color={isRecentShown ? "--primary" : "--foreground"}
+            />
+          </ToggleButton>
+        )}
       </View>
-      <Rows tracks={tracks} keys={keys} />
+      {isRecentShown ? (
+        <RecentQueuesList onResume={() => showRecent(false)} />
+      ) : (
+        <Rows tracks={tracks} keys={keys} />
+      )}
     </View>
   );
 }
@@ -66,21 +89,21 @@ function Modes() {
   };
   return (
     <>
-      <ModeButton name={t`Shuffle`} on={shuffled} onPress={() => void run(toggleShuffle)}>
+      <ToggleButton name={t`Shuffle`} on={shuffled} onPress={() => void run(toggleShuffle)}>
         <Icon name="shuffle" color={shuffled ? "--primary" : "--foreground"} />
-      </ModeButton>
-      <ModeButton
+      </ToggleButton>
+      <ToggleButton
         name={repeatNames[repeat]}
         on={repeat !== "off"}
         onPress={() => void run(stepRepeat)}
       >
         <Icon name={repeatIcons[repeat]} color={repeat === "off" ? "--foreground" : "--primary"} />
-      </ModeButton>
+      </ToggleButton>
     </>
   );
 }
 
-function ModeButton({
+function ToggleButton({
   name,
   on,
   onPress,

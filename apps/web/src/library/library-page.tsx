@@ -7,6 +7,7 @@ import { buttonVariants } from "#components/ui/button.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
+import { RecentQueuesRow } from "../player/recent-queues.tsx";
 import { useSetting } from "../settings/use-setting.ts";
 import { Page } from "../shell/page.tsx";
 import { useSource } from "../sources/use-source.ts";
@@ -78,6 +79,7 @@ function Albums() {
   return (
     <>
       <LoadingLine />
+      <RecentQueuesRow />
       <Link
         to="/library/favourites"
         className={buttonVariants({ variant: "outline", className: "mt-4" })}
