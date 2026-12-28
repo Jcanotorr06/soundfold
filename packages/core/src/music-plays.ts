@@ -8,6 +8,7 @@ import * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 
 import { openEditJournal } from "./edit-journal.ts";
+import { isRefusal } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
 import { logOperation } from "./observability.ts";
 import type { PlaybackItem } from "./player.ts";
@@ -18,7 +19,7 @@ import {
   type SourceStatus,
 } from "./source-connection.ts";
 import { noteTime } from "./sorting.ts";
-import type { MusicSourceService, SourceFailure } from "./sources.ts";
+import type { MusicSourceService } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 const AlbumPlay = Schema.Struct({ albumId: Schema.String, playedAt: Schema.Finite });
@@ -50,8 +51,6 @@ const Saved = Schema.fromJsonString(
 );
 type Play = typeof Play.Type;
 type Saved = typeof Saved.Type;
-
-const refused = (error: SourceFailure) => error.reason === "missing" || error.reason === "refused";
 
 function keepAlbum(confirmed: Saved["confirmed"]["albums"], { albumId, playedAt }: Play) {
   if (albumId === undefined) return confirmed;
@@ -139,7 +138,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       const before = yield* Effect.result(source.readLastPlayedAt(trackId));
       if (!current(owner)) return;
       if (Result.isFailure(before)) {
-        if (refused(before.failure)) return yield* finish(journal, play, true);
+        if (isRefusal(before.failure)) return yield* finish(journal, play, true);
         if (before.failure.reason === "invalid-reply") {
           yield* Effect.logWarning("play.unverified");
           return yield* finish(journal, play, false);
@@ -156,7 +155,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       if (!current(owner)) return;
       const reply = yield* Effect.result(source.reportPlay(trackId, playedAt));
       if (!current(owner)) return;
-      if (Result.isFailure(reply) && refused(reply.failure))
+      if (Result.isFailure(reply) && isRefusal(reply.failure))
         return yield* finish(journal, play, true);
       if (Result.isFailure(reply) && reply.failure.reason === "sign-in-required") {
         yield* journal.updateFirst((first) => ({ ...first, attempt: undefined }));
@@ -172,7 +171,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
     const after = yield* Effect.result(source.readLastPlayedAt(trackId));
     if (!current(owner)) return;
     if (Result.isFailure(after)) {
-      if (refused(after.failure)) return yield* finish(journal, play, true);
+      if (isRefusal(after.failure)) return yield* finish(journal, play, true);
       if (after.failure.reason === "invalid-reply") {
         yield* Effect.logWarning("play.unverified");
         return yield* finish(journal, play, false);
@@ -247,13 +246,15 @@ export const startMusicPlays = Effect.fnUntraced(function* (
                 passId !== undefined &&
                 (confirmed.lastPass === passId || pending.some((play) => play.passId === passId))
               )
-                return undefined;
-              return {
-                trackId,
-                playedAt,
-                ...(albumId === undefined ? {} : { albumId }),
-                ...(passId === undefined ? {} : { passId }),
-              };
+                return [];
+              return [
+                {
+                  trackId,
+                  playedAt,
+                  ...(albumId === undefined ? {} : { albumId }),
+                  ...(passId === undefined ? {} : { passId }),
+                },
+              ];
             })
             .pipe(
               Effect.tap(refresh.pipe(Effect.andThen(clearNotice("play-unsaved")))),

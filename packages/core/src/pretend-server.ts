@@ -101,6 +101,14 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
   let online = true;
   let queue: QueuePlace | undefined;
   let playlistTracks = ["first"];
+  const playlist = () => ({
+    id: "playlist",
+    title: "Fixture Playlist",
+    editable: true,
+    trackCount: playlistTracks.length,
+    revision: String(playlistTracks.length),
+    trackIds: playlistTracks,
+  });
   let upNext: string[] = [];
   const favourites = new Map<string, Favourite>();
   const lastPlayed = new Map<string, number>();
@@ -185,26 +193,22 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         ),
       readPlaylists: request(
         "read-playlists",
-        Effect.sync(() => [
-          {
-            id: "playlist",
-            title: "Fixture Playlist",
-            owner: "fixture",
-            editable: true,
-            trackIds: playlistTracks,
-          },
-        ]),
+        Effect.sync(() => {
+          const { trackIds: _, ...summary } = playlist();
+          return { items: [summary], unreadable: [] };
+        }),
       ),
+      readPlaylist: (id) =>
+        request("read-playlist", id === "playlist" ? Effect.sync(playlist) : missing),
       addPlaylistTracks: (id, trackIds) =>
         request(
           "add-playlist-tracks",
           Effect.suspend(() => {
-            if (
-              id !== "playlist" ||
-              trackIds.some((trackId) => !tracks.some((track) => track.id === trackId))
-            )
-              return missing;
-            playlistTracks = [...playlistTracks, ...trackIds];
+            if (id !== "playlist") return missing;
+            const known = trackIds.filter((trackId) =>
+              tracks.some(({ id: one }) => one === trackId),
+            );
+            playlistTracks = [...playlistTracks, ...known];
             return Effect.void;
           }),
         ),

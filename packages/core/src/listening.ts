@@ -662,8 +662,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
               tracks,
               index,
             ),
-      /** Makes an album the Queue in a random order, and plays it. */
-      shuffleAlbum: Effect.fnUntraced(function* (tracks: ReadonlyArray<Track>) {
+      /** Makes a list the Queue in a random order, and plays it. */
+      playShuffled: Effect.fnUntraced(function* (tracks: ReadonlyArray<Track>) {
         const [first, ...others] = yield* Random.shuffle(tracks.keys());
         if (first === undefined) return yield* invalidPosition;
         const queue = { tracks, index: first, unshuffled: undefined };

@@ -36,10 +36,53 @@ const songs = albums.flatMap((album) =>
   })),
 );
 
+interface MadeUpPlaylist {
+  readonly id: string;
+  readonly name: string;
+  readonly owner?: string;
+  readonly readonly?: boolean;
+  readonly created: string;
+  /** Changes when Tracks are added. */
+  readonly songIds: Array<string>;
+}
+
 export interface Library {
   readonly albums: ReadonlyArray<{ readonly id: string }>;
   readonly songs: ReadonlyArray<{ readonly id: string }>;
+  readonly playlists?: ReadonlyArray<MadeUpPlaylist>;
 }
+
+/** The small library, with one playlist of each sort: own, empty, smart and somebody else's. */
+export const makeLibrary = () =>
+  ({
+    albums,
+    songs,
+    playlists: [
+      {
+        id: "morning",
+        name: "Morning",
+        created: "2025-03-01T00:00:00Z",
+        // The first Track is in it twice.
+        songIds: ["album-03-1", "album-01-2", "album-02-1", "album-03-1"],
+      },
+      { id: "empty", name: "Someday", created: "2025-02-01T00:00:00Z", songIds: [] },
+      {
+        id: "smart",
+        name: "Never played",
+        readonly: true,
+        created: "2025-01-01T00:00:00Z",
+        songIds: ["album-04-1", "album-05-1"],
+      },
+      {
+        id: "shared",
+        name: "Party",
+        owner: "somebody",
+        readonly: true,
+        created: "2025-04-01T00:00:00Z",
+        songIds: ["album-06-1"],
+      },
+    ],
+  }) satisfies Library;
 
 /** Blue, green and red, as a bitmap has them. Every other cover is red. */
 const coverColors: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -62,6 +105,16 @@ export function madeUpCover(id: string | null) {
   return bitmap;
 }
 
+const describe = ({ songIds, owner = "fixture", ...playlist }: MadeUpPlaylist) => ({
+  ...playlist,
+  owner,
+  public: owner !== "fixture",
+  songCount: songIds.length,
+  // Navidrome gives the time of the last change.
+  changed: new Date(Date.UTC(2026, 0, 1, 0, songIds.length)).toISOString(),
+  coverArt: `pl-${playlist.id}`,
+});
+
 function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, library: Library) {
   if (pathname.includes("/getScanStatus"))
     return {
@@ -72,6 +125,19 @@ function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, librar
       },
     };
   if (pathname.includes("/getStarred2")) return { starred2: {} };
+  const playlists = library.playlists ?? [];
+  if (pathname.includes("/getPlaylists"))
+    return { playlists: { playlist: playlists.map(describe) } };
+  if (pathname.includes("/getPlaylist")) {
+    const found = playlists.find(({ id }) => id === asked.get("id"));
+    if (!found) return { status: "failed", error: { code: 70 } };
+    return { playlist: { ...describe(found), entry: found.songIds.map((id) => ({ id })) } };
+  }
+  if (pathname.includes("/updatePlaylist")) {
+    const found = playlists.find(({ id }) => id === asked.get("playlistId"));
+    found?.songIds.push(...asked.getAll("songIdToAdd"));
+    return {};
+  }
   if (pathname.includes("/getSong")) {
     const song = library.songs.find(({ id }) => id === asked.get("id"));
     return { song: { ...song, contentType: `audio/${song?.id.split(".").at(-1)}` } };
@@ -108,7 +174,7 @@ export const navidromeReply = (url: URL, body: string, library: Library) => ({
 });
 
 /** Answers as Navidrome does, with a small library unless given another. */
-export function answerAsNavidrome(route: Route, library: Library = { albums, songs }) {
+export function answerAsNavidrome(route: Route, library: Library = makeLibrary()) {
   const url = new URL(route.request().url());
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))

@@ -1,5 +1,11 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { currentTrack, type Track, type TrackOrder } from "@soundfold/core";
+import {
+  currentTrack,
+  type PlaylistOrder,
+  rowKeys,
+  type Track,
+  type TrackOrder,
+} from "@soundfold/core";
 import { dateText } from "@soundfold/text";
 import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -30,6 +36,7 @@ import {
 } from "#components/ui/dropdown-menu.tsx";
 
 import { useListening } from "../player/use-player.ts";
+import { PlaylistItems, usePlaylistsToExtend } from "./add-to-playlist-items.tsx";
 import { useAddToQueue } from "./add-to-queue-items.tsx";
 import { endTrackDrag, startTrackDrag } from "./dragged-tracks.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
@@ -45,7 +52,7 @@ const ROW = 57;
 const none: ReadonlySet<string> = new Set();
 
 /** One menu for the buttons of every row. */
-const rowMenu = createDropdownMenuHandle<Track>();
+const rowMenu = createDropdownMenuHandle<TableRow>();
 
 // A column appears once the table is wide enough for the names to have room beside it.
 const selectClassName = "w-11 @max-xl:hidden";
@@ -54,9 +61,15 @@ const albumClassName = "w-1/5 @max-3xl:hidden";
 const lengthClassName = "w-20 @max-xs:hidden";
 const dateClassName = "w-28 @max-5xl:hidden";
 
-interface Sorting {
-  readonly order: TrackOrder;
+interface Sorting<Order = TrackOrder> {
+  readonly order: Order;
   readonly reversed: boolean;
+}
+
+/** A playlist can have the same Track in several rows, so what is selected goes by a key of the row. */
+interface TableRow {
+  readonly key: string;
+  readonly track: Track;
 }
 
 /**
@@ -72,28 +85,33 @@ export function TrackTable({
 }: {
   readonly name: string;
   readonly tracks: ReadonlyArray<Track>;
-  readonly sorting: Sorting;
+  /** A playlist's own order isn't that of a column. */
+  readonly sorting: Sorting<PlaylistOrder>;
   readonly onSort: (sorting: Sorting) => void;
   readonly onPlay: (index: number) => void;
 }) {
   const { t } = useLingui();
+  const keys = rowKeys(tracks);
   const [selected, select] = useState(none);
   /** Where a selected range starts. */
-  const [anchorId, setAnchor] = useState<string>();
+  const [anchorKey, setAnchor] = useState<string>();
   /** The one row that Tab goes to. */
-  const [activeId, setActive] = useState<string>();
-  const [menuTrack, setMenuTrack] = useState<Track>();
+  const [activeKey, setActive] = useState<string>();
+  const [menuRow, setMenuRow] = useState<TableRow>();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const toFocus = useRef<number>(undefined);
   const dragLabel = useRef<HTMLDivElement>(null);
-  const indexOf = (id: string | undefined) =>
-    Math.max(
-      0,
-      tracks.findIndex((track) => track.id === id),
-    );
-  const active = indexOf(activeId);
-  const chosen = selected.size === 0 ? [] : tracks.filter(({ id }) => selected.has(id));
-  const actedOn = (track: Track) => (selected.has(track.id) ? chosen : [track]);
+  const indexOf = (key: string | undefined) =>
+    Math.max(0, key === undefined ? 0 : keys.indexOf(key));
+  const active = indexOf(activeKey);
+  const chosen =
+    selected.size === 0 ? [] : tracks.filter((_, index) => selected.has(keys[index] ?? ""));
+  const actedOn = ({ key, track }: TableRow) => (selected.has(key) ? chosen : [track]);
+  function rowAt(event: { readonly target: EventTarget }): TableRow | undefined {
+    const index = rowOf(event) ?? -1;
+    const [key, track] = [keys[index], tracks[index]];
+    return key !== undefined && track ? { key, track } : undefined;
+  }
   // Without a Queue there is nowhere to drop them. A finger holds a row for its menu instead.
   const canDrag =
     useListening(({ queue }) => queue !== undefined) === true &&
@@ -101,19 +119,18 @@ export function TrackTable({
     matchMedia("(pointer: fine)").matches;
 
   function toggle(index: number) {
-    const id = tracks[index]?.id;
-    if (id === undefined) return;
+    const key = keys[index];
+    if (key === undefined) return;
     const next = new Set(selected);
-    if (!next.delete(id)) next.add(id);
+    if (!next.delete(key)) next.add(key);
     select(next);
-    setAnchor(id);
-    setActive(id);
+    setAnchor(key);
+    setActive(key);
   }
-  function selectTo(index: number, from = indexOf(anchorId ?? activeId)) {
-    const range = tracks.slice(Math.min(from, index), Math.max(from, index) + 1);
-    select(new Set(range.map(({ id }) => id)));
-    setAnchor(tracks[from]?.id);
-    setActive(tracks[index]?.id);
+  function selectTo(index: number, from = indexOf(anchorKey ?? activeKey)) {
+    select(new Set(keys.slice(Math.min(from, index), Math.max(from, index) + 1)));
+    setAnchor(keys[from]);
+    setActive(keys[index]);
   }
   function clear() {
     select(none);
@@ -121,8 +138,8 @@ export function TrackTable({
   }
 
   /** A menu for one row that isn't selected would be mistaken for one for those that are. */
-  function letGoUnlessIn(track: Track) {
-    if (selected.size > 0 && !selected.has(track.id)) clear();
+  function letGoUnlessIn({ key }: TableRow) {
+    if (selected.size > 0 && !selected.has(key)) clear();
   }
 
   function onClick(event: MouseEvent) {
@@ -131,7 +148,7 @@ export function TrackTable({
     if (event.shiftKey) selectTo(index);
     else if (event.ctrlKey || event.metaKey) toggle(index);
     else {
-      setActive(tracks[index]?.id);
+      setActive(keys[index]);
       onPlay(index);
     }
   }
@@ -146,10 +163,10 @@ export function TrackTable({
       if (row) row.focus();
       else toFocus.current = to;
       // A selection grows from where it started, and a new one starts at this row.
-      if (shiftKey) selectTo(to, selected.has(tracks[index]?.id ?? "") ? undefined : index);
-      else setActive(tracks[to]?.id);
+      if (shiftKey) selectTo(to, selected.has(keys[index] ?? "") ? undefined : index);
+      else setActive(keys[to]);
     } else if (key.toLowerCase() === "a" && isCommand) {
-      select(new Set(tracks.map(({ id }) => id)));
+      select(new Set(keys));
       setAnchor(undefined);
     } else if (key === "Escape" && selected.size > 0) {
       clear();
@@ -166,24 +183,24 @@ export function TrackTable({
     event.preventDefault();
   }
   function onContextMenu(event: MouseEvent) {
-    const track = tracks[rowOf(event) ?? -1];
+    const row = rowAt(event);
     // The headings have no menu.
-    if (!track) return false;
-    letGoUnlessIn(track);
-    setMenuTrack(track);
-    setActive(track.id);
+    if (!row) return false;
+    letGoUnlessIn(row);
+    setMenuRow(row);
+    setActive(row.key);
     return true;
   }
   function onDragStart(event: DragEvent) {
-    const track = tracks[rowOf(event) ?? -1];
+    const row = rowAt(event);
     const label = dragLabel.current;
-    if (!track || !label) return;
-    const dragged = actedOn(track);
-    const [{ title }, count] = [track, dragged.length];
+    if (!row || !label) return;
+    const dragged = actedOn(row);
+    const [{ title }, count] = [row.track, dragged.length];
     label.textContent = count === 1 ? title : t`${count} Tracks`;
     startTrackDrag(event, dragged, label);
     // The active row stays drawn. Without its row, a drag would never say that it ended.
-    setActive(track.id);
+    setActive(row.key);
   }
 
   return (
@@ -205,7 +222,7 @@ export function TrackTable({
           onDragStart={onDragStart}
           onDragEnd={endTrackDrag}
           // On an iPhone, holding a row opens the menu without a contextmenu event.
-          onTouchStart={(event) => setMenuTrack(tracks[rowOf(event) ?? -1])}
+          onTouchStart={(event) => setMenuRow(rowAt(event))}
           onContextMenu={(event) => {
             if (!onContextMenu(event)) event.preventBaseUIHandler();
           }}
@@ -213,23 +230,24 @@ export function TrackTable({
           <Headings sorting={sorting} onSort={onSort} />
           <Rows
             tracks={tracks}
+            keys={keys}
             active={active}
             toFocus={toFocus}
             selected={selected}
-            menuId={isMenuOpen ? menuTrack?.id : undefined}
+            menuKey={isMenuOpen ? menuRow?.key : undefined}
             canDrag={canDrag}
             onSelect={(index, isRange) => (isRange ? selectTo(index) : toggle(index))}
           />
         </ContextMenuTrigger>
         <ContextMenuContent>
-          {menuTrack && <TrackMenuItems tracks={actedOn(menuTrack)} />}
+          {menuRow && <TrackMenuItems tracks={actedOn(menuRow)} />}
         </ContextMenuContent>
       </ContextMenu>
       <DropdownMenu
         handle={rowMenu}
         onOpenChange={(isOpen, { trigger }) => {
-          const track = isOpen && trigger ? tracks[rowOf({ target: trigger }) ?? -1] : undefined;
-          if (track) letGoUnlessIn(track);
+          const row = isOpen && trigger ? rowAt({ target: trigger }) : undefined;
+          if (row) letGoUnlessIn(row);
         }}
       >
         {({ payload }) => (
@@ -278,7 +296,7 @@ function Headings({
   sorting,
   onSort,
 }: {
-  readonly sorting: Sorting;
+  readonly sorting: Sorting<PlaylistOrder>;
   readonly onSort: (sorting: Sorting) => void;
 }) {
   return (
@@ -358,7 +376,7 @@ function SortedHeading({
   children,
 }: {
   readonly order: TrackOrder;
-  readonly sorting: Sorting;
+  readonly sorting: Sorting<PlaylistOrder>;
   readonly onSort: (sorting: Sorting) => void;
   readonly className?: string;
   readonly children: React.ReactNode;
@@ -387,19 +405,21 @@ function SortedHeading({
 
 function Rows({
   tracks,
+  keys,
   active,
   toFocus,
   selected,
-  menuId,
+  menuKey,
   canDrag,
   onSelect,
 }: {
   readonly tracks: ReadonlyArray<Track>;
+  readonly keys: ReadonlyArray<string>;
   readonly active: number;
   /** The row that the keyboard went to, when it is only drawn from now on. */
   readonly toFocus: RefObject<number | undefined>;
   readonly selected: ReadonlySet<string>;
-  readonly menuId: string | undefined;
+  readonly menuKey: string | undefined;
   readonly canDrag: boolean;
   readonly onSelect: (index: number, isRange: boolean) => void;
 }) {
@@ -438,19 +458,20 @@ function Rows({
   return (
     <tbody ref={body}>
       {rows.map(({ index, start }, position) => {
-        const track = tracks[index];
+        const [track, rowKey = ""] = [tracks[index], keys[index]];
         const above = start - (rows[position - 1]?.end ?? top);
         return (
           track && (
-            <Fragment key={track.id}>
+            <Fragment key={rowKey}>
               {above > 0 && <Room height={above} />}
               <Row
                 track={track}
+                rowKey={rowKey}
                 index={index}
                 today={today}
                 isActive={index === active}
-                isSelected={selected.has(track.id)}
-                hasMenu={track.id === menuId}
+                isSelected={selected.has(rowKey)}
+                hasMenu={rowKey === menuKey}
                 canDrag={canDrag}
                 measure={virtualizer.measureElement}
                 onSelect={onSelect}
@@ -477,6 +498,7 @@ const cellClassName = "border-b py-2 pe-4 align-middle";
 
 function Row({
   track,
+  rowKey,
   index,
   today,
   isActive,
@@ -487,6 +509,7 @@ function Row({
   onSelect,
 }: {
   readonly track: Track;
+  readonly rowKey: string;
   readonly index: number;
   readonly today: number;
   readonly isActive: boolean;
@@ -552,7 +575,7 @@ function Row({
       <td className="border-b">
         <DropdownMenuTrigger
           handle={rowMenu}
-          payload={track}
+          payload={{ key: rowKey, track }}
           tabIndex={tabIndex}
           render={<Button variant="ghost" size="icon" aria-label={t`More for ${title}`} />}
         >
@@ -573,6 +596,7 @@ function SelectionBar({
 }) {
   const { t } = useLingui();
   const add = useAddToQueue();
+  const playlists = usePlaylistsToExtend();
   return (
     <section
       aria-label={t`Selection`}
@@ -587,6 +611,16 @@ function SelectionBar({
       <Button variant="secondary" onClick={() => void add(tracks, "last")}>
         <Trans>Add to Queue</Trans>
       </Button>
+      {playlists.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="secondary" />}>
+            <Trans>Add to playlist</Trans>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <PlaylistItems playlists={playlists} tracks={() => tracks} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <Button variant="ghost" size="icon" aria-label={t`Clear the selection`} onClick={clear}>
         <Icon name="x" />
       </Button>

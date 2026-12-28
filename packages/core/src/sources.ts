@@ -124,12 +124,29 @@ export type LibraryPage = {
   readonly order?: "recently-added";
 };
 
-/** @public */
-export type Playlist = LibraryName & {
-  readonly owner: string;
-  readonly editable: boolean;
-  readonly trackIds: ReadonlyArray<string>;
+const playlistSummary = {
+  ...libraryName,
+  /** Whose it is, when it isn't the listener's own. */
+  owner: Schema.optionalKey(Schema.String),
+  editable: Schema.Boolean,
+  /** Also counts Tracks that the server lists but leaves out, such as those whose file is missing. */
+  trackCount: Schema.Finite,
+  /** Another one after each change. Missing when the server can't say, as for a smart playlist. */
+  revision: Schema.optionalKey(Schema.String),
 };
+export const PlaylistSummary = Schema.Struct(playlistSummary);
+export type PlaylistSummary = typeof PlaylistSummary.Type;
+/** The same Track can be in it more than once. */
+export const Playlist = Schema.Struct({
+  ...playlistSummary,
+  trackIds: Schema.Array(Schema.String),
+});
+export type Playlist = typeof Playlist.Type;
+interface MusicPlaylists {
+  readonly items: ReadonlyArray<PlaylistSummary>;
+  /** What the server listed but Soundfold couldn't read, by its ID if it had one. */
+  readonly unreadable: ReadonlyArray<string | undefined>;
+}
 export type Favourite = { readonly kind: "track" | "album" | "artist"; readonly id: string };
 interface MusicFavourites {
   readonly items: ReadonlyArray<Favourite>;
@@ -150,7 +167,21 @@ export interface SourceAccountConnection extends SourceConnection<SourceSignIn> 
   readonly accountName: (session: SourceSession) => string | undefined;
 }
 
-export interface MusicSourceService extends SourceConnection<SourceSignIn> {
+export interface MusicPlaylistService {
+  /** The listener's own, and those that others made public. */
+  readonly readPlaylists: SourceEffect<MusicPlaylists>;
+  readonly readPlaylist: (playlistId: string) => SourceEffect<Playlist>;
+  /**
+   * Puts Tracks at the end, all of them or none. A server may answer that it did and leave out Tracks
+   * that it doesn't have.
+   */
+  readonly addPlaylistTracks: (
+    playlistId: string,
+    trackIds: ReadonlyArray<string>,
+  ) => SourceEffect<void>;
+}
+
+export interface MusicSourceService extends SourceConnection<SourceSignIn>, MusicPlaylistService {
   /**
    * Everything, in parts. It ends without a failure only when nothing was left out, so a Source must
    * fail if it can't tell an empty reply from an error.
@@ -158,11 +189,6 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn> {
   readonly readLibrary: Stream.Stream<MusicLibraryPart, SourceFailure>;
   readonly readScan: SourceEffect<MusicScan>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
-  readonly readPlaylists: SourceEffect<ReadonlyArray<Playlist>>;
-  readonly addPlaylistTracks: (
-    playlistId: string,
-    trackIds: ReadonlyArray<string>,
-  ) => SourceEffect<void>;
   readonly readFavourites: SourceEffect<MusicFavourites>;
   readonly setFavourite: (item: Favourite, favourite: boolean) => SourceEffect<void>;
   readonly readQueue: SourceEffect<QueuePlace | undefined>;

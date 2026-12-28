@@ -5,6 +5,7 @@ import {
   requestServer,
   SourceFailure,
   type Favourite,
+  type MusicPlaylistService,
   type MusicSourceService,
   type SourceAccountConnection,
   type NetworkService,
@@ -17,6 +18,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { libraryReply, readLibrary, readScan } from "./navidrome-library.ts";
+import { makePlaylists, type PlaylistEndpoint, playlistReply } from "./navidrome-playlists.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
 const Starred = Schema.Array(Schema.Unknown);
@@ -27,7 +29,16 @@ const Starred2 = Schema.Struct({
 });
 const favouriteId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
 const favouriteParameter = { track: "id", album: "albumId", artist: "artistId" } as const;
-type FavouriteEndpoint = "getStarred2" | "star" | "unstar";
+/** What needs the listener to be signed in. */
+type LibraryEndpoint =
+  | "search3"
+  | "getScanStatus"
+  | "scrobble"
+  | "getStarred2"
+  | "star"
+  | "unstar"
+  | StreamEndpoint
+  | PlaylistEndpoint;
 
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
@@ -38,6 +49,7 @@ const Reply = Schema.Struct({
     error: Schema.optional(Schema.Struct({ code: Schema.Int })),
     starred2: Schema.optionalKey(Schema.Unknown),
     ...libraryReply,
+    ...playlistReply,
     ...streamReply,
   }),
 });
@@ -63,9 +75,16 @@ const client = { f: "json", v: "1.16.1", c: "Soundfold" };
 /** The longest side in pixels. It is sharp on an album's page, and one size means one copy to keep. */
 const COVER_SIZE = 600;
 
-const form = (params: Readonly<Record<string, string>>) =>
+/** A parameter with several values is repeated. */
+type Params = Readonly<Record<string, string | ReadonlyArray<string>>>;
+
+const form = (params: Params) =>
   Object.entries(params)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .flatMap(([key, value]) =>
+      (typeof value === "string" ? [value] : value).map(
+        (one) => `${key}=${encodeURIComponent(one)}`,
+      ),
+    )
     .join("&");
 
 const fail = (reason: SourceFailure["reason"]) => new SourceFailure({ reason });
@@ -106,17 +125,9 @@ const authenticate = (credentials: Credentials) =>
 
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint:
-    | "getOpenSubsonicExtensions"
-    | "ping"
-    | "tokenInfo"
-    | "search3"
-    | "getScanStatus"
-    | "scrobble"
-    | StreamEndpoint
-    | FavouriteEndpoint,
+  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | LibraryEndpoint,
   credentials?: Credentials,
-  params: Readonly<Record<string, string>> = {},
+  params: Params = {},
   body?: string,
 ) {
   const path = `${address}/rest/${endpoint}`;
@@ -138,7 +149,7 @@ const request = Effect.fnUntraced(function* (
       : { url: Redacted.make(`${path}?${form(client)}`), method: "GET" },
   ).pipe(Effect.mapError(({ reason }) => fail(reason)));
   const { status } = reply;
-  const editing = endpoint === "star" || endpoint === "unstar";
+  const editing = endpoint === "star" || endpoint === "unstar" || endpoint === "updatePlaylist";
   if (status === 401 || (status === 403 && !editing)) {
     return yield* fail(credentials ? "sign-in-required" : "refused");
   }
@@ -175,14 +186,10 @@ export const makeNavidrome = (network: NetworkService) => {
     const signedIn = Effect.suspend(() => {
       const session = connected && Option.getOrUndefined(readSession(connected.session));
       return connected && session
-        ? Effect.succeed({ address: connected.address, credentials: session.credentials })
+        ? Effect.succeed({ address: connected.address, ...session })
         : Effect.fail(fail("sign-in-required"));
     });
-    const ask = (
-      endpoint: "search3" | "getScanStatus" | "scrobble" | StreamEndpoint | FavouriteEndpoint,
-      params?: Readonly<Record<string, string>>,
-      body?: string,
-    ) =>
+    const ask = (endpoint: LibraryEndpoint, params?: Params, body?: string) =>
       Effect.flatMap(signedIn, ({ address, credentials }) =>
         send(address, endpoint, credentials, params, body),
       );
@@ -234,6 +241,10 @@ export const makeNavidrome = (network: NetworkService) => {
         if (!Number.isFinite(playedAt)) return yield* fail("invalid-reply");
         return playedAt;
       }),
+      ...makePlaylists(
+        ask,
+        Effect.map(signedIn, ({ username }) => username),
+      ),
       readFavourites,
       setFavourite: ({ kind, id }, value) =>
         Effect.gen(function* () {
@@ -301,6 +312,7 @@ export const makeNavidrome = (network: NetworkService) => {
         | "resolveTrack"
         | "readFavourites"
         | "setFavourite"
+        | keyof MusicPlaylistService
         | "reportPlay"
         | "readLastPlayedAt"
       >;

@@ -22,6 +22,9 @@ export type Notice =
         | "favourite-refused"
         | "favourite-unsaved"
         | "favourites-damaged"
+        | "playlist-refused"
+        | "playlist-unsaved"
+        | "playlists-damaged"
         | "recent-queues-unreadable";
     }
   /** So many Tracks couldn't be added. */

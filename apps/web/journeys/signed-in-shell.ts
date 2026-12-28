@@ -1,12 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
-import { answerAsNavidrome } from "./made-up-library.ts";
+import { answerAsNavidrome, type Library, makeLibrary } from "./made-up-library.ts";
 
 const address = "https://navidrome.test";
 
 /** Most journeys use a made-up library. The sign-in journeys use the real fixtures. */
-export async function routeNavidrome(page: Page) {
-  await page.route(`${address}/rest/**`, (route) => answerAsNavidrome(route));
+export async function routeNavidrome(page: Page, library: Library = makeLibrary()) {
+  await page.route(`${address}/rest/**`, (route) => answerAsNavidrome(route, library));
 }
 
 export async function signInForShell(page: Page, server = address, key = "made-up-key") {
@@ -29,8 +29,8 @@ export async function followAddress(page: Page, path: string) {
   }, path);
 }
 
-export async function openShell(page: Page, path = "/") {
-  await routeNavidrome(page);
+export async function openShell(page: Page, path = "/", library?: Library) {
+  await routeNavidrome(page, library);
   await page.goto("/");
   await signInForShell(page);
   if (path === "/nowhere") {

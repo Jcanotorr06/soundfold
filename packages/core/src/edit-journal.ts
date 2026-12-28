@@ -5,7 +5,7 @@ import * as Semaphore from "effect/Semaphore";
 import { lessAndLessOften } from "./retrying.ts";
 import type { StorageKey, StorageService } from "./storage.ts";
 
-type JournalSnapshot<Confirmed, Edit> = {
+export type JournalSnapshot<Confirmed, Edit> = {
   readonly confirmed: Confirmed;
   readonly pending: ReadonlyArray<Edit>;
 };
@@ -32,21 +32,23 @@ export const openEditJournal = Effect.fnUntraced(function* <Confirmed, Edit>(
         // exist, so replacing the record would be unsafe.
         if (needsStorage && Result.isFailure(saved)) return yield* saved.failure;
         const after = update(snapshot);
-        if (after === snapshot) return;
+        if (after === snapshot) return false;
         if (Result.isSuccess(saved)) {
           yield* storage.write([{ ...key, value: JSON.stringify(after) }]);
         }
         snapshot = after;
         publish(after);
+        return true;
       }).pipe(Effect.uninterruptible),
     );
 
   return {
     read: () => snapshot,
-    enqueue: (makeEdit: (before: JournalSnapshot<Confirmed, Edit>) => Edit | undefined) =>
+    /** Saves all of these edits or none. Says whether there were any. */
+    enqueue: (makeEdits: (before: JournalSnapshot<Confirmed, Edit>) => ReadonlyArray<Edit>) =>
       change((before) => {
-        const edit = makeEdit(before);
-        return edit === undefined ? before : { ...before, pending: [...before.pending, edit] };
+        const edits = makeEdits(before);
+        return edits.length === 0 ? before : { ...before, pending: [...before.pending, ...edits] };
       }, true),
     refresh: (update: (confirmed: Confirmed) => Confirmed) =>
       change((before) => {
@@ -67,3 +69,7 @@ export const openEditJournal = Effect.fnUntraced(function* <Confirmed, Edit>(
       ),
   };
 });
+
+export type EditJournal<Confirmed, Edit> = Effect.Success<
+  ReturnType<typeof openEditJournal<Confirmed, Edit>>
+>;

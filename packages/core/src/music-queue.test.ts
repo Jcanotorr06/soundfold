@@ -523,8 +523,8 @@ it.effect("shuffling goes on with the current Track, and un-shuffling finds the 
 it.effect("an album can be played shuffled, and the next Queue starts with both off", () =>
   Effect.gen(function* () {
     const { core, player, state } = yield* openApp(yield* makePretendStorage);
-    const { shuffleAlbum, playAlbum, toggleShuffle, stepRepeat } = core.commands.player;
-    yield* shuffleAlbum(longAlbum);
+    const { playShuffled, playAlbum, toggleShuffle, stepRepeat } = core.commands.player;
+    yield* playShuffled(longAlbum);
     expect(state()).toMatchObject({ shuffled: true, repeat: "off" });
     expect(state().queue).not.toEqual(longAlbum);
     expect(yield* player.snapshot).toMatchObject({ status: "playing", index: 0 });
@@ -602,12 +602,12 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { core, state, notice } = yield* openApp(yield* makePretendStorage);
-      const { playAlbum, shuffleAlbum, add, remove, toggleShuffle } = core.commands.player;
+      const { playAlbum, playShuffled, add, remove, toggleShuffle } = core.commands.player;
       yield* playAlbum(longList, 100);
       expect(state().queue).toEqual(longList.slice(100, 5100));
       expect(state().player).toMatchObject({ index: 0, item: { id: "100" } });
 
-      yield* shuffleAlbum(longList);
+      yield* playShuffled(longList);
       expect(new Set(state().queue).size).toBe(5000);
       expect(state().queue?.some(({ id }) => Number(id) >= 5000)).toBe(true);
       yield* toggleShuffle;
@@ -696,10 +696,10 @@ it.effect("Undo puts back the Queue, Track, position, shuffle and repeat, and pl
   Effect.gen(function* () {
     const app = yield* openApp(yield* makePretendStorage);
     const { core, player, state, notice, advance } = app;
-    const { playAlbum, shuffleAlbum, stepRepeat, skip, toggleShuffle } = core.commands.player;
+    const { playAlbum, playShuffled, stepRepeat, skip, toggleShuffle } = core.commands.player;
     yield* playAlbum(album);
     expect(notice()).toBeUndefined();
-    yield* shuffleAlbum(longAlbum);
+    yield* playShuffled(longAlbum);
     yield* stepRepeat;
     yield* skip(1);
     yield* advance(23);
@@ -943,7 +943,7 @@ it.effect("a double tap counts once, also when something else moves under it", (
   Effect.gen(function* () {
     const app = yield* openApp(yield* makePretendStorage);
     const { core, state } = app;
-    const { playAlbum, shuffleAlbum, resumeQueue, playAt, seek } = core.commands.player;
+    const { playAlbum, playShuffled, resumeQueue, playAt, seek } = core.commands.player;
     yield* playAlbum(album, 1);
     yield* seek(30);
     yield* playAlbum(others, 1);
@@ -953,8 +953,8 @@ it.effect("a double tap counts once, also when something else moves under it", (
     yield* accept(app);
     expect(state().player).toMatchObject({ item: { id: "2" }, positionSeconds: 30 });
 
-    yield* shuffleAlbum(longAlbum);
-    yield* shuffleAlbum(longAlbum);
+    yield* playShuffled(longAlbum);
+    yield* playShuffled(longAlbum);
     expect(state().recentQueues).toHaveLength(2);
 
     // The Queue that was playing is now where the tapped one was, and a Track may be too.

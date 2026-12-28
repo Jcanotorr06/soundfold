@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react/macro";
 import { rowKeys, type Track } from "@soundfold/core";
 import { clockText, spokenClock } from "@soundfold/text";
 import * as Result from "effect/Result";
-import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -17,6 +16,7 @@ import {
 import { Icon } from "../components/icon.tsx";
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useGoToAlbum } from "../library/use-go-to.ts";
 import { useCommand } from "../use-command.ts";
 import { RecentQueuesList, useRecentQueues } from "./recent-queues.tsx";
 import { useCore, useListening } from "./use-player.ts";
@@ -137,7 +137,7 @@ function Rows({
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const router = useRouter();
+  const goToAlbum = useGoToAlbum("player");
   const { fontScale } = useWindowDimensions();
   const current = useListening(({ player }) => player.index) ?? 0;
   const list = useRef<LegendListRef>(null);
@@ -186,13 +186,7 @@ function Rows({
       name: t`Remove`,
       onPress: () => void remove(index),
     },
-    {
-      name: t`Go to album`,
-      onPress: () => {
-        // The player is over the other screens.
-        router.dismissTo({ pathname: "/library/albums/[id]", params: { id: albumId } });
-      },
-    },
+    goToAlbum(albumId),
   ];
   return (
     // Wider than the rows, because it would cut off the ends of their buttons.

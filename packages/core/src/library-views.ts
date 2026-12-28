@@ -5,6 +5,7 @@ import {
   lastPlayed,
   later,
   noteTime,
+  type PlaylistOrder,
   type PlayTimes,
   sortAlbums,
   sortAgainByName,
@@ -14,7 +15,7 @@ import {
   sortTracks,
   type TrackOrder,
 } from "./sorting.ts";
-import type { Album, Favourite, LibraryName, Track } from "./sources.ts";
+import type { Album, Favourite, LibraryName, Playlist, Track } from "./sources.ts";
 
 export type AlbumWithTracks = {
   readonly album: Album;
@@ -33,6 +34,12 @@ export type AlbumGroup = LibraryName & {
   readonly pictureId?: string;
   readonly playedAt?: number;
   readonly albums: ReadonlyArray<Album>;
+};
+
+/** A playlist with those of its Tracks that the library has, in its own order. */
+export type PlaylistWithTracks = Playlist & {
+  readonly tracks: ReadonlyArray<Track>;
+  readonly durationSeconds: number;
 };
 
 export interface FavouriteLists {
@@ -57,6 +64,8 @@ interface OnDevice {
   readonly favourites: () =>
     | Readonly<Record<`${Favourite["kind"]}Ids`, ReadonlySet<string>>>
     | undefined;
+  /** With what is still to be sent. Nothing until they are known. */
+  readonly playlists: () => ReadonlyArray<Playlist> | undefined;
 }
 
 /** Works a value out when it is first asked for, and gives that one until it is forgotten. */
@@ -74,6 +83,11 @@ function makeMemo<Key, Value>() {
   };
 }
 
+const noTracks: ReadonlyArray<Track> = [];
+
+const lengthOf = (tracks: ReadonlyArray<Track>) =>
+  tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0);
+
 function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTracks {
   const tracks = sortOnRecord(unsorted);
   const discs = new Map<number, Array<Track>>();
@@ -82,7 +96,7 @@ function withTracks(album: Album, unsorted: ReadonlyArray<Track>): AlbumWithTrac
     album,
     tracks,
     discs: Array.from(discs, ([number, onDisc]) => ({ number, tracks: onDisc })),
-    durationSeconds: tracks.reduce((total, { durationSeconds }) => total + durationSeconds, 0),
+    durationSeconds: lengthOf(tracks),
   };
 }
 
@@ -138,6 +152,9 @@ export function makeLibraryViews(
   const artistLists = makeMemo<LibraryOrder, ReadonlyArray<AlbumGroup>>();
   const genreLists = makeMemo<LibraryOrder, ReadonlyArray<AlbumGroup>>();
   const favouriteLists = makeMemo<LibraryOrder, FavouriteLists>();
+  const playlistLists = makeMemo<LibraryOrder, ReadonlyArray<PlaylistWithTracks>>();
+  const extendable = makeMemo<string, ReadonlyArray<PlaylistWithTracks>>();
+  const playlistTrackLists = makeMemo<string, ReadonlyArray<Track>>();
   const credited = makeMemo<string, ReadonlyArray<LibraryName>>();
   const pages = makeMemo<string, AlbumWithTracks | undefined>();
   let tracksByName: ReadonlyArray<Track> = [];
@@ -145,6 +162,7 @@ export function makeLibraryViews(
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
   let artistGroups: ReadonlyMap<string, AlbumGroup> | undefined;
   let genreGroups: ReadonlyMap<string, AlbumGroup> | undefined;
+  let playlistsById: ReadonlyMap<string, PlaylistWithTracks> | undefined;
 
   const playTimes = () => (playedHere ??= onDevice.played());
 
@@ -155,16 +173,19 @@ export function makeLibraryViews(
         : sortAlbums(albumsIn("name"), order, playTimes().albums),
     );
 
+  const sorted = (byName: ReadonlyArray<Track>, order: TrackOrder, reversed: boolean) =>
+    sortTracks(byName, order, {
+      reversed,
+      played: playTimes().tracks,
+      albumsByName: () => albumsIn("name"),
+      artist: artists.get,
+    });
+
   const tracksIn = (order: TrackOrder, reversed = false): ReadonlyArray<Track> =>
     (reversed ? reversedTrackLists : trackLists).get(order, () =>
       order === "name" && !reversed
         ? (tracksByName = sortAgainByName(tracksByName, tracks.all()))
-        : sortTracks(tracksIn("name"), order, {
-            reversed,
-            played: playTimes().tracks,
-            albumsByName: () => albumsIn("name"),
-            artist: artists.get,
-          }),
+        : sorted(tracksIn("name"), order, reversed),
     );
 
   function groupTracks() {
@@ -234,6 +255,27 @@ export function makeLibraryViews(
     return times;
   }
 
+  /** Nothing until the playlists are known. */
+  const allPlaylists = () =>
+    (playlistsById ??=
+      onDevice.playlists() &&
+      new Map(
+        onDevice.playlists()?.map((playlist) => {
+          const inLibrary = playlist.trackIds.flatMap((id) => tracks.get(id) ?? []);
+          return [
+            playlist.id,
+            { ...playlist, tracks: inLibrary, durationSeconds: lengthOf(inLibrary) },
+          ];
+        }),
+      ));
+
+  function forgetPlaylists() {
+    playlistsById = undefined;
+    playlistLists.forget();
+    playlistTrackLists.forget();
+    extendable.forget();
+  }
+
   return {
     albums: albumsIn,
     /** Every column's usual way is A to Z, the shortest or the newest first. */
@@ -270,6 +312,38 @@ export function makeLibraryViews(
           artists: sortItems(shown.artists, order, playedGroups().artists),
         };
       }),
+    /** Nothing until the server has said once which there are. */
+    playlists: (order: LibraryOrder) => {
+      const all = allPlaylists();
+      return (
+        all &&
+        playlistLists.get(order, () => {
+          const byName = sortByName(all.values());
+          if (order !== "recently-played") return sortItems(byName, order);
+          const played = new Map<string, number>();
+          for (const { id, tracks: inPlaylist } of byName)
+            for (const track of inPlaylist)
+              noteTime(played, id, lastPlayed(track, playTimes().tracks));
+          return sortItems(byName, order, played);
+        })
+      );
+    },
+    /** Those that the listener can add to. `except` is the playlist whose own Tracks would be added. */
+    playlistsToExtend: (except?: string): ReadonlyArray<PlaylistWithTracks> =>
+      extendable.get(except ?? "", () =>
+        sortByName(allPlaylists()?.values() ?? []).filter(
+          ({ id, editable }) => editable && id !== except,
+        ),
+      ),
+    playlist: (id: string) => allPlaylists()?.get(id),
+    /** The Tracks of a playlist in another order than its own. */
+    playlistTracks: (id: string, order: PlaylistOrder, reversed = false): ReadonlyArray<Track> => {
+      const own = allPlaylists()?.get(id)?.tracks ?? noTracks;
+      if (order === "playlist") return own;
+      return playlistTrackLists.get(JSON.stringify([id, order, reversed]), () =>
+        sorted(sortByName(own), order, reversed),
+      );
+    },
     /** An album with the Tracks that have arrived so far. */
     album: (id: string) =>
       pages.get(id, () => {
@@ -300,10 +374,12 @@ export function makeLibraryViews(
           reversedTrackLists.forget();
           tracksByAlbum = undefined;
         } else {
+          playlistTrackLists.forget();
           trackLists.forget(goesByOtherNames);
           reversedTrackLists.forget(goesByOtherNames);
         }
         if (changed.albums || changed.tracks) pages.forget();
+        if (changed.tracks) forgetPlaylists();
         artistGroups = undefined;
         artistLists.forget();
         if (changed.albums) {
@@ -317,9 +393,12 @@ export function makeLibraryViews(
         playedHere = undefined;
         for (const lists of [albumLists, artistLists, genreLists, favouriteLists])
           lists.forget(goesByPlays);
+        playlistLists.forget(goesByPlays);
         for (const lists of [trackLists, reversedTrackLists]) lists.forget(goesByPlays);
+        playlistTrackLists.forget();
       },
       favourites: () => favouriteLists.forget(),
+      playlists: forgetPlaylists,
     },
   };
 }

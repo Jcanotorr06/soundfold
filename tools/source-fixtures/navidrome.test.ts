@@ -3,12 +3,15 @@ import {
   type AudioCapabilities,
   checkMusicLibrary,
   checkMusicFavourites,
+  checkMusicPlaylists,
   checkMusicPlays,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendCovers,
   makePretendStorage,
   NetworkFailure,
+  type NetworkService,
+  type Notice,
   startMusicLibrary,
   startSourceConnection,
   type SourceSignIn,
@@ -18,7 +21,8 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
-import { expect } from "vite-plus/test";
+import * as TestClock from "effect/testing/TestClock";
+import { expect, vi } from "vite-plus/test";
 
 import { navidromeFixtureKey } from "./navidrome-fixture-key.ts";
 
@@ -317,3 +321,170 @@ for (const failure of ["lost reply", "inconclusive reply", "ok without a saved p
     }),
   );
 }
+
+/** Asks Navidrome directly, for what Soundfold itself can't do. */
+const ask = (endpoint: string, params: Record<string, string>, songIds: Array<string> = []) =>
+  Effect.promise(async () => {
+    const body = new URLSearchParams({
+      u: "fixture",
+      p: "soundfold-test",
+      v: "1.16.1",
+      c: "soundfold-fixtures",
+      f: "json",
+      ...params,
+    });
+    for (const id of songIds) body.append("songId", id);
+    const reply = await fetch(`${address}/rest/${endpoint}`, { method: "POST", body });
+    const { "subsonic-response": response } = (await reply.json()) as {
+      "subsonic-response": { status: string; playlist?: { id: string } };
+    };
+    expect(response.status).toBe("ok");
+    return response.playlist;
+  });
+
+/** A playlist of the listener's own that is gone after the test. */
+const makePlaylist = (songIds: Array<string> = []) =>
+  Effect.acquireRelease(
+    Effect.gen(function* () {
+      const created = yield* ask("createPlaylist", { name: "Fixture temporary" }, songIds);
+      return created?.id ?? (yield* Effect.die("Navidrome didn't create a playlist"));
+    }),
+    (id) => ask("deletePlaylist", { id }),
+  );
+
+const settled = (condition: () => boolean) =>
+  Effect.promise(() => vi.waitFor(() => expect(condition()).toBe(true), { timeout: 60_000 }));
+
+/** The app's library, signed in, with the notices it shows. */
+const openLibrary = Effect.fnUntraced(function* (
+  fetchReply: NetworkService["fetch"] = network.fetch,
+) {
+  const storage = yield* makePretendStorage;
+  const source = yield* makeNavidrome({ fetch: fetchReply });
+  const connection = yield* startSourceConnection("music", source, (url) => new URL(url), {
+    local: storage,
+  });
+  yield* connection.signIn(address, password, address);
+  const tracks = (yield* Stream.runCollect(source.readLibrary)).flatMap((part) => part.tracks);
+  const [first, second] = tracks.map(({ id }) => id);
+  if (first === undefined || second === undefined)
+    return yield* Effect.die("Missing fixture Tracks");
+  const notices: Array<Notice["type"]> = [];
+  const library = yield* startMusicLibrary(source, connection.state, {
+    storage,
+    openCovers: () => makePretendCovers,
+    tell: ({ type }) => Effect.sync(() => void notices.push(type)),
+  });
+  const { addToPlaylist } = library;
+  if (!addToPlaylist) return yield* Effect.die("Missing playlists");
+  return { source, library, addToPlaylist, notices, first, second };
+});
+
+for (const credentials of signIns) {
+  fixture(`adds Tracks to a Navidrome playlist with ${credentials.kind}`, () =>
+    Effect.gen(function* () {
+      const id = yield* makePlaylist();
+      const source = yield* makeNavidrome(network);
+      yield* source.signIn(address, credentials, () => Effect.void);
+      const tracks = (yield* Stream.runCollect(source.readLibrary)).flatMap((part) => part.tracks);
+      yield* checkMusicPlaylists(
+        {
+          ...source,
+          // The fixture account's other playlists stay as they are.
+          readPlaylists: Effect.map(source.readPlaylists, ({ items, unreadable }) => ({
+            items: items.filter((playlist) => playlist.id === id),
+            unreadable,
+          })),
+        },
+        tracks[0]?.id ?? "",
+      );
+    }),
+  );
+}
+
+fixture("shows whose a public playlist is, and edits neither that nor a smart one", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const { items } = yield* source.readPlaylists;
+    const named = (title: string) => items.find((playlist) => playlist.title === title);
+    expect(named("Fixture Own")).toMatchObject({ editable: true });
+    expect(named("Fixture Own")?.owner).toBeUndefined();
+    const shared = named("Fixture Shared");
+    expect(shared).toMatchObject({ owner: "fixture-admin", editable: false });
+    const smart = named("Fixture Smart");
+    expect(smart).toMatchObject({ editable: false });
+    expect(smart?.owner).toBeUndefined();
+    for (const playlist of [shared, smart]) {
+      const { trackIds } = yield* source.readPlaylist(playlist?.id ?? "");
+      expect(trackIds.length).toBeGreaterThan(0);
+      const refused = yield* Effect.flip(
+        source.addPlaylistTracks(playlist?.id ?? "", trackIds.slice(0, 1)),
+      );
+      expect(refused.reason).toBe("refused");
+    }
+  }),
+);
+
+fixture("an administrator doesn't see what other people keep private", () =>
+  Effect.gen(function* () {
+    const id = yield* makePlaylist();
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, { ...password, username: "fixture-admin" }, () => Effect.void);
+    const { items } = yield* source.readPlaylists;
+    expect(items.some((playlist) => playlist.id === id)).toBe(false);
+    expect(items.find(({ title }) => title === "Fixture Shared")?.owner).toBeUndefined();
+  }),
+);
+
+fixture(
+  "adds more Tracks than fit in one request, in order, and none twice after a lost reply",
+  () =>
+    Effect.gen(function* () {
+      const id = yield* makePlaylist();
+      let added = 0;
+      const { source, library, addToPlaylist, notices, first, second } = yield* openLibrary(
+        (request) =>
+          Effect.gen(function* () {
+            const reply = yield* network.fetch(request);
+            if (!Redacted.value(request.url).endsWith("/updatePlaylist")) return reply;
+            added += 1;
+            // Navidrome has them, but Soundfold can't know.
+            if (added === 2) return yield* new NetworkFailure({ reason: "unreachable" });
+            return reply;
+          }),
+      );
+      yield* settled(() => library.playlist(id) !== undefined);
+
+      // Navidrome takes no part of a request that is too long.
+      const tooMany = yield* Effect.flip(
+        source.addPlaylistTracks(id, Array<string>(10_000).fill(first)),
+      );
+      expect(tooMany.reason).toBe("invalid-reply");
+      expect((yield* source.readPlaylist(id)).trackIds).toEqual([]);
+      added = 0;
+
+      const wanted = Array.from({ length: 12_000 }, (_, index) =>
+        index % 7 === 0 || index > 11_000 ? second : first,
+      );
+      expect(yield* addToPlaylist(id, wanted)).toBe(true);
+      yield* settled(() => added === 2);
+      yield* library.setForeground(true);
+      yield* settled(() => added === 3);
+      expect((yield* source.readPlaylist(id)).trackIds).toEqual(wanted);
+      expect(notices).toEqual([]);
+    }).pipe(TestClock.withLive),
+  180_000,
+);
+
+fixture("says so when Navidrome silently leaves out what was added", () =>
+  Effect.gen(function* () {
+    const id = yield* makePlaylist();
+    const { source, library, addToPlaylist, notices } = yield* openLibrary();
+    yield* settled(() => library.playlist(id) !== undefined);
+    yield* addToPlaylist(id, ["not-a-track"]);
+    yield* settled(() => notices.length > 0);
+    expect(notices).toEqual(["playlist-refused"]);
+    expect((yield* source.readPlaylist(id)).trackIds).toEqual([]);
+  }),
+);

@@ -79,7 +79,7 @@ export const startCore = Effect.gen(function* () {
       mediaFailure,
     ),
   );
-  const { playTracks, shuffleAlbum, prepare, play, pause, skip, seek, jump } = listening.commands;
+  const { playTracks, playShuffled, prepare, play, pause, skip, seek, jump } = listening.commands;
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   const commands = {
@@ -88,8 +88,8 @@ export const startCore = Effect.gen(function* () {
         playerAction("play-album", playTracks(...album)),
       playTracks: (tracks: Parameters<typeof playTracks>[0], index: number) =>
         playerAction("play-tracks", playTracks(tracks, index)),
-      shuffleAlbum: (tracks: Parameters<typeof shuffleAlbum>[0]) =>
-        playerAction("shuffle-album", shuffleAlbum(tracks)),
+      playShuffled: (tracks: Parameters<typeof playShuffled>[0]) =>
+        playerAction("play-shuffled", playShuffled(tracks)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),

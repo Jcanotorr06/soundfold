@@ -8,7 +8,7 @@ Tracks, albums, Books, Shows and Episodes each keep their own types, fields and 
 
 - **One Library per Medium.** Merge a server's separate libraries of the same kind. A setting on each device can hide one of them from browsing, search and home.
 - **Ebooks.** Leave out Audiobookshelf items that have no audio.
-- **Other people's playlists.** Show Navidrome playlists that others made public, with the owner's name. They can be played but not edited, and don't appear on home.
+- **Other people's playlists.** Show Navidrome playlists that others made public, with the owner's name. They can be played but not edited, and don't appear on home. Navidrome also sends an administrator everybody's private playlists. Leave those out.
 
 ## The copy on each device
 
@@ -42,6 +42,7 @@ Show stored data at once and update it in place, without a spinner. Check when t
 | Data | When it is read again |
 | --- | --- |
 | Progress, bookmarks, favourites, the Queue, Up Next and playlists | Every time the app is opened or returned to |
+| The Tracks of a playlist | When its `changed` date differs. Whenever the app is opened or returned to for the listener's own smart playlist, which gets a new date each time it is read, and for a playlist that lists fewer Tracks than it counts |
 | The music list | When Navidrome's `getScanStatus` shows that a new scan has finished |
 | The Books and Shows lists | At most once an hour, comparing each item's `updatedAt` |
 
@@ -95,7 +96,8 @@ An edit shows at once and is stored on the device until the server accepts it, e
 Soundfold saves a pending edit before sending it. It keeps the server's last confirmed state and pending edits in one atomic record per account, and applies the pending edits on top of each refresh. A restart restores the pending edits with the confirmed state. On a lost reply, an edit that sets a value checks the server before sending again.
 
 - **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Smart playlists play but can't be edited, because Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).
+- **Adding to a playlist.** Added Tracks go at its end, and the same one can be added again. After sending, read the playlist back, because Navidrome leaves out Tracks it doesn't have and still answers "ok". If nothing was added, that is a refusal. After a lost reply, also read the playlist before sending again. The Tracks have arrived if they are next to each other more often than when it was last read. If another device added the same Tracks in the meantime, Soundfold takes those for its own rather than add them twice. A playlist that can't be read keeps its last good version and holds up no other.
 - **Favourites.** Tracks, albums and artists can be favourites. Audiobookshelf has none for Books and Shows. Star ratings aren't used. Navidrome can accept a request for a missing item without saving it, so Soundfold reads favourites back before treating the change as accepted.
-- **Long lists.** Navidrome takes just under 10,000 Tracks in one request. A longer playlist can be extended in parts. A Queue can't, which is why [its length is limited](listening.md#what-goes-in-the-queue).
+- **Long lists.** Navidrome takes just under 10,000 Tracks in one request, and none of a longer one. Soundfold adds to a playlist in parts of 5,000, each sent once the one before is confirmed. A Queue has to go in one request, which is why [its length is limited](listening.md#what-goes-in-the-queue).
 - **Plays.** A Track counts once each time through after half its length or four minutes of audio heard, whichever comes first. A seek adds no listening time. The Track, its album, artists and genres move in **Recently played** as soon as the play is saved on the device, including when the Source is unreachable. That order uses the latest of the device's plays and the dates in its copy of the library. The device keeps the last play of each album, and of the 2,000 Tracks played most recently.
 - **Sending plays.** Keep unsent plays with their original times. Navidrome counts a repeated report twice and can answer "ok" without saving it. Save that a submission was attempted before sending it. Check the Track's last-played time after an "ok" or a lost reply. If the reply was lost and the time doesn't settle it, leave the play in the device's history and end the attempt. An "ok" with an unchanged older time is a refusal.

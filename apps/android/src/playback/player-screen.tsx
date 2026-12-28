@@ -8,10 +8,13 @@ import { ScopedVariables } from "uniwind";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Icon } from "../components/icon.tsx";
+import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
+import { useAddToPlaylist } from "../library/use-add-to-playlist.ts";
+import { useGoToAlbum, useGoToArtist } from "../library/use-go-to.ts";
 import { useCover } from "../library/use-music-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
@@ -28,23 +31,39 @@ export function PlayerScreen() {
   const router = useRouter();
   const track = useCurrentTrack();
   const playing = useListening(isPlaying) ?? false;
+  const addToPlaylist = useAddToPlaylist();
+  const goToAlbum = useGoToAlbum("player");
+  const goToArtist = useGoToArtist("player");
   return (
     <Lit drifting={playing} className="flex-1">
       <ScrollView
         className="flex-1"
         contentContainerClassName="grow px-gutter pt-safe-offset-2 pb-safe-offset-6"
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t`Close the player`}
-          className="-ms-3 size-12 items-center justify-center rounded-full active:bg-secondary"
-          onPress={() => {
-            if (router.canGoBack()) router.back();
-            else router.replace("/");
-          }}
-        >
-          <Icon name="caretDown" />
-        </Pressable>
+        <View className="flex-row justify-between">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t`Close the player`}
+            className="-ms-3 size-12 items-center justify-center rounded-full active:bg-secondary"
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/");
+            }}
+          >
+            <Icon name="caretDown" />
+          </Pressable>
+          {track && (
+            <WithMenu
+              name={track.title}
+              items={() => [
+                ...addToPlaylist(() => [track]),
+                goToAlbum(track.albumId),
+                ...goToArtist(track.artistIds),
+              ]}
+              className=""
+            />
+          )}
+        </View>
         {track ? <Playing track={track} /> : <NothingYet />}
       </ScrollView>
     </Lit>

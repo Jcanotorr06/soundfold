@@ -8,8 +8,9 @@ import { Text } from "../components/text.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
-import { useGoToArtist } from "./use-go-to-artist.ts";
+import { useGoToArtist } from "./use-go-to.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 /** Albums side by side, on a screen of their own or on that of an artist or a genre. */
@@ -42,12 +43,13 @@ export function AlbumLink({
   const router = useRouter();
   const library = useMusicLibrary((running) => running);
   const addToQueue = useAddToQueue();
+  const addToPlaylist = useAddToPlaylist();
   const goToArtist = useGoToArtist();
   const tracks = () => library?.album(id)?.tracks ?? [];
   return (
     <WithMenu
       name={title}
-      items={() => [...addToQueue(tracks), ...goToArtist(artistIds)]}
+      items={() => [...addToQueue(tracks), ...addToPlaylist(tracks), ...goToArtist(artistIds)]}
       className="relative"
       belowCover
     >
