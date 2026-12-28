@@ -5,6 +5,7 @@ import {
   requestServer,
   SourceFailure,
   type Favourite,
+  type MusicPlaylistService,
   type MusicSourceService,
   type SourceAccountConnection,
   type NetworkService,
@@ -28,7 +29,16 @@ const Starred2 = Schema.Struct({
 });
 const favouriteId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
 const favouriteParameter = { track: "id", album: "albumId", artist: "artistId" } as const;
-type FavouriteEndpoint = "getStarred2" | "star" | "unstar";
+/** What needs the listener to be signed in. */
+type LibraryEndpoint =
+  | "search3"
+  | "getScanStatus"
+  | "scrobble"
+  | "getStarred2"
+  | "star"
+  | "unstar"
+  | StreamEndpoint
+  | PlaylistEndpoint;
 
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
@@ -115,16 +125,7 @@ const authenticate = (credentials: Credentials) =>
 
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint:
-    | "getOpenSubsonicExtensions"
-    | "ping"
-    | "tokenInfo"
-    | "search3"
-    | "getScanStatus"
-    | "scrobble"
-    | StreamEndpoint
-    | PlaylistEndpoint
-    | FavouriteEndpoint,
+  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | LibraryEndpoint,
   credentials?: Credentials,
   params: Params = {},
   body?: string,
@@ -188,17 +189,7 @@ export const makeNavidrome = (network: NetworkService) => {
         ? Effect.succeed({ address: connected.address, ...session })
         : Effect.fail(fail("sign-in-required"));
     });
-    const ask = (
-      endpoint:
-        | "search3"
-        | "getScanStatus"
-        | "scrobble"
-        | StreamEndpoint
-        | PlaylistEndpoint
-        | FavouriteEndpoint,
-      params?: Params,
-      body?: string,
-    ) =>
+    const ask = (endpoint: LibraryEndpoint, params?: Params, body?: string) =>
       Effect.flatMap(signedIn, ({ address, credentials }) =>
         send(address, endpoint, credentials, params, body),
       );
@@ -321,9 +312,7 @@ export const makeNavidrome = (network: NetworkService) => {
         | "resolveTrack"
         | "readFavourites"
         | "setFavourite"
-        | "readPlaylists"
-        | "readPlaylist"
-        | "addPlaylistTracks"
+        | keyof MusicPlaylistService
         | "reportPlay"
         | "readLastPlayedAt"
       >;

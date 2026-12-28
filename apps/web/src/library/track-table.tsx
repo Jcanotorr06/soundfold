@@ -36,7 +36,7 @@ import {
 } from "#components/ui/dropdown-menu.tsx";
 
 import { useListening } from "../player/use-player.ts";
-import { PlaylistItems, useEditablePlaylists } from "./add-to-playlist-items.tsx";
+import { PlaylistItems, usePlaylistsToExtend } from "./add-to-playlist-items.tsx";
 import { useAddToQueue } from "./add-to-queue-items.tsx";
 import { endTrackDrag, startTrackDrag } from "./dragged-tracks.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
@@ -596,7 +596,7 @@ function SelectionBar({
 }) {
   const { t } = useLingui();
   const add = useAddToQueue();
-  const playlists = useEditablePlaylists();
+  const playlists = usePlaylistsToExtend();
   return (
     <section
       aria-label={t`Selection`}

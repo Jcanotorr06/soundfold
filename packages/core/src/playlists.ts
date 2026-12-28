@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -8,7 +7,12 @@ import { isRefusal, startEditSync } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
 import { logOperation } from "./observability.ts";
 import type { SourceStatus } from "./source-connection.ts";
-import { type MusicSourceService, Playlist, type PlaylistSummary } from "./sources.ts";
+import {
+  type MusicPlaylistService,
+  Playlist,
+  type PlaylistSummary,
+  type SourceFailure,
+} from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 /** Tracks that go at the end of a playlist, few enough for one request. */
@@ -72,10 +76,11 @@ function withPending({ confirmed, pending }: Snapshot) {
 
 /** The listener's playlists and those that others made public. docs/library-data.md#edits */
 export const startPlaylists = Effect.fnUntraced(function* (
-  source: Pick<MusicSourceService, "readPlaylists" | "readPlaylist" | "addPlaylistTracks">,
+  source: MusicPlaylistService,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   deviceStorage: StorageService,
   tell: (notice: Notice) => Effect.Effect<void> = () => Effect.void,
+  clearNotice: (cause: string) => Effect.Effect<void> = () => Effect.void,
 ) {
   const state = createStore<{ readonly all: ReadonlyArray<Playlist> | undefined }>(() => ({
     all: undefined,
@@ -87,6 +92,8 @@ export const startPlaylists = Effect.fnUntraced(function* (
     const { items, unreadable } = yield* source.readPlaylists;
     const known = new Map(before.map((playlist) => [playlist.id, playlist]));
     const readAgain = isReturning;
+    /** Of a playlist that may arrive the next time. It mustn't hold up the others. */
+    let failure: SourceFailure | undefined;
 
     const readOne = (summary: PlaylistSummary) => {
       const last = known.get(summary.id);
@@ -99,39 +106,38 @@ export const startPlaylists = Effect.fnUntraced(function* (
       }
       return source.readPlaylist(summary.id).pipe(
         Effect.catchIf(
-          ({ reason }) => reason === "missing" || reason === "invalid-reply",
-          // It was just deleted, or keeps its last good version.
-          ({ reason }) => Effect.succeed(reason === "missing" ? undefined : last),
+          ({ reason }) => reason !== "sign-in-required",
+          (failed) => {
+            const isDeleted = failed.reason === "missing";
+            if (!isDeleted && failed.reason !== "invalid-reply") failure = failed;
+            // It keeps its last good version.
+            return Effect.succeed(isDeleted ? undefined : last);
+          },
         ),
       );
     };
     const read = yield* Effect.forEach(items, readOne, { concurrency: CONCURRENCY });
-    isReturning = false;
+    isReturning = failure !== undefined;
     const listed = new Set(items.map(({ id }) => id));
     // One without an ID could be any of them.
     const kept = before.filter(
       ({ id }) => !listed.has(id) && (unreadable.includes(id) || unreadable.includes(undefined)),
     );
-    return [...read.flatMap((playlist) => playlist ?? []), ...kept];
+    return { fresh: [...read.flatMap((playlist) => playlist ?? []), ...kept], failure };
   });
 
   const sync = yield* startEditSync<Snapshot["confirmed"], Edit>(connection, deviceStorage, {
     name: "playlists",
-    decode: (saved) => {
-      const empty: Snapshot = { confirmed: null, pending: [] };
-      if (saved === undefined) return Effect.succeed(empty);
-      const decoded = Schema.decodeOption(Saved)(saved);
-      return Option.isSome(decoded)
-        ? Effect.succeed(decoded.value)
-        : Effect.as(tell({ type: "playlists-damaged" }), empty);
-    },
+    saved: Saved,
+    empty: { confirmed: null, pending: [] },
+    tellDamaged: tell({ type: "playlists-damaged" }),
     publish: (snapshot) => {
       if (!snapshot) isReturning = true;
       state.setState({ all: snapshot && withPending(snapshot) });
     },
     synchronise: Effect.fnUntraced(function* (journal, isCurrent) {
       const { confirmed: known, pending } = journal.read();
-      const fresh = yield* readAll(known ?? []);
+      const { fresh, failure } = yield* readAll(known ?? []);
       if (!isCurrent()) return;
       const [first] = pending;
       // Its own read, because one that fails mustn't pass for a playlist without the Tracks.
@@ -152,7 +158,8 @@ export const startPlaylists = Effect.fnUntraced(function* (
       while (isCurrent()) {
         const { confirmed, pending: waiting } = journal.read();
         const [edit] = waiting;
-        if (!edit) return;
+        // Once everything else is done, what couldn't be read is tried again, less and less often.
+        if (!edit) return failure && (yield* failure);
         const { playlistId, trackIds } = edit;
         const before = withId(confirmed, playlistId);
         let after: Playlist | undefined;
@@ -183,7 +190,10 @@ export const startPlaylists = Effect.fnUntraced(function* (
               }))
             : [],
         )
-        .pipe(Effect.catch(() => Effect.as(tell({ type: "playlist-unsaved" }), false))),
+        .pipe(
+          Effect.tap(() => clearNotice("playlist-unsaved")),
+          Effect.catch(() => Effect.as(tell({ type: "playlist-unsaved" }), false)),
+        ),
     );
 
   return {
@@ -193,6 +203,10 @@ export const startPlaylists = Effect.fnUntraced(function* (
       if (visible) isReturning = true;
       return sync.setForeground(visible);
     },
-    refresh: sync.refresh,
+    /** For when the app may have been away, such as without a connection. */
+    refresh: Effect.suspend(() => {
+      isReturning = true;
+      return sync.refresh;
+    }),
   };
 });

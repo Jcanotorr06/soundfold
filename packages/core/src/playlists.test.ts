@@ -42,6 +42,8 @@ function makeServer(...playlists: ReadonlyArray<Playlist>) {
   const server = {
     playlists: new Map(playlists.map((one) => [one.id, one])),
     unreadable: Array<string>(),
+    /** One that takes too long to read, while the others arrive. */
+    slow: undefined as string | undefined,
     offline: false,
     /** Which playlists had their Tracks read. */
     reads: Array<string>(),
@@ -72,6 +74,7 @@ function makeServer(...playlists: ReadonlyArray<Playlist>) {
     readPlaylist: (id) =>
       answer(() => {
         server.reads.push(id);
+        if (server.slow === id) return Effect.fail(unreachable);
         const found = server.playlists.get(id);
         return found
           ? Effect.succeed(found)
@@ -111,6 +114,7 @@ const open = Effect.fnUntraced(function* (
     storage,
     openCovers: () => makePretendCovers,
     tell: notices.show,
+    clearNotice: notices.clear,
   });
   yield* until(
     () => library.state.getState().status === "whole" && library.playlists("name") !== undefined,
@@ -328,5 +332,40 @@ it.effect("playlists sort as every view does, and their Tracks by each column of
     expect(library.playlistTracks("2", "name", false)).toBe(
       library.playlistTracks("2", "name", false),
     );
+  }),
+);
+
+it.effect("a playlist that can't be read holds up neither the others nor what goes into them", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer(playlist("big", ["a"]), playlist("small", ["a"]));
+    server.slow = "big";
+    const storage = yield* makePretendStorage;
+    const library = yield* open(source, storage);
+    expect(library.trackIds("small")).toEqual(["a"]);
+    yield* library.addToPlaylist("small", ["b"]);
+    yield* until(() => server.sent.length > 0);
+    expect(server.playlists.get("small")?.trackIds).toEqual(["a", "b"]);
+
+    // It is tried again by itself, and from then on it keeps its last good version.
+    server.slow = undefined;
+    yield* until(() => library.trackIds("big") !== undefined);
+    server.slow = "big";
+    server.playlists.set("big", playlist("big", ["b"], { revision: "2" }));
+    server.playlists.set("small", playlist("small", ["c"], { revision: "2" }));
+    yield* library.refreshEdits;
+    yield* until(() => library.trackIds("small")?.[0] === "c");
+    expect(library.trackIds("big")).toEqual(["a"]);
+    expect(library.notice()).toBeUndefined();
+  }),
+);
+
+it.effect("returning to the app also reads what may have changed without a sign of it", () =>
+  Effect.gen(function* () {
+    const { revision: _, ...smart } = playlist("smart", ["a"], { editable: false });
+    const { server, source } = makeServer(smart);
+    const library = yield* open(source, yield* makePretendStorage);
+    server.playlists.set("smart", { ...smart, trackIds: ["b"] });
+    yield* library.refreshEdits;
+    yield* until(() => library.trackIds("smart")?.[0] === "b");
   }),
 );

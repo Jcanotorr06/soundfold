@@ -153,6 +153,7 @@ export function makeLibraryViews(
   const genreLists = makeMemo<LibraryOrder, ReadonlyArray<AlbumGroup>>();
   const favouriteLists = makeMemo<LibraryOrder, FavouriteLists>();
   const playlistLists = makeMemo<LibraryOrder, ReadonlyArray<PlaylistWithTracks>>();
+  const extendable = makeMemo<string, ReadonlyArray<PlaylistWithTracks>>();
   const playlistTrackLists = makeMemo<string, ReadonlyArray<Track>>();
   const credited = makeMemo<string, ReadonlyArray<LibraryName>>();
   const pages = makeMemo<string, AlbumWithTracks | undefined>();
@@ -272,6 +273,7 @@ export function makeLibraryViews(
     playlistsById = undefined;
     playlistLists.forget();
     playlistTrackLists.forget();
+    extendable.forget();
   }
 
   return {
@@ -326,6 +328,13 @@ export function makeLibraryViews(
         })
       );
     },
+    /** Those that the listener can add to. `except` is the playlist whose own Tracks would be added. */
+    playlistsToExtend: (except?: string): ReadonlyArray<PlaylistWithTracks> =>
+      extendable.get(except ?? "", () =>
+        sortByName(allPlaylists()?.values() ?? []).filter(
+          ({ id, editable }) => editable && id !== except,
+        ),
+      ),
     playlist: (id: string) => allPlaylists()?.get(id),
     /** The Tracks of a playlist in another order than its own. */
     playlistTracks: (id: string, order: PlaylistOrder, reversed = false): ReadonlyArray<Track> => {

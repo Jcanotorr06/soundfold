@@ -18,9 +18,7 @@ export function useAddToPlaylist() {
   const library = useContext(MusicLibraryContext);
   return (tracks: () => ReadonlyArray<Track>, except?: string): ReadonlyArray<MenuItem> => {
     const add = library?.addToPlaylist;
-    const playlists = (library?.playlists("name") ?? []).filter(
-      ({ id, editable }) => editable && id !== except,
-    );
+    const playlists = library?.playlistsToExtend(except) ?? [];
     if (!add || playlists.length === 0) return [];
     async function addTo(id: string, title: string) {
       if (!add) return;

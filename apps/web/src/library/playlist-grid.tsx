@@ -11,6 +11,7 @@ import { AddToPlaylistItem } from "./add-to-playlist-items.tsx";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
 import { CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 export function PlaylistGrid({
   playlists,
@@ -26,13 +27,15 @@ function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const { id, title, owner, coverId, tracks } = playlist;
+  const { id, title, owner, coverId, trackCount, tracks } = playlist;
+  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   const link = (
     <Link to="/library/playlists/$playlistId" params={{ playlistId: id }} className={tileClassName}>
       <LibraryCover coverId={coverId} />
       <span className="mt-3 block pe-8 text-body">{title}</span>
       <span className="block pe-8 text-caption text-muted-foreground">
-        <Plural value={tracks.length} one="# Track" other="# Tracks" />
+        {/* Its Tracks may still arrive with the library. */}
+        <Plural value={isWhole ? tracks.length : trackCount} one="# Track" other="# Tracks" />
       </span>
       {owner !== undefined && (
         <span className="block pe-8 text-caption text-muted-foreground">

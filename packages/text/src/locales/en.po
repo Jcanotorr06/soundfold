@@ -20,6 +20,7 @@ msgstr "{0, plural, one {# album} other {# albums}}"
 msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
 msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 
+#. placeholder {0}: isWhole ? tracks.length : trackCount
 #. placeholder {0}: tracks.length
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/library/playlist-grid.tsx
@@ -382,11 +383,9 @@ msgstr "Go to artist"
 msgid "Go to Home"
 msgstr "Go to Home"
 
-#: apps/android/src/library/album-screen.tsx
-#: apps/android/src/library/group-screens.tsx
+#: apps/android/src/library/missing-screen.tsx
 #: apps/android/src/playback/player-screen.tsx
-#: apps/web/src/library/album-page.tsx
-#: apps/web/src/library/group-pages.tsx
+#: apps/web/src/library/missing-page.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Go to Library"
 msgstr "Go to Library"
@@ -504,6 +503,11 @@ msgstr "No favourite artists yet."
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite Tracks yet."
 msgstr "No favourite Tracks yet."
+
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-page.tsx
+msgid "None of its Tracks are in your library."
+msgstr "None of its Tracks are in your library."
 
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx

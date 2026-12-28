@@ -74,7 +74,7 @@ Each item has a menu button. Holding the item, or right-clicking it in the brows
 | Artist, genre | Start an instant mix |
 | In the Queue or Up Next | Move, and Remove. In the Queue, also Play next and Go to album |
 
-A playlist's menu in the Playlists view starts with Play and Shuffle. **Add to playlist** lists the playlists that the listener can edit, and is left out when there are none.
+A playlist's menu in the Playlists view starts with Play and Shuffle. **Add to playlist** lists the playlists that the listener can edit, except the one whose own menu it is, and is left out when there are none.
 
 A Track or album by several artists has **Go to** with the name of each. On an artist's own page, the menus leave that artist out.
 
@@ -92,7 +92,7 @@ One tab, switching between Music, Books and Shows at the top. It reopens on the 
 
 The Favourites view has separate lists for Tracks, albums and artists. Its Tracks play in the order shown. The heart is available on a Track row and in the player, and on the tile and page of an album or artist.
 
-A playlist by somebody else shows whose it is, in the view and on its page. An empty one has no menu and no Play.
+A playlist by somebody else shows whose it is, in the view and on its page. An empty playlist, whoever owns it, has no menu and no Play.
 
 An artist or genre is shown by its own picture, or else by the cover of its first album.
 

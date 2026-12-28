@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 
-import type { Order } from "./library-search.ts";
+import { oneOf, type Order } from "./library-search.ts";
 
 /** Chooses the order of a view or a playlist. A table can also be sorted by its headings. */
 export function SortSelect({
@@ -12,8 +12,7 @@ export function SortSelect({
 }: {
   readonly orders: ReadonlyArray<Order>;
   readonly value: Order;
-  /** Nothing else can be chosen, but the browser gives plain text. */
-  readonly onChange: (order: string) => void;
+  readonly onChange: (order: Order) => void;
 }) {
   const { t } = useLingui();
   const names: Readonly<Record<Order, string>> = {
@@ -30,7 +29,10 @@ export function SortSelect({
     <NativeSelect
       aria-label={t`Sort by`}
       value={value}
-      onChange={({ target }) => onChange(target.value)}
+      onChange={({ target }) => {
+        const chosen = oneOf(orders, target.value);
+        if (chosen) onChange(chosen);
+      }}
     >
       {orders.map((order) => (
         <NativeSelectOption key={order} value={order}>

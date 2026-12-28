@@ -5,17 +5,16 @@ import { lengthText, spokenLength } from "@soundfold/text";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
-import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
-import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { ItemScreen } from "./item-screen.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { PlayButtons } from "./play-buttons.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { MissingScreen } from "./missing-screen.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
 import { useGoToArtist } from "./use-go-to.ts";
@@ -25,22 +24,8 @@ export function AlbumScreen() {
   const { t } = useLingui();
   const { id } = useLocalSearchParams<{ id: string }>();
   const shown = useMusicLibrary((library) => library.album(id));
-  const status = useMusicLibrary(({ state }) => state.getState().status);
   if (shown) return <ShownAlbum {...shown} />;
-  if (status !== "whole") {
-    return (
-      <Screen heading={t`Album`}>
-        <LoadingLine />
-      </Screen>
-    );
-  }
-  return (
-    <Screen heading={t`Album`} intro={t`This album isn't in your library.`}>
-      <View className="mt-section">
-        <ButtonLink href="/library" text={t`Go to Library`} look="primary" />
-      </View>
-    </Screen>
-  );
+  return <MissingScreen heading={t`Album`} intro={t`This album isn't in your library.`} />;
 }
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {

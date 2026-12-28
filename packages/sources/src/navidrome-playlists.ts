@@ -1,6 +1,6 @@
 import {
   SourceFailure,
-  type MusicSourceService,
+  type MusicPlaylistService,
   type Playlist,
   type PlaylistSummary,
   type SourceEffect,
@@ -108,4 +108,4 @@ export const makePlaylists = (
     }),
     addPlaylistTracks: (playlistId, trackIds) =>
       Effect.asVoid(send("updatePlaylist", { playlistId, songIdToAdd: trackIds })),
-  }) satisfies Pick<MusicSourceService, "readPlaylists" | "readPlaylist" | "addPlaylistTracks">;
+  }) satisfies MusicPlaylistService;

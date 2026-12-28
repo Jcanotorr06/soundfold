@@ -19,6 +19,7 @@ import {
 import type {
   BooksAndShowsSourceService,
   Favourite,
+  MusicPlaylistService,
   MusicSourceService,
   SourceConnection,
   SourceSession,
@@ -509,7 +510,7 @@ export const checkMusicFavourites = Effect.fnUntraced(function* (
 
 /** Adds Tracks to the listener's first own playlist, against every Music Source. */
 export const checkMusicPlaylists = Effect.fnUntraced(function* (
-  source: Pick<MusicSourceService, "readPlaylists" | "readPlaylist" | "addPlaylistTracks">,
+  source: MusicPlaylistService,
   trackId: string,
 ) {
   const listed = (yield* source.readPlaylists).items.find(({ editable }) => editable);

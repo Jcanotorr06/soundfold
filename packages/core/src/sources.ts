@@ -167,14 +167,7 @@ export interface SourceAccountConnection extends SourceConnection<SourceSignIn> 
   readonly accountName: (session: SourceSession) => string | undefined;
 }
 
-export interface MusicSourceService extends SourceConnection<SourceSignIn> {
-  /**
-   * Everything, in parts. It ends without a failure only when nothing was left out, so a Source must
-   * fail if it can't tell an empty reply from an error.
-   */
-  readonly readLibrary: Stream.Stream<MusicLibraryPart, SourceFailure>;
-  readonly readScan: SourceEffect<MusicScan>;
-  readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
+export interface MusicPlaylistService {
   /** The listener's own, and those that others made public. */
   readonly readPlaylists: SourceEffect<MusicPlaylists>;
   readonly readPlaylist: (playlistId: string) => SourceEffect<Playlist>;
@@ -186,6 +179,16 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn> {
     playlistId: string,
     trackIds: ReadonlyArray<string>,
   ) => SourceEffect<void>;
+}
+
+export interface MusicSourceService extends SourceConnection<SourceSignIn>, MusicPlaylistService {
+  /**
+   * Everything, in parts. It ends without a failure only when nothing was left out, so a Source must
+   * fail if it can't tell an empty reply from an error.
+   */
+  readonly readLibrary: Stream.Stream<MusicLibraryPart, SourceFailure>;
+  readonly readScan: SourceEffect<MusicScan>;
+  readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   readonly readFavourites: SourceEffect<MusicFavourites>;
   readonly setFavourite: (item: Favourite, favourite: boolean) => SourceEffect<void>;
   readonly readQueue: SourceEffect<QueuePlace | undefined>;

@@ -9,9 +9,9 @@ import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
-import { Missing } from "./group-screens.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { MissingScreen } from "./missing-screen.tsx";
 import { PlayButtons } from "./play-buttons.tsx";
 import { TrackList } from "./track-list.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
@@ -25,7 +25,7 @@ export function PlaylistScreen() {
   const isKnown = useMusicLibrary((library) => library.playlists("name") !== undefined);
   if (playlist) return <ShownPlaylist playlist={playlist} />;
   return (
-    <Missing
+    <MissingScreen
       heading={t`Playlist`}
       intro={t`This playlist isn't in your library.`}
       isKnown={isKnown === true}
@@ -34,7 +34,7 @@ export function PlaylistScreen() {
 }
 
 function ShownPlaylist({
-  playlist: { id, title, owner, coverId, tracks, durationSeconds },
+  playlist: { id, title, owner, coverId, trackCount, tracks, durationSeconds },
 }: {
   readonly playlist: PlaylistWithTracks;
 }) {
@@ -95,7 +95,9 @@ function ShownPlaylist({
             <LoadingLine />
             {tracks.length === 0 && isWhole && (
               <Text className="text-title text-muted-foreground">
-                {t`There is nothing in this playlist yet.`}
+                {trackCount === 0
+                  ? t`There is nothing in this playlist yet.`
+                  : t`None of its Tracks are in your library.`}
               </Text>
             )}
           </View>

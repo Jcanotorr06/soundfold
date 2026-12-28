@@ -13,6 +13,7 @@ import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
 
 export function PlaylistGrid({
   playlists,
@@ -29,7 +30,7 @@ export function PlaylistGrid({
 }
 
 function PlaylistTile({
-  playlist: { id, title, owner, coverId, tracks },
+  playlist: { id, title, owner, coverId, trackCount, tracks },
 }: {
   readonly playlist: PlaylistWithTracks;
 }) {
@@ -39,8 +40,10 @@ function PlaylistTile({
   const core = useCore();
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
+  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   const facts = [
-    plural(tracks.length, { one: "# Track", other: "# Tracks" }),
+    // Its Tracks may still arrive with the library.
+    plural(isWhole ? tracks.length : trackCount, { one: "# Track", other: "# Tracks" }),
     ...(owner === undefined ? [] : [t`By ${owner}`]),
   ];
   const link = (openMenu?: () => void) => (

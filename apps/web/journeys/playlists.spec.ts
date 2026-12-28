@@ -17,12 +17,16 @@ const menuItems = (page: Page) => page.getByRole("menu").last().getByRole("menui
 const queue = (page: Page) => page.getByRole("complementary", { name: "Queue" });
 const player = (page: Page) => page.getByRole("region", { name: "Player" });
 
-/** Goes on with Tab until it is there. */
+/** Goes on with Tab until it is there. Focus moves at once, so there is nothing to wait for. */
 async function tabTo(page: Page, target: Locator, key = "Tab") {
-  await expect(async () => {
+  const isThere = () => target.evaluate((element) => element === document.activeElement);
+  for (let pressed = 0; pressed < 60; pressed += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- There is one keyboard.
+    if (await isThere()) return;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
     await page.keyboard.press(key);
-    await expect(target).toBeFocused({ timeout: 50 });
-  }).toPass({ intervals: [0], timeout: 10_000 });
+  }
+  await expect(target).toBeFocused();
 }
 
 async function openPlaylists(page: Page, library = makeLibrary()) {

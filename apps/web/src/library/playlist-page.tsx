@@ -9,11 +9,11 @@ import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { AddToPlaylistItem } from "./add-to-playlist-items.tsx";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
-import { Missing } from "./group-pages.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { playlistSearch } from "./library-search.ts";
 import { PlayButtons } from "./play-buttons.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { MissingPage } from "./missing-page.tsx";
 import { SortSelect } from "./sort-select.tsx";
 import { TrackTable } from "./track-table.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
@@ -25,7 +25,7 @@ export function PlaylistPage() {
   const isKnown = useMusicLibrary((library) => library.playlists("name") !== undefined);
   if (playlist) return <ShownPlaylist playlist={playlist} />;
   return (
-    <Missing
+    <MissingPage
       name={t`Playlist`}
       intro={t`This playlist isn't in your library.`}
       isKnown={isKnown === true}
@@ -38,7 +38,7 @@ function ShownPlaylist({ playlist }: { readonly playlist: PlaylistWithTracks }) 
   const run = useCommand();
   const core = useCore();
   const navigate = useNavigate();
-  const { id, title, owner, coverId, durationSeconds } = playlist;
+  const { id, title, owner, coverId, trackCount, durationSeconds } = playlist;
   const { sort: order = "playlist", reversed = false } = useSearch({
     from: "/library/playlists/$playlistId",
   });
@@ -110,7 +110,11 @@ function ShownPlaylist({ playlist }: { readonly playlist: PlaylistWithTracks }) 
       ) : (
         isWhole && (
           <p className="text-title text-muted-foreground">
-            <Trans>There is nothing in this playlist yet.</Trans>
+            {trackCount === 0 ? (
+              <Trans>There is nothing in this playlist yet.</Trans>
+            ) : (
+              <Trans>None of its Tracks are in your library.</Trans>
+            )}
           </p>
         )
       )}

@@ -1,5 +1,4 @@
 ﻿import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -70,14 +69,9 @@ export const startFavourites = Effect.fnUntraced(function* (
     deviceStorage,
     {
       name: "favourites",
-      decode: (saved) => {
-        const empty: Snapshot = { confirmed: [], pending: [] };
-        if (saved === undefined) return Effect.succeed(empty);
-        const decoded = Schema.decodeOption(Saved)(saved);
-        return Option.isSome(decoded)
-          ? Effect.succeed(decoded.value)
-          : Effect.as(tell({ type: "favourites-damaged" }), empty);
-      },
+      saved: Saved,
+      empty: { confirmed: [], pending: [] },
+      tellDamaged: tell({ type: "favourites-damaged" }),
       publish: (snapshot) => state.setState(snapshot && shown(snapshot), true),
       synchronise: Effect.fnUntraced(function* (journal, isCurrent) {
         while (isCurrent()) {

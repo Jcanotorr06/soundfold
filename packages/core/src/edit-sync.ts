@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -26,13 +28,19 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
   deviceStorage: StorageService,
   {
     name,
-    decode,
+    saved,
+    empty,
+    tellDamaged,
     publish,
     synchronise,
   }: {
     /** Also where it is stored. */
     readonly name: "favourites" | "playlists";
-    readonly decode: (saved: string | undefined) => Effect.Effect<JournalSnapshot<Confirmed, Edit>>;
+    /** How it is stored. */
+    readonly saved: Schema.Codec<JournalSnapshot<Confirmed, Edit>, string>;
+    /** Where it starts, also when what was stored can't be read. */
+    readonly empty: JournalSnapshot<Confirmed, Edit>;
+    readonly tellDamaged: Effect.Effect<void>;
     /** Gets nothing while no account is open. */
     readonly publish: (snapshot: JournalSnapshot<Confirmed, Edit> | undefined) => void;
     /** Reads what the server has, then sends what is pending. It must stop once the account has changed. */
@@ -57,7 +65,13 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     const journal = yield* openEditJournal(
       storage,
       { area: "pending-edits", key: JSON.stringify([name, owner.address, owner.username]) },
-      decode,
+      (stored) => {
+        if (stored === undefined) return Effect.succeed(empty);
+        const decoded = Schema.decodeOption(saved)(stored);
+        return Option.isSome(decoded)
+          ? Effect.succeed(decoded.value)
+          : Effect.as(tellDamaged, empty);
+      },
       publish,
     );
     active = { owner, journal };

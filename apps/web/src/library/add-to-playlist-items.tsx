@@ -13,11 +13,9 @@ import { announce } from "../shell/announcer.tsx";
 import { useCommand } from "../use-command.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
-/** The playlists that the listener can add to. */
-export function useEditablePlaylists() {
-  const playlists = useMusicLibrary((library) => library.playlists("name")) ?? [];
-  return playlists.filter(({ editable }) => editable);
-}
+/** The playlists that the listener can add to, without the one whose own menu this is. */
+export const usePlaylistsToExtend = (except?: string) =>
+  useMusicLibrary((library) => library.playlistsToExtend(except)) ?? [];
 
 /** One for each playlist, which puts the Tracks at its end. */
 export function PlaylistItems({
@@ -54,7 +52,7 @@ export function AddToPlaylistItem({
   readonly except?: string;
 }) {
   const { t } = useLingui();
-  const playlists = useEditablePlaylists().filter(({ id }) => id !== except);
+  const playlists = usePlaylistsToExtend(except);
   if (playlists.length === 0) return null;
   return (
     <DropdownMenuSub>

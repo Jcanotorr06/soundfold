@@ -1,19 +1,18 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { type AlbumWithTracks } from "@soundfold/core";
 import { lengthText, spokenLength } from "@soundfold/text";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 
 import { MenuButton } from "#components/with-menu.tsx";
-import { buttonVariants } from "#components/ui/button.tsx";
 
 import { useCore } from "../player/use-player.ts";
-import { Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { ItemPage } from "./item-page.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { PlayButtons } from "./play-buttons.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { MissingPage } from "./missing-page.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 import { AddToPlaylistItem } from "./add-to-playlist-items.tsx";
 import { AddToQueueItems } from "./add-to-queue-items.tsx";
@@ -23,24 +22,8 @@ export function AlbumPage() {
   const { t } = useLingui();
   const { albumId } = useParams({ from: "/library/albums/$albumId" });
   const shown = useMusicLibrary((library) => library.album(albumId));
-  const status = useMusicLibrary(({ state }) => state.getState().status);
   if (shown) return <ShownAlbum {...shown} />;
-  if (status !== "whole") {
-    return (
-      <Page name={t`Album`}>
-        <LoadingLine />
-      </Page>
-    );
-  }
-  return (
-    <Page name={t`Album`} intro={t`This album isn't in your library.`}>
-      <p className="mt-section">
-        <Link to="/library" className={buttonVariants()}>
-          <Trans>Go to Library</Trans>
-        </Link>
-      </p>
-    </Page>
-  );
+  return <MissingPage name={t`Album`} intro={t`This album isn't in your library.`} />;
 }
 
 function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) {

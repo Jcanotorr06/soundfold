@@ -19,6 +19,7 @@ import {
   LibraryName,
   Track,
   type MusicLibraryPart,
+  type MusicPlaylistService,
   type MusicSourceService,
 } from "./sources.ts";
 import { noStorage, Storage, type StorageChange, type StorageService } from "./storage.ts";
@@ -62,11 +63,9 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         MusicSourceService,
         | "readFavourites"
         | "setFavourite"
-        | "readPlaylists"
-        | "readPlaylist"
-        | "addPlaylistTracks"
         | "reportPlay"
         | "readLastPlayedAt"
+        | keyof MusicPlaylistService
       >
     >,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
@@ -105,6 +104,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           connection,
           device.storage,
           device.tell,
+          device.clearNotice,
         )
       : undefined;
   const covers = yield* makeCovers(source.resolveCover);
