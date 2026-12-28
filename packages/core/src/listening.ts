@@ -12,9 +12,11 @@ import { createStore } from "zustand/vanilla";
 import { toMusicItem } from "./album-items.ts";
 import {
   type KeptQueue,
+  makeId,
   MusicOnDevice,
   type MusicOnDeviceService,
   openKeptQueue,
+  type RecentQueue,
   type TrackListening,
 } from "./music-queue.ts";
 import {
@@ -61,6 +63,8 @@ export type ListeningState = {
   /** Both belong to the Queue, and stay on this device. */
   readonly shuffled: boolean;
   readonly repeat: Repeat;
+  /** What other Queues replaced, the latest first. */
+  readonly recentQueues: ReadonlyArray<RecentQueue>;
   readonly playbackFailure: PlayerFailure | undefined;
 };
 
@@ -85,6 +89,9 @@ export const playedShare = ({
 const SAVE_EVERY_SECONDS = 5;
 /** A cover for the lock screen isn't worth a longer silence. */
 const COVER_WAIT = "500 millis";
+
+/** A second tap this soon belongs to the first. It is how long Windows waits for a double-click. */
+const DOUBLE_TAP_MILLIS = 500;
 
 const beginning: PlaybackStart = { index: 0, positionSeconds: 0 };
 
@@ -111,6 +118,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     queue: undefined,
     shuffled: false,
     repeat: "off",
+    recentQueues: [],
     playbackFailure: undefined,
   }));
 
@@ -122,6 +130,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** The item that is heard with a gain from before a change. */
   let outdated: PlaybackItem | undefined;
   let owner: SourceDetails | undefined;
+  let account: SourceDetails | undefined;
+  /** Another account's Queue, still kept as the device's own until something is played here. */
+  let leftBehind: KeptQueue | undefined;
   let pass: TrackListening | undefined;
   let previous = initial;
   /** What was last given to storage. */
@@ -130,6 +141,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   const isWaiting = () => items !== undefined && !isLoaded;
   const showPlayer = (change: Partial<PlayerSnapshot>) =>
     store.setState((state) => ({ player: { ...state.player, ...change } }));
+
+  const fail = (error: PlayerFailure) => store.setState({ playbackFailure: error });
 
   const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
   const here = Effect.suspend(() =>
@@ -211,7 +224,10 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   function choose(
     queue: QueueOrder,
     status: "paused" | "playing",
-    { positionSeconds = 0, repeat = store.getState().repeat } = {},
+    {
+      positionSeconds = 0,
+      repeat = store.getState().repeat,
+    }: { readonly positionSeconds?: number; readonly repeat?: Repeat } = {},
   ) {
     const { index } = queue;
     const item = show(queue)[index];
@@ -229,27 +245,28 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       ? Effect.void
       : Effect.asVoid(Effect.timeoutOption(device.covers.load(track.coverId), COVER_WAIT));
 
-  /** Hands the Queue to the player and plays it from its Place. */
+  /** Hands the Queue to the player at its Place. */
+  const loadQueue = Effect.suspend(() => {
+    const { queue = [], repeat, player: now } = store.getState();
+    const { index, positionSeconds } = now;
+    const list = show({ tracks: queue, index, unshuffled });
+    isLoaded = true;
+    previous = { ...idlePlayer, index, positionSeconds, item: list[index] };
+    return together(
+      player.setRepeat(repeat),
+      player.prepare({ items: list, start: { index, positionSeconds }, resolve }),
+    );
+  });
+
+  /** Plays the Queue from its Place. It may change while this waits for the cover. */
   const playQueue = Effect.gen(function* () {
     const { queue: tracks, player: before } = store.getState();
     if (!tracks) return;
     showPlayer({ status: "playing" });
     yield* awaitCover(tracks[before.index]);
-    const prepare = Effect.suspend(() => {
-      // The Queue or the Place may have changed while this waited for the cover.
-      const { queue = [], repeat, player: now } = store.getState();
-      const { index, positionSeconds } = now;
-      const list = show({ tracks: queue, index, unshuffled });
-      isLoaded = true;
-      previous = { ...idlePlayer, index, positionSeconds, item: list[index] };
-      return together(
-        player.setRepeat(repeat),
-        player.prepare({ items: list, start: { index, positionSeconds }, resolve }),
-      );
-    });
     // Playing doesn't wait for the list to load. A browser wants to hear soon after the tap, and the
     // player shows "Reconnecting…" by itself.
-    yield* together(prepare, player.play);
+    yield* together(loadQueue, player.play);
   });
 
   const dropQueue = Effect.gen(function* () {
@@ -274,6 +291,105 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!owner) return;
     yield* save({ owner, tracks: [], unshuffled: undefined, repeat: "off", place: beginning });
   });
+
+  /** Another account's Recent Queues stay on the device unseen. */
+  const showRecent = () =>
+    store.setState({
+      recentQueues:
+        kept?.recent().filter((recent) => account && isSameAccount(recent.owner, account)) ?? [],
+    });
+
+  /** Makes the Queue a Recent Queue, before another one takes over. */
+  const setAside = Effect.gen(function* () {
+    const replaced = toKeep() ?? leftBehind;
+    leftBehind = undefined;
+    return replaced && (yield* kept?.setAside(replaced) ?? Effect.undefined);
+  });
+
+  /** Puts another Queue in place of the current one, which becomes a Recent Queue. */
+  const replaceQueue = Effect.fnUntraced(function* (
+    queue: QueueOrder,
+    /** The Recent Queue that it was. */
+    broughtBack?: RecentQueue,
+    /** For an Undo, which can't be undone, what the Queue was doing before. */
+    undoTo?: "paused" | "playing",
+  ) {
+    const status = undoTo ?? "playing";
+    if (isLoaded) {
+      // Its exact Place, unless the player still talks about the list before.
+      const now = yield* player.snapshot;
+      if (now.item && now.item === items?.[now.index]) store.setState({ player: now });
+    }
+    // Nothing waits from here to the save, so that no other save comes in between.
+    if (broughtBack) {
+      // It may have been brought back already, or the account may have changed.
+      if (!store.getState().recentQueues.includes(broughtBack)) return;
+      // First, so that it makes room for the current one.
+      kept?.takeOut(broughtBack);
+    }
+    const replaced = yield* setAside;
+    const before = isPlaying(store.getState()) ? "playing" : "paused";
+    owner = device?.connection.getState().source;
+    choose(queue, status, {
+      repeat: broughtBack?.repeat ?? "off",
+      positionSeconds: broughtBack?.place.positionSeconds ?? 0,
+    });
+    pass = broughtBack?.listening;
+    showRecent();
+    // The same Tracks at the same Place are still another Queue.
+    lastKept = undefined;
+    yield* keep();
+    if (device) {
+      yield* device.notices.clear("queue-full");
+      if (!undoTo && replaced && owner && isSameAccount(replaced.owner, owner))
+        yield* device.notices.show({ type: "queue-replaced", action: undo(replaced, before) });
+      else yield* device.notices.clear("queue-replaced");
+    }
+    if (status === "playing") return yield* start(playQueue);
+    // At once, because the lock screen shows what the player has.
+    yield* start(together(player.pause, loadQueue));
+  });
+
+  const tellUnreadable = device
+    ? device.notices.show({ type: "recent-queues-unreadable" })
+    : Effect.void;
+
+  const bringBack = Effect.fnUntraced(function* (
+    recent: RecentQueue,
+    undoTo?: "paused" | "playing",
+  ) {
+    if (!kept) return;
+    const unavailable = new PlayerFailure({ reason: "unavailable" });
+    const found = yield* kept.readTracks(recent).pipe(
+      Effect.tapError(() => tellUnreadable),
+      Effect.mapError(() => unavailable),
+    );
+    if (!found) {
+      kept.takeOut(recent);
+      showRecent();
+      yield* tellUnreadable;
+      yield* Effect.ignore(kept.save());
+      return yield* unavailable;
+    }
+    yield* replaceQueue({ ...found, index: recent.place.index }, recent, undoTo);
+  });
+
+  /** As it was, so one that was paused stays paused. What it takes away becomes a Recent Queue. */
+  const undo = (replaced: RecentQueue, status: "paused" | "playing"): Effect.Effect<void> =>
+    Effect.catch(bringBack(replaced, status), (error) => Effect.sync(() => fail(error)));
+
+  /** What the last tap that gave another Queue was on: a list, or a Recent Queue. */
+  let lastTap: { readonly on: unknown; readonly index?: number; readonly at: number } | undefined;
+  const isSoon = Effect.map(
+    Clock.currentTimeMillis,
+    (now) => lastTap !== undefined && now - lastTap.at < DOUBLE_TAP_MILLIS,
+  );
+  /** After a Recent Queue was tapped, something else is in its place, which a double tap hits. */
+  const isAfterResuming = Effect.map(isSoon, (soon) => soon && lastTap?.on === "recent-queue");
+  const noteTap = (on: unknown, index?: number) =>
+    Effect.map(Clock.currentTimeMillis, (at) => {
+      lastTap = { on, at, ...(index === undefined ? {} : { index }) };
+    });
 
   const orderAt = (index: number): QueueOrder => ({
     tracks: store.getState().queue ?? [],
@@ -360,9 +476,16 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* player.play;
   });
 
-  const find = Effect.fnUntraced(function* (account: SourceDetails) {
-    const found = yield* kept?.find(account) ?? Effect.undefined;
-    if (!found) return;
+  const find = Effect.gen(function* () {
+    const found = yield* kept?.find ?? Effect.undefined;
+    leftBehind = undefined;
+    showRecent();
+    if (kept?.isRecentDamaged()) yield* tellUnreadable;
+    if (!found || !account) return;
+    if (!isSameAccount(found.owner, account)) {
+      leftBehind = found;
+      return;
+    }
     owner = account;
     lastKept = found;
     const { tracks, place, repeat } = found;
@@ -378,19 +501,22 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Another account's Queue can't be played. */
   const forget = Effect.gen(function* () {
     owner = undefined;
+    store.setState({ recentQueues: [] });
+    yield* device?.notices.clear("queue-replaced") ?? Effect.void;
     yield* dropQueue;
   });
 
-  let account: SourceDetails | undefined;
   const followAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
     if (!next || (account && isSameAccount(account, next))) return;
     if (account) yield* forget;
     account = next;
-    yield* FiberHandle.run(finding, find(next));
+    yield* FiberHandle.run(finding, find);
   });
 
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
+      // Another run of the app can't do it.
+      yield* device?.notices.clear("queue-replaced") ?? Effect.void;
       yield* Effect.ignore(player.pause);
       if (isLoaded) showPlayer(yield* player.snapshot);
       const last = toKeep();
@@ -437,13 +563,18 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   });
 
   /** A new Queue, which plays at once. */
-  const playNew = Effect.fnUntraced(function* (queue: QueueOrder) {
-    yield* FiberHandle.clear(finding);
-    if (device) yield* device.notices.clear("queue-full");
-    owner = device?.connection.getState().source;
-    choose(queue, "playing", { repeat: "off" });
-    yield* keep();
-    yield* start(playQueue);
+  const playNew = Effect.fnUntraced(function* (
+    queue: QueueOrder,
+    list: ReadonlyArray<Track>,
+    /** The Track that was tapped, if it was one. */
+    tapped?: number,
+  ) {
+    // It would replace the Queue that the first tap made, and Undo would bring back that one.
+    if ((yield* isSoon) && lastTap?.on === list && lastTap.index === tapped) return;
+    yield* noteTap(list, tapped);
+    // The one from before a restart must be there to be kept.
+    yield* FiberHandle.awaitEmpty(finding);
+    yield* replaceQueue(queue);
   });
 
   // Use the last real player event. The visible Place can change ahead of the player, as on a seek.
@@ -476,9 +607,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const elapsed = now.positionSeconds - before.positionSeconds;
     if (elapsed <= 0) return;
     if (!pass) {
-      const time = yield* Clock.currentTimeMillis;
-      const suffix = yield* Random.nextIntBetween(0, 2 ** 32);
-      pass = { id: `${time}-${suffix}`, seconds: 0 };
+      pass = { id: yield* makeId, seconds: 0 };
     }
     const seconds = pass.seconds + elapsed;
     pass = { ...pass, seconds };
@@ -500,7 +629,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
-    fail: (error: PlayerFailure) => store.setState({ playbackFailure: error }),
+    fail,
     /** Hears what the player says it does. */
     follow: (state: PlayerSnapshot) =>
       Effect.gen(function* () {
@@ -530,12 +659,22 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
                     index: 0,
                     unshuffled: undefined,
                   },
+              tracks,
+              index,
             ),
       /** Makes an album the Queue in a random order, and plays it. */
       shuffleAlbum: Effect.fnUntraced(function* (tracks: ReadonlyArray<Track>) {
         const [first, ...others] = yield* Random.shuffle(tracks.keys());
         if (first === undefined) return yield* invalidPosition;
-        yield* playNew(shuffleTracks({ tracks, index: first, unshuffled: undefined }, others));
+        const queue = { tracks, index: first, unshuffled: undefined };
+        yield* playNew(shuffleTracks(queue, others), tracks);
+      }),
+      /** Plays a Recent Queue from its Place. */
+      resumeQueue: Effect.fnUntraced(function* (id: string) {
+        const recent = store.getState().recentQueues.find((queue) => queue.id === id);
+        if (!recent || (yield* isAfterResuming)) return;
+        yield* noteTap("recent-queue");
+        yield* bringBack(recent);
       }),
       /** Loads a list that isn't the Queue and isn't kept. */
       prepare: (list: ReadonlyArray<PlaybackItem>, from: PlaybackStart) =>
@@ -567,6 +706,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           yield* change((before) => addTracks(before, fitting, where), queue.length);
           return fitting.length;
         }
+        yield* setAside;
         owner = device?.connection.getState().source;
         choose({ tracks: fitting, index: 0, unshuffled: undefined }, "paused", { repeat: "off" });
         yield* keep();
@@ -605,6 +745,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       playAt: Effect.fnUntraced(function* (index: number) {
         const { queue } = store.getState();
         if (!queue?.[index]) return yield* invalidPosition;
+        if (yield* isAfterResuming) return;
         if (!isWaiting()) return yield* together(player.skipTo(index), player.play);
         if (index !== store.getState().player.index) pass = undefined;
         showPlayer({ status: "playing", index, item: items?.[index], positionSeconds: 0 });

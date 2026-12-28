@@ -649,6 +649,10 @@ msgstr "Skip Track"
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
 
+#: packages/text/src/index.ts
+msgid "Some Recent Queues could not be read on this device."
+msgstr "Some Recent Queues could not be read on this device."
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Sort by"

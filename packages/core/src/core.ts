@@ -80,7 +80,7 @@ export const startCore = Effect.gen(function* () {
     ),
   );
   const { playTracks, shuffleAlbum, prepare, play, pause, skip, seek, jump } = listening.commands;
-  const { add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
+  const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   const commands = {
     player: {
@@ -90,6 +90,7 @@ export const startCore = Effect.gen(function* () {
         playerAction("play-favourites", playTracks(tracks, index)),
       shuffleAlbum: (tracks: Parameters<typeof shuffleAlbum>[0]) =>
         playerAction("shuffle-album", shuffleAlbum(tracks)),
+      resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
       pause: playerAction("pause", pause),

@@ -96,6 +96,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`The favourite change could not be saved on this device.` };
     case "favourites-damaged":
       return { message: t`Saved favourites were damaged. Some unsent changes may have been lost.` };
+    case "recent-queues-unreadable":
+      return { message: t`Some Recent Queues could not be read on this device.` };
     case "queue-full":
       return {
         message: plural(notice.leftOut, {
