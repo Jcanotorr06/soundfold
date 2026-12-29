@@ -5,8 +5,9 @@ import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 
+export const mediums = ["music", "audiobook", "podcast"] as const;
 /** @public */
-export type Medium = "music" | "audiobook" | "podcast";
+export type Medium = (typeof mediums)[number];
 
 /** How far one press goes. docs/listening.md#settings */
 export type SkipLengths = {

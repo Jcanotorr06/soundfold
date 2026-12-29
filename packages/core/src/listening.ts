@@ -23,6 +23,7 @@ import {
 import {
   idlePlayer,
   type Medium,
+  mediums,
   type PlaybackItem,
   type PlaybackPlan,
   type PlaybackStart,
@@ -77,15 +78,9 @@ export interface LastListeningService {
 
 export const LastListening = Context.Service<LastListeningService>("@soundfold/core/LastListening");
 
-/** A Medium that was set aside, with where it goes on. */
+/** A Medium that was set aside, by the Track, Book or Episode it goes on with, and where. */
 type Parked = { readonly positionSeconds: number } & (
-  | {
-      readonly medium: "music";
-      readonly queue: ReadonlyArray<Track>;
-      /** The current one, at `index` in the Queue. */
-      readonly track: Track;
-      readonly index: number;
-    }
+  | { readonly medium: "music"; readonly track: Track }
   | { readonly medium: "audiobook"; readonly book: Book }
   | { readonly medium: "podcast"; readonly episode: EpisodeInShow }
 );
@@ -147,15 +142,20 @@ const DOUBLE_TAP_MILLIS = 500;
 /** The way back from a Chapter is offered until this much was listened to. docs/screens.md#notices */
 const WAY_BACK_SECONDS = 60;
 
-const allMediums: ReadonlyArray<Medium> = ["music", "audiobook", "podcast"];
-
-/** An unchanged list stays the same one, so that screens can compare it by itself. */
-const isSameParked = (one: ReadonlyArray<Parked>, other: ReadonlyArray<Parked>) =>
-  one.length === other.length &&
-  one.every((parked, at) => {
-    const now: ReadonlyArray<unknown> = Object.values(other[at] ?? {});
-    return Object.values(parked).every((value, field) => value === now[field]);
-  });
+function parkedItem(parked: Parked) {
+  switch (parked.medium) {
+    case "music":
+      return parked.track;
+    case "audiobook":
+      return parked.book;
+    case "podcast":
+      return parked.episode;
+  }
+}
+const isSameParked = (one: Parked, other: Parked | undefined) =>
+  other !== undefined &&
+  parkedItem(one) === parkedItem(other) &&
+  one.positionSeconds === other.positionSeconds;
 
 const coverIdOf = (spoken: Spoken) => (isEpisode(spoken) ? episodeCoverId(spoken) : spoken.coverId);
 
@@ -269,7 +269,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       unshuffled,
       repeat,
       place: now.status === "ended" ? beginning : { index, positionSeconds },
-      ...(now.status === "ended" || !pass ? {} : { listening: pass }),
+      ...(now.status === "ended" ? { ended: true } : pass && { listening: pass }),
     };
   }
 
@@ -293,11 +293,11 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (medium === "music") {
       const queue = parkedQueue();
       const track = queue?.tracks[queue.place.index];
-      return queue && track && { medium, queue: queue.tracks, track, ...queue.place };
+      return queue && track && { medium, track, positionSeconds: queue.place.positionSeconds };
     }
     const spoken = spokenOwner && places?.last(spokenOwner, medium);
     const place = spoken && placeFor(mediaOf(spoken));
-    // Its Place was damaged. Shown at the beginning, it would seem to have been left there.
+    // It was damaged, so where this goes on is not known.
     if (!place) return undefined;
     const progress = serverProgress(mediaOf(spoken));
     const { positionSeconds, finished } = whereItGoesOn(spoken, place, progress);
@@ -309,12 +309,16 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   /** What is Parked while a Medium is current. */
   function parkedBeside(current: Medium | undefined): ReadonlyArray<Parked> {
-    const latest = new Set([...(places?.latest() ?? []), ...allMediums]);
+    const latest = new Set([...(places?.latest() ?? []), ...mediums]);
     const parked = Array.from(latest).flatMap((medium) =>
       medium === current ? [] : (parkedOf(medium) ?? []),
     );
     const { parked: before } = store.getState();
-    return isSameParked(before, parked) ? before : parked;
+    // An unchanged list stays the same one, so that screens can compare it.
+    return before.length === parked.length &&
+      parked.every((one, at) => isSameParked(one, before[at]))
+      ? before
+      : parked;
   }
   function showParked() {
     const { queue, parked: before } = store.getState();
@@ -409,7 +413,11 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Saves the Queue, or the Place in the current Book or Episode, if enough has changed. Nobody waits for it. */
   const keep = (afterSeek = false) =>
     Effect.suspend(() => {
-      if (currentSpoken(store.getState())) return keepSpoken(afterSeek);
+      if (currentSpoken(store.getState())) {
+        // Its last save failed.
+        const retry = heldBack && !lastKept ? save(heldBack) : Effect.void;
+        return Effect.andThen(retry, keepSpoken(afterSeek));
+      }
       const next = toKeep();
       if (!next) return Effect.void;
       if (
@@ -537,8 +545,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     );
   });
 
-  /** After a restart, music is the current Medium. */
-  const noteMusic = Effect.suspend(() => {
+  /** Parks the Book or the Episode that a restart would still find as the current one. */
+  const makeMusicCurrent = Effect.suspend(() => {
     const [latest = "music"] = places?.latest() ?? [];
     if (latest === "music") return Effect.void;
     places?.leaveCurrent();
@@ -550,7 +558,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const { queue: tracks, player: before } = store.getState();
     if (!tracks) return;
     showPlayer({ status: "playing" });
-    yield* noteMusic;
+    yield* makeMusicCurrent;
     yield* awaitCover(device?.covers, tracks[before.index]?.coverId);
     // Playing doesn't wait for the list to load. A browser wants to hear soon after the tap, and the
     // player shows "Reconnecting…" by itself.
@@ -640,7 +648,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   const leaveSpokenForMusic = Effect.gen(function* () {
     yield* leaveSpoken;
     spokenStart = undefined;
-    yield* noteMusic;
+    yield* makeMusicCurrent;
   });
 
   /** Asks the player where it is, unless it still talks about the list before. */
@@ -892,7 +900,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!isInOrder) yield* spokenDevice.notices.show({ type: "places-damaged" });
     const spoken = places.current(spokenOwner);
     // What was played since the app opened is newer.
-    if (isLoaded && store.getState().queue) return yield* noteMusic;
+    if (isLoaded && store.getState().queue) return yield* makeMusicCurrent;
     if (!spoken || currentSpoken(store.getState()) || isLoaded) return;
     const place = placeFor(mediaOf(spoken));
     // Its Place was damaged. Shown at the beginning, it would seem to have been left there.
@@ -972,7 +980,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       yield* forgetWayBack;
       yield* Effect.ignore(player.pause);
       if (isLoaded) showPlayer(yield* player.snapshot);
-      const last = toKeep();
+      const last = toKeep() ?? heldBack;
       if (kept && last) yield* Effect.ignore(kept.save(last));
       if (!currentSpoken(store.getState())) return;
       yield* keepSpoken(true);
@@ -1062,19 +1070,25 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!signedIn) return;
     const before = parkedQueue();
     if (!before) yield* setAside;
-    const { tracks, unshuffled: numbers } = addTracks(
-      {
-        tracks: before?.tracks ?? [],
-        index: before?.place.index ?? 0,
-        unshuffled: before?.unshuffled,
-      },
-      added,
-      where,
-    );
+    const {
+      ended = false,
+      tracks: old,
+      ...queue
+    }: KeptQueue = before ?? {
+      owner: signedIn,
+      tracks: [],
+      unshuffled: undefined,
+      repeat: "off",
+      place: beginning,
+    };
+    const index = ended ? old.length - 1 : queue.place.index;
+    const order = addTracks({ tracks: old, index, unshuffled: queue.unshuffled }, added, where);
     heldBack = {
-      ...(before ?? { owner: signedIn, repeat: "off", place: beginning }),
-      tracks,
-      unshuffled: numbers,
+      ...queue,
+      tracks: order.tracks,
+      unshuffled: order.unshuffled,
+      // One that ended goes on with the first that was added, as it would if it were current.
+      place: ended ? { index: old.length, positionSeconds: 0 } : queue.place,
     };
     showParked();
     yield* save(heldBack);
@@ -1190,7 +1204,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   };
 
   /** Parks the Queue, or keeps the Place in the current Book or Episode, before another one takes over. */
-  const leaveForSpoken = Effect.gen(function* () {
+  const parkForSpoken = Effect.gen(function* () {
     yield* refreshPlace;
     // The Queue stays the device's own, at its Place.
     const queue = toKeep();
@@ -1208,7 +1222,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       Effect.gen(function* () {
         // What is current plays on until the answer, so its Place is only known after it.
         const read = yield* readProgressOf(mediaOf(spoken));
-        yield* leaveForSpoken;
+        yield* parkForSpoken;
         yield* startSpoken(spoken, read);
       }),
     );

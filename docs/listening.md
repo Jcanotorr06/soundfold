@@ -10,7 +10,8 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - The device saves the Place in a Book or an Episode as often as [that in the Queue](#the-queue). Resuming changes the Place only once something is heard. When the app opens again, the current Book or Episode is there, paused at its Place.
 - Soundfold sends the latest saved Place in a Book or an Episode to Audiobookshelf during playback and on pause. If the Source cannot be reached, the latest Place stays pending on the device, including through an app restart.
 - Up to two Mediums can be Parked at once, with no time limit. The device saves which ones, and which was played latest, so they are still there after the app was killed.
-- Playing another Book replaces the one that is current or Parked, and an Episode does the same. The one it replaces keeps its position.
+- Playing another Book replaces the one that is current or Parked, and an Episode does the same.
+- A Queue that has ended is Parked at its start, because nothing else brings it back. A finished Book or Episode isn't Parked.
 - Dismissing hides the offer to resume and keeps the position.
 
 **Where a Dismissal applies.** Dismissing a Book or Episode applies on every device, because Audiobookshelf stores it. It also leaves "continue listening" in Audiobookshelf's own apps, and playing it again brings it back. Audiobookshelf's `items-in-progress` call ignores this, so filter its results. Dismissing music applies to that device only.

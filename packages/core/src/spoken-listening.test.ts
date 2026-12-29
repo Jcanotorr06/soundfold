@@ -1003,6 +1003,58 @@ it.effect("Play next and Add to Queue go to the Parked Queue without starting it
   }),
 );
 
+it.effect.each(["next", "last"] as const)(
+  "a Queue that ended is Parked at its start, and goes on with what is added %s",
+  (where) =>
+    Effect.gen(function* () {
+      const app = yield* openApp(yield* makePretendStorage);
+      yield* app.playAlbum(album, 2);
+      yield* app.listen(60);
+      expect(app.state().player.status).toBe("ended");
+      yield* app.playBook("tides");
+      expect(parkedIn(app)).toEqual(["1@0"]);
+      yield* app.add([track("4"), track("5")], where);
+      expect(parkedIn(app)).toEqual(["4@0"]);
+      yield* app.add([track("6")], where);
+      yield* app.resume("music");
+      expect(ids(app.state().queue ?? [])).toEqual(
+        where === "next" ? ["1", "2", "3", "4", "6", "5"] : ["1", "2", "3", "4", "5", "6"],
+      );
+      expect(yield* app.player.snapshot).toMatchObject({ status: "playing", item: { id: "4" } });
+    }),
+);
+
+it.effect.each(["goes on", "closes"] as const)(
+  "a Parked Queue that couldn't be saved is saved when the app %s",
+  (then) =>
+    Effect.gen(function* () {
+      const storage = yield* makePretendStorage;
+      let isFull = false;
+      const running = Scope.makeUnsafe();
+      const app = yield* openApp({
+        ...storage,
+        write: (changes) =>
+          Effect.suspend(() =>
+            isFull ? Effect.fail(new StorageFailure({ reason: "full" })) : storage.write(changes),
+          ),
+      }).pipe(Scope.provide(running));
+      yield* app.playAlbum(album, 1);
+      yield* app.playBook("tides");
+      yield* app.settle;
+      isFull = true;
+      yield* app.add([track("4")], "last");
+      yield* app.settle;
+      isFull = false;
+      if (then === "closes") yield* Scope.close(running, Exit.void);
+      else yield* app.listen(1);
+
+      const again = yield* openApp(storage);
+      yield* again.settle;
+      yield* again.resume("music");
+      expect(ids(again.state().queue ?? [])).toEqual(["1", "2", "3", "4"]);
+    }),
+);
+
 it.effect("what plays on while Audiobookshelf is asked is Parked where it got to", () =>
   Effect.gen(function* () {
     const server = (yield* makePretendServer).booksAndShows();
