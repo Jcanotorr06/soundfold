@@ -6,6 +6,7 @@ import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
+import type { Medium } from "./player.ts";
 import { type Settings, speedChoices } from "./settings.ts";
 import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Book, Episode, type Progress, type SpokenItem, type SpokenMedia } from "./sources.ts";
@@ -37,13 +38,18 @@ export type EpisodeInShow = typeof EpisodeInShow.Type;
 /** What has one Place of its own. The same rules apply to both. */
 export type Spoken = Book | EpisodeInShow;
 export const isEpisode = (spoken: Spoken): spoken is EpisodeInShow => "showId" in spoken;
+export const mediumOf = (spoken: Spoken) => (isEpisode(spoken) ? "podcast" : "audiobook");
 /** Which one it is, on the server and among the Places. */
 export const mediaOf = (spoken: Spoken): SpokenMedia =>
   isEpisode(spoken)
     ? { kind: "episode", id: spoken.id, showId: spoken.showId }
     : { kind: "book", id: spoken.id };
 
-type SpokenLibrary = { readonly progress: (id: string) => Progress | undefined };
+type SpokenLibrary = {
+  /** Changes with anything in the library, such as progress from another device. */
+  readonly state: Pick<StoreApi<unknown>, "subscribe">;
+  readonly progress: (id: string) => Progress | undefined;
+};
 
 export interface BookmarkSpot {
   readonly bookId: string;
@@ -117,13 +123,18 @@ const PLACES = { area: "places", key: "books/places" } as const;
 const PlacesRecord = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ ...Owner, ...SpokenPlace.fields })),
 );
-/** The whole Book or Episode, so that playing never waits for the library. */
+/** The last Book and the last Episode, whole, so that playing never waits for the library. */
 const CURRENT = { area: "places", key: "books/current" } as const;
 const CurrentRecord = Schema.fromJsonString(
   Schema.Struct({
     ...Owner,
     book: Schema.optionalKey(Book),
     episode: Schema.optionalKey(EpisodeInShow),
+    /**
+     * The Mediums that were played, the current one first and the others Parked. Music is missing if it
+     * was played before all of them.
+     */
+    latest: Schema.Array(Schema.Literals(["music", "audiobook", "podcast"])),
   }),
 );
 const SPEEDS = { area: "places", key: "shows/speeds" } as const;
@@ -132,7 +143,7 @@ const SpeedsRecord = Schema.fromJsonString(
 );
 
 type OwnedPlace = (typeof PlacesRecord.Type)[number];
-type CurrentSpoken = typeof CurrentRecord.Type;
+type LastSpoken = typeof CurrentRecord.Type;
 type ShowSpeed = (typeof SpeedsRecord.Type)[number];
 
 export const isSameItem = (one: SpokenItem, other: SpokenItem) =>
@@ -146,9 +157,14 @@ const withSpeed = (speeds: ReadonlyArray<ShowSpeed>, speed: ShowSpeed) => [
   ...speeds.filter((other) => other.showId !== speed.showId || !isSameAccount(other, speed)),
 ];
 
+const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
+  medium,
+  ...latest.filter((other) => other !== medium),
+];
+
 /**
- * Saves where the listener is in each Book and Episode, which one is current and how fast each Show
- * plays, and finds them again.
+ * Saves where the listener is in each Book and Episode, which one is current, which are Parked and how
+ * fast each Show plays, and finds them again.
  */
 export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageService) {
   const storage = yield* openStoredData().pipe(
@@ -159,8 +175,8 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   /** Of every account. */
   let places: ReadonlyArray<OwnedPlace> = [];
   let savedPlaces = places;
-  let current: CurrentSpoken | undefined;
-  let savedCurrent = current;
+  let last: LastSpoken | undefined;
+  let savedLast = last;
   let speeds: ReadonlyArray<ShowSpeed> = [];
   let savedSpeeds = speeds;
   let isRead = false;
@@ -182,12 +198,10 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   });
 
   const write = Effect.suspend(() => {
-    const [saving, savingCurrent, savingSpeeds] = [places, current, speeds];
+    const [saving, savingLast, savingSpeeds] = [places, last, speeds];
     const changes = [
       ...(saving === savedPlaces ? [] : [{ ...PLACES, value: JSON.stringify(saving) }]),
-      ...(savingCurrent === savedCurrent
-        ? []
-        : [{ ...CURRENT, value: savingCurrent && JSON.stringify(savingCurrent) }]),
+      ...(savingLast === savedLast ? [] : [{ ...CURRENT, value: JSON.stringify(savingLast) }]),
       ...(savingSpeeds === savedSpeeds ? [] : [{ ...SPEEDS, value: JSON.stringify(savingSpeeds) }]),
     ];
     if (changes.length === 0) return Effect.void;
@@ -195,7 +209,7 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
       Effect.tap(() =>
         Effect.sync(() => {
           savedPlaces = saving;
-          savedCurrent = savingCurrent;
+          savedLast = savingLast;
           savedSpeeds = savingSpeeds;
         }),
       ),
@@ -211,21 +225,35 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
       const found = Schema.decodeUnknownOption(CurrentRecord)(
         Option.getOrUndefined(yield* Effect.option(storage.read(CURRENT))),
       );
-      if (Option.isSome(found)) savedCurrent = current = found.value;
+      if (Option.isSome(found)) savedLast = last = found.value;
       return isInOrder;
     }),
     /** What was played last, if it was a Book or an Episode of this account. */
-    current: (owner: SourceDetails): Spoken | undefined =>
-      current && isSameAccount(current, owner) ? (current.book ?? current.episode) : undefined,
-    setCurrent: ({ address, username }: SourceDetails, spoken: Spoken) => {
-      const kept = current?.book ?? current?.episode;
-      if (current && kept === spoken && isSameAccount(current, { address, username })) return;
-      current = isEpisode(spoken)
-        ? { address, username, episode: spoken }
-        : { address, username, book: spoken };
+    current: (owner: SourceDetails): Spoken | undefined => {
+      if (!last || !isSameAccount(last, owner)) return undefined;
+      const [medium] = last.latest;
+      if (medium === "music") return undefined;
+      return medium === "audiobook" ? last.book : last.episode;
     },
+    /** The last Book or the last Episode of this account, also while something else is current. */
+    last: (owner: SourceDetails, medium: "audiobook" | "podcast"): Spoken | undefined => {
+      if (!last || !isSameAccount(last, owner)) return undefined;
+      return medium === "audiobook" ? last.book : last.episode;
+    },
+    /** The Mediums as they were played, the latest first. */
+    latest: (): ReadonlyArray<Medium> => last?.latest ?? [],
+    /** The one that was current is Parked, unless this takes its place. */
+    setCurrent: ({ address, username }: SourceDetails, spoken: Spoken) => {
+      const medium = mediumOf(spoken);
+      const kind = isEpisode(spoken) ? { episode: spoken } : { book: spoken };
+      const same = last && isSameAccount(last, { address, username }) ? last : undefined;
+      if (same?.latest[0] === medium && (same.book === spoken || same.episode === spoken)) return;
+      last = { ...same, address, username, ...kind, latest: withFirst(medium, last?.latest) };
+    },
+    /** Parks the Book or the Episode that is current, because music is played. */
     leaveCurrent: () => {
-      current = undefined;
+      if (last && last.latest[0] !== "music")
+        last = { ...last, latest: withFirst("music", last.latest) };
     },
     get: (owner: SourceDetails, item: SpokenItem): SpokenPlace | undefined =>
       places.find((place) => isSameItem(place.item, item) && isSameAccount(place, owner)),

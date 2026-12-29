@@ -130,6 +130,8 @@ const openApp = Effect.fnUntraced(function* (
     () => 0,
   );
   const covers = { shown: () => undefined, load: () => Effect.succeed("device://cover") };
+  /** Says that the library has something new, such as another progress. */
+  const library = createStore(() => ({ version: 0 }));
   const core = yield* startCore.pipe(
     Effect.provideService(Player, device.player),
     Effect.provideService(MusicSource, {
@@ -145,11 +147,12 @@ const openApp = Effect.fnUntraced(function* (
       connection,
       library: {
         books: {
+          state: library,
           covers,
           book: (id) => books.find((one) => one.id === id),
           progress: (id) => progress.get(id),
         },
-        shows: { ...shows, followPlaces: shows.setPlaces },
+        shows: { ...shows, state: library, followPlaces: shows.setPlaces },
       },
       storage,
       settings,
@@ -170,6 +173,7 @@ const openApp = Effect.fnUntraced(function* (
     ...core.commands.player,
     bookmarks: core.bookmarks,
     shows,
+    library,
     listen,
     connection,
     settings,
@@ -866,6 +870,214 @@ it.effect("a Book leaves the Queue as it is, and music brings it back or keeps i
   }),
 );
 
+/** What is Parked, the latest first, and where each was left. */
+const parkedIn = ({ state }: Pick<Effect.Success<ReturnType<typeof openApp>>, "state">) =>
+  state().parked.map((parked) => {
+    const at = parked.positionSeconds;
+    switch (parked.medium) {
+      case "music":
+        return `${parked.track.id}@${at}`;
+      case "audiobook":
+        return `${parked.book.id}@${at}`;
+      case "podcast":
+        return `${parked.episode.id}@${at}`;
+    }
+  });
+
+it.effect("another Medium Parks the current one, and each resumes at its Place and speed", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    expect(app.state().parked).toEqual([]);
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(3);
+    yield* app.playBook("tides");
+    yield* app.setSpeed(1.5);
+    yield* app.listen(4);
+    expect(parkedIn(app)).toEqual(["2@3"]);
+    yield* app.playEpisode("pilot");
+    yield* app.setSpeed(1.2);
+    yield* app.listen(5);
+    expect(parkedIn(app)).toEqual(["tides@6", "2@3"]);
+
+    yield* app.resume("music");
+    expect(yield* app.player.snapshot).toMatchObject({
+      status: "playing",
+      item: { id: "2" },
+      positionSeconds: 3,
+      speed: 1,
+    });
+    expect(app.state()).toMatchObject({ queue: album, book: undefined, episode: undefined });
+    expect(parkedIn(app)).toEqual(["pilot@6", "tides@6"]);
+
+    yield* app.resume("audiobook");
+    expect(yield* app.player.snapshot).toMatchObject({
+      status: "playing",
+      item: { id: "tides" },
+      positionSeconds: 6,
+      speed: 1.5,
+    });
+    expect(parkedIn(app)).toEqual(["2@3", "pilot@6"]);
+
+    yield* app.resume("podcast");
+    expect(yield* app.player.snapshot).toMatchObject({
+      status: "playing",
+      item: { id: "pilot" },
+      positionSeconds: 6,
+      speed: 1.2,
+    });
+    expect(parkedIn(app)).toEqual(["tides@6", "2@3"]);
+  }),
+);
+
+/** What is current and what is Parked after each save of the scenario below. */
+const parkedSaves = [
+  { why: "music started", places: ["2@0"] },
+  { why: "five seconds of it", places: ["2@5"] },
+  { why: "the Queue was left", places: ["2@7"] },
+  { why: "a Book started", places: ["tides@0", "2@7"] },
+  { why: "five seconds of the Book", places: ["tides@5", "2@7"] },
+  { why: "another speed", places: ["tides@5", "2@7"], bookSpeed: 1.5 },
+  { why: "the Book was left", places: ["tides@8", "2@7"], bookSpeed: 1.5 },
+  { why: "an Episode started", places: ["pilot@0", "tides@8", "2@7"], bookSpeed: 1.5 },
+  { why: "adding to the Parked Queue", places: ["pilot@0", "tides@8", "2@7"], added: true },
+  { why: "five seconds of the Episode", places: ["pilot@5", "tides@8", "2@7"], added: true },
+  { why: "the Episode was left", places: ["pilot@6", "tides@8", "2@7"], added: true },
+  { why: "music went on", places: ["2@7", "pilot@6", "tides@8"], added: true },
+  { why: "five more seconds of it", places: ["2@12", "pilot@6", "tides@8"], added: true },
+];
+
+for (const [at, { why, places, bookSpeed, added }] of parkedSaves.entries()) {
+  it.effect(`every Medium keeps its Place when the app is killed after ${why}`, () =>
+    Effect.gen(function* () {
+      const storage = yield* makePretendStorage;
+      const before = yield* openToKill(killedAfter(at + 1, storage));
+      for (const step of [
+        before.playAlbum(album, 1),
+        before.listen(7),
+        before.playBook("tides"),
+        before.listen(5),
+        before.setSpeed(1.5),
+        before.listen(2),
+        before.playEpisode("pilot"),
+        before.add([track("4")], "next"),
+        before.listen(6),
+        before.resume("music"),
+        before.listen(5),
+      ])
+        yield* Effect.andThen(step, before.settle);
+
+      const after = yield* openApp(storage);
+      yield* after.settle;
+      const { item, positionSeconds, status } = after.state().player;
+      expect(status).toBe("paused");
+      expect([`${item?.id}@${positionSeconds}`, ...parkedIn(after)]).toEqual(places);
+      if (places.length > 1 && !places[0]?.startsWith("2@")) {
+        yield* after.resume("music");
+        expect(yield* after.player.snapshot).toMatchObject({ item: { id: "2" } });
+      }
+      expect(ids(after.state().queue ?? [])).toEqual(
+        added ? ["1", "2", "4", "3"] : ["1", "2", "3"],
+      );
+      if (bookSpeed === undefined) return;
+      yield* after.resume("audiobook");
+      expect((yield* after.player.snapshot).speed).toBe(bookSpeed);
+    }),
+  );
+}
+
+it.effect("Play next and Add to Queue go to the Parked Queue without starting it", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(3);
+    yield* app.playEpisode("pilot");
+    yield* app.listen(2);
+    expect(yield* app.add([track("4")], "next")).toBe(1);
+    expect(yield* app.add([track("5")], "last")).toBe(1);
+    expect(yield* app.player.snapshot).toMatchObject({ status: "playing", item: { id: "pilot" } });
+    expect(app.state()).toMatchObject({ queue: undefined, episode: { id: "pilot" } });
+    expect(parkedIn(app)).toEqual(["2@3"]);
+    yield* app.resume("music");
+    expect(ids(app.state().queue ?? [])).toEqual(["1", "2", "4", "3", "5"]);
+    expect(yield* app.player.snapshot).toMatchObject({ index: 1, positionSeconds: 3 });
+  }),
+);
+
+it.effect("what plays on while Audiobookshelf is asked is Parked where it got to", () =>
+  Effect.gen(function* () {
+    const server = (yield* makePretendServer).booksAndShows();
+    yield* signIn(server);
+    let answer = yield* Deferred.make<void>();
+    const app = yield* openApp(yield* makePretendStorage, {
+      progressSource: {
+        saveProgress: server.saveProgress,
+        readProgress: (item) =>
+          Effect.andThen(
+            Effect.suspend(() => Deferred.await(answer)),
+            server.readProgress(item),
+          ),
+      },
+    });
+    yield* app.playAlbum(album);
+    yield* app.listen(3);
+    const playing = yield* Effect.forkScoped(app.playBook("tides"), { startImmediately: true });
+    yield* app.next;
+    yield* app.advance(2);
+    yield* app.settle;
+    yield* Deferred.succeed(answer, undefined);
+    yield* Fiber.join(playing);
+    expect(app.state().book?.id).toBe("tides");
+    expect(parkedIn(app)).toEqual(["2@2"]);
+
+    yield* app.advance(4);
+    answer = yield* Deferred.make<void>();
+    const resuming = yield* Effect.forkScoped(app.playEpisode("pilot"), { startImmediately: true });
+    yield* app.advance(3);
+    yield* app.settle;
+    yield* Deferred.succeed(answer, undefined);
+    yield* Fiber.join(resuming);
+    expect(parkedIn(app)).toEqual(["tides@7", "2@2"]);
+    yield* app.resume("music");
+    expect(yield* app.player.snapshot).toMatchObject({ item: { id: "2" }, positionSeconds: 2 });
+  }),
+);
+
+it.effect("a Medium stays Parked until it is finished or another item replaces it", () =>
+  Effect.gen(function* () {
+    const progress = new Map<string, KeptProgress>();
+    const app = yield* openApp(yield* makePretendStorage, { progress });
+    yield* app.playBook("tides");
+    yield* app.listen(6);
+    yield* app.playEpisode("pilot");
+    yield* app.listen(7);
+    yield* app.playBook("light");
+    yield* app.listen(8);
+    yield* app.playEpisode("slack");
+    yield* app.listen(9);
+    expect(parkedIn(app)).toEqual(["light@8"]);
+    yield* app.playAlbum(album);
+    expect(parkedIn(app)).toEqual(["slack@9", "light@8"]);
+
+    yield* app.markFinished({ kind: "book", id: "light" }, true);
+    expect(parkedIn(app)).toEqual(["slack@9"]);
+
+    // Another device goes on with the Episode, and finishes it.
+    const elsewhere = { id: "episode/slack", positionSeconds: 900, dismissed: false };
+    progress.set("slack", { ...elsewhere, updatedAt: 60_000, finished: false });
+    app.library.setState({ version: 1 });
+    yield* app.settle;
+    expect(parkedIn(app)).toEqual(["slack@900"]);
+    progress.set("slack", { ...elsewhere, updatedAt: 70_000, finished: true });
+    app.library.setState({ version: 2 });
+    yield* app.settle;
+    expect(parkedIn(app)).toEqual([]);
+
+    // Those that were replaced kept their Places.
+    yield* app.playBook("tides");
+    expect(yield* app.player.snapshot).toMatchObject({ positionSeconds: 6 });
+  }),
+);
+
 it.effect("a Place stays as it is until something is heard", () =>
   Effect.gen(function* () {
     const app = yield* openApp(yield* makePretendStorage);
@@ -1014,6 +1226,36 @@ it.effect("another account sees neither the Book nor its Place", () =>
     yield* settle;
     yield* playBook("tides");
     expect(yield* player.snapshot).toMatchObject({ positionSeconds: 20 });
+  }),
+);
+
+it.effect("another account sees nothing that was Parked, and the first one finds it again", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openToKill(storage);
+    yield* app.playBook("tides");
+    yield* app.listen(6);
+    yield* app.playAlbum(album);
+    yield* app.listen(3);
+    yield* app.playEpisode("pilot");
+    yield* app.listen(7);
+    app.connection.setState({ source: { ...account, username: "Zoë" } });
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ queue: undefined, episode: undefined, parked: [] });
+    app.connection.setState({ source: account });
+    yield* app.settle;
+    const { state } = app;
+    expect(ids(state().queue ?? [])).toEqual(["1", "2", "3"]);
+    expect(state().player).toMatchObject({ status: "paused", positionSeconds: 3 });
+    expect(parkedIn(app)).toEqual(["pilot@7", "tides@6"]);
+    yield* app.play;
+    yield* app.listen(1);
+
+    // The Queue is what was played last, also after a restart.
+    const again = yield* openApp(storage);
+    yield* again.settle;
+    expect(again.state().player).toMatchObject({ item: { id: "1" } });
+    expect(parkedIn(again)).toEqual(["pilot@7", "tides@6"]);
   }),
 );
 
