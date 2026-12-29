@@ -7,6 +7,7 @@ How Soundfold keeps a listener's **Place** in each **Medium**, what plays next, 
 One Medium is current. The others stay Parked until the listener finishes, replaces or Dismisses them.
 
 - Every unfinished Book and Episode keeps its own position, not only the last one played.
+- The device saves the Place in a Book as often as [that in the Queue](#the-queue), together with the Book's own speed. When the app opens again, the current Book is there, paused at its Place.
 - Up to two Mediums can be Parked at once, with no time limit.
 - Dismissing hides the offer to resume and keeps the position.
 
@@ -127,6 +128,7 @@ The most recent listening wins here too. This section applies to any client that
 | --- | --- | --- | --- |
 | Speed | Each Book and each Show, from one default for Books and one for Shows | 1× | 0.5× to 3×, in steps of 0.1 |
 | Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
+| Going back when [resuming](#resuming) | Books and Episodes | On | On or off |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
