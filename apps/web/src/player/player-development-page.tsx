@@ -1,4 +1,5 @@
 import { type Album, albumItems, type RunningCore } from "@soundfold/core";
+import { useLocation } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { useState, useSyncExternalStore } from "react";
 
@@ -7,9 +8,9 @@ import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.t
 
 import { useMusicLibrary } from "../library/use-music-library.ts";
 import { Page } from "../shell/page.tsx";
-import { settings } from "../start-up.ts";
+import { activeTab, settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-import { useCore } from "./use-player.ts";
+import { BookDevelopmentControls } from "./book-development-controls.tsx";
 
 // Plays albums of the connected Navidrome with the real player, at /player-development. The journeys
 // and the measuring tool use it, and it isn't part of the app.
@@ -24,8 +25,31 @@ const texts = {
 const noAlbums: ReadonlyArray<Album> = [];
 
 export function PlayerDevelopmentPage() {
-  const core = useCore();
-  return <Page name={texts.name}>{core && <Controls core={core} />}</Page>;
+  const tab = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
+  const search = useLocation({ select: (location) => location.searchStr });
+  const query = new URLSearchParams(search);
+  const book = query.get("book");
+  const duration = Number(query.get("duration"));
+  const resume = Number(query.get("resume"));
+  const bookIsValid =
+    book && /^https?:\/\//u.test(book) && Number.isFinite(duration) && duration > 0;
+  if (tab.status !== "active") return null;
+  const { core, developmentPlayer } = tab.running;
+  return (
+    <Page name={texts.name}>
+      {bookIsValid && developmentPlayer ? (
+        <BookDevelopmentControls
+          key={search}
+          player={developmentPlayer}
+          address={book}
+          duration={duration}
+          resume={resume}
+        />
+      ) : (
+        <Controls core={core} />
+      )}
+    </Page>
+  );
 }
 
 function Controls({ core }: { readonly core: RunningCore }) {

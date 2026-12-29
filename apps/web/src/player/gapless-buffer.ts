@@ -16,34 +16,48 @@ const KEEPS_RATE = navigator.userAgent.toLowerCase().includes("firefox");
 const KEEP_SECONDS = 20;
 
 /** One stretch of sound that an audio element plays through without a gap, filled as it plays. */
-export function openGaplessBuffer(element: HTMLAudioElement) {
+export const openGaplessBuffer = (element: HTMLAudioElement) =>
+  openMediaBuffer(element, FLAC_IN_MP4);
+
+export function openMediaBuffer(element: HTMLAudioElement, type: string) {
   const media = new MediaSource();
   const address = URL.createObjectURL(media);
   element.src = address;
   let buffer: SourceBuffer | undefined;
   let firstRate: number | undefined;
+  const closed = new AbortController();
+  const opened = Promise.withResolvers<void>();
+  let openError: unknown;
+  function open() {
+    try {
+      buffer = media.addSourceBuffer(type);
+    } catch (error) {
+      openError = error;
+    }
+    settle();
+  }
+  function settle() {
+    URL.revokeObjectURL(address);
+    media.removeEventListener("sourceopen", open);
+    element.removeEventListener("error", settle);
+    opened.resolve();
+  }
+  media.addEventListener("sourceopen", open, { once: true });
+  element.addEventListener("error", settle, { once: true });
   // The browser allows one change at a time.
-  let last: Promise<unknown> = new Promise<void>((resolve) => {
-    media.addEventListener(
-      "sourceopen",
-      () => {
-        URL.revokeObjectURL(address);
-        buffer = media.addSourceBuffer(FLAC_IN_MP4);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  let last: Promise<unknown> = opened.promise;
 
   function change(work: (target: SourceBuffer) => void): Promise<void> {
     const changed = last.then(
       () =>
         new Promise<void>((resolve, reject) => {
-          if (!buffer) return reject(new Error("The buffer is closed."));
+          if (!buffer) return reject(openError ?? new Error("The buffer is closed."));
           const target = buffer;
           const done = (error?: Error) => {
             target.removeEventListener("updateend", finish);
             target.removeEventListener("error", fail);
+            element.removeEventListener("error", fail);
+            closed.signal.removeEventListener("abort", fail);
             if (error) reject(error);
             else resolve();
           };
@@ -51,6 +65,8 @@ export function openGaplessBuffer(element: HTMLAudioElement) {
           const fail = () => done(new Error("The browser can't read this audio."));
           target.addEventListener("updateend", finish);
           target.addEventListener("error", fail);
+          element.addEventListener("error", fail);
+          closed.signal.addEventListener("abort", fail, { once: true });
           try {
             work(target);
             if (!target.updating) done();
@@ -70,7 +86,7 @@ export function openGaplessBuffer(element: HTMLAudioElement) {
       return !KEEPS_RATE || sampleRate === firstRate;
     },
     /** `startSeconds` is where the Track begins in this buffer. */
-    append: async (bytes: ReadonlyArray<Bytes>, startSeconds: number) => {
+    append: async (bytes: ReadonlyArray<Bytes>, startSeconds?: number) => {
       await change((target) => {
         const old = element.currentTime - KEEP_SECONDS;
         const first = target.buffered.length > 0 ? target.buffered.start(0) : old;
@@ -78,7 +94,7 @@ export function openGaplessBuffer(element: HTMLAudioElement) {
         if (old - first > KEEP_SECONDS) target.remove(0, old);
       });
       await change((target) => {
-        target.timestampOffset = startSeconds;
+        if (startSeconds !== undefined) target.timestampOffset = startSeconds;
         target.appendBuffer(joinBytes(bytes));
       });
     },
@@ -100,6 +116,8 @@ export function openGaplessBuffer(element: HTMLAudioElement) {
     },
     close: () => {
       buffer = undefined;
+      closed.abort();
+      settle();
     },
   };
 }
