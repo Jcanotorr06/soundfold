@@ -31,7 +31,7 @@ import {
 } from "./measure-android-spoken.ts";
 
 // Measures the Android player on a connected phone, and prints tables to paste into the PR.
-// docs/testing.md#audio-output
+// docs/measuring.md#android-player
 
 const NAVIDROME = 14533;
 /** Where the app asks for a made-up newer Place. */

@@ -89,7 +89,7 @@ Log through Effect's logger, with a named span around each command and server re
 
 ### Long lists
 
-Long lists on Android use LegendList. [Measured](testing.md#library-measurements) on the Pixel 9, with its screen at 60 Hz, on December 26, 2026, while scrolling quickly for 14 seconds:
+Long lists on Android use LegendList. [Measured](measuring.md#android-library) on the Pixel 9, with its screen at 60 Hz, on December 26, 2026, while scrolling quickly for 14 seconds:
 
 | List | Late frames | 90% of frames took at most | Memory for the whole app |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ Frames can be on time while rows are still missing, so also look at pictures tak
 
 Such a height is a whole number of pixels on every screen. With others, the same row is a pixel higher in some places than in others, and LegendList moves all its rows for each new one. Longer titles wrap, and with many of them hard flicks still show empty space. Ordinary ones don't. FlatList showed none, but its memory grew to 800 MB while scrolling.
 
-The browser app uses TanStack Virtual. [Measured](testing.md#audio-output) on a PC at 60 Hz on December 27, 2026, in the table of 50,000 Tracks, for 5 seconds each:
+The browser app uses TanStack Virtual. [Measured](measuring.md#browser) on a PC at 60 Hz on December 27, 2026, in the table of 50,000 Tracks, for 5 seconds each:
 
 | Late frames | Chromium | Edge | Firefox |
 | --- | --- | --- | --- |
@@ -134,7 +134,7 @@ Sorting all of them took 0.12 to 0.28 seconds.
 - **Android:** three rules from `eslint-plugin-react-native-a11y`: a button or text box must say what it is, a button can't hold another button, and an accessibility action needs its handler. The plugin's other rules check the values of props, which the types already do, or ask for a hint on every label, which a screen reader would then read out each time. It is written for ESLint 8 but runs in Oxlint. It misses a button that has a role but no name. The [Maestro journeys](testing.md#accessibility) catch that.
 - **Untranslated text:** `no-unlocalized-strings` from `eslint-plugin-lingui`, in the apps and `packages/text`. It can't tell one lowercase word from a value in code, so `jsx-no-literals` covers those on screens.
 - **Left and right:** a rule of our own that rejects "left" and "right" where "start" and "end" would do, in Tailwind classes and in React Native's style objects. We found no ready-made one. `pnpm check:repo` does the same for CSS files, and rejects a color there that isn't a theme variable.
-- **Light and dark, web:** a rule of our own that rejects `dark:` classes, because they follow the device even when Settings forces a theme. `pnpm check:repo` does the same for the web app's CSS files, and fails when a component is missing from the [component sheet](testing.md#web-app).
+- **Light and dark, web:** a rule of our own that rejects `dark:` classes, because they follow the device even when Settings forces a theme. `pnpm check:repo` does the same for the web app's CSS files, and fails when a component is missing from the [component sheet](journeys.md#web-app).
 - **Links that look like buttons, web:** a rule of our own that rejects `<Button render={<Link />}>`, because Base UI announces it as a button. Use a `Link` with `buttonVariants`.
 
 A PR also fails when the English text file doesn't match the code, or an app's `tokens.css` doesn't match the [design tokens](visual-design.md#building-it). `pnpm text` and `pnpm tokens` update them.

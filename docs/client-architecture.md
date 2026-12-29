@@ -72,7 +72,7 @@ A seek or reload changes the position revision on the first affected snapshot. O
 
 Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it. Play also works while a list is still loading. The core counts on that, because a browser wants to hear soon after a tap that it leads to sound.
 
-The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which gives the app's own player lists that the app can't make, such as an album with each Track's own gain. Android has [the same](testing.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
+The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which gives the app's own player lists that the app can't make, such as an album with each Track's own gain. Android has [the same](measuring.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data
 
@@ -94,8 +94,8 @@ Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because on
 | Where | Vite+ does | Something else does |
 | --- | --- | --- |
 | Whole repo | Linting, formatting, type checking, running tasks | pnpm installs and patches |
-| `apps/web`, the packages and `tools` | Building the web app, and tests | Playwright runs the web app's [journeys](testing.md#web-app) |
-| `apps/android` | Starting its scripts | Expo bundles and builds, and Maestro [tests](testing.md#android-app) |
+| `apps/web`, the packages and `tools` | Building the web app, and tests | Playwright runs the web app's [journeys](journeys.md#web-app) |
+| `apps/android` | Starting its scripts | Expo bundles and builds, and Maestro [tests](journeys.md#android-app) |
 | `apps/desktop` | Building the TypeScript | electron-builder makes the installer |
 
 Apps use the packages directly as TypeScript, so the packages have no build step.
