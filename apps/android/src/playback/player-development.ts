@@ -1,5 +1,16 @@
-import { albumItems, type RunningMusicLibrary } from "@soundfold/core";
+import {
+  albumItems,
+  bookItem,
+  defaultSkips,
+  episodeItem,
+  type PlaybackItem,
+  type PlaybackPlan,
+  type RunningBooksLibrary,
+  type RunningMusicLibrary,
+  type RunningShowsLibrary,
+} from "@soundfold/core";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 // What tools/measure-android-player.ts needs, in builds made with EXPO_PUBLIC_PLAYER_DEVELOPMENT=1.
@@ -28,6 +39,61 @@ export const loadAlbum = Effect.fnUntraced(function* (
 ) {
   const album = library.albums("name").find((one) => one.title === title);
   return album && (yield* albumItems(library, album.id, inAlbumOrder));
+});
+
+export type SpokenRequest = {
+  /** Of a Book or an Episode of the connected Audiobookshelf. */
+  readonly title?: string;
+  /** Or the addresses of files, and their lengths, with "|" between them. Several are one Book. */
+  readonly book?: string;
+  readonly duration?: string;
+  readonly speed?: string;
+  readonly back?: string;
+  readonly forward?: string;
+};
+
+/** Finds something spoken, and its files when they aren't Audiobookshelf's. */
+export const loadSpoken = Effect.fnUntraced(function* (
+  libraries: { readonly books: RunningBooksLibrary; readonly shows: RunningShowsLibrary },
+  { title, book, duration, speed, back, forward }: SpokenRequest,
+) {
+  const settings = {
+    speed: Number(speed ?? 1),
+    skips: {
+      backSeconds: Number(back ?? defaultSkips.backSeconds),
+      forwardSeconds: Number(forward ?? defaultSkips.forwardSeconds),
+    },
+  };
+  const [first, ...others] = (book?.split("|") ?? []).map((address, index) => ({
+    url: Redacted.make(address),
+    contentType: "audio/mpeg",
+    durationSeconds: Number(duration?.split("|")[index]),
+  }));
+  if (first) {
+    const [one = 0, two, ...more] = [first, ...others].map((file) => file.durationSeconds);
+    const item: PlaybackItem = {
+      ...settings,
+      ...(two === undefined ? {} : { parts: [one, two, ...more] }),
+      id: "book",
+      medium: "audiobook",
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- Only in development builds.
+      title: "Book",
+      durationSeconds: [one, two ?? 0, ...more].reduce((total, length) => total + length),
+      gainDb: 0,
+    };
+    const resolve: PlaybackPlan["resolve"] = () => Effect.succeed({ files: [first, ...others] });
+    return { item, resolve };
+  }
+  const bookId = libraries.books.books("name").find((one) => one.title === title)?.id;
+  const episodeId = libraries.shows
+    .shows("name")
+    .flatMap(({ id }) => libraries.shows.episodesOf(id))
+    .find((episode) => episode.title === title)?.id;
+  const item =
+    bookId === undefined
+      ? yield* episodeItem(libraries.shows, episodeId ?? "", settings)
+      : yield* bookItem(libraries.books, bookId, settings);
+  return item && { item };
 });
 
 /** Asks the tool for a made-up newer Place, as another device would have left on the server. */

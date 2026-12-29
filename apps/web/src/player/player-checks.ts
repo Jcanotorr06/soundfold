@@ -1,7 +1,9 @@
 import {
   checkPlayer,
+  checkSpokenAudio,
   ContractViolation,
   finishItem,
+  type PlaybackMedia,
   type PlayerFailure,
   type RemoteCommand,
 } from "@soundfold/core";
@@ -30,12 +32,13 @@ function catchButtons() {
 export const checkWebPlayer = (
   server: string,
   type: "flac" | "wav",
+  kind: "music" | "spoken",
 ): Effect.Effect<void, ContractViolation | PlayerFailure> =>
   Effect.gen(function* () {
     const press = catchButtons();
     const player = yield* makeWebPlayer;
-    yield* checkPlayer(player, {
-      media: (id) => ({
+    const fixture = {
+      media: (id: string): PlaybackMedia => ({
         files: [
           {
             url: Redacted.make(`${server}/${id}.${type}`),
@@ -46,5 +49,6 @@ export const checkWebPlayer = (
       }),
       finishItem: finishItem(player),
       press,
-    });
+    };
+    yield* kind === "music" ? checkPlayer(player, fixture) : checkSpokenAudio(player, fixture);
   }).pipe(Effect.scoped);

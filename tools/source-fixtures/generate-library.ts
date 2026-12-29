@@ -204,7 +204,7 @@ function makeBooks(root: string) {
   makeEbook(ebook);
 }
 
-/** A second library, with an author who is also in the first one, and a series. */
+/** A second library, with an author who is also in the first one, a series, and two kinds of M4A. */
 function makeMoreBooks(root: string) {
   for (const { author, folder, title, narrator } of [
     { author: "Ana Núñez", folder: "The Voyages/Vol 2 - First Light", title: "First Light" },
@@ -222,6 +222,30 @@ function makeMoreBooks(root: string) {
       date: "2011",
       ...(narrator === undefined ? {} : { composer: narrator }),
     });
+  }
+}
+
+/**
+ * Audiobookshelf gives both the same type, though most browsers play only the AAC. The sweep goes on
+ * through all files and tells the place, also once the server has made one stream of them.
+ */
+function makeM4aBooks(root: string) {
+  for (const { title, extension, codec, seconds, files } of [
+    { title: "Brass Key", extension: "m4b", codec: "aac", seconds: 60, files: 1 },
+    { title: "Copper Bell", extension: "m4a", codec: "alac", seconds: 150, files: 2 },
+  ]) {
+    const directory = join(root, "more-books", "Ben Ode", title);
+    mkdirSync(directory, { recursive: true });
+    cover(directory, "320x320", "gray");
+    for (let file = 0; file < files; file++) {
+      const at = `(t+${file * seconds})`;
+      audio(
+        join(directory, `${title}${files > 1 ? ` ${file + 1}` : ""}.${extension}`),
+        `aevalsrc=0.12*sin(2*PI*(220*${at}+0.4*${at}*${at})):s=22050:d=${seconds}`,
+        codec,
+        { title, album: title, artist: "Ben Ode", track: String(file + 1) },
+      );
+    }
   }
 }
 
@@ -270,6 +294,7 @@ try {
   makeAlbums(staging);
   makeBooks(staging);
   makeMoreBooks(staging);
+  makeM4aBooks(staging);
   makeShows(staging);
   if (size === "large") makeLargeMusic(staging);
   renameSync(staging, output);

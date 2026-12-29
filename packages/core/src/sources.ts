@@ -270,6 +270,10 @@ export type Show = typeof Show.Type;
 
 export type ShowsLibraryPart = LibraryPart & { readonly shows: ReadonlyArray<Show> };
 export type SpokenItem = { readonly kind: "book" | "episode"; readonly id: string };
+/** What it takes to find the audio. The server keeps an Episode with its Show. */
+export type SpokenMedia =
+  | { readonly kind: "book"; readonly id: string }
+  | { readonly kind: "episode"; readonly id: string; readonly showId: string };
 export type Progress = {
   readonly positionSeconds: number;
   readonly updatedAt: number;
@@ -330,7 +334,7 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readUpNext: SourceEffect<ReadonlyArray<string>>;
   readonly changeUpNext: (edits: ReadonlyArray<UpNextEdit>) => SourceEffect<void>;
   readonly resolveSpoken: (
-    item: SpokenItem,
+    item: SpokenMedia,
     capabilities: AudioCapabilities,
   ) => SourceEffect<PlaybackMedia>;
   // Subscribing and Fetching are later releases.
@@ -340,6 +344,9 @@ export interface BooksAndShowsSourceService extends SourceConnection<
 type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
   Partial<Pick<MusicSourceService, "readQueue" | "saveQueue">>;
 export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
-export const BooksAndShowsSource = Context.Service<BooksAndShowsSourceService>(
+/** What the core uses of a spoken Source. Audiobookshelf's doesn't have progress yet. */
+type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
+  Partial<Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">>;
+export const BooksAndShowsSource = Context.Service<PlayableSpokenSource>(
   "@soundfold/core/BooksAndShowsSource",
 );

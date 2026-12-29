@@ -20,7 +20,6 @@ export const makePretendPlayer = Effect.gen(function* () {
   let loads = 0;
   let plan: PlaybackPlan | undefined;
   let state = idlePlayer;
-  let speed = 1;
   let repeat: Repeat = "off";
   let positionRevision = 0;
 
@@ -50,8 +49,9 @@ export const makePretendPlayer = Effect.gen(function* () {
       return yield* invalidPosition;
     }
     const turn = ++loads;
+    // What was set for an item stays while it loads again.
+    const speed = next === plan && index === state.index ? state.speed : item.speed;
     plan = next;
-    speed = item.speed;
     // Shown before it can be heard, and it can be played meanwhile.
     yield* publish({
       status,
@@ -59,6 +59,7 @@ export const makePretendPlayer = Effect.gen(function* () {
       item,
       positionSeconds,
       seekingLimited: false,
+      speed,
       positionRevision: isJoin ? positionRevision : ++positionRevision,
     });
     yield* next.resolve(item).pipe(
@@ -75,6 +76,7 @@ export const makePretendPlayer = Effect.gen(function* () {
   const advance = Effect.fnUntraced(function* (seconds: number) {
     if (!plan) return;
     while (state.status === "playing" && state.item) {
+      const { speed } = state;
       const remaining = seconds * speed;
       const toEnd = state.item.durationSeconds - state.positionSeconds;
       if (remaining < toEnd) {
@@ -141,11 +143,7 @@ export const makePretendPlayer = Effect.gen(function* () {
       ),
     setSpeed: (value) =>
       Effect.suspend(() =>
-        Number.isFinite(value) && value > 0
-          ? Effect.sync(() => {
-              speed = value;
-            })
-          : invalidPosition,
+        Number.isFinite(value) && value > 0 ? publish({ ...state, speed: value }) : invalidPosition,
       ),
     // A silent player has no audible output to attenuate.
     setVolume: (volume) => (volume >= 0 && volume <= 1 ? Effect.void : invalidPosition),

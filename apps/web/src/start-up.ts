@@ -1,4 +1,5 @@
 import {
+  BooksAndShowsSource,
   makeFetchNetwork,
   makeNotices,
   makeSettings,
@@ -108,6 +109,7 @@ export const activeTab = Effect.runSync(
           core: yield* startCore.pipe(
             Effect.provideService(Player, player),
             Effect.provideService(MusicSource, navidrome),
+            Effect.provideService(BooksAndShowsSource, audiobookshelf),
             Effect.provideService(MusicOnDevice, {
               connection: music.state,
               covers: musicLibrary.covers,

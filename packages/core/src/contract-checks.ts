@@ -12,8 +12,10 @@ import type { CoverStore } from "./covers.ts";
 import type { DownloaderService } from "./downloader.ts";
 import {
   type PlaybackItem,
+  type PlaybackMedia,
   PlayerFailure,
   type PlayerService,
+  type PlayerSnapshot,
   type RemoteCommand,
 } from "./player.ts";
 import type {
@@ -145,9 +147,7 @@ export function checkDownloader(downloader: DownloaderService, fixtureBytes: num
 }
 
 export type PlayerCheckFixture = {
-  readonly media: (id: string) => {
-    readonly files: readonly [typeof fixtureFile, ...Array<typeof fixtureFile>];
-  };
+  readonly media: (id: string) => PlaybackMedia;
   readonly finishItem: Effect.Effect<void>;
   readonly press: (command: RemoteCommand) => Effect.Effect<void>;
 };
@@ -171,6 +171,16 @@ export const finishItem = (player: PlayerService) =>
       Stream.runDrain,
     );
   }).pipe(Effect.scoped);
+
+/** The real players need about half a minute for the longest checks, which wait for a lost connection twice. */
+const withinLimit = <Failure, Needs>(
+  checks: Effect.Effect<void, Failure, Needs>,
+  currentStep: () => string,
+) =>
+  Effect.timeoutOrElse(checks, {
+    duration: "55 seconds",
+    orElse: () => Effect.fail(new ContractViolation({ check: currentStep(), timedOut: true })),
+  });
 
 export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) {
   return Effect.gen(function* () {
@@ -388,46 +398,98 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* Fiber.join(playing);
       const played = yield* player.snapshot;
       yield* check(played.status === "playing" && played.item?.id === first.id, step);
-    }).pipe(
-      Effect.scoped,
-      // The real players take about half a minute, including two connection timeouts.
-      Effect.timeoutOrElse({
-        duration: "55 seconds",
-        orElse: () => Effect.fail(new ContractViolation({ check: step, timedOut: true })),
-      }),
-    );
+    }).pipe(Effect.scoped, (checks) => withinLimit(checks, () => step));
   });
 }
 
-/** Run in addition to the music checks once an adapter supports multi-file Books. */
-export function checkMultiFileBook(
+/** What every Player must do with a Book of two files, each a minute long. */
+export function checkSpokenAudio(
   player: PlayerService,
-  media: ReturnType<PlayerCheckFixture["media"]>,
+  fixture: Pick<PlayerCheckFixture, "media" | "finishItem">,
 ) {
+  let step = "prepare-in-a-later-file";
   return Effect.gen(function* () {
+    const track = {
+      id: "first",
+      title: "Fixture Track",
+      medium: "music",
+      durationSeconds: 60,
+      gainDb: 0,
+      speed: 1,
+    } as const;
     const book = {
+      ...track,
       id: "book",
       title: "Fixture Book",
       medium: "audiobook",
-      durationSeconds: 60,
-      parts: [30, 30],
-      gainDb: 0,
+      durationSeconds: 120,
+      parts: [60, 60],
       speed: 1.5,
+      skips: { backSeconds: 10, forwardSeconds: 45 },
     } as const;
-    yield* player.prepare({
-      items: [book],
-      start: { index: 0, positionSeconds: 20 },
-      resolve: () => Effect.succeed(media),
-    });
-    yield* player.seek(42);
-    const state = yield* player.snapshot;
-    yield* check(
+    const prepare = (index: number, positionSeconds: number) =>
+      player.prepare({
+        items: [book, track],
+        start: { index, positionSeconds },
+        resolve: (item) =>
+          Effect.succeed({
+            files:
+              item.id === book.id
+                ? [...fixture.media("first").files, ...fixture.media("next").files]
+                : fixture.media(item.id).files,
+          }),
+      });
+    const isAt = (state: PlayerSnapshot, positionSeconds: number, speed: number) =>
+      state.index === 0 &&
       state.item?.id === book.id &&
-        state.item.durationSeconds === 60 &&
-        state.positionSeconds === 42,
-      "seek-across-book-files-as-one-item",
+      state.positionSeconds === positionSeconds &&
+      state.speed === speed;
+
+    yield* prepare(0, 80);
+    const resumed = yield* player.snapshot;
+    yield* check(resumed.status === "paused" && isAt(resumed, 80, 1.5), step);
+    step = "seek-across-book-files-as-one-item";
+    yield* player.seek(20);
+    yield* check(isAt(yield* player.snapshot, 20, 1.5), step);
+    step = "keep-a-changed-speed-across-files";
+    yield* player.setSpeed(2.5);
+    yield* player.seek(90);
+    yield* check(isAt(yield* player.snapshot, 90, 2.5), step);
+
+    step = "play-on-from-one-file-to-the-next";
+    const changes = yield* player.observe;
+    yield* player.seek(59);
+    yield* player.play;
+    const heard = yield* changes.pipe(
+      Stream.filter((event) => event.type === "state"),
+      Stream.takeUntil(({ state }) => state.positionSeconds > 61 || state.status === "failed"),
+      Stream.runCollect,
     );
-  });
+    const seekedAt = heard.findIndex(({ state }) => state.positionSeconds === 59);
+    const joined = heard.slice(seekedAt).map(({ state }) => state);
+    yield* check(
+      seekedAt >= 0 &&
+        joined.every(
+          ({ item, index, status }) =>
+            item?.id === book.id && index === 0 && status !== "failed" && status !== "ended",
+        ) &&
+        joined.every(
+          ({ positionSeconds }, at) => positionSeconds >= (joined[at - 1]?.positionSeconds ?? 0),
+        ),
+      step,
+    );
+
+    step = "each-item-has-its-own-speed";
+    yield* player.skipTo(1);
+    yield* check((yield* player.snapshot).speed === 1, step);
+    yield* player.skipTo(0);
+    yield* check((yield* player.snapshot).speed === 1.5, step);
+    step = "go-on-from-a-book-at-the-speed-of-music";
+    yield* player.play;
+    yield* fixture.finishItem;
+    const music = yield* player.snapshot;
+    yield* check(music.item?.id === track.id && music.speed === 1, step);
+  }).pipe(Effect.scoped, (checks) => withinLimit(checks, () => step));
 }
 
 export function checkSourceConnection<SignIn>(input: {

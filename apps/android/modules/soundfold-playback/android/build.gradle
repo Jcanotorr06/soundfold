@@ -19,5 +19,6 @@ kotlin {
 dependencies {
   implementation project(':react-native-audio-browser')
   implementation "androidx.media3:media3-exoplayer:${rootProject.property('AudioBrowser_media3Version')}"
+  implementation "androidx.media3:media3-extractor:${rootProject.property('AudioBrowser_media3Version')}"
   implementation "androidx.media3:media3-session:${rootProject.property('AudioBrowser_media3Version')}"
 }

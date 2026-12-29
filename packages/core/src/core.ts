@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
-import { Player, PlayerFailure, type RemoteCommand } from "./player.ts";
+import { defaultSkips, isSpoken, Player, PlayerFailure, type RemoteCommand } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
@@ -12,6 +12,7 @@ import {
   type QueuePlace,
   type SourceFailure,
   type SpokenItem,
+  type SpokenMedia,
 } from "./sources.ts";
 import type { SourceKind } from "./storage.ts";
 
@@ -30,6 +31,7 @@ function withSource<S, A>(
 }
 
 const missingMusic = Effect.fail(new SourceMissing({ source: "music" }));
+const missingSpoken = Effect.fail(new SourceMissing({ source: "books-and-shows" }));
 
 function mediaFailure(failure: SourceMissing | SourceFailure) {
   if (failure instanceof SourceMissing) return new PlayerFailure({ reason: "unavailable" });
@@ -66,20 +68,24 @@ export const startCore = Effect.gen(function* () {
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
   const updates = yield* player.observe;
   const { capabilities } = player;
-  const listening = yield* startListening((item) =>
+  const resolveSpoken = (media: SpokenMedia) =>
+    withSource(booksAndShows, "books-and-shows", (source) =>
+      source.resolveSpoken(media, capabilities),
+    );
+  const listening = yield* startListening(({ id, medium, showId }) =>
     Effect.mapError(
-      item.medium === "music"
-        ? withSource(music, "music", (source) => source.resolveTrack(item.id, capabilities))
-        : withSource(booksAndShows, "books-and-shows", (source) =>
-            source.resolveSpoken(
-              { kind: item.medium === "audiobook" ? "book" : "episode", id: item.id },
-              capabilities,
-            ),
-          ),
+      medium === "music"
+        ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
+        : medium === "audiobook"
+          ? resolveSpoken({ kind: "book", id })
+          : showId === undefined
+            ? Effect.die("An Episode came without its Show.")
+            : resolveSpoken({ kind: "episode", id, showId }),
       mediaFailure,
     ),
   );
-  const { playTracks, playShuffled, prepare, play, pause, skip, seek, jump } = listening.commands;
+  const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
+  const { skip, seek, jump, setSpeed } = listening.commands;
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   const commands = {
@@ -103,6 +109,7 @@ export const startCore = Effect.gen(function* () {
       skip: (step: -1 | 1) => playerAction("skip", skip(step)),
       seek: (seconds: number) => playerAction("seek", seek(seconds)),
       jump: (seconds: number) => playerAction("jump", jump(seconds)),
+      setSpeed: (speed: number) => playerAction("set-speed", setSpeed(speed)),
     },
     music: {
       readQueue: logOperation(
@@ -119,32 +126,42 @@ export const startCore = Effect.gen(function* () {
       readProgress: (item: SpokenItem) =>
         logOperation(
           "command.books-and-shows.read-progress",
-          withSource(booksAndShows, "books-and-shows", (source) => source.readProgress(item)),
+          withSource(
+            booksAndShows,
+            "books-and-shows",
+            ({ readProgress }) => readProgress?.(item) ?? missingSpoken,
+          ),
         ),
       saveProgress: (item: SpokenItem, progress: Omit<Progress, "updatedAt">) =>
         logOperation(
           "command.books-and-shows.save-progress",
-          withSource(booksAndShows, "books-and-shows", (source) =>
-            source.saveProgress(item, progress),
+          withSource(
+            booksAndShows,
+            "books-and-shows",
+            ({ saveProgress }) => saveProgress?.(item, progress) ?? missingSpoken,
           ),
         ),
     },
   };
 
   function remote(command: RemoteCommand) {
+    const { item } = listening.state.getState().player;
+    const { backSeconds, forwardSeconds } = item?.skips ?? defaultSkips;
     switch (command.type) {
       case "play":
         return commands.player.play;
       case "pause":
         return commands.player.pause;
       case "next":
-        return commands.player.skip(1);
+        return isSpoken(item) ? commands.player.jump(forwardSeconds) : commands.player.skip(1);
       case "previous":
-        return commands.player.skip(-1);
+        return isSpoken(item) ? commands.player.jump(-backSeconds) : commands.player.skip(-1);
+      case "skip-back":
+        return commands.player.jump(-backSeconds);
+      case "skip-forward":
+        return commands.player.jump(forwardSeconds);
       case "seek":
         return commands.player.seek(command.positionSeconds);
-      case "jump":
-        return commands.player.jump(command.seconds);
       case "shuffle":
         return commands.player.toggleShuffle;
       case "repeat":

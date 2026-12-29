@@ -1,9 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
 import { type AudioServer, madeUpFlac, madeUpWav, startAudioServer } from "./made-up-audio.ts";
 import {
   catchMediaKeys,
   load,
+  openDevelopmentPage,
   openPlayer,
   play,
   press,
@@ -13,6 +15,7 @@ import {
 } from "./player-page.ts";
 import { wavesIn } from "./recorded-sound.ts";
 import { recordOutput } from "./record-output.ts";
+import { followAddress } from "./signed-in-shell.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -25,8 +28,13 @@ test.skip(
 
 const minute = { flac: madeUpFlac(440, 60), wav: madeUpWav(440, 60) };
 
-for (const type of ["flac", "wav"] as const) {
-  test(`the web player passes the shared Player checks with ${type}`, async ({ page }) => {
+for (const [name, type] of [
+  ["flac", "flac"],
+  ["wav", "wav"],
+  ["flac-book", "flac"],
+  ["wav-book", "wav"],
+] as const) {
+  test(`the web player passes the shared Player checks with ${name}`, async ({ page }) => {
     // It gives up on a dropped connection twice, after 12 seconds each.
     test.setTimeout(90_000);
     const audio = await startAudioServer(
@@ -36,10 +44,10 @@ for (const type of ["flac", "wav"] as const) {
     );
     try {
       await page.goto(`/core-checks/?audio=${audio.address}`);
-      await page.getByRole("button", { name: type }).click();
+      await page.getByRole("button", { name, exact: true }).click();
       const result = page.getByRole("listitem");
       await expect(result).toHaveCount(1, { timeout: 80_000 });
-      expect(await result.textContent()).toBe(`${type}: passed`);
+      expect(await result.textContent()).toBe(`${name}: passed`);
     } finally {
       await audio.close();
     }
@@ -279,3 +287,123 @@ for (const type of ["flac", "wav"] as const) {
     await audio.close();
   });
 }
+
+/** Opens a Book of several files on the development page. */
+async function openBook(
+  page: Page,
+  audio: AudioServer,
+  files: ReadonlyArray<string>,
+  how: Readonly<Record<string, string>> = {},
+) {
+  await openDevelopmentPage(page, audio.address);
+  const query = new URLSearchParams({
+    type: `audio/${files[0]?.split(".").at(-1)}`,
+    book: files.map((file) => `${audio.address}/${file}`).join("|"),
+    duration: files.map(() => "60").join("|"),
+    ...how,
+  });
+  await followAddress(page, `/player-development?${query}`);
+  await expect(page.getByTestId("ready-position")).toHaveText(how["resume"] ?? "0");
+}
+
+test("skips in a Book go as far as the core says, also across its files", async ({ page }) => {
+  const pressKey = await catchMediaKeys(page);
+  const audio = await startAudioServer({ "1.flac": minute.flac, "2.flac": minute.flac });
+  try {
+    await openBook(page, audio, ["1.flac", "2.flac"], { resume: "55", back: "10", forward: "20" });
+    const position = shown(page, "position");
+    await pressKey("seekforward");
+    await expect(position).toHaveText("75.0");
+    await pressKey("seekbackward");
+    await expect(position).toHaveText("65.0");
+    // Many headsets have only these two.
+    await pressKey("nexttrack");
+    await expect(position).toHaveText("85.0");
+    await pressKey("previoustrack");
+    await pressKey("previoustrack");
+    await pressKey("previoustrack");
+    await expect(position).toHaveText("55.0");
+    await press(page, "forward");
+    await expect(position).toHaveText("75.0");
+  } finally {
+    await audio.close();
+  }
+});
+
+test("the speed of a Book can change while it plays, and the controls show it", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const { mediaSession } = navigator;
+    const set = mediaSession.setPositionState.bind(mediaSession);
+    mediaSession.setPositionState = (state) => {
+      document.documentElement.dataset.rate = String(state?.playbackRate);
+      set(state);
+    };
+  });
+  const audio = await startAudioServer({ "1.flac": minute.flac });
+  try {
+    await openBook(page, audio, ["1.flac"], { speed: "1.5" });
+    await expect(page.getByTestId("speed")).toHaveText("1.5");
+    await press(page, "play");
+    await untilPosition(page, 1);
+    await page.getByLabel("speed").fill("3");
+    await press(page, "change");
+    await expect(page.getByTestId("speed")).toHaveText("3");
+    await expect(page.locator("html")).toHaveAttribute("data-rate", "3");
+    await untilPosition(page, 8);
+  } finally {
+    await audio.close();
+  }
+});
+
+test("a Book plays on when the server has ended the session that its files came from", async ({
+  page,
+}) => {
+  const file = madeUpFlac(440, 90);
+  const cors = { "access-control-allow-origin": "*" };
+  const asked: Array<string> = [];
+  let sessions = 0;
+  await routeAudiobookshelf(page);
+  await page.route("**/api/items/night-tide/play", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    sessions += 1;
+    const track = { duration: 90, mimeType: "audio/flac", codec: "flac" };
+    return route.fulfill({
+      headers: cors,
+      json: {
+        id: `session-${sessions}`,
+        playMethod: 0,
+        duration: 180,
+        audioTracks: [
+          { ...track, index: 1 },
+          { ...track, index: 2 },
+        ],
+      },
+    });
+  });
+  await page.route("**/public/session/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    asked.push(pathname.replace("/public/session/", ""));
+    const isOpen = sessions === 1 || pathname.includes("session-2");
+    return route.fulfill(
+      isOpen && asked.length !== 2
+        ? { headers: cors, contentType: "audio/flac", body: file }
+        : { headers: cors, status: 404 },
+    );
+  });
+  await page.goto("/player-development/");
+  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
+  await signInForBooks(page);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await followAddress(page, "/player-development?title=Night+Tide");
+  await expect(page.getByTestId("ready-position")).toHaveText("0");
+
+  await page.getByLabel("seconds").fill("100");
+  await press(page, "seek");
+  await expect(page.getByTestId("ready-position")).toHaveText("100");
+  await press(page, "play");
+  await untilPosition(page, 101);
+  // It asked once more, for the file that it needed.
+  expect(asked).toEqual(["session-1/track/1", "session-1/track/2", "session-2/track/2"]);
+});

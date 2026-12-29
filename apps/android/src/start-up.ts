@@ -5,6 +5,7 @@ import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { loadText } from "@soundfold/text";
 import {
+  BooksAndShowsSource,
   LastListening,
   makeNotices,
   makePretendPlayer,
@@ -57,10 +58,7 @@ settings.state.subscribe(({ theme }, before) => {
 /** The player, and in development builds also what they look for before they carry on. */
 const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
   // These checks set up Android's one player themselves.
-  if (
-    process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1" ||
-    process.env.EXPO_PUBLIC_CORE_CHECKS === "1"
-  ) {
+  if (process.env.EXPO_PUBLIC_CORE_CHECKS === "1") {
     return { player: yield* makePretendPlayer.pipe(Effect.map((pretend) => pretend.player)) };
   }
   if (process.env.EXPO_PUBLIC_PLAYER_DEVELOPMENT === "1") {
@@ -115,6 +113,7 @@ export const appOpened = Effect.runPromise(
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, navidrome),
+      Effect.provideService(BooksAndShowsSource, audiobookshelf),
       Effect.provideService(MusicOnDevice, {
         connection: music.state,
         covers: musicLibrary.covers,
@@ -154,12 +153,4 @@ export const developmentCore = __DEV__ ? startDevelopmentCore() : undefined;
 
 if (process.env.EXPO_PUBLIC_LIBRARY_MEASUREMENTS === "1") {
   void import("./library/library-measurements.tsx").then(({ watchLibrary }) => watchLibrary());
-}
-
-if (process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1") {
-  void import("./playback/playback-proof.ts").then(({ initializePlaybackProof }) =>
-    Effect.runPromise(
-      Effect.catch(initializePlaybackProof, () => Effect.logError("playback-proof-setup-failed")),
-    ),
-  );
 }

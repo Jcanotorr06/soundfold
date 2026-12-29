@@ -1,20 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import {
+  audiobookshelf as address,
+  fillSignIn,
+  listener,
+  openFixtureSettings,
+} from "./audiobookshelf-fixture.ts";
 import { expectNoAxeViolations } from "./axe.ts";
 import { routeNavidrome, signInForShell } from "./signed-in-shell.ts";
-
-const address = "http://127.0.0.1:14378";
-const listener = { username: "fixture", password: "soundfold-test" };
-
-async function fillSignIn(page: Page) {
-  await page.getByRole("textbox", { name: "Server address" }).fill(address);
-  await page.getByLabel("Username").fill(listener.username);
-  await page.getByLabel("Password", { exact: true }).fill(listener.password);
-  const connect = page.getByRole("button", { name: "Connect", exact: true });
-  await connect.click();
-  await page.getByRole("checkbox", { name: /confirm that http:/i }).check();
-  await connect.click();
-}
 
 test("refuses Audiobookshelf before v3", async ({ page }) => {
   const respond = Promise.withResolvers<void>();
@@ -52,26 +45,11 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
   );
   if (!baseURL) throw new Error("The journey needs a browser origin.");
   const origin = new URL(baseURL).origin;
-  const login = await request.post(`${address}/login`, {
-    data: { ...listener, username: "fixture-admin" },
-  });
-  expect(login.ok()).toBe(true);
-  const reply = (await login.json()) as {
-    user: { accessToken: string };
-    serverSettings: { allowedOrigins: string[] };
-  };
-  const original = reply.serverSettings.allowedOrigins;
+  const { allowedOrigins: original, allowOrigins } = await openFixtureSettings(request);
   const otherOrigins = original.filter((entry) => entry !== origin);
-  const setAllowedOrigins = async (allowedOrigins: string[]) => {
-    const response = await request.patch(`${address}/api/settings`, {
-      headers: { Authorization: `Bearer ${reply.user.accessToken}` },
-      data: { allowedOrigins },
-    });
-    expect(response.ok()).toBe(true);
-  };
 
   try {
-    await setAllowedOrigins(otherOrigins);
+    await allowOrigins(otherOrigins);
     await page.clock.install();
     await page.goto("/");
     await page.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
@@ -82,7 +60,7 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await expect(alert).toContainText("allowedOrigins");
     await expect(alert).toContainText(origin);
 
-    await setAllowedOrigins([...otherOrigins, origin]);
+    await allowOrigins([...otherOrigins, origin]);
     await page.getByRole("button", { name: "Connect", exact: true }).press("Enter");
     await expect(page.getByText("Audiobooks", { exact: true })).toBeVisible();
     await expect(page.getByText("Podcasts", { exact: true })).toBeVisible();
@@ -143,6 +121,6 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
       await context.close();
     }
   } finally {
-    await setAllowedOrigins(original);
+    await allowOrigins(original);
   }
 });

@@ -20,6 +20,7 @@ import {
   SourceFailure,
   type SpokenItem,
 } from "./sources.ts";
+import { bookItem, episodeItem } from "./spoken-items.ts";
 import type { StorageService } from "./storage.ts";
 
 const book = (id: string, more: Partial<Book> = {}): Book => ({
@@ -578,5 +579,38 @@ it.effect("notes are read when they are asked for, and an Episode can have none"
     ]);
     server.notes = undefined;
     expect(yield* library.shows.readNotes(episode("1"))).toEqual([]);
+  }),
+);
+
+it.effect("a Book of several files and an Episode of a Show are each one item to play", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const authors = ["Ana Núñez", "Ben Ode"];
+    server.parts = [part({ books: [book("1", { authors, parts: [1800, 1800] })] })];
+    server.shows = [showsPart({ shows: [show("tides", [episode("9", { coverId: "slack" })])] })];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* until(() => library.shows.episode("9") !== undefined);
+    const skips = { backSeconds: 10, forwardSeconds: 60 };
+    expect(yield* bookItem(library, "1", { speed: 1.5, skips })).toEqual({
+      id: "1",
+      medium: "audiobook",
+      title: "Book 1",
+      secondLine: "Ana Núñez, Ben Ode",
+      durationSeconds: 3600,
+      parts: [1800, 1800],
+      gainDb: 0,
+      speed: 1.5,
+      skips,
+    });
+    const item = yield* episodeItem(library.shows, "9", { speed: 1 });
+    expect(item).toMatchObject({
+      id: "9",
+      showId: "tides",
+      medium: "podcast",
+      secondLine: "Show tides",
+      speed: 1,
+    });
+    expect(item?.cover).toBeDefined();
+    expect(yield* bookItem(library, "gone", { speed: 1 })).toBeUndefined();
   }),
 );

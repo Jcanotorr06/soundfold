@@ -6,10 +6,10 @@ import {
   withAndroidManifest,
   withDangerousMod,
 } from "expo/config-plugins";
-import { proofMedia } from "../src/playback/proof-media.ts";
+import { checkTone } from "../src/playback/check-tone.ts";
 
-// Exact-length, local test signals. The Book changes pitch at the file boundary.
-function tone(frequency: number, seconds: number) {
+/** A test signal of an exact length. */
+function tone({ frequency, seconds, peakSample }: typeof checkTone) {
   const sampleRate = 48_000;
   const frames = sampleRate * seconds;
   const pcm = Buffer.alloc(44 + frames * 2);
@@ -27,7 +27,7 @@ function tone(frequency: number, seconds: number) {
   pcm.writeUInt32LE(frames * 2, 40);
   for (let frame = 0; frame < frames; frame++) {
     pcm.writeInt16LE(
-      Math.round(proofMedia.peakSample * Math.sin((2 * Math.PI * frequency * frame) / sampleRate)),
+      Math.round(peakSample * Math.sin((2 * Math.PI * frequency * frame) / sampleRate)),
       44 + frame * 2,
     );
   }
@@ -44,7 +44,7 @@ const withCar: ConfigPlugin = (config) =>
       AndroidConfig.Manifest.addMetaDataItemToMainApplication(
         app,
         "com.google.android.gms.car.application",
-        "@xml/playback_proof",
+        "@xml/development_car",
         "resource",
       );
       return manifest;
@@ -55,7 +55,7 @@ const withCar: ConfigPlugin = (config) =>
         const folder = path.join(project.modRequest.platformProjectRoot, "app/src/main/res/xml");
         mkdirSync(folder, { recursive: true });
         writeFileSync(
-          path.join(folder, "playback_proof.xml"),
+          path.join(folder, "development_car.xml"),
           '<automotiveApp><uses name="media"/></automotiveApp>\n',
         );
         return project;
@@ -63,30 +63,22 @@ const withCar: ConfigPlugin = (config) =>
     ],
   );
 
-const withTones = (
-  config: Parameters<ConfigPlugin>[0],
-  tones: ReadonlyArray<{ file: string; frequency: number; seconds: number }>,
-) =>
+const withTone: ConfigPlugin = (config) =>
   withDangerousMod(config, [
     "android",
     (project) => {
       const { platformProjectRoot } = project.modRequest;
-      const folder = path.join(platformProjectRoot, "app/src/main/assets/playback-proof");
+      const folder = path.join(platformProjectRoot, "app/src/main/assets", checkTone.folder);
       mkdirSync(folder, { recursive: true });
-      for (const { file, frequency, seconds } of tones)
-        writeFileSync(path.join(folder, file), tone(frequency, seconds));
+      writeFileSync(path.join(folder, checkTone.file), tone(checkTone));
       return project;
     },
   ]);
 
 /** What only the builds for trying out and checking playback have. */
-const withPlaybackProof: ConfigPlugin = (config) => {
-  const isProof = isOn("PLAYBACK_PROOF");
-  const withAudio = withTones(config, [
-    ...(isProof ? proofMedia.book : []),
-    ...(isOn("CORE_CHECKS") ? [proofMedia.check] : []),
-  ]);
-  return isProof || isOn("PLAYER_DEVELOPMENT") ? withCar(withAudio) : withAudio;
+const withPlaybackTools: ConfigPlugin = (config) => {
+  const withAudio = isOn("CORE_CHECKS") ? withTone(config) : config;
+  return isOn("PLAYER_DEVELOPMENT") ? withCar(withAudio) : withAudio;
 };
 
-export default withPlaybackProof;
+export default withPlaybackTools;

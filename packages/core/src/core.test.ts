@@ -177,6 +177,7 @@ const startIdleCore = Effect.fnUntraced(function* (find: LastListeningService["f
 const silence = {
   files: [{ url: Redacted.make("fixture://silence"), durationSeconds: 60 }],
 } as const;
+const playSilence = () => Effect.succeed(silence);
 
 it.effect("Play with nothing loaded looks for the newest Place before any sound", () =>
   Effect.gen(function* () {
@@ -230,11 +231,58 @@ it.effect("the other buttons do nothing while nothing is loaded", () =>
     );
     yield* press({ type: "play" });
     yield* press({ type: "next" });
-    yield* press({ type: "jump", seconds: 30 });
+    yield* press({ type: "skip-forward" });
     yield* TestClock.adjust("100 millis");
     expect(core.state.getState().playbackFailure).toBeUndefined();
     yield* TestClock.adjust("800 millis");
     yield* Deferred.await(heard);
     expect(order).toEqual(["look for Place", "prepare", "play"]);
+  }),
+);
+
+it.effect("buttons skip by a Book's own lengths, also those that change Track in music", () =>
+  Effect.gen(function* () {
+    const { player, press } = yield* makePretendPlayer;
+    const core = yield* startCore.pipe(Effect.provideService(Player, player));
+    const book = {
+      ...lastTrack.items[0],
+      id: "book",
+      medium: "audiobook",
+      durationSeconds: 100,
+      skips: { backSeconds: 10, forwardSeconds: 45 },
+    } as const;
+    const items = [book, lastTrack.items[0]];
+    yield* core.commands.player.prepare(items, { index: 0, positionSeconds: 20 }, playSilence);
+    const places = [];
+    for (const type of ["skip-forward", "skip-back", "next", "previous", "previous"] as const) {
+      const moved = Stream.filter(yield* player.observe, (event) => event.type === "state");
+      yield* press({ type });
+      yield* Stream.runHead(moved);
+      const { index, positionSeconds } = yield* player.snapshot;
+      places.push([index, positionSeconds]);
+    }
+    expect(places).toEqual([
+      [0, 65],
+      [0, 55],
+      [0, 100],
+      [0, 90],
+      [0, 80],
+    ]);
+  }),
+);
+
+it.effect("a changed speed lasts until something else plays", () =>
+  Effect.gen(function* () {
+    const { player } = yield* makePretendPlayer;
+    const core = yield* startCore.pipe(Effect.provideService(Player, player));
+    const book = { ...lastTrack.items[0], id: "book", medium: "audiobook", speed: 1.5 } as const;
+    const { prepare, setSpeed, seek } = core.commands.player;
+    yield* prepare([book], { index: 0, positionSeconds: 20 }, playSilence);
+    expect((yield* player.snapshot).speed).toBe(1.5);
+    yield* setSpeed(2.5);
+    yield* seek(5);
+    expect((yield* player.snapshot).speed).toBe(2.5);
+    yield* prepare(lastTrack.items, lastTrack.start, playSilence);
+    expect((yield* player.snapshot).speed).toBe(1);
   }),
 );

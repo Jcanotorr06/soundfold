@@ -1,4 +1,4 @@
-import type { PlayerSnapshot, RemoteCommand } from "@soundfold/core";
+import { isSpoken, type PlayerSnapshot, type RemoteCommand } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
 /**
@@ -15,13 +15,18 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
     ["previoustrack", () => press({ type: "previous" })],
     ["seekto", ({ seekTime }) => press({ type: "seek", positionSeconds: seekTime ?? 0 })],
   ];
+  /** Beside next and previous in music, they would only be in the way. */
+  const skipButtons: typeof buttons = [
+    ["seekbackward", () => press({ type: "skip-back" })],
+    ["seekforward", () => press({ type: "skip-forward" })],
+  ];
   for (const [action, handler] of buttons) session?.setActionHandler(action, handler);
   let shown: PlayerSnapshot | undefined;
 
   return {
     show: (state: PlayerSnapshot) => {
       if (!session) return;
-      const { item, status, positionSeconds } = state;
+      const { item, status, positionSeconds, speed } = state;
       const isPlaying = status === "playing" || status === "reconnecting";
       if (item !== shown?.item) {
         const artwork = item?.cover ? [{ src: Redacted.value(item.cover) }] : [];
@@ -29,12 +34,16 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
           ? new MediaMetadata({ title: item.title, artist: item.secondLine ?? "", artwork })
           : null;
       }
+      if (item?.medium !== shown?.item?.medium) {
+        for (const [action, handler] of skipButtons)
+          session.setActionHandler(action, isSpoken(item) ? handler : null);
+      }
       session.playbackState = item ? (isPlaying ? "playing" : "paused") : "none";
       if (item) {
         session.setPositionState({
           duration: item.durationSeconds,
           position: positionSeconds,
-          playbackRate: item.speed,
+          playbackRate: speed,
         });
       }
       shown = state;
@@ -43,7 +52,7 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
       if (!session) return;
       session.metadata = null;
       session.playbackState = "none";
-      for (const [action] of buttons) session.setActionHandler(action, null);
+      for (const [action] of [...buttons, ...skipButtons]) session.setActionHandler(action, null);
     },
   };
 }

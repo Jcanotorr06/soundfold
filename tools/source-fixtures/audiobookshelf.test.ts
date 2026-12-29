@@ -8,6 +8,7 @@ import {
   makePretendSecureStorage,
   makePretendStorage,
   NetworkFailure,
+  type PlaybackFile,
   startBooksAndShows,
   startSourceConnection,
 } from "@soundfold/core";
@@ -153,6 +154,8 @@ fixture("Audiobookshelf's Books satisfy the shared checks, and its libraries app
     // By the names that Audiobookshelf supplies, such as "Atlas 2, The". The ebook has no audio.
     expect(titles(library.books("name"))).toEqual([
       "The Atlas 2",
+      "Brass Key",
+      "Copper Bell",
       "First Light",
       "A Long Séjour",
       "Night Tide",
@@ -167,7 +170,9 @@ fixture("Audiobookshelf's Books satisfy the shared checks, and its libraries app
     const [collection] = library.collections("name");
     expect(titles(collection?.books ?? [])).toEqual(["Night Tide", "A Quiet Room"]);
 
-    const [atlas, light] = library.books("name");
+    const bookOf = (title: string) => library.books("name").find((book) => book.title === title);
+    const atlas = bookOf("The Atlas 2");
+    const light = bookOf("First Light");
     expect(atlas).toMatchObject({ durationSeconds: 90, parts: [45, 45] });
     expect(atlas?.chapters).toEqual([
       { title: "Chapter 1", startSeconds: 0 },
@@ -245,6 +250,86 @@ fixture("Audiobookshelf's Shows satisfy the shared checks, and its libraries app
       },
     ]);
   }).pipe(Effect.scoped),
+);
+
+const byTitle = <Item extends { readonly title: string }>(
+  items: ReadonlyArray<Item>,
+  title: string,
+) => Effect.fromNullishOr(items.find((item) => item.title === title)).pipe(Effect.orDie);
+
+/** Signs in and gives the first Book or Episode with a title. */
+const openLibrary = Effect.gen(function* () {
+  const source = yield* makeAudiobookshelf(network);
+  yield* source.signIn(address, credentials, () => Effect.void);
+  const books = yield* Stream.runCollect(source.readBooks(() => undefined));
+  const shows = yield* Stream.runCollect(source.readShows(() => undefined));
+  return {
+    source,
+    book: (title: string) =>
+      Effect.map(
+        byTitle(
+          books.flatMap((part) => part.books),
+          title,
+        ),
+        ({ id }) => ({ kind: "book", id }) as const,
+      ),
+    episode: (title: string) =>
+      Effect.map(
+        byTitle(
+          shows.flatMap((part) => part.shows.flatMap(({ episodes }) => episodes)),
+          title,
+        ),
+        ({ id, showId }) => ({ kind: "episode", id, showId }) as const,
+      ),
+  };
+});
+
+const mp3 = { contentType: "audio/mpeg", codec: "mp3" };
+const aac = { contentType: "audio/mp4", codec: "aac" };
+const alac = { contentType: "audio/mp4", codec: "alac" };
+const hls = "application/vnd.apple.mpegurl";
+
+/** Asks as an audio element does, which can't send a sign-in. */
+const askForAudio = (file: PlaybackFile) =>
+  Effect.promise(async () => {
+    const reply = await fetch(Redacted.value(file.url), { headers: { Range: "bytes=0-9" } });
+    await reply.arrayBuffer();
+    return reply.status;
+  });
+
+fixture("plays the original files of Books and Episodes from addresses without a sign-in", () =>
+  Effect.gen(function* () {
+    const { source, book, episode } = yield* openLibrary;
+    const atlas = yield* source.resolveSpoken(yield* book("The Atlas 2"), [mp3]);
+    expect(atlas.files).toMatchObject([
+      { durationSeconds: 45, ...mp3 },
+      { durationSeconds: 45, ...mp3 },
+    ]);
+    const signal = yield* source.resolveSpoken(yield* episode("Épisode 10"), [mp3]);
+    expect(signal.files).toMatchObject([{ durationSeconds: 20, ...mp3 }]);
+
+    // Opening the next one must not end the one that is playing.
+    for (const file of [...atlas.files, ...signal.files]) {
+      expect(file.headers).toBeUndefined();
+      expect(yield* askForAudio(file)).toBe(206);
+    }
+    const missing = source.resolveSpoken({ kind: "book", id: "missing" }, [mp3]);
+    expect((yield* Effect.flip(missing)).reason).toBe("missing");
+  }),
+);
+
+fixture("asks Audiobookshelf to convert only what the device can't play", () =>
+  Effect.gen(function* () {
+    const { source, book } = yield* openLibrary;
+    const [key, bell] = [yield* book("Brass Key"), yield* book("Copper Bell")];
+    // The server gives AAC and ALAC the same type.
+    expect((yield* source.resolveSpoken(key, [mp3, aac])).files).toMatchObject([aac]);
+    expect((yield* source.resolveSpoken(bell, [mp3, aac, alac])).files).toMatchObject([alac, alac]);
+    const { files } = yield* source.resolveSpoken(bell, [mp3, aac]);
+    expect(files).toMatchObject([{ contentType: hls, durationSeconds: 300 }]);
+    expect(yield* askForAudio(files[0])).toBe(206);
+    expect((yield* source.resolveSpoken(key, [mp3])).files).toMatchObject([{ contentType: hls }]);
+  }),
 );
 
 fixture("reads Books with a session that has to be renewed first", () =>

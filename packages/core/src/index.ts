@@ -45,4 +45,5 @@ export * from "./pretend-server.ts";
 export * from "./pretend-storage.ts";
 export * from "./settings.ts";
 export * from "./sources.ts";
+export { bookItem, episodeItem } from "./spoken-items.ts";
 export * from "./storage.ts";

@@ -23,7 +23,7 @@ index e1b742e855cf69f903cc465d1334422b89ff0e25..f4d49722654f87986bc2acecd59dc88e
      object : Callbacks {
        override fun onPlaybackChanged(playback: Playback) {
 diff --git a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
-index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f63be5706e 100644
+index df1095a1ca63f96e54a02c006c530090ba813735..aebfd4d2050154db71d202b774e07d1652f12282 100644
 --- a/android/src/main/java/com/audiobrowser/player/MediaFactory.kt	
 +++ b/android/src/main/java/com/audiobrowser/player/MediaFactory.kt
 @@ -107,6 +107,7 @@ class MediaFactory(
@@ -34,6 +34,19 @@ index df1095a1ca63f96e54a02c006c530090ba813735..c5c02102a3b6e1a838a4d810aee9d8f6
      val transformingFactory =
        TransformingDataSource.Factory(baseFactory) { url -> getRequestConfig(url, track) }
  
+@@ -126,7 +127,11 @@ class MediaFactory(
+           Util.inferContentTypeForUriAndMimeType(local.uri, local.mimeType) !=
+             C.CONTENT_TYPE_OTHER -> mediaFactory to RetryLoadErrorHandlingPolicy.Sources.ADAPTIVE
+         track.live == true -> liveMediaFactory to RetryLoadErrorHandlingPolicy.Sources.LIVE
+-        else -> mediaFactory to RetryLoadErrorHandlingPolicy.Sources.PROGRESSIVE
++        else -> {
++          val extractors = PlaybackExtension.current?.extractors(track)
++          (extractors?.let { DefaultMediaSourceFactory(context, it) } ?: mediaFactory) to
++            RetryLoadErrorHandlingPolicy.Sources.PROGRESSIVE
++        }
+       }
+     val retrying = externalPolicy == null && retryPolicy != RetryPolicy.Default
+     // One policy per item: it tells the playing item's failures from a preload's.
 diff --git a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt b/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt
 index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b56949330974f33d 100644
 --- a/android/src/main/java/com/audiobrowser/player/MediaSessionCommandManager.kt	
@@ -99,16 +112,17 @@ index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b5694933
  }
 diff --git a/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..9386532c438a8f7a4244677c62392ceb8879efb8
+index 0000000000000000000000000000000000000000..9eb5d7649f0184ef59aa5be11ecfea0925269287
 --- /dev/null
 +++ b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,31 @@
 +package com.audiobrowser.player
 +
 +import android.content.Context
 +import androidx.media3.common.MediaItem
 +import androidx.media3.exoplayer.DefaultRenderersFactory
 +import androidx.media3.exoplayer.source.MediaSource
++import androidx.media3.extractor.ExtractorsFactory
 +import androidx.media3.session.CommandButton
 +import com.margelo.nitro.audiobrowser.Track
 +
@@ -117,6 +131,9 @@ index 0000000000000000000000000000000000000000..9386532c438a8f7a4244677c62392ceb
 +  fun renderers(context: Context): DefaultRenderersFactory? = null
 +
 +  fun mediaSource(item: MediaItem, track: Track, factory: MediaSource.Factory): MediaSource? = null
++
++  /** What reads the file of a track that is neither live nor adaptive. */
++  fun extractors(track: Track): ExtractorsFactory? = null
 +
 +  fun buttons(track: Track?): List<CommandButton> = emptyList()
 +

@@ -20,6 +20,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import com.audiobrowser.player.PlaybackExtension
 import com.margelo.nitro.audiobrowser.Track
+import com.margelo.nitro.audiobrowser.TrackRequest
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -69,6 +70,8 @@ private val icons =
         "repeat-track" to CommandButton.ICON_REPEAT_ONE,
     )
 
+private const val EXACT_SEEKING = "x-soundfold-exact-seeking"
+
 // The library round-trips this map as metadata without applying it to HTTP requests.
 private fun Track.playbackValue(name: String) = request?.headers?.get(name)
 
@@ -84,6 +87,7 @@ private class SoundfoldPlaybackExtension(
     @Suppress("DEPRECATION") // One seekable timeline with known lengths for each child.
     override fun mediaSource(item: MediaItem, track: Track, factory: MediaSource.Factory): MediaSource? {
         val parts = JSONArray(track.playbackValue("x-soundfold-book-parts") ?: return null)
+        val exactly = track.playbackValue(EXACT_SEEKING)?.let { TrackRequest(null, mapOf(EXACT_SEEKING to it), null) }
         val book = ConcatenatingMediaSource2.Builder().setMediaItem(item)
         for (index in 0 until parts.length()) {
             val part = parts.getJSONObject(index)
@@ -92,12 +96,14 @@ private class SoundfoldPlaybackExtension(
                 item
                     .buildUpon()
                     .setUri(src)
-                    .setTag(track.copy(src = src, request = null))
+                    .setTag(track.copy(src = src, request = exactly))
                     .build()
             book.add(factory.createMediaSource(child), part.getLong("durationMs"))
         }
         return book.build()
     }
+
+    override fun extractors(track: Track) = ExactMp3Seeking.takeIf { track.playbackValue(EXACT_SEEKING) != null }
 
     override fun buttons(track: Track?): List<CommandButton> {
         if (track == null) return emptyList()

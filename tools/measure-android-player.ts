@@ -1,26 +1,38 @@
-import { execFile, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { connect, createServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
-import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { promisify } from "node:util";
 
 import {
   decibels,
   longestQuietInside,
   measureJoin,
   milliseconds,
-  type Recording,
-  soundEnds,
 } from "@soundfold/web/recorded-sound";
+
+import {
+  adb,
+  APP,
+  findSound,
+  open,
+  phone,
+  playLocked,
+  press,
+  readSession,
+  record,
+  requireUnlocked,
+  takeButtons,
+  untilState,
+} from "./android-phone.ts";
+import {
+  measureInterruption,
+  measureSeeking,
+  measureSkips,
+  measureSpeeds,
+} from "./measure-android-spoken.ts";
 
 // Measures the Android player on a connected phone, and prints tables to paste into the PR.
 // docs/testing.md#audio-output
 
-const APP = "io.github.jcanotorr06.soundfold";
-const SCREEN = "soundfold://player-development";
 const NAVIDROME = 14533;
 /** Where the app asks for a made-up newer Place. */
 const PLACE = 8100;
@@ -37,137 +49,25 @@ const TONE = 997;
 const ALBUM_SECONDS = 10;
 const JOIN_SECONDS = 246_000 / 48_000;
 
-const ask = promisify(execFile);
-const adb = async (...args: ReadonlyArray<string>) => (await ask("adb", args)).stdout;
-/** One command for the phone's own shell. */
-const phone = (command: string) => adb("shell", command);
-
-/** What the lock screen, headsets and the car are told. */
-async function readSession() {
-  const all = await phone("dumpsys media_session");
-  const own = all.slice(all.indexOf(`package=${APP}`));
-  const state = /state=PlaybackState \{state=(\w+)/u.exec(own)?.[1] ?? "NONE";
-  const words = /metadata: .*description=(.*)/u.exec(own)?.[1] ?? "";
-  return { state, words: words.replace(/, null$/u, "").trim() };
-}
-
-async function until(what: string, seconds: number, isDone: () => Promise<boolean>) {
-  if (await isDone()) return;
-  if (seconds <= 0) throw new Error(`This took too long: ${what}`);
-  await sleep(250);
-  await until(what, seconds - 0.25, isDone);
-}
-const untilState = (state: string, seconds: number) =>
-  until(`waiting for ${state}`, seconds, async () => (await readSession()).state === state);
-
-/**
- * Records what the phone's apps play until the time is over. The phone itself is silent meanwhile. Its
- * whole output would come with a volume of its own, which can be too low to measure.
- */
-async function record(seconds: number, work: () => Promise<void>): Promise<Recording> {
-  const folder = mkdtempSync(path.join(tmpdir(), "soundfold-sound-"));
-  const file = path.join(folder, "output.wav");
-  const recorder = spawn("scrcpy", [
-    "--no-video",
-    "--no-window",
-    "--no-control",
-    "--audio-source=playback",
-    "--audio-codec=raw",
-    `--record=${file}`,
-    `--time-limit=${seconds}`,
-  ]);
-  let log = "";
-  const started = new Promise<void>((done, failed) => {
-    const read = (chunk: Buffer) => {
-      log += chunk.toString();
-      if (log.includes("Recording started")) done();
-    };
-    recorder.stdout.on("data", read);
-    recorder.stderr.on("data", read);
-    recorder.on("error", failed);
-    recorder.on("close", () => failed(new Error(`scrcpy stopped:\n${log}`)));
-  });
-  const ended = new Promise((done) => recorder.on("close", done));
-  try {
-    await started;
-    await work();
-    await ended;
-    return readWav(readFileSync(file));
-  } finally {
-    recorder.kill();
-    await ended;
-    rmSync(folder, { recursive: true });
-  }
-}
-
-/** Reads the left channel. */
-function readWav(wav: Buffer): Recording {
-  const format = wav.indexOf("fmt ") + 8;
-  const channels = wav.readUInt16LE(format + 2);
-  const start = wav.indexOf("data") + 8;
-  const frames = Math.floor((wav.length - start) / (2 * channels));
-  return {
-    rate: wav.readUInt32LE(format + 4),
-    samples: Float32Array.from(
-      { length: frames },
-      (_, frame) => wav.readInt16LE(start + frame * 2 * channels) / 32_768,
-    ),
-  };
-}
-
-/** Where the sound begins and ends, in samples. */
-function findSound(recording: Recording) {
-  const ends = soundEnds(recording);
-  if (ends.first === -1) throw new Error("The recording is silent.");
-  return ends;
-}
-
-async function open(request: Readonly<Record<string, string>>) {
-  const params = new URLSearchParams({ ...request, run: String(Date.now()) });
-  // URLSearchParams writes a space as "+", which the app would show.
-  const link = `${SCREEN}?${params.toString().replaceAll("+", "%20")}`;
-  // Android can lose a link to an app that it closed but still lists. A running one may have
-  // connections that go around a cut. The app loads the album only while the display is on.
-  await phone(`input keyevent KEYCODE_WAKEUP; am force-stop ${APP}`);
-  await phone(`am start -W -a android.intent.action.VIEW -d '${link}' ${APP}`);
-}
-
-/** As a headset sends it. */
-const pressPlay = () => phone("cmd media_session dispatch play");
-async function lock() {
-  await phone("input keyevent KEYCODE_SLEEP");
-  await until(
-    "locking the phone",
-    10,
-    async () => !(await phone("dumpsys power")).includes("mWakefulness=Awake"),
-  );
-}
-
-/**
- * Plays with the phone locked. Only a headset or the lock screen may start sound then, and not a link, so
- * the album is loaded first.
- */
-async function playLocked(request: Readonly<Record<string, string>>) {
-  await open({ ...request, paused: "1" });
-  await untilState("PAUSED", 15);
-  await lock();
-  await pressPlay();
-  await untilState("PLAYING", 15);
-}
-
 /** Plays every album in one list, so that a recording has all the joins. */
 async function measureJoins() {
   const names = Object.keys(ALBUMS);
   const total = names.length * ALBUM_SECONDS;
-  for (const gain of ["album", "track"]) {
+  await requireUnlocked();
+  // Once the phone is locked, the next list may not load, so that round comes last.
+  for (const [gain, isLocked] of [
+    ["track", false],
+    ["album", true],
+  ] as const) {
+    const request = { album: Object.values(ALBUMS).join("|"), gain };
     // oxlint-disable-next-line no-await-in-loop -- The phone has one player.
-    const recording = await record(total + 12, async () => {
-      await playLocked({ album: Object.values(ALBUMS).join("|"), gain });
-    });
+    const recording = await record(total + 12, () =>
+      isLocked ? playLocked(request) : open(request),
+    );
     const { rate } = recording;
     const { first, last } = findSound(recording);
     console.log(
-      `\nWith the ${gain}'s gain, locked: ${milliseconds((last - first) / rate)} long instead of ` +
+      `\nWith the ${gain}'s gain, ${isLocked ? "locked" : "unlocked"}: ${milliseconds((last - first) / rate)} long instead of ` +
         `${total} s, at most ${milliseconds(longestQuietInside(recording))} quiet anywhere\n`,
     );
     console.log("| Join | Quiet | Shift in the wave | Change in level |");
@@ -280,7 +180,7 @@ async function measureCut(seconds: number, isBeforeStart: boolean, isSilent: boo
     await watch(8, () => false);
     if ((await readSession()).state === "PLAYING") return;
     console.log("Play, as a headset sends it");
-    await pressPlay();
+    await press("play");
     await watch(15, (state) => state === "PLAYING");
   } finally {
     await connection.close();
@@ -310,7 +210,7 @@ async function measureColdStart() {
     if ((await phone(`pidof ${APP} || true`)).trim() !== "") throw new Error("It still runs.");
     const recording = await record(20, async () => {
       pressedAt = Date.now();
-      await pressPlay();
+      await press("play");
       await untilState("PLAYING", 15);
       console.log(`${since()}: it plays ${(await readSession()).words}`);
     });
@@ -327,6 +227,7 @@ async function measureColdStart() {
 }
 
 const [what, seconds, silent] = process.argv.slice(2);
+await takeButtons({ album: ALBUMS.FLAC });
 switch (what) {
   case "joins":
     await measureJoins();
@@ -340,9 +241,22 @@ switch (what) {
   case "cold-start":
     await measureColdStart();
     break;
+  case "seeking":
+    await measureSeeking();
+    break;
+  case "speeds":
+    await measureSpeeds(ALBUMS.FLAC);
+    break;
+  case "skips":
+    await measureSkips();
+    break;
+  case "interruption":
+    await measureInterruption(ALBUMS.FLAC, TONE);
+    break;
   case undefined:
   default:
     throw new Error(
-      "Pass joins, cut [seconds] [silent], cut-before-start [seconds] [silent] or cold-start.",
+      "Pass joins, cut [seconds] [silent], cut-before-start [seconds] [silent], cold-start, seeking, " +
+        "speeds, skips or interruption.",
     );
 }

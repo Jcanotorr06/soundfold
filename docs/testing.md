@@ -33,11 +33,11 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Build with `EXPO_PUBLIC_CORE_CHECKS=1`, which adds a test tone, open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about half a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`. Android has only one player, so in such a build, and in one for the [playback proof](#android-playback-proof), the app itself has a silent one. The journey that plays an album is left out there.
+The Android versions need a device, so they run from a hidden screen in development builds. Build with `EXPO_PUBLIC_CORE_CHECKS=1`, which adds a test tone, open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player with music and with a two-file Book, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`. Android has only one player, so in such a build, the app itself has a silent one. The journey that plays an album is left out there.
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
-The web player runs from the same page, once with FLAC and once with WAV, which takes the path with two audio elements. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute. If the shared Player checks reach their 55-second deadline, they report the check that was in progress.
+The web player runs from the same page with FLAC and with WAV, which takes the path with two audio elements, each time with music and with a two-file Book. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute. If the shared Player checks reach their 55-second deadline, they report the check that was in progress.
 
 ### Sources
 
@@ -131,7 +131,7 @@ For long locked-screen tests, [run the steps on the phone](https://github.com/Jc
 
 #### Android player
 
-Build and install the app with `EXPO_PUBLIC_PLAYER_DEVELOPMENT=1` and the Android journey command. Start the [Source fixtures](#sources), run `adb reverse tcp:14533 tcp:14533` and connect the app to Navidrome at `http://localhost:14533`. Playing an album in the app uses the same player. To choose the start or the gain, play a made-up album with this link:
+Build and install the app with `EXPO_PUBLIC_PLAYER_DEVELOPMENT=1` and the Android journey command. Start the [Source fixtures](#sources), run `adb reverse tcp:14533 tcp:14533` and `adb reverse tcp:14378 tcp:14378`, and connect the app to Navidrome at `http://localhost:14533` and to Audiobookshelf at `http://localhost:14378`. Playing an album in the app uses the same player. To choose the start or the gain, play a made-up album with this link:
 
 ```sh
 adb shell "am start -a android.intent.action.VIEW -d 'soundfold://player-development?album=The%20%C3%89choes%202&run=1'"
@@ -139,24 +139,24 @@ adb shell "am start -a android.intent.action.VIEW -d 'soundfold://player-develop
 
 A new number for `run` starts again. `album` takes several titles with `%7C` between them. `gain=track` uses each Track's own gain, `index` and `at` choose the Track and the second to start from, and `paused=1` only loads it.
 
+For a Book or an Episode, give its `title` instead of `album`. Or give the address of an MP3 as `book` and its length in seconds as `duration`; several with `%7C` between them are one Book. `at` and `paused` work here too, `speed` sets the speed, and `back` and `forward` set the skip lengths in seconds. With none of the three, `seek=<seconds>` and `speed=<number>` change what plays.
+
 With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Android 13 or later on the phone, run `pnpm --filter @soundfold/tools measure:android` with one of these:
 
 | Word | What it measures |
 | --- | --- |
-| `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own |
+| `joins` | Quiet, shift and change in level at the join of each album. It plays them once with each Track's own gain, and once with the album's gain and the screen locked |
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
 | `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
+| `seeking` | How far from the original a Book resumes and jumps: AAC, ALAC that Audiobookshelf converts, a 12-minute MP3, two MP3 files as one Book, and a three-hour MP3 |
+| `speeds` | How fast and how high a rising tone sounds at 0.5× to 3×, and that music after it plays at normal speed, also after a restart |
+| `skips` | How far the buttons of a headset move a Book, with the screen locked |
+| `interruption` | How loud music and a Book are while a notification sounds. Turn off Do Not Disturb first |
+
+Unlock the phone before each one, because `joins` and `skips` lock it. A headset's buttons go to the app that last played, so the tool stops rather than press one in an app of the phone's owner.
 
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
-
-#### Android playback proof
-
-The proof plays Books until the player does. Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install it and run its journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
-
-In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
-
-To check the sound, record the phone's audio from the beginning of the Book, jump into the second file and stop within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the recording's absolute path to `pnpm --filter @soundfold/tools measure:android-book`. It measures the pitch of both files.
 
 ### Accessibility
 
@@ -174,9 +174,9 @@ The measuring tools record real output and measure gaps, ReplayGain and Book see
 
 For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It also measures how a made-up library of 50,000 Tracks loads, sorts and scrolls. That part needs no fixtures, so to run it alone, add `long-list`. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain.
 
-Add `book-seek` to run just the MP3 measurements. These compare the decoded output with the original frequency sweeps in the 12-minute fixture and in a three-hour MP3 made with FFmpeg in Docker. For a cold seek near the end of the three-hour file, they time how long the seek takes to be ready and count the audio bytes read by the engine. The tool also checks that playback continues with limited seeking when the frame reader rejects the file or the browser cannot open an MP3 buffer.
+Add `spoken` to measure jumps in the AAC and the converted ALAC Book, and how fast and how high a rising tone sounds at 0.5× to 3×. Add `book-seek` to run just the MP3 measurements. These compare the decoded output with the original frequency sweeps in the 12-minute fixture and in a three-hour MP3 made with FFmpeg in Docker. For a cold seek near the end of the three-hour file, they time how long the seek takes to be ready and count the audio bytes read by the engine. The tool also checks that playback continues with limited seeking when the frame reader rejects the file or the browser cannot open an MP3 buffer.
 
-After connecting a Source in a development build, open `/player-development?book=<encoded-audio-url>&duration=<seconds>` to try a single MP3 Book. The audio URL must allow browser requests from the app's origin. Add `&resume=<seconds>` to start at a saved position.
+After connecting a Source in a development build, open `/player-development?book=<encoded-audio-url>&duration=<seconds>` to try an MP3 Book. The audio URL must allow browser requests from the app's origin. Several addresses and lengths with `|` between them are one Book. Add `&resume=<seconds>` to start at a saved position, `&type=` for another type of audio, `&speed=` for the speed, and `&back=` and `&forward=` for the skip lengths in seconds. For a Book or an Episode of the connected Audiobookshelf, give its `title` instead of `book` and `duration`.
 
 ## Test data
 
@@ -185,7 +185,7 @@ Tests use only made-up libraries and generated audio, from a script in the repo.
 To generate media outside Docker, run `node tools/source-fixtures/generate-library.ts small <new-output-directory>` with FFmpeg on PATH. Use `large` for exactly 50,000 Tracks, including the small music library.
 
 - **Music:** five two-Track albums in FLAC, MP3, Opus, AAC and ALAC, with square covers. Two have genres. Each album splits the same waveform at sample 246,000. Compare playback against `reference/gapless.flac` at 48 kHz. The FLAC and Opus albums have different Track and album ReplayGain values, including a positive Track gain.
-- **Books:** a two-file Book, a 12-minute variable-bitrate MP3 and a PDF ebook without audio, with tall covers. A second library has three short Books, two of them in a series and one without a cover. The long MP3 has a frequency sweep starting at 220 Hz and rising 0.8 Hz per second, with noise during the first two seconds of every ten-second interval.
+- **Books:** a two-file Book, a 12-minute variable-bitrate MP3 and a PDF ebook without audio, with tall covers. A second library has five short Books, two of them in a series and one without a cover. One is an AAC file, and one is two ALAC files, which most devices need converted. Both rise in pitch like the long MP3. The long MP3 has a frequency sweep starting at 220 Hz and rising 0.8 Hz per second, with noise during the first two seconds of every ten-second interval.
 - **Shows:** one Show with two locally generated Episodes, and one with a single Episode in a second library. Names across the Libraries include accents, numbers and leading articles.
 
 ## Tools

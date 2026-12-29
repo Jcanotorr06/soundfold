@@ -103,10 +103,6 @@ msgstr "{passed} of {total} interface checks passed."
 msgid "{percent}%"
 msgstr "{percent}%"
 
-#: apps/android/src/app/playback-proof.tsx
-msgid "{position} of {duration} seconds"
-msgstr "{position} of {duration} seconds"
-
 #: packages/text/src/index.ts
 msgid "{position} of {whole}"
 msgstr "{position} of {whole}"
@@ -677,10 +673,6 @@ msgstr "Off"
 msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
-#: apps/android/src/shell/home-screen.tsx
-msgid "Open playback proof"
-msgstr "Open playback proof"
-
 #: apps/android/src/playback/player-bar.tsx
 #: apps/web/src/player/bottom-bar.tsx
 msgid "Open the player"
@@ -692,7 +684,6 @@ msgid "Password"
 msgstr "Password"
 
 #: apps/android/src/app/core-development.tsx
-#: apps/android/src/app/playback-proof.tsx
 #: apps/android/src/playback/player-controls.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
@@ -700,7 +691,6 @@ msgid "Pause"
 msgstr "Pause"
 
 #: apps/android/src/app/core-development.tsx
-#: apps/android/src/app/playback-proof.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Paused"
 msgstr "Paused"
@@ -724,23 +714,6 @@ msgstr "Play"
 msgid "Play next"
 msgstr "Play next"
 
-#: apps/android/src/app/playback-proof.tsx
-msgid "Play two-file Book"
-msgstr "Play two-file Book"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Playback could not start or continue."
-msgstr "Playback could not start or continue."
-
-#: apps/android/src/app/playback-proof.tsx
-#: apps/android/src/playback/playback-proof.ts
-msgid "Playback proof"
-msgstr "Playback proof"
-
-#: apps/android/src/playback/playback-proof.ts
-msgid "Playback speed"
-msgstr "Playback speed"
-
 #: apps/web/src/library/track-table.tsx
 msgid "Played"
 msgstr "Played"
@@ -751,7 +724,6 @@ msgid "Player"
 msgstr "Player"
 
 #: apps/android/src/app/core-development.tsx
-#: apps/android/src/app/playback-proof.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Playing"
 msgstr "Playing"
@@ -900,10 +872,6 @@ msgstr "Saved plays were damaged. Some unsent plays may have been lost."
 #: apps/web/src/shell/search-page.tsx
 msgid "Search"
 msgstr "Search"
-
-#: apps/android/src/app/playback-proof.tsx
-msgid "Seek into the second file"
-msgstr "Seek into the second file"
 
 #: apps/web/src/library/track-table.tsx
 msgid "Select"
@@ -1214,10 +1182,6 @@ msgstr "Turn repeat off"
 #: apps/android/src/playback/queue-buttons.ts
 msgid "Turn shuffle off"
 msgstr "Turn shuffle off"
-
-#: apps/android/src/playback/playback-proof.ts
-msgid "Two-file Book"
-msgstr "Two-file Book"
 
 #: packages/text/src/index.ts
 msgid "Undo"

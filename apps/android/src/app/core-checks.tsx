@@ -1,11 +1,13 @@
 import { Trans } from "@lingui/react/macro";
 import { ContractViolation, pretendChecks } from "@soundfold/core";
-import * as Result from "effect/Result";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Result from "effect/Result";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
-import { checkAndroidPlayer } from "../playback/player-checks.ts";
+import { checkAndroidBook, checkAndroidPlayer } from "../playback/player-checks.ts";
 import { deviceChecks } from "../storage/device-checks.ts";
 import { useCommand } from "../use-command.ts";
 
@@ -18,16 +20,18 @@ const checks: typeof pretendChecks = {
   ...pretendChecks,
   ...deviceChecks,
   "device player": checkAndroidPlayer,
+  "device player with a Book": checkAndroidBook,
 };
 const entries = Object.entries(checks);
 // The player waits twice until it gives up a lost connection.
 const TIME_LIMIT = 60_000;
 const describe = (name: string, error: unknown) =>
-  error instanceof ContractViolation ? `${name}, ${error.check},` : name;
+  `${name}, ${error instanceof ContractViolation ? error.check : String(error)},`;
 const runChecks = Effect.forEach(entries, ([name, check]) =>
-  Effect.map(Effect.result(Effect.timeout(check, TIME_LIMIT)), (result) => ({
-    name: Result.isFailure(result) ? describe(name, result.failure) : name,
-    result,
+  // Also a mistake of our own, which would otherwise end all of them and never say so.
+  Effect.map(Effect.exit(Effect.timeout(check, TIME_LIMIT)), (exit) => ({
+    name: Exit.isFailure(exit) ? describe(name, Cause.squash(exit.cause)) : name,
+    hasPassed: Exit.isSuccess(exit),
   })),
 );
 
@@ -45,7 +49,7 @@ function CoreChecks() {
     });
   }
 
-  const passed = results.filter(({ result }) => Result.isSuccess(result)).length;
+  const passed = results.filter(({ hasPassed }) => hasPassed).length;
   const total = entries.length;
   return (
     <ScrollView
@@ -79,8 +83,8 @@ function CoreChecks() {
         </Text>
       )}
       {results.map(
-        ({ name, result }) =>
-          Result.isFailure(result) && (
+        ({ name, hasPassed }) =>
+          !hasPassed && (
             <Text key={name} className="text-foreground">
               <Trans>{name} failed.</Trans>
             </Text>

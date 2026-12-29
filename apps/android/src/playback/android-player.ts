@@ -41,7 +41,7 @@ const command = (work: () => Promise<void> | void) =>
     }
   }).pipe(Effect.flatMap((error) => (error ? Effect.fail(error) : Effect.void)));
 
-/** Plays music on Android. Books and Episodes come later. Start it once, because Android has one player. */
+/** Plays music, Books and Episodes on Android. Start it once, because Android has one player. */
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
   car: Parameters<typeof startAndroidEngine>[3],
   favourites?: RunningMusicLibrary["favourites"],

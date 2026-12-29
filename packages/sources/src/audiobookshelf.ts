@@ -13,6 +13,7 @@ import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -20,6 +21,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import { readAllProgress, readBooks } from "./audiobookshelf-library.ts";
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
+import { resolveSpoken } from "./audiobookshelf-playback.ts";
 import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
 
 const Status = Schema.Struct({
@@ -35,7 +37,16 @@ const Account = Schema.Struct({
 const TokenReply = Schema.Struct({ user: Account });
 const Authorized = Schema.Struct({ user: Schema.Struct({ username: Schema.NonEmptyString }) });
 const StoredSession = Schema.fromJsonString(
-  Schema.Struct({ ...Account.fields, expiresAt: Schema.Int }),
+  Schema.Struct({
+    ...Account.fields,
+    expiresAt: Schema.Int,
+    /** What the server knows this install by. Sessions saved before it could play have none. */
+    deviceId: Schema.optionalKey(Schema.String),
+  }),
+);
+const makeDeviceId = Effect.map(
+  Effect.all([Random.nextIntBetween(0, 2 ** 32), Random.nextIntBetween(0, 2 ** 32)]),
+  (parts) => `soundfold-${parts.map((part) => part.toString(36)).join("-")}`,
 );
 const AccessClaims = Schema.StringFromBase64Url.pipe(
   Schema.decodeTo(Schema.fromJsonString(Schema.Struct({ exp: Schema.Int, iat: Schema.Int }))),
@@ -96,6 +107,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         readonly session: SourceSession;
         readonly save: SaveSourceSession;
         readonly expiresAt: number;
+        readonly deviceId: string;
       }
     | undefined;
   let state: SignInState = "signed-out";
@@ -104,6 +116,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     address: string,
     tokens: typeof Account.Type,
     save: SaveSourceSession,
+    deviceId: string,
   ) {
     const claims = accessClaims(tokens.accessToken);
     if (Option.isNone(claims)) return yield* invalidReply();
@@ -111,12 +124,14 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     if (exp <= iat) return yield* invalidReply();
     const now = yield* Clock.currentTimeMillis;
     const expiresAt = now + (exp - iat) * 1000;
-    const encoded = yield* Schema.encodeEffect(StoredSession)({ ...tokens, expiresAt }).pipe(
-      Effect.mapError(() => fail("credential-storage")),
-    );
+    const encoded = yield* Schema.encodeEffect(StoredSession)({
+      ...tokens,
+      expiresAt,
+      deviceId,
+    }).pipe(Effect.mapError(() => fail("credential-storage")));
     const session = Redacted.make(encoded);
     yield* save(session).pipe(Effect.mapError(() => fail("credential-storage")));
-    account = { address, session, save, expiresAt };
+    account = { address, session, save, expiresAt, deviceId };
     state = "signed-in";
     return session;
   });
@@ -135,7 +150,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
 
   const refresh = Effect.fnUntraced(
     function* (current: NonNullable<typeof account>) {
-      const { address, session, save } = current;
+      const { address, session, save, deviceId } = current;
       const decoded = readSession(session);
       if (Option.isNone(decoded)) return yield* fail("sign-in-required");
       const { refreshToken, username } = decoded.value;
@@ -150,7 +165,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         Effect.mapError(invalidReply),
       );
       if (user.username !== username) return yield* invalidReply();
-      yield* saveSession(address, user, save);
+      yield* saveSession(address, user, save, deviceId);
       return user.accessToken;
     },
     Effect.tapError(({ reason }) =>
@@ -229,6 +244,10 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     readShows: readShows(ask),
     readEpisodeNotes: readEpisodeNotes(ask),
     readAllProgress: readAllProgress(ask),
+    resolveSpoken: resolveSpoken(
+      ask,
+      Effect.map(signedIn, ({ current }) => current),
+    ),
     // Pictures need no sign-in, so an address holds none.
     resolveCover: (coverId) =>
       Effect.flatMap(signedIn, ({ current }) => {
@@ -264,17 +283,17 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
           const { user } = yield* Schema.decodeUnknownEffect(TokenReply)(body).pipe(
             Effect.mapError(invalidReply),
           );
-          return yield* saveSession(address, user, save);
+          return yield* saveSession(address, user, save, yield* makeDeviceId);
         }),
       ),
     restore: (address, session, save) =>
       lock.withPermit(
-        Effect.suspend(() => {
+        Effect.gen(function* () {
           const tokens = readSession(session);
-          if (Option.isNone(tokens)) return Effect.fail(fail("sign-in-required"));
-          account = { address, session, save, expiresAt: tokens.value.expiresAt };
+          if (Option.isNone(tokens)) return yield* fail("sign-in-required");
+          const { expiresAt, deviceId = yield* makeDeviceId } = tokens.value;
+          account = { address, session, save, expiresAt, deviceId };
           state = "signed-in";
-          return Effect.void;
         }),
       ),
     accountName: (session) =>
@@ -306,6 +325,11 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   } satisfies SourceAccountConnection &
     Pick<
       BooksAndShowsSourceService,
-      "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
+      | "readBooks"
+      | "readShows"
+      | "readEpisodeNotes"
+      | "readAllProgress"
+      | "resolveCover"
+      | "resolveSpoken"
     >;
 });
