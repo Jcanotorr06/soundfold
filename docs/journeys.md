@@ -14,9 +14,25 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ## Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](testing.md#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, and an eleventh does the same with Shows and Episodes, and reads an Episode's notes.
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. The journeys connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, and an eleventh does the same with Shows and Episodes, and reads an Episode's notes.
 
-With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. The command checks for Java and Android SDK Platform-Tools before it touches a device. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. Keep Docker running for the [Source fixtures](testing.md#sources), which the command refreshes before each round.
+
+With no options the command generates the native project, builds and installs a release APK for the device's processor, and runs the journeys in light and dark at standard text size and in dark at 200% text. A failed round leaves the command with a failing exit status after the remaining rounds run. The command restores the device's theme, text size and port forwarding even when it stops early. It prints the folder for the results and screenshots. Look at both, since a journey can pass on a screen with no colors.
+
+To try one journey in the app already on the device, run:
+
+```sh
+pnpm --filter @soundfold/android journeys --journey open-the-app --look dark --skip-build
+```
+
+| Option | What it does |
+| --- | --- |
+| `--journey <name>` | Runs only the journey named by its YAML filename without `.yaml`. |
+| `--look <look>` | Runs only `light`, `dark` or `text-200-percent`. |
+| `--skip-build` | Uses the installed app. Set any `EXPO_PUBLIC_…` journey flags to match that build. |
+| `--skip-prebuild` | Builds and installs an APK using the native project from an earlier run of this command. If native inputs or settings such as `EXPO_PUBLIC_CORE_CHECKS` have changed, run again without this option. |
+| `--help` | Shows the available options. |
 
 ### Temporary emulator
 
