@@ -7,7 +7,6 @@
     "emulator:start": "node android-emulator.ts start",
     "emulator:remove": "node android-emulator.ts remove",
     "measure:android": "node measure-android-player.ts",
-    "measure:android-book": "node measure-android-book.ts",
     "measure:android-frames": "node measure-android-frames.ts",
     "test": "vp test run"
   },

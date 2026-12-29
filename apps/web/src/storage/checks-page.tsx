@@ -16,6 +16,11 @@ import { browserChecks } from "./browser-checks.ts";
 const texts = { name: "checks", run: "run", passed: "passed" };
 const audio = new URLSearchParams(location.search).get("audio");
 
+const playerChecks = (["flac", "wav"] as const).flatMap((type) => [
+  { name: type, type, kind: "music" as const },
+  { name: `${type}-book`, type, kind: "spoken" as const },
+]);
+
 const report = <Failure,>(name: string, check: Effect.Effect<void, Failure>) =>
   Effect.map(Effect.result(check), (result) => ({
     name,
@@ -36,12 +41,12 @@ function ChecksPage() {
       <h1 className="text-heading">{texts.name}</h1>
       <Button onClick={() => show(runChecks)}>{texts.run}</Button>
       {audio !== null &&
-        (["flac", "wav"] as const).map((type) => (
+        playerChecks.map(({ name, type, kind }) => (
           <Button
-            key={type}
-            onClick={() => show(Effect.all([report(type, checkWebPlayer(audio, type))]))}
+            key={name}
+            onClick={() => show(Effect.all([report(name, checkWebPlayer(audio, type, kind))]))}
           >
-            {type}
+            {name}
           </Button>
         ))}
       <ul>

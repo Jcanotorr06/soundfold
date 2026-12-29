@@ -27,9 +27,6 @@ export function HomeScreen() {
       <View className="mt-section gap-4">
         {/* The bottom bar has no room for it. */}
         <ButtonLink href="/settings" text={t`Settings`} look="secondary" />
-        {process.env.EXPO_PUBLIC_PLAYBACK_PROOF === "1" && (
-          <ButtonLink href="/playback-proof" text={t`Open playback proof`} look="secondary" />
-        )}
       </View>
     </Screen>
   );

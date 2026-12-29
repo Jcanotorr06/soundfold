@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import {
   audioReplyFailure,
+  defaultSkips,
   idlePlayer,
   type PlaybackFile,
   type PlaybackItem,
@@ -24,6 +25,7 @@ import {
   getPlaybackError,
   getPlayWhenReady,
   getProgress,
+  getRate,
   handleRemoteJumpBackward,
   handleRemoteJumpForward,
   handleRemoteNext,
@@ -43,24 +45,28 @@ import {
   remove,
   removeUpcomingTracks,
   type RequestConfig,
+  retry,
   seekTo,
   setQueue,
   setFavorites,
   setRate,
   setRepeatMode,
   setupPlayer,
+  type SetupPlayerOptions,
   setVolume,
   skip,
   type Track,
   updateNowPlaying,
 } from "react-native-audio-browser";
 
+import { HLS, waitUntilConverted } from "./conversion.ts";
 import { playbackModule } from "./playback-module.ts";
 import { queueButtonCommands } from "./queue-buttons.ts";
 
-// Plays a list of music with Android's own player, through react-native-audio-browser. That player owns
-// the joins between Tracks and goes on when the phone is locked. What is playing is read from it each
-// time instead of remembered here, because Android also pauses it by itself, as during a call.
+// Plays a list with Android's own player, through react-native-audio-browser. That player owns the joins
+// between Tracks, and between the files of a Book, and goes on when the phone is locked. What is playing
+// is read from it each time instead of remembered here, because Android also pauses it by itself, as
+// during a call.
 
 /** Android starts with a second of sound at least, so it can also wait this far before the end. */
 const END_SECONDS = 1;
@@ -87,6 +93,14 @@ interface Entry {
   item: PlaybackItem;
   /** What the last lookup gave. */
   found?: PlaybackFile | PlayerFailure;
+  /** The files of a Book. Looking it up again can make the server close the ones that are playing. */
+  media?: PlaybackMedia;
+  /** The parts that have an address from `media`. If Android asks again, it may not have worked. */
+  given?: Set<number>;
+  /** Android has to know this before it asks for the address. */
+  isConversion?: boolean;
+  /** Whether a file that is gone was already looked up again since anything was heard. */
+  renewed?: boolean;
 }
 
 /** A change to one part of the library's queue. */
@@ -123,8 +137,8 @@ function handleButtons(press: (command: RemoteCommand) => void) {
   handleRemoteNext(() => press({ type: "next" }));
   handleRemotePrevious(() => press({ type: "previous" }));
   handleRemoteSeek(({ position }) => press({ type: "seek", positionSeconds: position }));
-  handleRemoteJumpForward(({ interval }) => press({ type: "jump", seconds: interval }));
-  handleRemoteJumpBackward(({ interval }) => press({ type: "jump", seconds: -interval }));
+  handleRemoteJumpForward(() => press({ type: "skip-forward" }));
+  handleRemoteJumpBackward(() => press({ type: "skip-back" }));
   const ours = playbackModule().addListener("onPlaybackCommand", ({ action }) => {
     const command = queueButtonCommands[action];
     if (command) press(command);
@@ -154,6 +168,15 @@ async function askServer(file: PlaybackFile): Promise<void> {
     request.abort();
   }
 }
+
+const isSpoken = (item: PlaybackItem | undefined) => item !== undefined && item.medium !== "music";
+
+/**
+ * Without anything after the current item, Android leaves out Next, which skips in a Book. It keeps Next
+ * while its own list repeats, so that is on until this long before the end. By then it would load the
+ * start again.
+ */
+const REPEAT_UNTIL = 30;
 
 function checkPosition(item: PlaybackItem | undefined, seconds: number) {
   if (!item || !(seconds >= 0 && seconds <= item.durationSeconds))
@@ -192,14 +215,67 @@ export async function startAndroidEngine(
     | { readonly from: number; readonly to: number; readonly requestedAt: number }
     | undefined;
   let words: string | undefined;
+  /** The options that Android has now. */
+  let configured = "";
+  /** Whether Android's own list repeats only to keep Next. */
+  let keepsNext = false;
+  /** Counts the jumps in a conversion, each of which waits for the server. */
+  let jumps = 0;
   /** Those waiting for something to change. */
   const waiting = new Set<() => void>();
 
+  /** What Android has to know about the Medium. It pauses speech, and only softens music, for others. */
+  function optionsFor(item: PlaybackItem | undefined): SetupPlayerOptions {
+    const spoken = isSpoken(item);
+    const { backSeconds, forwardSeconds } = item?.skips ?? defaultSkips;
+    return {
+      // Each one wakes the app, also while the phone is locked.
+      progressUpdateEventInterval: 1,
+      // The shorter limit is kept above. The library would start it at the first failure instead of with
+      // the silence, and not at all while the phone is offline.
+      retry: {
+        firstConnectMaxRetryDurationMs: silenceLimits.stopped,
+        maxRetryDurationMs: silenceLimits.stopped,
+      },
+      // Only for the picture on the button. The core decides how far a press goes.
+      backwardJumpInterval: backSeconds,
+      forwardJumpInterval: forwardSeconds,
+      capabilities: {
+        jumpBackward: spoken,
+        jumpForward: spoken,
+        shuffleMode: false,
+        repeatMode: false,
+        playbackRate: false,
+        favorite: favouriteChanged !== undefined && !spoken,
+      },
+      android: {
+        remoteButtonLayout: spoken
+          ? { back: "jump-backward", forward: "jump-forward", overflow: [] }
+          : favouriteChanged
+            ? { back: "skip-to-previous", forward: "skip-to-next", overflow: ["favorite"] }
+            : null,
+        audioContentType: spoken ? "speech" : "music",
+        handleAudioBecomingNoisy: true,
+        wakeMode: "network",
+        appKilledPlaybackBehavior: "continue-playback",
+      },
+    };
+  }
+
+  /** Android does this before anything that it is asked later, so nothing waits for it. */
+  function configureFor(item: PlaybackItem | undefined) {
+    const options = optionsFor(item);
+    const key = JSON.stringify(options);
+    if (key === configured) return;
+    configured = key;
+    void setupPlayer(options);
+  }
+
   const makeEntry = (item: PlaybackItem): Entry => ({ id: `${launch}-${(lastId += 1)}`, item });
 
-  const toTrack = ({ id, item }: Entry): Track => ({
+  const toTrack = ({ id, item, isConversion }: Entry): Track => ({
     id,
-    src: `${UNREACHABLE}${id}`,
+    src: `${UNREACHABLE}${id}${isConversion ? ".m3u8" : ""}`,
     title: item.title,
     ...(item.secondLine === undefined ? {} : { artist: item.secondLine }),
     ...(item.cover ? { artwork: Redacted.value(item.cover) } : {}),
@@ -208,8 +284,22 @@ export async function startAndroidEngine(
       // Newly queued native IDs have no stamped heart until we give the player one.
       favorited: item.medium === "music" && favouriteIds?.has(item.id) === true,
     }),
-    // Our Kotlin reads this. It isn't sent to the server.
-    request: { headers: { "x-soundfold-gain-db": String(item.gainDb) } },
+    // Our Kotlin reads these. They aren't sent to the server.
+    request: {
+      headers: {
+        "x-soundfold-gain-db": String(item.gainDb),
+        ...(item.parts && !isConversion
+          ? {
+              "x-soundfold-book-parts": JSON.stringify(
+                item.parts.map((seconds, part) => ({
+                  src: `${UNREACHABLE}${id}/${part}`,
+                  durationMs: Math.round(seconds * 1000),
+                })),
+              ),
+            }
+          : {}),
+      },
+    },
   });
 
   /** Android asks this list whenever it gets a Track, so new ones must be in it first. */
@@ -248,6 +338,7 @@ export async function startAndroidEngine(
       positionRevision,
       // A conversion has no length until all of it has arrived, so a jump may not land in the right place.
       seekingLimited: (state === "playing" || state === "ready") && duration === 0,
+      speed: getRate(),
     };
   }
 
@@ -269,7 +360,8 @@ export async function startAndroidEngine(
       state.index === published.index &&
       state.positionSeconds === published.positionSeconds &&
       state.positionRevision === published.positionRevision &&
-      state.seekingLimited === published.seekingLimited;
+      state.seekingLimited === published.seekingLimited &&
+      state.speed === published.speed;
     if (same) return;
     // The library drops the words when the Track changes.
     const shown = state.index === published.index ? words : undefined;
@@ -318,11 +410,18 @@ export async function startAndroidEngine(
       index = now;
       started = false;
       silentSince = undefined;
-      setRate(entries[index]?.item.speed ?? 1);
+      const item = entries[index]?.item;
+      configureFor(item);
+      setRate(item?.speed ?? 1);
     }
+    keepNext();
     const { state } = getPlayback();
     if (state === "error") void explain();
-    if (state === "playing") started = true;
+    if (state === "playing") {
+      started = true;
+      const entry = entries[index];
+      if (entry) entry.renewed = false;
+    }
     if (!stopped && getPlayWhenReady() && (state === "loading" || state === "buffering")) {
       silentSince ??= performance.now();
       const limit = started && !isAtJoin() ? silenceLimits.stopped : silenceLimits.neverStarted;
@@ -335,6 +434,21 @@ export async function startAndroidEngine(
     if (isPicked) press({ type: "play" });
   }
 
+  /** Keeps Next for a Book or an Episode that nothing follows. */
+  function keepNext() {
+    const item = entries[index]?.item;
+    const isNeeded =
+      item !== undefined &&
+      isSpoken(item) &&
+      repeat === "off" &&
+      index === entries.length - 1 &&
+      getPlayback().state !== "ended" &&
+      item.durationSeconds - getProgress().position > REPEAT_UNTIL * getRate();
+    if (isNeeded === keepsNext) return;
+    keepsNext = isNeeded;
+    setRepeatMode(isNeeded ? "queue" : repeat);
+  }
+
   function fail(error: PlayerFailure) {
     stopped = error;
     pause();
@@ -345,6 +459,20 @@ export async function startAndroidEngine(
   async function explain() {
     if (stopped || explaining === turn) return;
     const self = turn;
+    const gone = entries[(isAtJoin() ? nextIndex() : undefined) ?? index];
+    // The server ends the session that an address belongs to, as when it starts again.
+    if (
+      gone &&
+      isSpoken(gone.item) &&
+      getPlaybackError()?.kind === "not-found" &&
+      gone.found &&
+      !(gone.found instanceof PlayerFailure) &&
+      !gone.renewed
+    ) {
+      gone.renewed = true;
+      retry();
+      return;
+    }
     explaining = self;
     const reason = await findReason();
     // Another command took over. If its own try fails too, that one is looked into.
@@ -384,15 +512,66 @@ export async function startAndroidEngine(
     }
   }
 
-  /** Gives the address of a Track, just before Android opens it. It asks again after a failure. */
-  async function locate({ id }: Track): Promise<RequestConfig> {
+  /** The files of an item. Those of a Book are kept while the server still has them. */
+  async function findFiles(entry: Entry, part: number, { resolve }: List, signal: AbortSignal) {
+    if (entry.media && entry.given?.has(part)) {
+      const file = entry.media.files[part];
+      const isThere =
+        entry.item.parts !== undefined &&
+        file !== undefined &&
+        // What the build brings can't be asked for this way, and doesn't go away.
+        (!Redacted.value(file.url).startsWith("http") ||
+          (await askServer(file).then(
+            () => true,
+            (reason: unknown) => {
+              if (reason instanceof PlayerFailure && reason.reason === "connection") throw reason;
+              return false;
+            },
+          )));
+      if (!isThere) delete entry.media;
+    }
+    if (!entry.media) {
+      entry.given = new Set();
+      entry.media = await resolve(entry.item, signal);
+    }
+    entry.given?.add(part);
+    return entry.media.files;
+  }
+
+  /** Puts an item in the queue again, as the kind of file that it turned out to be. */
+  function changeKind(entry: Entry) {
+    const at = entries.indexOf(entry);
+    if (at === -1) return;
+    const { position } = getProgress();
+    entry.given?.clear();
+    add(toTrack(entry), at + 1);
+    if (at === index) skip(at + 1, position);
+    remove(at);
+  }
+
+  /** Gives the address of a file, just before Android opens it. It asks again after a failure. */
+  async function locate({ id, src }: Track): Promise<RequestConfig> {
     const entry = entries.find((one) => one.id === id);
     // From before Android closed the app: another list replaces it before anything is heard. Or it gave
     // up, but the library goes on trying the next Track, even while paused.
     if (!entry || !list || stopped) return { path: UNREACHABLE };
     const { signal } = lookups;
+    const part = Number(/\/(\d+)$/u.exec(src?.slice(UNREACHABLE.length) ?? "")?.[1] ?? 0);
     try {
-      const [file] = (await list.resolve(entry.item, signal)).files;
+      const file = (await findFiles(entry, part, list, signal))[part];
+      signal.throwIfAborted();
+      if (!file) throw failure("media-missing");
+      const isConversion = file.contentType === HLS;
+      if (isConversion !== (entry.isConversion ?? false)) {
+        entry.isConversion = isConversion;
+        changeKind(entry);
+        return { path: UNREACHABLE };
+      }
+      if (
+        isConversion &&
+        !(await convert(file, entries[index] === entry ? getProgress().position : 0, signal))
+      )
+        return { path: UNREACHABLE };
       entry.found = file;
       return {
         path: Redacted.value(file.url),
@@ -406,6 +585,13 @@ export async function startAndroidEngine(
       look();
     }
   }
+
+  /** Ends once the server has made enough to play from there, or with false when that takes long. */
+  const convert = (file: PlaybackFile, seconds: number, signal: AbortSignal) =>
+    waitUntilConverted(file, seconds, signal, () => {
+      // The first start may take longer when the server is there and working.
+      if (!started && silentSince !== undefined) silentSince = performance.now();
+    });
 
   /** Ends when something is true, or when another command takes over. */
   function until(condition: () => boolean): Promise<void> {
@@ -453,35 +639,7 @@ export async function startAndroidEngine(
   playbackModule().install();
   const stopHandling = handleButtons(press);
   configureBrowser({ ...car, media: { resolve: locate }, androidControllerOfflineError: false });
-  await setupPlayer({
-    // Each one wakes the app, also while the phone is locked.
-    progressUpdateEventInterval: 1,
-    // The shorter limit is kept above. The library would start it at the first failure instead of with
-    // the silence, and not at all while the phone is offline.
-    retry: {
-      firstConnectMaxRetryDurationMs: silenceLimits.stopped,
-      maxRetryDurationMs: silenceLimits.stopped,
-    },
-    capabilities: {
-      shuffleMode: false,
-      repeatMode: false,
-      playbackRate: false,
-      favorite: favouriteChanged !== undefined,
-    },
-    android: {
-      ...(favouriteChanged && {
-        remoteButtonLayout: {
-          back: "skip-to-previous",
-          forward: "skip-to-next",
-          overflow: ["favorite"],
-        },
-      }),
-      audioContentType: "music",
-      handleAudioBecomingNoisy: true,
-      wakeMode: "network",
-      appKilledPlaybackBehavior: "continue-playback",
-    },
-  });
+  await setupPlayer(optionsFor(undefined));
   const follow = () => look();
   const listeners = [
     onPlaybackChanged.addListener(follow),
@@ -570,12 +728,14 @@ export async function startAndroidEngine(
       checkPosition(next.items[next.start.index], next.start.positionSeconds);
       lookups.abort();
       lookups = new AbortController();
+      jumps += 1;
       list = next;
       seeking = undefined;
       positionRevision += 1;
       entries = next.items.map(makeEntry);
       syncFavourites();
       pause();
+      configureFor(next.items[next.start.index]);
       setQueue(entries.map(toTrack), next.start.index, next.start.positionSeconds);
       index = -1;
       takeOver();
@@ -609,7 +769,9 @@ export async function startAndroidEngine(
     },
     setRepeat: (mode: Repeat) => {
       repeat = mode;
+      keepsNext = false;
       setRepeatMode(mode);
+      if (list) keepNext();
     },
     play: async () => {
       if (!list) throw failure("invalid-position");
@@ -638,8 +800,16 @@ export async function startAndroidEngine(
       pause();
       settle();
     },
-    seek: (seconds: number) => {
-      checkPosition(entries[index]?.item, seconds);
+    seek: async (seconds: number) => {
+      const entry = entries[index];
+      checkPosition(entry?.item, seconds);
+      jumps += 1;
+      const jump = jumps;
+      if (entry?.isConversion && entry.found && !(entry.found instanceof PlayerFailure)) {
+        // Android gives up on a piece that isn't there yet.
+        await convert(entry.found, seconds, lookups.signal).catch(() => false);
+        if (jump !== jumps || entries[index] !== entry) return;
+      }
       publish();
       const from = snapshot().positionSeconds;
       seeking =
@@ -650,6 +820,7 @@ export async function startAndroidEngine(
     },
     skipTo: async (at: number) => {
       checkPosition(entries[at]?.item, 0);
+      jumps += 1;
       takeOver();
       seeking = undefined;
       positionRevision += 1;
@@ -660,6 +831,7 @@ export async function startAndroidEngine(
     setSpeed: (speed: number) => {
       if (!(speed > 0 && Number.isFinite(speed))) throw failure("invalid-position");
       setRate(speed);
+      settle();
     },
     setVolume: (volume: number) => {
       if (!(volume >= 0 && volume <= 1)) throw failure("invalid-position");

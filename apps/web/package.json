@@ -7,7 +7,10 @@
     "#*": "./src/*"
   },
   "exports": {
-    "./recorded-sound": "./journeys/recorded-sound.ts"
+    "./long-books": "./measurements/long-books.ts",
+    "./made-up-audio": "./journeys/made-up-audio.ts",
+    "./recorded-sound": "./journeys/recorded-sound.ts",
+    "./rising-tone": "./measurements/rising-tone.ts"
   },
   "scripts": {
     "dev": "vp dev",
@@ -34,6 +37,7 @@
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "effect": "catalog:",
+    "hls.js": "1.7.5",
     "react": "catalog:",
     "react-dom": "19.3.0",
     "zustand": "catalog:"

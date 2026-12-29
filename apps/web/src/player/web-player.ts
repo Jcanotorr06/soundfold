@@ -45,7 +45,7 @@ const command = (work: () => Promise<void> | void) =>
     }
   }).pipe(Effect.flatMap((error) => (error ? Effect.fail(error) : Effect.void)));
 
-/** Plays music in the browser. Books and Episodes come later. */
+/** Plays music, Books and Episodes in the browser. */
 export const makeWebPlayer = Effect.gen(function* () {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));

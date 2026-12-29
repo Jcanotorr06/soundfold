@@ -8,6 +8,12 @@ import type * as Stream from "effect/Stream";
 /** @public */
 export type Medium = "music" | "audiobook" | "podcast";
 
+/** How far one press goes. docs/listening.md#settings */
+export type SkipLengths = {
+  readonly backSeconds: number;
+  readonly forwardSeconds: number;
+};
+
 export type PlaybackItem = {
   readonly id: string;
   readonly medium: Medium;
@@ -16,10 +22,14 @@ export type PlaybackItem = {
   readonly cover?: Redacted.Redacted;
   readonly durationSeconds: number;
   readonly albumId?: string;
+  /** Of an Episode, which can't be found without it. */
+  readonly showId?: string;
   /** Layout for a multi-file Book, available before any media addresses are resolved. */
   readonly parts?: BookParts;
   readonly gainDb: number;
   readonly speed: number;
+  /** For a Book or an Episode. Without it, the default lengths apply. */
+  readonly skips?: SkipLengths;
 };
 
 /** @public */
@@ -73,10 +83,13 @@ export type PlayerSnapshot = {
   readonly item: PlaybackItem | undefined;
   readonly positionSeconds: number;
   readonly seekingLimited: boolean;
+  /** What it plays at now, which `setSpeed` can have changed since the item was loaded. */
+  readonly speed: number;
   /** A new value marks a discontinuous position, such as a seek or a reload. */
   readonly positionRevision?: number;
 };
 
+/** The core knows what a press means, such as how far it skips and what Next does in a Book. */
 export type RemoteCommand =
   | {
       readonly type:
@@ -84,13 +97,14 @@ export type RemoteCommand =
         | "pause"
         | "next"
         | "previous"
+        | "skip-back"
+        | "skip-forward"
         | "shuffle"
         | "repeat"
         | "change-speed"
         | "bookmark";
     }
-  | { readonly type: "seek"; readonly positionSeconds: number }
-  | { readonly type: "jump"; readonly seconds: number };
+  | { readonly type: "seek"; readonly positionSeconds: number };
 
 export type PlayerEvent =
   | { readonly type: "state"; readonly state: PlayerSnapshot }
@@ -126,6 +140,10 @@ export interface PlayerService {
   readonly pause: Effect.Effect<void, PlayerFailure>;
   readonly seek: (positionSeconds: number) => Effect.Effect<void, PlayerFailure>;
   readonly skipTo: (index: number) => Effect.Effect<void, PlayerFailure>;
+  /**
+   * For the current item, also when it loads again. Another item, or another list, plays at its own
+   * speed. The pitch stays the same.
+   */
   readonly setSpeed: (speed: number) => Effect.Effect<void, PlayerFailure>;
   /** A multiplier from zero to one, separate from per-item ReplayGain. */
   readonly setVolume: (volume: number) => Effect.Effect<void, PlayerFailure>;
@@ -136,12 +154,15 @@ export interface PlayerService {
 
 export const Player = Context.Service<PlayerService>("@soundfold/core/Player");
 
+export const defaultSkips: SkipLengths = { backSeconds: 15, forwardSeconds: 30 };
+
 export const idlePlayer: PlayerSnapshot = {
   status: "idle",
   index: -1,
   item: undefined,
   positionSeconds: 0,
   seekingLimited: false,
+  speed: 1,
 };
 
 /** How long every player goes on trying in silence. docs/failures-and-diagnostics.md#the-connection-drops */

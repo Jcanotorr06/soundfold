@@ -10,7 +10,7 @@ import { useMusicLibrary } from "../library/use-music-library.ts";
 import { Page } from "../shell/page.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
-import { BookDevelopmentControls } from "./book-development-controls.tsx";
+import { BookDevelopmentControls, isSpokenRequest } from "./book-development-controls.tsx";
 import { useCore } from "./use-player.ts";
 
 // Plays albums of the connected Navidrome with the real player, at /player-development. The journeys
@@ -28,23 +28,11 @@ const noAlbums: ReadonlyArray<Album> = [];
 export function PlayerDevelopmentPage() {
   const core = useCore();
   const search = useLocation({ select: (location) => location.searchStr });
-  const query = new URLSearchParams(search);
-  const book = query.get("book");
-  const duration = Number(query.get("duration"));
-  const resume = Number(query.get("resume"));
-  const bookIsValid =
-    book && /^https?:\/\//u.test(book) && Number.isFinite(duration) && duration > 0;
   if (!core) return null;
   return (
     <Page name={texts.name}>
-      {bookIsValid ? (
-        <BookDevelopmentControls
-          key={search}
-          commands={core.commands.player}
-          address={book}
-          duration={duration}
-          resume={resume}
-        />
+      {isSpokenRequest(new URLSearchParams(search)) ? (
+        <BookDevelopmentControls key={search} commands={core.commands.player} search={search} />
       ) : (
         <Controls core={core} />
       )}

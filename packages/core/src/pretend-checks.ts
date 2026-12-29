@@ -4,10 +4,10 @@ import {
   checkBooksAndShowsSource,
   checkCovers,
   checkDownloader,
-  checkMultiFileBook,
   checkMusicSource,
   checkPlayer,
   checkSecureStorage,
+  checkSpokenAudio,
   checkStorage,
   type ContractViolation,
   type PlayerCheckFixture,
@@ -34,15 +34,18 @@ export const checkPretendPlayer = (pressButton?: PlayerCheckFixture["press"]) =>
   Effect.scoped(
     Effect.gen(function* () {
       const { player, advance, press } = yield* makePretendPlayer;
-      const file = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };
-      yield* checkPlayer(player, {
-        media: () => ({ files: [{ ...file, durationSeconds: 60 }] }),
-        finishItem: Effect.flatMap(player.snapshot, ({ item, positionSeconds }) =>
-          advance(item ? (item.durationSeconds - positionSeconds) / item.speed : 0),
+      const file = { url: Redacted.make("fixture://audio"), durationSeconds: 60 };
+      const fixture: PlayerCheckFixture = {
+        media: () => ({ files: [file] }),
+        finishItem: Effect.flatMap(player.snapshot, ({ item, positionSeconds, speed }) =>
+          advance(item ? (item.durationSeconds - positionSeconds) / speed : 0),
         ),
         press: pressButton ?? press,
-      });
-      yield* checkMultiFileBook(player, { files: [file, file] });
+      };
+      yield* checkPlayer(player, fixture);
+      // Playing takes no time here, so something has to move it on.
+      yield* Effect.forkScoped(Effect.forever(Effect.andThen(Effect.yieldNow, advance(0.5))));
+      yield* checkSpokenAudio(player, fixture);
     }),
   );
 

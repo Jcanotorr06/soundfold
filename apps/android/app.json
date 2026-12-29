@@ -26,7 +26,7 @@
         { "android": { "minSdkVersion": 29, "usesCleartextTraffic": true } }
       ],
       "./plugins/with-native-build.ts",
-      "./plugins/with-playback-proof.ts",
+      "./plugins/with-playback-tools.ts",
       "./plugins/with-icons.ts",
       "./plugins/with-licences.ts",
       "./plugins/with-fonts.ts"

@@ -33,6 +33,15 @@ function fitTone(samples: Float32Array, radians: number) {
   };
 }
 
+/** How loud a tone is in each half second, whatever else sounds. */
+export function toneLevels({ rate, samples }: Recording, hertz: number) {
+  const size = Math.round(rate / 2);
+  return Array.from({ length: Math.floor(samples.length / size) }, (_, index) => {
+    const part = samples.subarray(index * size, (index + 1) * size);
+    return fitTone(part, (2 * Math.PI * hertz) / rate).level;
+  });
+}
+
 /** Where the sound begins and ends, in samples. */
 export const soundEnds = ({ samples }: Recording) => ({
   first: samples.findIndex((sample) => Math.abs(sample) > QUIET),
@@ -65,6 +74,27 @@ export function longestQuietInside(recording: Recording) {
   return longestQuiet(recording.samples.subarray(first, last), recording.rate);
 }
 
+/** The parts with sound, where at least this many seconds of quiet are between them. */
+export function soundsIn(
+  { rate, samples }: Recording,
+  quietSeconds: number,
+): ReadonlyArray<Recording> {
+  const sounds: Array<Recording> = [];
+  let start = -1;
+  let last = 0;
+  const end = () => sounds.push({ rate, samples: samples.subarray(start, last + 1) });
+  samples.forEach((sample, index) => {
+    if (Math.abs(sample) <= QUIET) return;
+    if (start !== -1 && index - last > quietSeconds * rate) {
+      end();
+      start = index;
+    } else if (start === -1) start = index;
+    last = index;
+  });
+  if (start !== -1) end();
+  return sounds;
+}
+
 /** Each wave of a recorded tone: when it began, how high it sounds, and its loudest sample. */
 export function wavesIn({ rate, samples }: Recording) {
   const waves: Array<{ readonly at: number; readonly hertz: number; readonly peak: number }> = [];
@@ -82,6 +112,48 @@ export function wavesIn({ rate, samples }: Recording) {
     peak = Math.max(peak, Math.abs(sample));
   });
   return waves;
+}
+
+/** Compare the decoded output with the fixture's original frequency sweep. */
+export function seekError(recording: Recording, target: number, sweep: number) {
+  const onset = recording.samples.findIndex((sample) => Math.abs(sample) > 0.05);
+  if (onset < 0) throw new Error("Nothing was heard.");
+  const start = onset / recording.rate;
+  const part = wavesIn(recording).filter(({ at }) => at > start + 0.3 && at < start + 1.3);
+  const [first, last] = [part.at(0), part.at(-1)];
+  if (!first || !last) throw new Error("Nothing was heard in the comparison window.");
+  const hertz = (part.length - 1) / (last.at - first.at);
+  return (hertz - 220) / sweep - ((first.at + last.at) / 2 - start) - target;
+}
+
+/** A tone that rises, so the pitch tells the place and how fast it goes by. */
+export interface Rising {
+  readonly lowest: number;
+  /** Hertz in each second. */
+  readonly rise: number;
+}
+
+/** How high it sounds around a moment. The middle wave isn't moved by one that was cut. */
+export function pitchAt(recording: Recording, moment: number) {
+  const near = wavesIn(recording)
+    .filter(({ at }) => Math.abs(at - moment) < 0.25)
+    .map(({ hertz }) => hertz)
+    .toSorted((one, other) => one - other);
+  return near[Math.floor(near.length / 2)] ?? 0;
+}
+
+/** How fast a rising tone was really played, and how its pitch compares with the original's. */
+export function measureSpeed(
+  recording: Recording,
+  { lowest, rise }: Rising,
+  { from, speed }: { readonly from: number; readonly speed: number },
+) {
+  const start = soundEnds(recording).first / recording.rate;
+  const [early, late] = [pitchAt(recording, start + 1), pitchAt(recording, start + 4)];
+  return {
+    speed: (late - early) / 3 / rise,
+    pitch: early / (lowest + rise * (from + speed)),
+  };
 }
 
 export const milliseconds = (seconds: number) => `${(seconds * 1000).toFixed(1)} ms`;

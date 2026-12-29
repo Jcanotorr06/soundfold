@@ -235,7 +235,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     isLoaded = false;
     store.setState({
       repeat,
-      player: { status, index, item, positionSeconds, seekingLimited: false },
+      player: { ...idlePlayer, status, index, item, positionSeconds },
       playbackFailure: undefined,
     });
   }
@@ -777,6 +777,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         if (item)
           yield* seek(Math.min(item.durationSeconds, Math.max(0, positionSeconds + seconds)));
       }),
+      setSpeed: player.setSpeed,
     },
   };
 });

@@ -277,7 +277,7 @@ async function prepareAudiobookshelf() {
     new Set([0, 1, 2]),
     "Audiobookshelf should index an ebook, a single-file Book and a two-file Book",
   );
-  const more = await prepareLibrary("Fixture More Books", "book", "more-books", 3);
+  const more = await prepareLibrary("Fixture More Books", "book", "more-books", 5);
   const idOf = (library: typeof more, title: string) => {
     const found = library.items.find((item) => record(record(item.media).metadata).title === title);
     assert(typeof found?.id === "string", `Audiobookshelf should have ${title}`);
@@ -341,7 +341,7 @@ async function prepareAudiobookshelf() {
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
     await (await check(saved)).body?.cancel();
   }
-  console.log("Audiobookshelf is ready with 5 Books, 1 ebook and 2 Shows");
+  console.log("Audiobookshelf is ready with 7 Books, 1 ebook and 2 Shows");
 }
 
 await Promise.all([prepareNavidrome(), prepareAudiobookshelf()]);
