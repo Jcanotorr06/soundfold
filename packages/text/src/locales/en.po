@@ -92,8 +92,8 @@ msgid "{name} · Soundfold"
 msgstr "{name} · Soundfold"
 
 #: apps/android/src/app/core-checks.tsx
-msgid "{name} failed."
-msgstr "{name} failed."
+msgid "{name} failed. {reason}"
+msgstr "{name} failed. {reason}"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "{passed} of {total} interface checks passed."
@@ -213,6 +213,10 @@ msgstr "Artist"
 #: apps/web/src/library/library-page.tsx
 msgid "Artists"
 msgstr "Artists"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Assertion {step} failed."
+msgstr "Assertion {step} failed."
 
 #: packages/text/src/index.ts
 msgid "Audiobooks"
@@ -506,6 +510,10 @@ msgstr "I confirm that {address} is my local server and want to connect without 
 msgid "It can run in only one tab at a time."
 msgstr "It can run in only one tab at a time."
 
+#: apps/android/src/app/core-checks.tsx
+msgid "Last passed: {lastPassed}"
+msgstr "Last passed: {lastPassed}"
+
 #: apps/web/src/library/sort-select.tsx
 msgid "Length"
 msgstr "Length"
@@ -623,6 +631,10 @@ msgstr "No favourite artists yet."
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite Tracks yet."
 msgstr "No favourite Tracks yet."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "No interface check passed before this."
+msgstr "No interface check passed before this."
 
 #: apps/android/src/library/shows.tsx
 #: apps/web/src/library/shows-view.tsx
@@ -1148,6 +1160,14 @@ msgstr "This Show isn't in your library."
 #: apps/web/src/library/track-table.tsx
 msgid "Time"
 msgstr "Time"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Timed out after {TIME_LIMIT_SECONDS} seconds."
+msgstr "Timed out after {TIME_LIMIT_SECONDS} seconds."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Timed out during {step}."
+msgstr "Timed out during {step}."
 
 #: apps/web/src/library/track-table.tsx
 msgid "Title"

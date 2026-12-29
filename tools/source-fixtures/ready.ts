@@ -13,6 +13,7 @@ const size = process.argv[2];
 assert(size === "small" || size === "large", "Expected small or large fixture library");
 const trackCount = trackCounts[size];
 const deadline = AbortSignal.timeout(size === "large" ? 300_000 : 90_000);
+const resetJourneyData = process.env.SOUNDFOLD_RESET_JOURNEY_DATA === "1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -138,11 +139,18 @@ async function preparePlaylists() {
   );
   const songIds = rows(song).map(({ id }) => String(id));
   const { playlist = [] } = record((await subsonic("getPlaylists")).playlists);
-  const names = new Set(rows(playlist).map(({ name }) => name));
+  const playlists = rows(playlist);
+  const names = new Set(playlists.map(({ name }) => name));
+  const own = playlists.find(({ name }) => name === "Fixture Own");
 
-  if (!names.has("Fixture Own")) {
-    const { status } = await subsonic("createPlaylist", { name: "Fixture Own" }, listener, songIds);
-    assert.equal(status, "ok", "Navidrome did not create the listener's playlist");
+  if (own === undefined || resetJourneyData) {
+    const params: Record<string, string> = { name: "Fixture Own" };
+    if (own !== undefined) {
+      assert(typeof own.id === "string", "Fixture Own is missing a playlist ID");
+      params.playlistId = own.id;
+    }
+    const { status } = await subsonic("createPlaylist", params, listener, songIds);
+    assert.equal(status, "ok", "Navidrome did not set up the listener's playlist");
   }
   if (!names.has("Fixture Shared")) {
     const { playlist: created } = await subsonic(
@@ -167,6 +175,27 @@ async function preparePlaylists() {
     );
     await created.body?.cancel();
   }
+}
+
+async function clearJourneyFavourites() {
+  const result = await subsonic("getStarred2");
+  assert.equal(result.status, "ok", "Navidrome did not list fixture favourites");
+  const starred = record(result.starred2);
+  await Promise.all(
+    (
+      [
+        ["song", "id"],
+        ["album", "albumId"],
+        ["artist", "artistId"],
+      ] as const
+    ).flatMap(([kind, parameter]) =>
+      rows(starred[kind] ?? []).map(async ({ id }) => {
+        assert(typeof id === "string", "Fixture favourite is missing an ID");
+        const { status } = await subsonic("unstar", { [parameter]: id });
+        assert.equal(status, "ok", "Navidrome did not clear a fixture favourite");
+      }),
+    ),
+  );
 }
 
 async function prepareNavidrome() {
@@ -210,6 +239,7 @@ async function prepareNavidrome() {
   );
   assert(rows(search.song).length > 0, "Navidrome fixture account cannot read Tracks");
   await preparePlaylists();
+  if (resetJourneyData) await clearJourneyFavourites();
   console.log(`Navidrome is ready with ${trackCount} Tracks`);
 }
 

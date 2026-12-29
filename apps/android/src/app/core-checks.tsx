@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { ContractViolation, pretendChecks } from "@soundfold/core";
 import * as Cause from "effect/Cause";
@@ -24,16 +25,42 @@ const checks: typeof pretendChecks = {
 };
 const entries = Object.entries(checks);
 // The player waits twice until it gives up a lost connection.
-const TIME_LIMIT = 60_000;
-const describe = (name: string, error: unknown) =>
-  `${name}, ${error instanceof ContractViolation ? error.check : String(error)},`;
-const runChecks = Effect.forEach(entries, ([name, check]) =>
-  // Also a mistake of our own, which would otherwise end all of them and never say so.
-  Effect.map(Effect.exit(Effect.timeout(check, TIME_LIMIT)), (exit) => ({
-    name: Exit.isFailure(exit) ? describe(name, Cause.squash(exit.cause)) : name,
-    hasPassed: Exit.isSuccess(exit),
-  })),
-);
+const TIME_LIMIT_SECONDS = 60;
+
+function describeFailure(cause: Cause.Cause<unknown>): string {
+  const reasons = cause.reasons.filter((reason) => !Cause.isInterruptReason(reason));
+  return reasons.length === 0
+    ? String(Cause.squash(cause))
+    : reasons.map((reason) => describeReason(Cause.fromReasons([reason]))).join("\n");
+}
+
+function describeReason(cause: Cause.Cause<unknown>): string {
+  const error = Cause.squash(cause);
+  if (error instanceof ContractViolation) {
+    const step = error.check;
+    return error.timedOut ? t`Timed out during ${step}.` : t`Assertion ${step} failed.`;
+  }
+  if (Cause.isTimeoutError(error)) return t`Timed out after ${TIME_LIMIT_SECONDS} seconds.`;
+  const [failure] = Cause.prettyErrors(cause);
+  if (failure && "reason" in failure && typeof failure.reason === "string") {
+    return `${String(failure)} (${failure.reason})`;
+  }
+  return String(failure ?? error);
+}
+
+const runChecks = Effect.suspend(() => {
+  let lastPassed: string | undefined;
+  return Effect.forEach(entries, ([name, check]) =>
+    // Keep going after a failed check, including a defect or a timeout.
+    Effect.map(Effect.exit(Effect.timeout(check, TIME_LIMIT_SECONDS * 1000)), (exit) => {
+      if (Exit.isSuccess(exit)) {
+        lastPassed = name;
+        return { name, failure: undefined };
+      }
+      return { name, failure: { lastPassed, reason: describeFailure(exit.cause) } };
+    }),
+  );
+});
 
 function CoreChecks() {
   const run = useCommand();
@@ -49,7 +76,7 @@ function CoreChecks() {
     });
   }
 
-  const passed = results.filter(({ hasPassed }) => hasPassed).length;
+  const passed = results.filter(({ failure }) => failure === undefined).length;
   const total = entries.length;
   return (
     <ScrollView
@@ -82,14 +109,23 @@ function CoreChecks() {
           </Trans>
         </Text>
       )}
-      {results.map(
-        ({ name, hasPassed }) =>
-          !hasPassed && (
-            <Text key={name} className="text-foreground">
-              <Trans>{name} failed.</Trans>
-            </Text>
-          ),
-      )}
+      {results.map(({ name, failure }) => {
+        if (!failure) return null;
+        const { reason, lastPassed } = failure;
+        return (
+          <Text key={name} className="text-foreground">
+            <Trans>
+              {name} failed. {reason}
+            </Trans>
+            {"\n"}
+            {lastPassed === undefined ? (
+              <Trans>No interface check passed before this.</Trans>
+            ) : (
+              <Trans>Last passed: {lastPassed}</Trans>
+            )}
+          </Text>
+        );
+      })}
     </ScrollView>
   );
 }
