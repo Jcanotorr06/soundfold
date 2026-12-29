@@ -27,9 +27,11 @@ import {
   open,
   phone,
   playLocked,
-  pressPlay,
+  press,
   readSession,
   record,
+  requireUnlocked,
+  until,
   untilState,
 } from "./android-phone.ts";
 
@@ -52,12 +54,11 @@ async function withFiles(
   }
 }
 
-const press = (key: string) => phone(`cmd media_session dispatch ${key}`);
 /** Long enough to compare with the original. */
 const LISTEN = 2500;
 
 async function listen() {
-  await pressPlay();
+  await press("play");
   await untilState("PLAYING", 15);
   await sleep(LISTEN);
   await press("pause");
@@ -105,6 +106,7 @@ async function measureJumps({ name, request, sweep, places, fileSeconds }: Jumps
 
 /** Compares what is heard after a jump with the original. */
 export async function measureSeeking() {
+  await requireUnlocked();
   // Making it takes the longest, so the others are measured meanwhile.
   const making = threeHourBook();
   console.log("| Book | How | To | From the reference |");
@@ -153,19 +155,17 @@ export async function measureSeeking() {
   );
 }
 
-/** Plays the album that was loaded, and tells how long it took. */
-async function timeMusic(load: () => Promise<void>) {
-  const recording = await record(20, async () => {
-    await load();
-    await untilState("PAUSED", 15);
-    await pressPlay();
-  });
+/** Plays the album that is loaded, and tells how long it took. */
+async function timeMusic() {
+  await untilState("PAUSED", 15);
+  const recording = await record(15, () => press("play"));
   const { first, last } = findSound(recording);
-  return milliseconds((last - first) / recording.rate);
+  return `${((last - first) / recording.rate).toFixed(2)} s`;
 }
 
 /** Plays a rising tone at each speed, and then music, which must be at normal speed again. */
-export async function measureSpeeds(album: string, albumSeconds: number) {
+export async function measureSpeeds(album: string) {
+  await requireUnlocked();
   await withFiles({ "book.flac": risingFlac() }, async (address) => {
     const book = { book: `${address}/book.flac`, duration: String(RISING_SECONDS), at: "10" };
     console.log("| Asked for | Heard | Pitch |");
@@ -173,7 +173,8 @@ export async function measureSpeeds(album: string, albumSeconds: number) {
     for (const speed of [0.5, 0.75, 1, 1.5, 2, 3]) {
       // oxlint-disable-next-line no-await-in-loop -- The phone has one player.
       const recording = await record(12, async () => {
-        await playLocked({ ...book, speed: String(speed) });
+        await open({ ...book, speed: String(speed) });
+        await untilState("PLAYING", 15);
         await sleep(5500);
         await press("pause");
       });
@@ -183,18 +184,22 @@ export async function measureSpeeds(album: string, albumSeconds: number) {
       );
     }
     const request = { album, paused: "1" };
+    await open(request);
+    const alone = await timeMusic();
     await open({ ...book, speed: "2" });
     await untilState("PLAYING", 15);
-    const next = await timeMusic(async () => {
-      await press("pause");
-      await change(request);
-      await sleep(2000);
-    });
+    await press("pause");
+    const { words } = await readSession();
+    await change(request);
+    // The Book is paused too, so the state doesn't tell when the album is there.
+    await until("loading the album", 15, async () => (await readSession()).words !== words);
+    const next = await timeMusic();
     await open({ ...book, speed: "2" });
     await untilState("PLAYING", 15);
-    const restarted = await timeMusic(() => open(request));
+    await open(request);
+    const restarted = await timeMusic();
     console.log(
-      `${albumSeconds} s of music took ${next} after a Book at 2×, and ${restarted} after a restart too`,
+      `Music took ${alone} by itself, ${next} after a Book at 2×, and ${restarted} after a restart too`,
     );
   });
 }
@@ -206,7 +211,7 @@ export async function measureSkips() {
     await playLocked({ ...book, at: "20", back: "7", forward: "11" });
     console.log("| Button | Moved |");
     console.log("| --- | --- |");
-    for (const key of ["fast-forward", "rewind", "next", "previous"]) {
+    for (const key of ["fast-forward", "rewind", "next", "previous"] as const) {
       // oxlint-disable-next-line no-await-in-loop -- Each starts where the one before went.
       const before = await readSession();
       const pressedAt = Date.now();
@@ -225,7 +230,8 @@ export async function measureSkips() {
 /** Shows a notification with a sound, which asks others to be quieter just as spoken directions do. */
 async function interrupt(request: Readonly<Record<string, string>>) {
   const recording = await record(16, async () => {
-    await playLocked(request);
+    await open(request);
+    await untilState("PLAYING", 15);
     await sleep(2500);
     await phone(`cmd notification post -t Soundfold measure-${Date.now()} Measuring`);
     await sleep(5000);
@@ -236,6 +242,7 @@ async function interrupt(request: Readonly<Record<string, string>>) {
 }
 
 export async function measureInterruption(album: string, tone: number) {
+  await requireUnlocked();
   // The recording has the notification's own sound too, so this looks for the album's tone.
   const levels = toneLevels(await interrupt({ album }), tone);
   const [normal = 0] = levels.slice(1);

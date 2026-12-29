@@ -154,6 +154,8 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 | `skips` | How far the buttons of a headset move a Book, with the screen locked |
 | `interruption` | How loud music and a Book are while a notification sounds. Turn off Do Not Disturb first |
 
+Unlock the phone first. `skips` and `joins` lock it. A headset's buttons go to the app that last played, so the tool stops rather than press one in an app of the phone's owner.
+
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
 
 ### Accessibility

@@ -73,6 +73,9 @@ import { queueButtonCommands } from "./queue-buttons.ts";
 /** Android starts with a second of sound at least, so it can also wait this far before the end. */
 const END_SECONDS = 1;
 
+/** The library reports a request once nothing has come for this long. */
+const REPORTED_AFTER = 8000;
+
 /**
  * Nothing answers here, so the library treats it as a lost connection and tries again. It is also what
  * the library falls back to when looking up an address takes more than 10 seconds.
@@ -214,6 +217,8 @@ export async function startAndroidEngine(
   /** Whether anything of the current item was heard. */
   let started = false;
   let silentSince: number | undefined;
+  /** When something last came from the server, as far as is known. */
+  let servedAt = 0;
   let published = idlePlayer;
   let positionRevision = 0;
   let seeking:
@@ -295,6 +300,7 @@ export async function startAndroidEngine(
     request: {
       headers: {
         "x-soundfold-gain-db": String(item.gainDb),
+        ...(isSpoken(item) ? { "x-soundfold-exact-seeking": "true" } : {}),
         ...(item.parts && !isConversion
           ? {
               "x-soundfold-book-parts": JSON.stringify(
@@ -423,7 +429,7 @@ export async function startAndroidEngine(
       setRate(item?.speed ?? 1);
     }
     keepNext();
-    const { state } = getPlayback();
+    const { state, error } = getPlayback();
     if (state === "error") void explain();
     if (state === "playing") {
       started = true;
@@ -434,9 +440,14 @@ export async function startAndroidEngine(
       }
     }
     if (!stopped && getPlayWhenReady() && (state === "loading" || state === "buffering")) {
-      silentSince ??= performance.now();
+      const time = performance.now();
+      silentSince ??= time;
+      const { isConversion, item } = entries[index] ?? {};
+      // For an exact place in a long MP3, Android first reads all that comes before. That can take
+      // longer than the limit, which counts only from when nothing more comes.
+      if (isSpoken(item) && !isConversion && !error?.retrying) servedAt = time - REPORTED_AFTER;
       const limit = started && !isAtJoin() ? silenceLimits.stopped : silenceLimits.neverStarted;
-      if (performance.now() - silentSince > limit) fail(failure("connection"));
+      if (time - Math.max(silentSince, servedAt) > limit) fail(failure("connection"));
     } else {
       silentSince = undefined;
     }

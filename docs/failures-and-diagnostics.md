@@ -48,6 +48,8 @@ A browser hides the reason for a failed request. There, Settings lists the likel
 
 The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
 
+A Book or an Episode can take longer to start, because the player may first [read a long MP3 up to the Place](playback-engines.md#android-playback). While that arrives, the 12 seconds don't run.
+
 Both players also show "Reconnecting…" after 3 seconds of silence, even if no request has failed yet.
 
 On Android, `react-native-audio-browser` [tries again by itself](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), and our player keeps the limits. The library's own 12 seconds start only at the first failure, so a server that never answers got about 22. They don't count while the phone is offline, and it waits 2 minutes for the next Track after the current one has ended, which here counts as never started. The library retries nothing in a browser, so the web playback engine has its own version.

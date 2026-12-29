@@ -121,7 +121,7 @@ Sorting all of them took 0.12 to 0.28 seconds.
 
 ## Kotlin
 
-- It does three jobs: ReplayGain, multi-file Books and car buttons. Anything new in Kotlin needs the owner's approval first.
+- It does four jobs: ReplayGain, multi-file Books, exact places in MP3 Books and car buttons. Anything new in Kotlin needs the owner's approval first.
 - Decisions stay in TypeScript, and Kotlin carries them out.
 - ktlint checks our Kotlin, and compiler warnings in our native module are errors.
 - The owner doesn't read Kotlin. A PR that touches it says in plain words what changed and how it was tried on a phone.

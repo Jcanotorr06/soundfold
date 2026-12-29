@@ -36,7 +36,7 @@ export async function readSession() {
   };
 }
 
-async function until(what: string, seconds: number, isDone: () => Promise<boolean>) {
+export async function until(what: string, seconds: number, isDone: () => Promise<boolean>) {
   if (await isDone()) return;
   if (seconds <= 0) throw new Error(`This took too long: ${what}`);
   await sleep(250);
@@ -126,8 +126,43 @@ export async function change(request: Readonly<Record<string, string>>) {
   await phone(`am start -W -a android.intent.action.VIEW -d '${link}' ${APP}`);
 }
 
-/** As a headset sends it. */
-export const pressPlay = () => phone("cmd media_session dispatch play");
+/** Whether a headset's buttons reach Soundfold. Android sends them to the app that last played. */
+async function hasButtons() {
+  const sessions = await phone("dumpsys media_session");
+  const current = /Media button session is (.*)/u.exec(sessions)?.[1] ?? "null";
+  // Without a session, as after Android closed the app, the button starts the last one again.
+  const last = /Last MediaButtonReceiver: (.*)/u.exec(sessions)?.[1] ?? "";
+  return (current.startsWith("null") ? last : current).includes(APP);
+}
+
+/** Presses a button as a headset does, but never in another app that the phone's owner uses. */
+export async function press(
+  key: "play" | "pause" | "next" | "previous" | "rewind" | "fast-forward",
+) {
+  if (!(await hasButtons())) throw new Error("The phone's media buttons belong to another app.");
+  await phone(`cmd media_session dispatch ${key}`);
+}
+
+/** Plays for a moment if another app has the buttons. */
+export async function takeButtons(request: Readonly<Record<string, string>>) {
+  if (await hasButtons()) return;
+  // Recording keeps the phone silent.
+  await record(10, async () => {
+    await open(request);
+    await untilState("PLAYING", 15);
+    await until("waiting for the media buttons", 5, hasButtons);
+    await press("pause");
+    await untilState("PAUSED", 5);
+  });
+}
+
+/** Behind the lock screen, Android may stop the app before it has loaded anything. */
+export async function requireUnlocked() {
+  if ((await phone("dumpsys trust")).includes("deviceLocked=1")) {
+    throw new Error("Unlock the phone, then run this again.");
+  }
+}
+
 async function lock() {
   await phone("input keyevent KEYCODE_SLEEP");
   await until(
@@ -145,6 +180,6 @@ export async function playLocked(request: Readonly<Record<string, string>>) {
   await open({ ...request, paused: "1" });
   await untilState("PAUSED", 15);
   await lock();
-  await pressPlay();
+  await press("play");
   await untilState("PLAYING", 15);
 }

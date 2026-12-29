@@ -16,9 +16,10 @@ import {
   open,
   phone,
   playLocked,
-  pressPlay,
+  press,
   readSession,
   record,
+  takeButtons,
   untilState,
 } from "./android-phone.ts";
 import {
@@ -172,7 +173,7 @@ async function measureCut(seconds: number, isBeforeStart: boolean, isSilent: boo
     await watch(8, () => false);
     if ((await readSession()).state === "PLAYING") return;
     console.log("Play, as a headset sends it");
-    await pressPlay();
+    await press("play");
     await watch(15, (state) => state === "PLAYING");
   } finally {
     await connection.close();
@@ -202,7 +203,7 @@ async function measureColdStart() {
     if ((await phone(`pidof ${APP} || true`)).trim() !== "") throw new Error("It still runs.");
     const recording = await record(20, async () => {
       pressedAt = Date.now();
-      await pressPlay();
+      await press("play");
       await untilState("PLAYING", 15);
       console.log(`${since()}: it plays ${(await readSession()).words}`);
     });
@@ -219,6 +220,7 @@ async function measureColdStart() {
 }
 
 const [what, seconds, silent] = process.argv.slice(2);
+await takeButtons({ album: ALBUMS.FLAC });
 switch (what) {
   case "joins":
     await measureJoins();
@@ -236,7 +238,7 @@ switch (what) {
     await measureSeeking();
     break;
   case "speeds":
-    await measureSpeeds(ALBUMS.FLAC, ALBUM_SECONDS);
+    await measureSpeeds(ALBUMS.FLAC);
     break;
   case "skips":
     await measureSkips();
