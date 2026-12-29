@@ -14,7 +14,7 @@ Which app or package owns what, how they fit together, and how a change reaches 
 
 Browser and Windows builds, including their shared packages and build tooling, are free of Expo, React Native, React Native Web and Uniwind dependencies. Both sides can depend on plain TypeScript for domain types, design tokens and behavior such as Queue transitions, library sorting, playlist selection and cover color calculations. Shared code has no React, DOM or native dependencies. Apps implement platform services and connect them to the shared rules. If two clients implement the same rule, move it to shared code when changing it.
 
-The Expo project uses `react-native-tvos`, a fork of React Native, at the version that matches its Expo SDK. The pair in `apps/android/package.json` played on the Pixel 9 and supported Android Auto browsing and playback on Google's Desktop Head Unit. [Playback proof](testing.md#android-playback-proof) · [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
+The Expo project uses `react-native-tvos`, a fork of React Native, at the version that matches its Expo SDK. The pair in `apps/android/package.json` played on the Pixel 9 and supported Android Auto browsing and playback on Google's Desktop Head Unit. [Expo's TV build guide](https://docs.expo.dev/guides/building-for-tv/)
 
 The phone and TV profiles build separate APKs. TV screens follow the planned TV stage.
 
@@ -61,6 +61,7 @@ Clocks and network access are passed in too. That keeps the shared packages free
 
 - **Player.** The core hands over the whole list, where to start, and each item's gain and speed. The player then handles every join, so gapless playback doesn't depend on our TypeScript waking up in time. It can swap every item but the current one while that one plays on, and it repeats an item or the list by itself. It reports item changes, position, pauses, errors, the end of the list, and buttons pressed on a headset or in the car. The core decides what plays after the list ends.
 - **Books are one item,** however many files they have.
+- **The core knows what a button means.** The player only reports which one was pressed. How far a skip goes, and that Next skips forward in a Book or an Episode, is decided in the core.
 - **Addresses are looked up late.** The player asks for an item's address just before loading it. A renewed sign-in then reaches a long Queue, and a Download can stand in for the stream.
 - **A library arrives in parts.** A Source gives its whole library as a stream of parts, and hides how the server pages it. It names the items it couldn't read. The core [decides what to remove](library-data.md#keeping-the-copy-up-to-date).
 - **Two kinds of Source.** The two servers share little, so one common interface would be half "not supported". The two interfaces share only connecting, sign-in state and reachability, and the core works with either one missing.

@@ -33,7 +33,7 @@ A test also plants made-up private details in Source replies and playback errors
 
 Each interface the core needs has one shared set of checks. Every version of it must pass them: the real ones and the pretend ones. Otherwise the core could pass against a pretend server that behaves unlike the real one.
 
-The Android versions need a device, so they run from a hidden screen in development builds. Build with `EXPO_PUBLIC_CORE_CHECKS=1`, which adds a test tone, open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about half a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`. Android has only one player, so in such a build, and in one for the [playback proof](#android-playback-proof), the app itself has a silent one. The journey that plays an album is left out there.
+The Android versions need a device, so they run from a hidden screen in development builds. Build with `EXPO_PUBLIC_CORE_CHECKS=1`, which adds a test tone, open `soundfold://core-checks` and select **Run interface checks**. It runs the pretend adapters through the same checks as the core suite, and then the device's own player with music and with a two-file Book, SQLite, secure storage and cover store. The player needs real sound and real time, so it takes about a minute. The cover store needs the [Source fixtures](#sources). Each run creates disposable fixture data. To run them from a journey, use the Android journey command with `EXPO_PUBLIC_CORE_CHECKS=1`. Android has only one player, so in such a build, the app itself has a silent one. The journey that plays an album is left out there.
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
@@ -131,13 +131,15 @@ For long locked-screen tests, [run the steps on the phone](https://github.com/Jc
 
 #### Android player
 
-Build and install the app with `EXPO_PUBLIC_PLAYER_DEVELOPMENT=1` and the Android journey command. Start the [Source fixtures](#sources), run `adb reverse tcp:14533 tcp:14533` and connect the app to Navidrome at `http://localhost:14533`. Playing an album in the app uses the same player. To choose the start or the gain, play a made-up album with this link:
+Build and install the app with `EXPO_PUBLIC_PLAYER_DEVELOPMENT=1` and the Android journey command. Start the [Source fixtures](#sources), run `adb reverse tcp:14533 tcp:14533` and `adb reverse tcp:14378 tcp:14378`, and connect the app to Navidrome at `http://localhost:14533` and to Audiobookshelf at `http://localhost:14378`. Playing an album in the app uses the same player. To choose the start or the gain, play a made-up album with this link:
 
 ```sh
 adb shell "am start -a android.intent.action.VIEW -d 'soundfold://player-development?album=The%20%C3%89choes%202&run=1'"
 ```
 
 A new number for `run` starts again. `album` takes several titles with `%7C` between them. `gain=track` uses each Track's own gain, `index` and `at` choose the Track and the second to start from, and `paused=1` only loads it.
+
+For a Book or an Episode, give its `title` instead of `album`. Or give the address of an MP3 as `book` and its length in seconds as `duration`; several with `%7C` between them are one Book. `at` and `paused` work here too, `speed` sets the speed, and `back` and `forward` set the skip lengths in seconds. With none of the three, `seek=<seconds>` and `speed=<number>` change what plays.
 
 With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Android 13 or later on the phone, run `pnpm --filter @soundfold/tools measure:android` with one of these:
 
@@ -147,16 +149,12 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
 | `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
+| `seeking` | How far from the original a Book resumes and jumps: AAC, ALAC that Audiobookshelf converts, a 12-minute MP3, two MP3 files as one Book, and a three-hour MP3 |
+| `speeds` | How fast and how high a rising tone sounds at 0.5× to 3×, and that music after it plays at normal speed, also after a restart |
+| `skips` | How far the buttons of a headset move a Book, with the screen locked |
+| `interruption` | How loud music and a Book are while a notification sounds. Turn off Do Not Disturb first |
 
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
-
-#### Android playback proof
-
-The proof plays Books until the player does. Run the Android journey command with `EXPO_PUBLIC_PLAYBACK_PROOF=1` to build and install it and run its journey. Select **Open playback proof** from home, or open `soundfold://playback-proof` on the test device. Play the two-file Book and seek to 35 seconds. It should keep one title and a total length of 60 seconds, and the second file should sound higher.
-
-In [Google's Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu), open Soundfold, choose the Book from **Playback proof**, and find **Playback speed** in the playback controls. Press it to switch between normal and 1.5× speed. Unset the environment variable and prebuild again for a regular APK.
-
-To check the sound, record the phone's audio from the beginning of the Book, jump into the second file and stop within 25 seconds, before the Book could have reached the second file by itself. With FFmpeg on PATH, pass the recording's absolute path to `pnpm --filter @soundfold/tools measure:android-book`. It measures the pitch of both files.
 
 ### Accessibility
 
