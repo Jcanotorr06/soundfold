@@ -11,6 +11,7 @@ export const extraButtonCommands: Readonly<Record<string, RemoteCommand>> = {
   "soundfold.speed": { type: "change-speed" },
   "soundfold.previous-chapter": { type: "previous-chapter" },
   "soundfold.next-chapter": { type: "next-chapter" },
+  "soundfold.bookmark": { type: "bookmark" },
 };
 
 const repeatLabels = {
@@ -40,6 +41,7 @@ function buttonsFor({
     const now = speedText(speed);
     return [
       { action: "soundfold.speed", icon: speedIcons[speed] ?? "speed", label: t`Speed, ${now}` },
+      { action: "soundfold.bookmark", icon: "bookmark", label: t`Add bookmark` },
       ...(book.chapters.length > 0
         ? ([
             {

@@ -15,6 +15,7 @@ export type MenuItem = {
   readonly id?: string;
   /** For a menu that chooses one of its items: whether this is the one. */
   readonly checked?: boolean;
+  readonly destructive?: boolean;
 } & (
   | { readonly onPress: () => void }
   /** Opens a list of its own in the place of the menu. Back returns to the menu. */
@@ -135,7 +136,11 @@ export function Menu({
                     item.onPress();
                   }}
                 >
-                  <Text className="shrink text-body text-foreground">{item.name}</Text>
+                  <Text
+                    className={`shrink text-body ${item.destructive ? "text-destructive" : "text-foreground"}`}
+                  >
+                    {item.name}
+                  </Text>
                   {item.checked === true && <Icon name="check" color="--primary" />}
                   {"items" in item && (
                     <View className="-rotate-90 rtl:rotate-90">

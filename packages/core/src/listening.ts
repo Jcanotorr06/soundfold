@@ -198,7 +198,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
    * stays as it was until then, so that failed tries don't move it.
    */
   let unheard: { readonly from: number; readonly to: number } | undefined;
-  /** Where the listener was before going to another Chapter, and how long they listened since. */
+  /** Where the listener was before a jump, and how long they listened since. */
   let wayBack: { readonly from: number; heardSeconds: number } | undefined;
   let pass: TrackListening | undefined;
   let previous = initial;
@@ -936,12 +936,20 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   });
 
   /** Goes to another place in the current Book, and offers the way back. */
-  const goTo = Effect.fnUntraced(function* (positionSeconds: number) {
+  const goTo = Effect.fnUntraced(function* (positionSeconds: number, bookmarkBookId?: string) {
     const now = yield* here;
-    // The first place is the one worth going back to, also after trying several Chapters.
+    if (
+      bookmarkBookId !== undefined &&
+      (now.item?.id !== bookmarkBookId || now.item.medium !== "audiobook")
+    )
+      return;
+    // The first place is the one worth going back to, also after trying several Chapters or bookmarks.
     const from = wayBack?.from ?? now.positionSeconds;
+    if (bookmarkBookId !== undefined && now.status === "ended" && isWaiting())
+      showPlayer({ status: "paused" });
     yield* seek(positionSeconds);
-    if (!books || now.status === "ended") return;
+    if (!books || (now.status === "ended" && bookmarkBookId === undefined)) return;
+    if (bookmarkBookId !== undefined && store.getState().book?.id !== bookmarkBookId) return;
     wayBack = { from, heardSeconds: 0 };
     const goBack = Effect.suspend(() => {
       wayBack = undefined;
@@ -950,7 +958,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const onDismiss = Effect.sync(() => {
       wayBack = undefined;
     });
-    yield* books.notices.show({ type: "jumped", action: goBack, onDismiss });
+    yield* books.notices.show({
+      type: "jumped",
+      ...(bookmarkBookId === undefined ? {} : { to: "bookmark" }),
+      action: goBack,
+      onDismiss,
+    });
   });
 
   /** Takes the offer of the way back away once enough was listened to. */
@@ -959,6 +972,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       const elapsed = now.positionSeconds - previous.positionSeconds;
       if (!wayBack || now.positionRevision !== previous.positionRevision || elapsed <= 0)
         return Effect.void;
+      if (books?.notices.isHeld?.("jumped")) return Effect.void;
       wayBack.heardSeconds += elapsed / now.speed;
       return wayBack.heardSeconds < WAY_BACK_SECONDS ? Effect.void : forgetWayBack;
     });
@@ -1253,6 +1267,32 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         ),
       ),
       goToChapter,
+      /** Captures the spot before the listener types a title or playback moves on. */
+      bookmarkPosition: Effect.gen(function* () {
+        const { book } = store.getState();
+        const { item, positionSeconds } = yield* here;
+        if (
+          !book ||
+          store.getState().book !== book ||
+          item?.id !== book.id ||
+          item.medium !== "audiobook"
+        )
+          return undefined;
+        const index = chapterAt(book, positionSeconds);
+        const chapter = book.chapters[index];
+        return {
+          bookId: book.id,
+          positionSeconds,
+          ...(chapter && { chapter: { title: chapter.title, number: index + 1 } }),
+        };
+      }),
+      goToBookmark: Effect.fnUntraced(function* (bookId: string, positionSeconds: number) {
+        const { book } = store.getState();
+        if (book?.id !== bookId) return;
+        if (!(positionSeconds >= 0 && positionSeconds <= book.durationSeconds))
+          return yield* invalidPosition;
+        yield* goTo(positionSeconds, bookId);
+      }),
       /** Goes to the start of the Chapter before or after the current one. */
       skipChapter: Effect.fnUntraced(function* (step: -1 | 1) {
         const { positionSeconds } = yield* here;

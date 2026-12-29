@@ -11,7 +11,7 @@ export type Ask = (
   name: string,
   path: string,
   body?: object,
-  method?: "PATCH",
+  method?: "PATCH" | "DELETE",
 ) => SourceEffect<unknown>;
 
 export const text = Schema.optionalKey(Schema.NullOr(Schema.String));

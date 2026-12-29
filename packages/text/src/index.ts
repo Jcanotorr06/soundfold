@@ -1,7 +1,7 @@
 // Wording that every app shares: Medium names, dates, lengths and error messages.
 import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/core/macro";
-import type { Medium, Notice, SourceFailure, SourceKind } from "@soundfold/core";
+import type { BookmarkSpot, Medium, Notice, SourceFailure, SourceKind } from "@soundfold/core";
 
 import { messages } from "./locales/en.po";
 
@@ -79,6 +79,15 @@ export function clockText(seconds: number): string {
   return hours === 0 ? `${minutes}:${pad(rest)}` : `${hours}:${pad(minutes)}:${pad(rest)}`;
 }
 
+/** The suggested title for a bookmark, using the Chapter and its position in the Book. */
+export function bookmarkTitle({ positionSeconds, chapter, savedTitle }: BookmarkSpot): string {
+  if (savedTitle) return savedTitle;
+  const time = clockText(positionSeconds);
+  if (!chapter) return t`Bookmark at ${time}`;
+  const name = chapterText(chapter.title, chapter.number);
+  return t`${name} · ${time}`;
+}
+
 /** What a screen reader says for `clockText`, as in "1 hour 2 minutes". */
 export function spokenClock(seconds: number): string {
   const { hours, minutes, rest } = clockParts(seconds);
@@ -147,13 +156,23 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
     case "continued":
       return { message: t`Continued from ${notice.device}`, action: t`Go back` };
     case "jumped":
-      return { message: t`You moved to another Chapter`, action: t`Go back` };
+      return {
+        message:
+          notice.to === "bookmark" ? t`You moved to a bookmark` : t`You moved to another Chapter`,
+        action: t`Go back`,
+      };
     case "places-damaged":
       return {
         message: t`Where you were in your Books was damaged on this device. Some Places may have been lost.`,
       };
     case "book-completion-unsaved":
       return { message: t`Soundfold couldn't save the change to this Book's completion.` };
+    case "bookmark-refused":
+      return { message: t`Your server refused the bookmark change.` };
+    case "bookmark-unsaved":
+      return { message: t`The bookmark change could not be saved on this device.` };
+    case "bookmarks-damaged":
+      return { message: t`Saved bookmarks were damaged. Some unsent changes may have been lost.` };
     case "favourite-refused":
       return { message: t`Your server refused the favourite change.` };
     case "favourite-unsaved":

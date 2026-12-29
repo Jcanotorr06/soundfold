@@ -134,7 +134,8 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 
 - **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
 - **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.
-- Shuffle, repeat and Recent Queues are in the Queue list. Saved bookmarks are in the Chapters list.
+- Shuffle, repeat and Recent Queues are in the Queue list.
+- **Add bookmark** captures the current spot in the Book and suggests a title using the Chapter and time. Change the title or accept it, then save. Saved bookmarks appear above the Chapters in time order. Tap one to jump there, or use its menu to rename or delete it. Books without Chapters have a Bookmarks list of their own.
 - **Recent Queues** take the place of the Tracks in the Queue list while their button is on. A Queue has no name, so each one shows the cover, title and artist of the Track it goes on with, and which one that is, such as "Track 3 of 12".
 - Bookmarks are for Books only. Audiobookshelf can't tell which Episode a bookmark belongs to.
 - Parked covers sit at the top, beside a "more" menu for the rest: add to playlist, instant mix, Download, mark as finished, and go to the album, artist, Book, author or Show.

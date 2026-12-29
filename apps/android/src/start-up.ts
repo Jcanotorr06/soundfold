@@ -3,7 +3,7 @@
 import "@formatjs/intl-locale/polyfill-force.js";
 import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
-import { loadText } from "@soundfold/text";
+import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
   BooksOnDevice,
@@ -57,7 +57,10 @@ settings.state.subscribe(({ theme }, before) => {
 });
 
 /** The player, and in development builds also what they look for before they carry on. */
-const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
+const openPlayer = Effect.fnUntraced(function* (
+  library: RunningMusicLibrary,
+  refreshEdits: Effect.Effect<void>,
+) {
   // These checks set up Android's one player themselves.
   if (process.env.EXPO_PUBLIC_CORE_CHECKS === "1") {
     return { player: yield* makePretendPlayer.pipe(Effect.map((pretend) => pretend.player)) };
@@ -69,7 +72,7 @@ const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
     const { player } = yield* makeAndroidPlayer(developmentCar);
     return { player, lastListening: { find: findPlace(library) } };
   }
-  const { player } = yield* makeAndroidPlayer({}, library.favourites, library.refreshEdits);
+  const { player } = yield* makeAndroidPlayer({}, library.favourites, refreshEdits);
   return { player };
 });
 
@@ -100,7 +103,12 @@ export const appOpened = Effect.runPromise(
     });
     const run = yield* FiberSet.makeRuntime();
     yield* musicLibrary.setForeground(AppState.currentState === "active");
-    const { player, lastListening } = yield* openPlayer(musicLibrary);
+    let refreshBookmarks = Effect.void;
+    const refreshEdits = Effect.andThen(
+      musicLibrary.refreshEdits,
+      Effect.suspend(() => refreshBookmarks),
+    );
+    const { player, lastListening } = yield* openPlayer(musicLibrary, refreshEdits);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, navidrome),
@@ -120,12 +128,18 @@ export const appOpened = Effect.runPromise(
         storage,
         settings: settings.state,
         notices,
+        bookmarkTitle,
       }),
     );
     // Starts with the app and not with a screen, so that a headset can wake it.
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
+    const { bookmarks } = core;
+    if (bookmarks) {
+      refreshBookmarks = bookmarks.refresh;
+      yield* bookmarks.setForeground(AppState.currentState === "active");
+    }
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         AppState.addEventListener("change", (state) => {
@@ -133,6 +147,7 @@ export const appOpened = Effect.runPromise(
           // Side by side, so that neither waits for the other.
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
+          if (bookmarks) void run(bookmarks.setForeground(visible));
           if (visible) void run(core.commands.booksAndShows.retryProgress);
         }),
       ),

@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  checkBookBookmarks,
   checkBookProgress,
   checkBooksLibrary,
   checkShowsLibrary,
@@ -58,6 +59,18 @@ fixture("Audiobookshelf saves Book progress, completion and replay", () =>
     yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
     const book = yield* checkBooksLibrary(source);
     yield* checkBookProgress(source, book);
+  }),
+);
+
+fixture("Audiobookshelf shares a Book bookmark's position and title across sessions", () =>
+  Effect.gen(function* () {
+    const writer = yield* makeAudiobookshelf(network);
+    const reader = yield* makeAudiobookshelf(network);
+    const admin = { ...credentials, username: "fixture-admin" };
+    yield* writer.signIn(address, admin, () => Effect.void);
+    yield* reader.signIn(address, admin, () => Effect.void);
+    const { id } = yield* checkBooksLibrary(writer);
+    yield* checkBookBookmarks(writer, id, reader);
   }),
 );
 

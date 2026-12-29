@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import type { LibraryKind } from "../library/use-library.ts";
+import { BookmarkButton } from "./bookmark-editor.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { BookSpeed } from "./speed-select.tsx";
@@ -53,8 +54,9 @@ export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
       coverId={book.coverId}
       library="books"
       buttons={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <BookSpeed />
+          <BookmarkButton key={book.id} book={book} />
           {listButton}
         </div>
       }

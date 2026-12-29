@@ -27,6 +27,7 @@ import { useGoToAlbum, useGoToArtist, useGoToAuthor, useGoToBook } from "../libr
 import { type LibraryKind, useCover } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
+import { BookmarkButton } from "./bookmark-editor.tsx";
 import { ChaptersList } from "./chapters-list.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
@@ -128,7 +129,7 @@ function Playing({
   /** Before the button that opens the list. */
   readonly buttons?: ReactNode;
   readonly listName: string;
-  readonly listIcon: "queue" | "listNumbers";
+  readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple";
   /** Without one, nothing opens it. */
   readonly list: ReactNode;
 }) {
@@ -176,7 +177,9 @@ function Playing({
       <View className="mt-4">
         <PlayerControls />
       </View>
-      <View className="mt-2 flex-row items-center justify-end gap-2">
+      <View
+        className={`mt-2 flex-row items-center justify-end gap-2 ${library === "books" ? "flex-wrap" : ""}`}
+      >
         {buttons}
         {Boolean(list) && (
           <Pressable
@@ -233,10 +236,15 @@ function PlayingBook({
       secondLine={namesText(book.authors)}
       coverId={book.coverId}
       library="books"
-      buttons={<BookSpeed />}
-      listName={t`Chapters`}
-      listIcon="listNumbers"
-      list={book.chapters.length > 0 && <ChaptersList book={book} onChapter={onChapter} />}
+      buttons={
+        <>
+          <BookSpeed />
+          <BookmarkButton book={book} />
+        </>
+      }
+      listName={book.chapters.length > 0 ? t`Chapters` : t`Bookmarks`}
+      listIcon={book.chapters.length > 0 ? "listNumbers" : "bookmarkSimple"}
+      list={<ChaptersList book={book} onJump={onChapter} />}
     >
       {chapter !== undefined && <Text className="mt-2 text-body text-foreground">{chapter}</Text>}
     </Playing>

@@ -753,6 +753,49 @@ export const checkBookProgress = Effect.fnUntraced(function* (
   );
 });
 
+type BookmarkSource = Pick<
+  BooksAndShowsSourceService,
+  "readAllBookmarks" | "readBookmarks" | "saveBookmark" | "removeBookmark"
+>;
+
+/** Bookmark positions are the same in the book and account reads, even in another session. */
+export const checkBookBookmarks = Effect.fnUntraced(function* (
+  source: BookmarkSource,
+  bookId: string,
+  other: BookmarkSource = source,
+) {
+  const positionSeconds = 35.25;
+  const title = "The turning point";
+  const renamed = "The crossing";
+  yield* source.saveBookmark(bookId, { positionSeconds, title });
+  yield* Effect.ensuring(
+    Effect.gen(function* () {
+      yield* check(
+        (yield* other.readAllBookmarks).items.some(
+          (item) =>
+            item.bookId === bookId &&
+            item.positionSeconds === positionSeconds &&
+            item.title === title,
+        ),
+        "read-written-bookmark",
+      );
+      yield* other.saveBookmark(bookId, { positionSeconds, title: renamed });
+      const entries = (yield* source.readBookmarks(bookId)).filter(
+        (item) => item.positionSeconds === positionSeconds,
+      );
+      yield* check(entries.length === 1 && entries[0]?.title === renamed, "rename-bookmark");
+      yield* other.removeBookmark(bookId, positionSeconds);
+      yield* check(
+        !(yield* source.readAllBookmarks).items.some(
+          (item) => item.bookId === bookId && item.positionSeconds === positionSeconds,
+        ),
+        "remove-bookmark",
+      );
+    }),
+    source.removeBookmark(bookId, positionSeconds).pipe(Effect.ignore),
+  );
+});
+
 export function checkBooksAndShowsSource(input: {
   readonly source: BooksAndShowsSourceService;
   readonly signIn: readonly [string, Parameters<BooksAndShowsSourceService["signIn"]>[1]];
@@ -777,11 +820,7 @@ export function checkBooksAndShowsSource(input: {
         (yield* source.readProgress({ kind: "episode", id: episode.id })) === undefined,
         "keep-progress-per-item",
       );
-      yield* source.saveBookmark(book.id, { positionSeconds: 35, title: "Fixture Bookmark" });
-      yield* check(
-        (yield* source.readBookmarks(book.id))[0]?.positionSeconds === 35,
-        "read-written-bookmark",
-      );
+      yield* checkBookBookmarks(source, book.id);
       yield* source.changeUpNext([{ kind: "add", episodeId: episode.id }]);
       yield* check((yield* source.readUpNext).includes(episode.id), "read-written-up-next");
       yield* source.disconnect;

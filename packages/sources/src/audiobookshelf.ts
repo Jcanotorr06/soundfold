@@ -20,6 +20,12 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import {
+  readAllBookmarks,
+  readBookmarks,
+  removeBookmark,
+  saveBookmark,
+} from "./audiobookshelf-bookmarks.ts";
+import {
   readAllProgress,
   readBooks,
   readProgress,
@@ -74,7 +80,7 @@ interface Request {
   /** For the log, without the IDs that a path can hold. */
   readonly name: string;
   readonly path: string;
-  readonly method: "GET" | "POST" | "PATCH";
+  readonly method: "GET" | "POST" | "PATCH" | "DELETE";
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string | undefined;
 }
@@ -251,6 +257,10 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     readAllProgress: readAllProgress(ask),
     readProgress: readProgress(ask),
     saveProgress: saveProgress(ask),
+    readAllBookmarks: readAllBookmarks(ask),
+    readBookmarks: readBookmarks(ask),
+    saveBookmark: saveBookmark(ask),
+    removeBookmark: removeBookmark(ask),
     resolveSpoken: resolveSpoken(
       ask,
       Effect.map(signedIn, ({ current }) => current),
@@ -338,6 +348,10 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       | "readAllProgress"
       | "readProgress"
       | "saveProgress"
+      | "readAllBookmarks"
+      | "readBookmarks"
+      | "saveBookmark"
+      | "removeBookmark"
       | "resolveCover"
       | "resolveSpoken"
     >;

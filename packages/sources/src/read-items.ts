@@ -14,6 +14,7 @@ export function reader<Raw, Item>(
   kind: string,
   schema: Schema.Codec<Raw, unknown>,
   convert: (raw: Raw) => Item,
+  identify = idOf,
 ) {
   const decode = Schema.decodeUnknownOption(schema);
   return Effect.fnUntraced(function* (raws: ReadonlyArray<unknown>) {
@@ -25,7 +26,7 @@ export function reader<Raw, Item>(
         items.push(convert(decoded.value));
         continue;
       }
-      const id = idOf(raw);
+      const id = identify(raw);
       unreadable.push(id);
       yield* Effect.logWarning("skipped a malformed item").pipe(
         Effect.annotateLogs({ kind, id: id ?? "none" }),
