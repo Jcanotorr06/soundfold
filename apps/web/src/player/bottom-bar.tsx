@@ -54,10 +54,7 @@ export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
       library="books"
       buttons={
         <div className="flex items-center gap-2">
-          {/* Below this width, it is in the open player. */}
-          <div className="max-lg:hidden">
-            <BookSpeed />
-          </div>
+          <BookSpeed />
           {listButton}
         </div>
       }
@@ -81,15 +78,22 @@ function Bar({
 }) {
   const { t } = useLingui();
   const [cover, isTextLarger] = useLargerText();
+  // A Book has more buttons. Until the window is wide enough for them, the bar has two rows.
+  const hasMore = library === "books";
+  const columnsClassName = hasMore
+    ? "md:max-lg:grid-cols-[minmax(0,1fr)_9rem_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]"
+    : "md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]";
   const line = isTextLarger ? "" : "max-md:truncate";
   return (
     // The border and the padding of the card are 8 pixels together.
     <Lit className="pointer-events-auto max-md:mx-3 max-md:mb-2 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:shadow-lg md:border-t">
       <section
         aria-label={t`Player`}
-        className="flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto] md:gap-x-6 md:px-gutter md:py-2"
+        className={`flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:gap-x-6 md:px-gutter md:py-2 ${columnsClassName}`}
       >
-        <div className="relative flex min-w-0 grow basis-40 items-center gap-3">
+        <div
+          className={`relative flex min-w-0 grow basis-40 items-center gap-3 ${hasMore ? "md:max-lg:col-span-2" : ""}`}
+        >
           <Link
             ref={cover}
             to="/player"

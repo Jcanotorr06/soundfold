@@ -424,7 +424,8 @@ export function checkSpokenAudio(
       medium: "audiobook",
       durationSeconds: 120,
       parts: [60, 60],
-      speed: 1.5,
+      // Not one that every kind of number can hold exactly.
+      speed: 1.2,
       skips: { backSeconds: 10, forwardSeconds: 45 },
     } as const;
     const prepare = (index: number, positionSeconds: number) =>
@@ -447,14 +448,14 @@ export function checkSpokenAudio(
 
     yield* prepare(0, 80);
     const resumed = yield* player.snapshot;
-    yield* check(resumed.status === "paused" && isAt(resumed, 80, 1.5), step);
+    yield* check(resumed.status === "paused" && isAt(resumed, 80, 1.2), step);
     step = "seek-across-book-files-as-one-item";
     yield* player.seek(20);
-    yield* check(isAt(yield* player.snapshot, 20, 1.5), step);
+    yield* check(isAt(yield* player.snapshot, 20, 1.2), step);
     step = "keep-a-changed-speed-across-files";
-    yield* player.setSpeed(2.5);
+    yield* player.setSpeed(2.7);
     yield* player.seek(90);
-    yield* check(isAt(yield* player.snapshot, 90, 2.5), step);
+    yield* check(isAt(yield* player.snapshot, 90, 2.7), step);
 
     step = "play-on-from-one-file-to-the-next";
     const changes = yield* player.observe;
@@ -483,7 +484,7 @@ export function checkSpokenAudio(
     yield* player.skipTo(1);
     yield* check((yield* player.snapshot).speed === 1, step);
     yield* player.skipTo(0);
-    yield* check((yield* player.snapshot).speed === 1.5, step);
+    yield* check((yield* player.snapshot).speed === 1.2, step);
     step = "go-on-from-a-book-at-the-speed-of-music";
     yield* player.play;
     yield* fixture.finishItem;

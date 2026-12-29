@@ -351,7 +351,8 @@ export async function startAndroidEngine(
       positionRevision,
       // A conversion has no length until all of it has arrived, so a jump may not land in the right place.
       seekingLimited: (state === "playing" || state === "ready") && duration === 0,
-      speed: getRate(),
+      // It comes back as a float, such as 1.2000000476837158.
+      speed: Math.round(getRate() * 100) / 100,
     };
   }
 

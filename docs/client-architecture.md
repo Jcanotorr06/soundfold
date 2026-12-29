@@ -50,6 +50,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens |
 | Last listening | The core, once it can [check for a newer Place](listening.md#checking-for-a-newer-place). An Android development build until then | A newer Place than the device's own, for Play to carry on from |
 | Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, the Storage that [keeps the Queue](listening.md#the-queue), and where the core records each [play](library-data.md#edits) |
+| Books on the device | Each client's start-up, from other parts of the core | Whose Books they are, the library they are in, the Storage that [keeps their Places](listening.md#places-and-parking), their settings, and the notices |
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |

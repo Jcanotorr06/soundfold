@@ -10,11 +10,11 @@ export function SkipIcon({
   readonly name: "arrowCounterClockwise" | "arrowClockwise";
   readonly seconds: number;
 }) {
-  const fill = String(useCSSVariable("--foreground"));
+  const [fill, font] = useCSSVariable(["--foreground", "--font-sans"]).map(String);
   return (
-    <Svg viewBox={iconViewBox} width={32} height={32} fill={fill}>
+    <Svg viewBox={iconViewBox} width={32} height={32} fill={fill ?? ""}>
       <Path d={iconPaths[name]} />
-      <SvgText x={128} y={158} textAnchor="middle" fontSize={84} fontWeight="bold">
+      <SvgText x={128} y={158} textAnchor="middle" fontSize={84} fontFamily={font ?? ""}>
         {seconds}
       </SvgText>
     </Svg>

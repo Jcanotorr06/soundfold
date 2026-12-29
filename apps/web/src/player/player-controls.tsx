@@ -23,7 +23,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
-  const { play, pause, skip, jump } = core.commands.player;
+  const { play, pause, previous, next } = core.commands.player;
   const size = collapsed ? "icon" : "icon-lg";
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -32,7 +32,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
           variant="ghost"
           size={size}
           aria-label={isBook ? skipText("back", backSeconds) : t`Previous`}
-          onClick={() => void run(isBook ? jump(-backSeconds) : skip(-1))}
+          onClick={() => void run(previous)}
         >
           {isBook ? (
             <SkipIcon name="arrowCounterClockwise" seconds={backSeconds} />
@@ -55,7 +55,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         disabled={!isBook && (isLast ?? true)}
         // Reaching the last Track mustn't take focus away from here.
         focusableWhenDisabled
-        onClick={() => void run(isBook ? jump(forwardSeconds) : skip(1))}
+        onClick={() => void run(next)}
       >
         {isBook ? (
           <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />

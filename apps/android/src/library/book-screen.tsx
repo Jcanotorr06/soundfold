@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf, whereBookGoesOn } from "@soundfold/core";
+import { type Book, chaptersOf, isBookBegun } from "@soundfold/core";
 import {
   chapterText,
   clockText,
@@ -34,14 +34,13 @@ export function BookScreen() {
   );
 }
 
-/** It resumes a Book that was begun on any device and not finished. */
 function PlayBook({ book }: { readonly book: Book }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
   const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
   const progress = useBooksLibrary((library) => library.progress(book.id));
-  const isBegun = whereBookGoesOn(book, place, progress).positionSeconds > 0;
+  const isBegun = isBookBegun(book, place, progress);
   return (
     <PlayButton
       name={isBegun ? t`Resume` : t`Play`}

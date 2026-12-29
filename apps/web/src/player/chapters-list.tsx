@@ -10,7 +10,10 @@ import { useCore, useListening } from "./use-player.ts";
 
 const HEADING = "chapters-heading";
 
-/** The Chapters of the current Book. Give each Book its own, by its ID. It fills the height that it gets, and scrolls inside it. */
+/**
+ * The Chapters of the current Book. It fills the height that it gets, and scrolls inside it. Use the ID of
+ * the Book as its key, so that another Book's list opens at its own Chapter.
+ */
 export function ChaptersList({
   book,
   close,

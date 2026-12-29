@@ -38,7 +38,7 @@ const BookPlace = Schema.Struct({
   bookId: Schema.String,
   positionSeconds: Schema.Finite,
   finished: Schema.Boolean,
-  /** When it was last heard or moved in on this device. */
+  /** When it was last heard or moved in on this device, or 0 if never. */
   leftAt: Schema.Finite,
   /** The time of the server's progress when this device began to play it. */
   serverTime: Schema.optionalKey(Schema.Finite),
@@ -60,6 +60,11 @@ const CurrentRecord = Schema.fromJsonString(Schema.Struct({ ...Owner, book: Book
 type OwnedPlace = (typeof PlacesRecord.Type)[number];
 type CurrentBook = typeof CurrentRecord.Type;
 
+const withPlace = (places: ReadonlyArray<OwnedPlace>, place: OwnedPlace) => [
+  place,
+  ...places.filter((other) => other.bookId !== place.bookId || !isSameAccount(other, place)),
+];
+
 /** Saves where the listener is in each Book, and which one is current, and finds them again. */
 export const openBookPlaces = Effect.fnUntraced(function* (device: StorageService) {
   const storage = yield* openStoredData().pipe(
@@ -72,6 +77,17 @@ export const openBookPlaces = Effect.fnUntraced(function* (device: StorageServic
   let savedPlaces = places;
   let current: CurrentBook | undefined;
   let savedCurrent = current;
+  let isRead = false;
+
+  const readPlaces = Effect.gen(function* () {
+    const stored = yield* storage.read(PLACES);
+    const found = Schema.decodeUnknownOption(PlacesRecord)(stored);
+    savedPlaces = Option.getOrElse(found, () => []);
+    // Usually there are none yet. After a failed read, there can be newer ones.
+    places = places.reduce(withPlace, savedPlaces);
+    isRead = true;
+    return stored === undefined || Option.isSome(found);
+  });
 
   const write = Effect.suspend(() => {
     const [saving, savingCurrent] = [places, current];
@@ -95,14 +111,14 @@ export const openBookPlaces = Effect.fnUntraced(function* (device: StorageServic
   return {
     /** Reads what was kept, whoever it belongs to. Says whether it was in order. */
     read: Effect.gen(function* () {
-      const stored = Option.getOrUndefined(yield* Effect.option(storage.read(PLACES)));
-      const found = Schema.decodeUnknownOption(PlacesRecord)(stored);
-      if (Option.isSome(found)) savedPlaces = places = found.value;
+      const isInOrder = yield* Effect.catch(readPlaces, () =>
+        Effect.as(Effect.logError("book-places.read"), true),
+      );
       const book = Schema.decodeUnknownOption(CurrentRecord)(
         Option.getOrUndefined(yield* Effect.option(storage.read(CURRENT))),
       );
       if (Option.isSome(book)) savedCurrent = current = book.value;
-      return stored === undefined || Option.isSome(found);
+      return isInOrder;
     }),
     current: () => current,
     setCurrent: (owner: SourceDetails, book: Book) => {
@@ -117,14 +133,18 @@ export const openBookPlaces = Effect.fnUntraced(function* (device: StorageServic
         places.filter((place) => isSameAccount(place, owner)).map((place) => [place.bookId, place]),
       ),
     put: ({ address, username }: SourceDetails, place: BookPlace) => {
-      const owned = { address, username, ...place };
-      places = [
-        owned,
-        ...places.filter((other) => other.bookId !== place.bookId || !isSameAccount(other, owned)),
-      ];
+      places = withPlace(places, { address, username, ...place });
     },
-    /** Saves one at a time, and always the latest. */
-    save: turn.withPermit(write),
+    /**
+     * Saves one at a time, and always the latest. Places that couldn't be read are read first, because
+     * they would be overwritten.
+     */
+    save: turn.withPermit(
+      Effect.andThen(
+        Effect.suspend(() => (isRead ? Effect.void : readPlaces)),
+        write,
+      ),
+    ),
   };
 });
 
@@ -142,6 +162,10 @@ export function whereBookGoesOn(
   const isOver = finished || positionSeconds >= durationSeconds;
   return { positionSeconds: isOver ? 0 : Math.max(0, positionSeconds), isElsewhere };
 }
+
+/** Whether a Book was begun on any device and not finished, so that playing it resumes it. */
+export const isBookBegun = (...known: Parameters<typeof whereBookGoesOn>) =>
+  whereBookGoesOn(...known).positionSeconds > 0;
 
 const MINUTE = 60_000;
 
@@ -161,8 +185,8 @@ export const toSpeed = (speed: number) =>
 const speedSteps = [1, 1.2, 1.5, 1.8, 2];
 export const nextSpeed = (speed: number) => speedSteps.find((step) => step > speed) ?? 1;
 
-/** A player can land this much before the place that it was asked for. */
-const LANDING_SECONDS = 0.5;
+/** A player can land this far from the place that it was asked for. */
+export const LANDING_SECONDS = 0.5;
 
 /** The Chapter at a position, or -1 before the first one. */
 export const chapterAt = ({ chapters }: Pick<Book, "chapters">, positionSeconds: number) =>

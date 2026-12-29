@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf, whereBookGoesOn } from "@soundfold/core";
+import { type Book, chaptersOf, isBookBegun } from "@soundfold/core";
 import { chapterText, lengthText, namesText, seriesText, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
@@ -24,13 +24,12 @@ export function BookPage() {
   return <MissingPage name={t`Book`} intro={t`This Book isn't in your library.`} library="books" />;
 }
 
-/** It resumes a Book that was begun on any device and not finished. */
 function PlayButton({ book }: { readonly book: Book }) {
   const run = useCommand();
   const core = useCore();
   const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
   const progress = useBooksLibrary((library) => library.progress(book.id));
-  const isBegun = whereBookGoesOn(book, place, progress).positionSeconds > 0;
+  const isBegun = isBookBegun(book, place, progress);
   return (
     <Button
       size="lg"

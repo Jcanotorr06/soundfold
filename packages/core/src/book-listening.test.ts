@@ -17,7 +17,7 @@ import { makePretendStorage } from "./pretend-storage.ts";
 import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { type Book, BooksAndShowsSource, MusicSource, type Track } from "./sources.ts";
-import type { StorageService } from "./storage.ts";
+import { StorageFailure, type StorageService } from "./storage.ts";
 
 const book = (id: string, more: Partial<Book> = {}): Book => ({
   id,
@@ -55,10 +55,12 @@ const openApp = Effect.fnUntraced(function* (
   {
     owner = account,
     progress = new Map<string, KeptProgress>(),
+    books = shelf,
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
     readonly progress?: ReadonlyMap<string, KeptProgress>;
+    readonly books?: ReadonlyArray<Book>;
   } = {},
 ) {
   const server = yield* makePretendServer;
@@ -92,7 +94,7 @@ const openApp = Effect.fnUntraced(function* (
       connection,
       library: {
         covers,
-        book: (id) => shelf.find((one) => one.id === id),
+        book: (id) => books.find((one) => one.id === id),
         progress: (id) => progress.get(id),
       },
       storage,
@@ -430,6 +432,138 @@ it.effect("a Book leaves the Queue as it is, and music brings it back or keeps i
     });
     yield* again.playBook("tides");
     expect(yield* again.player.snapshot).toMatchObject({ positionSeconds: 5 });
+  }),
+);
+
+it.effect("a Place stays as it is until something is heard", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { playBook, seek, pause, play, listen, player, settle } = app;
+    yield* playBook("tides");
+    yield* seek(600);
+    yield* pause;
+    yield* settle;
+    // As when the server can't be reached.
+    for (const back of [10, 10, 10, 30]) {
+      yield* TestClock.adjust(back === 30 ? 60 * MINUTE : 2 * MINUTE);
+      yield* play;
+      yield* settle;
+      expect(yield* player.snapshot).toMatchObject({ positionSeconds: 600 - back });
+      yield* pause;
+      yield* settle;
+    }
+    yield* play;
+    yield* listen(3);
+    yield* pause;
+    yield* settle;
+    yield* TestClock.adjust(2 * MINUTE);
+    yield* play;
+    expect(yield* player.snapshot).toMatchObject({ positionSeconds: 563 });
+  }),
+);
+
+it.effect("another speed doesn't count as listening", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { playBook, seek, pause, play, setSpeed, player, settle } = yield* openToKill(storage);
+    yield* playBook("tides");
+    yield* seek(600);
+    yield* pause;
+    yield* TestClock.adjust(120 * MINUTE);
+    yield* setSpeed(1.5);
+    yield* play;
+    expect(yield* player.snapshot).toMatchObject({ positionSeconds: 570, speed: 1.5 });
+    yield* pause;
+    yield* settle;
+
+    const again = yield* openApp(storage, { progress: heardElsewhere(2000, 60 * MINUTE) });
+    yield* again.settle;
+    yield* again.setSpeed(1.2);
+    yield* again.play;
+    expect(yield* again.player.snapshot).toMatchObject({ positionSeconds: 1970, speed: 1.2 });
+  }),
+);
+
+it.effect("a dismissed way back doesn't return with the next Chapter", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { playBook, listen, seek, goToChapter, notices, notice, state, settle } = app;
+    yield* playBook("tides");
+    yield* seek(100);
+    yield* goToChapter(2);
+    yield* notices.dismiss(notice()?.id ?? -1);
+    yield* listen(10);
+    yield* goToChapter(1);
+    yield* notices.act(notice()?.id ?? -1);
+    yield* settle;
+    expect(state().player.positionSeconds).toBe(2410);
+  }),
+);
+
+it.effect("damaged Places are told once, and never stand in for the server's", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { playBook, listen, settle } = yield* openToKill(storage);
+    yield* playBook("tides");
+    yield* listen(20);
+    yield* settle;
+    yield* storage.write([{ area: "places", key: "books/places", value: "[{" }]);
+
+    const again = yield* openToKill(storage, { progress: heardElsewhere(1000, 1) });
+    yield* again.settle;
+    expect(again.notice()?.type).toBe("places-damaged");
+    yield* again.playBook("light");
+    yield* again.playBook("tides");
+    expect(yield* again.player.snapshot).toMatchObject({ positionSeconds: 970 });
+    yield* again.settle;
+
+    const third = yield* openApp(storage);
+    yield* third.settle;
+    expect(third.notice()).toBeUndefined();
+  }),
+);
+
+it.effect("Places that couldn't be read once are still there afterwards", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const first = yield* openToKill(storage);
+    yield* first.playBook("tides");
+    yield* first.seek(600);
+    yield* first.pause;
+    yield* first.settle;
+
+    let failures = 1;
+    const flaky: StorageService = {
+      ...storage,
+      read: (at) =>
+        at.key === "books/places" && failures-- > 0
+          ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+          : storage.read(at),
+    };
+    const second = yield* openToKill(flaky);
+    yield* second.playBook("light");
+    yield* second.listen(20);
+    yield* second.settle;
+
+    const third = yield* openApp(storage);
+    yield* third.playBook("tides");
+    expect(yield* third.player.snapshot).toMatchObject({ positionSeconds: 600 });
+  }),
+);
+
+it.effect("a Book that changed on the server goes on with its new Chapters", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { playBook, listen, settle } = yield* openToKill(storage);
+    yield* playBook("tides");
+    yield* listen(20);
+    yield* settle;
+
+    const changed = book("tides", { chapters: [{ title: "All of it", startSeconds: 0 }] });
+    const again = yield* openApp(storage, { books: [changed] });
+    yield* again.settle;
+    yield* again.play;
+    expect(again.state().book?.chapters).toEqual(changed.chapters);
   }),
 );
 

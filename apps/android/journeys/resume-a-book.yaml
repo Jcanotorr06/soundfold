@@ -63,17 +63,17 @@ tags:
     centerElement: true
 - tapOn: Speed, 1×
 - scrollUntilVisible:
-    element: 1.5×
+    element: 1.2×
 - takeScreenshot: speeds
-- tapOn: 1.5×
-- assertVisible: Speed, 1.5×
+- tapOn: 1.2×
+- assertVisible: Speed, 1.2×
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible: The Atlas 2, Chapter 1
     timeout: 15000
 - tapOn: Open the player
-- assertVisible: Speed, 1.5×
+- assertVisible: Speed, 1.2×
 - tapOn:
     text: ^Play$
     waitToSettleTimeoutMs: 500

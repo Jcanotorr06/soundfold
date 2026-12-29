@@ -11,7 +11,7 @@ export function SkipIcon({
   return (
     <svg viewBox={iconViewBox} fill="currentColor" aria-hidden className="size-8">
       <path d={iconPaths[name]} />
-      <text x={128} y={158} textAnchor="middle" fontSize={84} fontWeight="bold">
+      <text x={128} y={158} textAnchor="middle" fontSize={84}>
         {seconds}
       </text>
     </svg>

@@ -23,7 +23,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
-  const { play, pause, skip, jump } = core.commands.player;
+  const { play, pause, previous, next } = core.commands.player;
   const large = !collapsed;
   return (
     <View className={`flex-row flex-wrap items-center justify-center ${large ? "gap-6" : ""}`}>
@@ -31,7 +31,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         <ControlButton
           name={isBook ? skipText("back", backSeconds) : t`Previous`}
           large
-          onPress={() => void run(isBook ? jump(-backSeconds) : skip(-1))}
+          onPress={() => void run(previous)}
         >
           {isBook ? (
             <SkipIcon name="arrowCounterClockwise" seconds={backSeconds} />
@@ -52,7 +52,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         name={isBook ? skipText("forward", forwardSeconds) : t`Next`}
         large={large}
         disabled={!isBook && isLast}
-        onPress={() => void run(isBook ? jump(forwardSeconds) : skip(1))}
+        onPress={() => void run(next)}
       >
         {isBook ? (
           <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />

@@ -7,7 +7,7 @@ How Soundfold keeps a listener's **Place** in each **Medium**, what plays next, 
 One Medium is current. The others stay Parked until the listener finishes, replaces or Dismisses them.
 
 - Every unfinished Book and Episode keeps its own position, not only the last one played.
-- The device saves the Place in a Book as often as [that in the Queue](#the-queue), together with the Book's own speed. When the app opens again, the current Book is there, paused at its Place.
+- The device saves the Place in a Book as often as [that in the Queue](#the-queue), together with the Book's own speed. Resuming changes the Place only once something is heard. When the app opens again, the current Book is there, paused at its Place.
 - Up to two Mediums can be Parked at once, with no time limit.
 - Dismissing hides the offer to resume and keeps the position.
 

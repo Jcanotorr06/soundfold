@@ -73,7 +73,7 @@ test("a Book resumes, with its Chapters, its speed and its own Place", async ({ 
   await expect(button(page, "Chapters")).toHaveCount(0);
 
   await openBook(page, "slack-water");
-  await button(page, "Resume").click();
+  await button(page, "Resume").press("Enter");
   // It was heard on another device, so it goes back 30 seconds.
   await expect(bar(page)).toContainText("Slack WaterThe pilot");
   await untilPlaysFrom(page, 35);
@@ -89,8 +89,8 @@ test("a Book resumes, with its Chapters, its speed and its own Place", async ({ 
   await expect(button(page, "Chapters")).toBeFocused();
 
   await page.getByRole("link", { name: "Open the player" }).click();
-  await button(page, "Chapters").click();
-  await chapter(page, /^Chapter 3/u).click();
+  await button(page, "Chapters").press("Enter");
+  await chapter(page, /^Chapter 3/u).press("Enter");
   await untilPlaysFrom(page, 80);
   await expect(chapter(page, /^Chapter 3/u)).toHaveAttribute("aria-current", "true");
   await expect(page.getByText("You moved to another Chapter")).toBeVisible();
