@@ -1,9 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { startAudioServer } from "../journeys/made-up-audio.ts";
 import {
-  catchMediaKeys,
-  load,
   openDevelopmentPage,
   openPlayer,
   play,
@@ -25,7 +22,6 @@ import {
 // Measures what the browser sends to the speakers. Start the Source fixtures first.
 
 const NAVIDROME = "http://127.0.0.1:14533";
-const AUDIOBOOKSHELF = "http://127.0.0.1:14378";
 /** The key of the disposable fixture account, in tools/source-fixtures/navidrome-fixture-key.ts. */
 const NAVIDROME_KEY = "nds_0123456789ABCDabcdefgh";
 
@@ -160,78 +156,3 @@ test("Gain: a stall at the join", async ({ page }) => {
   reportGains(await recording());
   await audio.close();
 });
-
-interface BookItem {
-  readonly id: string;
-  readonly media: {
-    readonly metadata: { readonly title: string };
-    readonly audioFiles: ReadonlyArray<{ readonly ino: string }>;
-  };
-}
-
-async function askAudiobookshelf(path: string, options?: RequestInit) {
-  const reply = await fetch(`${AUDIOBOOKSHELF}${path}`, options);
-  if (!reply.ok) throw new Error(`Audiobookshelf answered ${reply.status}.`);
-  return reply;
-}
-
-async function askForJson<Reply>(path: string, options: RequestInit): Promise<Reply> {
-  const reply: unknown = await (await askAudiobookshelf(path, options)).json();
-  return reply as Reply;
-}
-
-/** The long Book of the Audiobookshelf fixture, which is an MP3 with a variable bitrate. */
-async function longBook() {
-  const { user } = await askForJson<{ user: { accessToken: string } }>("/login", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "fixture", password: "soundfold-test" }),
-  });
-  const options = { headers: { authorization: `Bearer ${user.accessToken}` } };
-  const { libraries } = await askForJson<{ libraries: Array<{ id: string; mediaType: string }> }>(
-    "/api/libraries",
-    options,
-  );
-  const library = libraries.find(({ mediaType }) => mediaType === "book");
-  const { results } = await askForJson<{ results: Array<BookItem> }>(
-    `/api/libraries/${library?.id}/items`,
-    options,
-  );
-  const id = results.find(({ media }) => media.metadata.title === "A Long Séjour")?.id;
-  const { media } = await askForJson<BookItem>(`/api/items/${id}`, options);
-  const file = await askAudiobookshelf(
-    `/api/items/${id}/file/${media.audioFiles[0]?.ino}`,
-    options,
-  );
-  return Buffer.from(await file.arrayBuffer());
-}
-
-// Each is after the noise that starts every ten seconds.
-for (const target of [605, 125, 336, 46]) {
-  test(`Seek: to ${target} s in a long MP3 with a variable bitrate`, async ({ page }) => {
-    const recording = await recordOutput(page);
-    const pressKey = await catchMediaKeys(page);
-    const library = {
-      albums: [{ id: "album", name: "Book", artist: "Made Up" }],
-      songs: [{ id: "book.mpeg", title: "Track 1", albumId: "album", duration: 720, track: 1 }],
-    };
-    const audio = await startAudioServer({ "book.mpeg": await longBook() }, library);
-    await openDevelopmentPage(page, audio.address);
-    await expect(page.getByLabel("album")).toHaveValue("album");
-    await load(page);
-    await pressKey("seekto", target);
-    await expect(shown(page, "position")).toHaveText(`${target}.0`);
-    await press(page, "play");
-    await untilPosition(page, target + 1.7);
-    const waves = wavesIn(await recording());
-    const start = waves.find(({ peak }) => peak > 0.05)?.at ?? 0;
-    const part = waves.filter(({ at }) => at > start + 0.3 && at < start + 1.3);
-    const [first, last] = [part.at(0), part.at(-1)];
-    if (!first || !last) throw new Error("Nothing was heard.");
-    // The tone starts at 220 Hz and rises 0.8 Hz each second.
-    const hertz = (part.length - 1) / (last.at - first.at);
-    const heardAt = (hertz - 220) / 0.8 - ((first.at + last.at) / 2 - start);
-    report(`${milliseconds(heardAt - target)} from the place asked for`);
-    await audio.close();
-  });
-}

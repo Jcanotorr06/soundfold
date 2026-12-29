@@ -172,7 +172,11 @@ These find missing names and poor contrast, not whether the app is pleasant to u
 
 The measuring tools record real output and measure gaps, ReplayGain and Book seeking. Run them in the browser when the web player changes. Run [those for Android](#android-player) on the Pixel 9 when the Android player, `react-native-audio-browser` or Media3 changes.
 
-For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It takes about a minute and a half. It also measures how a made-up library of 50,000 Tracks loads, sorts and scrolls. That part needs no fixtures, so to run it alone, add `long-list`. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain, and how far a seek in the long MP3 landed from the right place.
+For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It also measures how a made-up library of 50,000 Tracks loads, sorts and scrolls. That part needs no fixtures, so to run it alone, add `long-list`. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain.
+
+Add `book-seek` to run just the MP3 measurements. These compare the decoded output with the original frequency sweeps in the 12-minute fixture and in a three-hour MP3 made with FFmpeg in Docker. For a cold seek near the end of the three-hour file, they time how long the seek takes to be ready and count the audio bytes read by the engine. The tool also checks that playback continues with limited seeking when the frame reader rejects the file or the browser cannot open an MP3 buffer.
+
+After connecting a Source in a development build, open `/player-development?book=<encoded-audio-url>&duration=<seconds>` to try a single MP3 Book. The audio URL must allow browser requests from the app's origin. Add `&resume=<seconds>` to start at a saved position.
 
 ## Test data
 

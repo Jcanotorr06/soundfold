@@ -1,4 +1,5 @@
 import { type Album, albumItems, type RunningCore } from "@soundfold/core";
+import { useLocation } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { useState, useSyncExternalStore } from "react";
 
@@ -9,6 +10,7 @@ import { useMusicLibrary } from "../library/use-music-library.ts";
 import { Page } from "../shell/page.tsx";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
+import { BookDevelopmentControls } from "./book-development-controls.tsx";
 import { useCore } from "./use-player.ts";
 
 // Plays albums of the connected Navidrome with the real player, at /player-development. The journeys
@@ -25,7 +27,29 @@ const noAlbums: ReadonlyArray<Album> = [];
 
 export function PlayerDevelopmentPage() {
   const core = useCore();
-  return <Page name={texts.name}>{core && <Controls core={core} />}</Page>;
+  const search = useLocation({ select: (location) => location.searchStr });
+  const query = new URLSearchParams(search);
+  const book = query.get("book");
+  const duration = Number(query.get("duration"));
+  const resume = Number(query.get("resume"));
+  const bookIsValid =
+    book && /^https?:\/\//u.test(book) && Number.isFinite(duration) && duration > 0;
+  if (!core) return null;
+  return (
+    <Page name={texts.name}>
+      {bookIsValid ? (
+        <BookDevelopmentControls
+          key={search}
+          commands={core.commands.player}
+          address={book}
+          duration={duration}
+          resume={resume}
+        />
+      ) : (
+        <Controls core={core} />
+      )}
+    </Page>
+  );
 }
 
 function Controls({ core }: { readonly core: RunningCore }) {

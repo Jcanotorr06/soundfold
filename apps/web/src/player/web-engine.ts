@@ -12,11 +12,17 @@ import {
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
+import { audioFragment, flacStart, mp3Start } from "./audio-mp4.ts";
 import type { Bytes } from "./bytes.ts";
-import { flacFragment, flacStart } from "./flac-mp4.ts";
 import { readFlacTrack } from "./flac-track.ts";
-import { canJoinFlac, type GaplessBuffer, openGaplessBuffer } from "./gapless-buffer.ts";
-import { failure, openFile } from "./media-file.ts";
+import {
+  canJoinFlac,
+  type GaplessBuffer,
+  openGaplessBuffer,
+  openMediaBuffer,
+} from "./gapless-buffer.ts";
+import { failure, openFile, readFileBytes } from "./media-file.ts";
+import { readMp3Frames } from "./mp3-frames.ts";
 import { makeOutput } from "./output.ts";
 
 // Plays a list of music through two audio elements. FLAC Tracks that follow each other share one
@@ -26,6 +32,13 @@ import { makeOutput } from "./output.ts";
 
 /** How much to load before it is needed. */
 const AHEAD_SECONDS = 60;
+const MP3 = "audio/mpeg";
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- The browser matches a MIME type.
+const MP3_IN_MP4 = 'audio/mp4; codecs="mp3"';
+const mp3BufferType = () =>
+  "MediaSource" in globalThis
+    ? [MP3, MP3_IN_MP4].find((type) => MediaSource.isTypeSupported(type))
+    : undefined;
 const RETRY = 2000;
 const TICK = 250;
 /** An element whose time stands still for this long is silent. */
@@ -49,6 +62,7 @@ interface Section {
   end?: number;
   /** Whether it can be heard already. */
   ready: boolean;
+  seekingLimited?: boolean;
 }
 
 interface Deck {
@@ -56,6 +70,7 @@ interface Deck {
   sections: Array<Section>;
   /** Missing when the element loads the file itself. */
   buffer?: GaplessBuffer | undefined;
+  mp3?: boolean;
 }
 
 type JoiningDeck = Pick<Required<Deck>, "element"> & { readonly buffer: GaplessBuffer };
@@ -72,6 +87,7 @@ interface Loader {
   readonly onLost: () => void;
   turn: number;
   item: PlaybackItem | undefined;
+  scanningMp3Since?: number;
 }
 
 function makeDeck(): Deck {
@@ -120,6 +136,7 @@ export function startWebEngine(
   let brokenOff: { readonly index: number; readonly from: number } | undefined;
   /** Tracks that the browser couldn't play from our own buffer. */
   const notJoined = new Set<string>();
+  const approximateMp3 = new Set<string>();
   /** Those waiting for something to change. Each looks again on every tick. */
   const waiting = new Set<() => void>();
   /** Ends the play command that is under way. */
@@ -154,7 +171,9 @@ export function startWebEngine(
     if (index < 0) return "idle";
     if (finished) return finished;
     if (!wanted) return "paused";
-    const silent = silentSince === undefined ? 0 : performance.now() - silentSince;
+    const scan = loader?.turn === turn ? loader.scanningMp3Since : undefined;
+    const waitingSince = Math.min(silentSince ?? Infinity, scan ?? Infinity);
+    const silent = performance.now() - waitingSince;
     return (lost && !isMoving()) || silent > silenceLimits.noticeable ? "reconnecting" : "playing";
   }
 
@@ -171,7 +190,8 @@ export function startWebEngine(
       item: current,
       positionSeconds: position(),
       positionRevision,
-      seekingLimited: direct && reachable < current.durationSeconds - 1,
+      seekingLimited:
+        direct && (sections[0]?.seekingLimited === true || reachable < current.durationSeconds - 1),
     };
   }
 
@@ -228,6 +248,7 @@ export function startWebEngine(
     deck.sections = [];
     deck.buffer?.close();
     deck.buffer = undefined;
+    deck.mp3 = false;
     if (!deck.element.hasAttribute("src")) return;
     deck.element.removeAttribute("src");
     deck.element.load();
@@ -441,6 +462,7 @@ export function startWebEngine(
     signal: AbortSignal,
     isSecondTry = false,
   ): Promise<void> {
+    signal.throwIfAborted();
     // An element can't send headers.
     if (file.headers) throw failure("unsupported-media");
     const { element } = deck;
@@ -496,21 +518,25 @@ export function startWebEngine(
   async function append(
     { buffer, element }: JoiningDeck,
     bytes: ReadonlyArray<Bytes>,
-    startSeconds: number,
+    startSeconds: number | undefined,
     signal: AbortSignal,
+    canWaitForRoom = true,
   ): Promise<void> {
     try {
       await buffer.append(bytes, startSeconds);
       return;
     } catch (error) {
       signal.throwIfAborted();
-      if (!(error instanceof DOMException && error.name === "QuotaExceededError"))
+      if (
+        !canWaitForRoom ||
+        !(error instanceof DOMException && error.name === "QuotaExceededError")
+      )
         throw failure("unsupported-media");
     }
     // The browser's memory for this is full. It makes room as it plays.
     const { currentTime } = element;
     await until(() => Math.abs(element.currentTime - currentTime) > 1, signal);
-    return append({ buffer, element }, bytes, startSeconds, signal);
+    return append({ buffer, element }, bytes, startSeconds, signal, canWaitForRoom);
   }
 
   /** Adds a FLAC Track behind the one before it, or answers that it needs an element of its own. */
@@ -539,7 +565,7 @@ export function startWebEngine(
       ({ format } = part);
       await append(
         { element, buffer },
-        [...beginning, flacFragment(frames)],
+        [...beginning, audioFragment(frames)],
         section.start,
         signal,
       );
@@ -557,6 +583,74 @@ export function startWebEngine(
     if (!section.ready) throw failure("unsupported-media");
     section.end = section.start + end;
     return true;
+  }
+
+  /** Streams original MP3 frames with timestamps counted from the start of the file. */
+  async function loadMp3(
+    deck: Deck,
+    section: Section,
+    file: PlaybackFile,
+    from: number,
+    type: string,
+    self: Loader,
+  ) {
+    const { signal } = self.stop;
+    const input = readFileBytes(
+      async (byte) => {
+        if (lost) file = await lookUp(section.item, signal);
+        return open(file, byte, signal);
+      },
+      (work) => reach(self, work),
+    );
+
+    const { element } = deck;
+    const target = Math.min(from, Math.max(0, section.item.durationSeconds - 0.1));
+    let end = 0;
+    let buffer: GaplessBuffer | undefined;
+    // Useful bytes extend the connection deadline, but the listener is still waiting for sound.
+    self.scanningMp3Since = performance.now();
+    try {
+      for await (const { sampleRate, channels, frames } of readMp3Frames(input.read, target)) {
+        const first = frames[0].firstSample / sampleRate;
+        const start = buffer === undefined;
+        if (!buffer) {
+          buffer = openMediaBuffer(element, type);
+          deck.buffer = buffer;
+          deck.mp3 = true;
+        }
+        const bytes =
+          type === MP3
+            ? frames.map((frame) => frame.bytes)
+            : [...(start ? [mp3Start(sampleRate, channels)] : []), audioFragment(frames)];
+        await append(
+          { element, buffer },
+          bytes,
+          start && type === MP3 ? first : undefined,
+          signal,
+          section.ready,
+        );
+        signal.throwIfAborted();
+        const last = frames.at(-1) ?? frames[0];
+        end = (last.firstSample + last.samples) / sampleRate;
+        if (!section.ready && end > target + 0.05) {
+          delete self.scanningMp3Since;
+          element.currentTime = target;
+          arrive(deck, section);
+        }
+        await until(() => !isFarAhead(section.turn, end), signal);
+      }
+      if (!section.ready) {
+        // The Source's duration can be rounded up, leaving no frame after the requested time.
+        if (end === 0 || target > end + 1) throw failure("unsupported-media");
+        delete self.scanningMp3Since;
+        element.currentTime = Math.min(target, Math.max(0, end - 0.05));
+        arrive(deck, section);
+      }
+      section.end = end;
+    } finally {
+      delete self.scanningMp3Since;
+      input.close();
+    }
   }
 
   /** Lets an element end after what it has, and gives the other one once that is free. */
@@ -585,6 +679,8 @@ export function startWebEngine(
     const find = () => reach(self, () => lookUp(next, signal));
     let file = await find();
     const joins = file.contentType === "audio/flac" && canJoinFlac() && !notJoined.has(next.id);
+    const spokenMp3 = next.medium !== "music" && (file.contentType === MP3 || file.codec === "mp3");
+    const type = spokenMp3 && !approximateMp3.has(next.id) ? mp3BufferType() : undefined;
     const hold = (deck: Deck): Section => {
       const start = deck.sections.at(-1)?.end ?? 0;
       const section = {
@@ -603,7 +699,7 @@ export function startWebEngine(
       file = await find();
       return other;
     };
-    const canFollow = last && (!previous || (joins && last.buffer));
+    const canFollow = last && (!previous || (joins && last.buffer && !last.mp3));
     const deck = canFollow ? last : await change();
     if (joins) {
       const join = (target: Deck) => {
@@ -617,7 +713,26 @@ export function startWebEngine(
       await join(other);
       return other;
     }
+    if (type) {
+      const section = hold(deck);
+      try {
+        await loadMp3(deck, section, file, seconds, type, self);
+        return deck;
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!(error instanceof PlayerFailure) || error.reason !== "unsupported-media") throw error;
+        approximateMp3.add(next.id);
+        if (deck === active) {
+          if (section.ready) positionRevision += 1;
+          seconds = position();
+          resting = seconds;
+        }
+        empty(deck);
+        file = await find();
+      }
+    }
     const section = hold(deck);
+    section.seekingLimited = spokenMp3;
     await reach(self, async () => {
       if (lost) file = await lookUp(next, signal);
       const loading = loadDirectly(deck, file, seconds, signal);
@@ -739,7 +854,8 @@ export function startWebEngine(
     // While it is loading, the loader sees this itself.
     const { error } = deck.element;
     if (!section?.ready || !error) return;
-    if (deck.buffer) notJoined.add(section.item.id);
+    if (deck.mp3) approximateMp3.add(section.item.id);
+    else if (deck.buffer) notJoined.add(section.item.id);
     if (deck === active) return reload(!deck.buffer && error.code !== MediaError.MEDIA_ERR_NETWORK);
     // Load it again, a moment later and before anything else.
     const [first] = deck.sections;
@@ -872,6 +988,7 @@ export function startWebEngine(
         list = before;
         throw failure("invalid-position");
       }
+      approximateMp3.clear();
       wanted = false;
       started = false;
       answerPlay?.();

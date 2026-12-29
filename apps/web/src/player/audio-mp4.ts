@@ -1,9 +1,7 @@
 import { type Bytes, joinBytes } from "./bytes.ts";
-import type { FlacFormat, FlacFrame } from "./flac.ts";
+import type { FlacFormat } from "./flac.ts";
 
-// Browsers play FLAC without gaps only from Media Source Extensions, and only when it is packed as
-// fragmented MP4. This packs the frames of a file as they are, without decoding them.
-// https://github.com/xiph/flac/blob/1.5.0/doc/isoflac.txt
+// Packages original audio frames in fragmented MP4 for Media Source Extensions, without decoding.
 
 type Part = Bytes | ReadonlyArray<number>;
 
@@ -21,18 +19,34 @@ function box(type: string, ...parts: ReadonlyArray<Part>): Bytes {
 const UNCHANGED = [u32(0x10000), zeros(12), u32(0x10000), zeros(12), u32(0x40000000)].flat();
 const TRACK = u32(1);
 
-/** Comes before the first frames, and again when the format changes. */
-export function flacStart(format: FlacFormat): Bytes {
-  const { sampleRate, channels, bitsPerSample, streamInfo } = format;
-  const timescale = u32(sampleRate);
-  const entry = box(
-    "fLaC",
+const sampleEntry = (
+  type: string,
+  channels: number,
+  bits: number,
+  rate: number,
+  ...extra: Bytes[]
+) =>
+  box(
+    type,
     [...zeros(6), ...u16(1), ...zeros(8)],
-    [...u16(channels), ...u16(bitsPerSample), ...zeros(4)],
-    // It has room for rates up to 65,535 Hz. The decoder reads the real one from STREAMINFO.
-    [...u16(sampleRate > 0xffff ? 0 : sampleRate), ...zeros(2)],
-    box("dfLa", zeros(4), [0x80, 0, ...u16(streamInfo.length)], streamInfo),
+    [...u16(channels), ...u16(bits), ...zeros(4)],
+    [...u16(rate > 0xffff ? 0 : rate), ...zeros(2)],
+    ...extra,
   );
+
+/** Comes before the first FLAC frames, and again when the format changes. */
+export function flacStart({ sampleRate, channels, bitsPerSample, streamInfo }: FlacFormat): Bytes {
+  // https://github.com/xiph/flac/blob/1.5.0/doc/isoflac.txt
+  const config = box("dfLa", zeros(4), [0x80, 0, ...u16(streamInfo.length)], streamInfo);
+  return audioStart(sampleRate, sampleEntry("fLaC", channels, bitsPerSample, sampleRate, config));
+}
+
+/** Firefox accepts MP3 in this sample entry in its MP4 SourceBuffer. */
+export const mp3Start = (sampleRate: number, channels: number) =>
+  audioStart(sampleRate, sampleEntry(".mp3", channels, 16, sampleRate));
+
+function audioStart(sampleRate: number, entry: Bytes): Bytes {
+  const timescale = u32(sampleRate);
   const samples = box(
     "stbl",
     box("stsd", zeros(4), u32(1), entry),
@@ -72,7 +86,13 @@ export function flacStart(format: FlacFormat): Bytes {
 }
 
 /** Frames that follow each other. Their time counts from the start of the Track. */
-export function flacFragment(frames: readonly [FlacFrame, ...ReadonlyArray<FlacFrame>]): Bytes {
+interface Frame {
+  readonly firstSample: number;
+  readonly samples: number;
+  readonly bytes: Bytes;
+}
+
+export function audioFragment(frames: readonly [Frame, ...ReadonlyArray<Frame>]): Bytes {
   const moof = (dataOffset: number) =>
     box(
       "moof",
