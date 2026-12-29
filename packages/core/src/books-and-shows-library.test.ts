@@ -6,14 +6,17 @@ import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 
 import { chaptersOf } from "./book-views.ts";
-import { startBooksLibrary } from "./books-library.ts";
+import { startBooksAndShows } from "./books-and-shows-library.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
   type Book,
   type BooksLibraryPart,
+  type Episode,
   type Progress,
+  type Show,
+  type ShowsLibraryPart,
   SourceFailure,
   type SpokenItem,
 } from "./sources.ts";
@@ -40,6 +43,29 @@ const part = (more: Partial<BooksLibraryPart>): BooksLibraryPart => ({
   share: 1,
   ...more,
 });
+const DAY = 86_400_000;
+const episode = (id: string, more: Partial<Episode> = {}): Episode => ({
+  id,
+  title: `Episode ${id}`,
+  showId: "show",
+  durationSeconds: 600,
+  ...more,
+});
+const show = (id: string, episodes: ReadonlyArray<Episode>, more: Partial<Show> = {}): Show => ({
+  id,
+  title: `Show ${id}`,
+  episodes: episodes.map((one) => ({ ...one, showId: id })),
+  episodeCount: episodes.length,
+  updatedAt: 1,
+  ...more,
+});
+const showsPart = (more: Partial<ShowsLibraryPart>): ShowsLibraryPart => ({
+  shows: [],
+  unchanged: [],
+  unreadable: [],
+  share: 1,
+  ...more,
+});
 const listenedTo = (
   id: string,
   more: Partial<Progress & SpokenItem> = {},
@@ -62,6 +88,9 @@ function makeServer() {
     reads: 0,
     /** The Books that the device said it had, each time. */
     known: [] as Array<ReadonlyArray<string>>,
+    shows: [showsPart({})] as ReadonlyArray<ShowsLibraryPart>,
+    showReads: 0,
+    notes: "" as string | undefined,
     progress: [] as ReadonlyArray<Progress & SpokenItem>,
     progressFailure: undefined as SourceFailure["reason"] | undefined,
     progressReads: 0,
@@ -77,6 +106,12 @@ function makeServer() {
           failure ? Stream.fail(new SourceFailure({ reason: failure })) : Stream.empty,
         );
       }),
+    readShows: (_known: (id: string) => Show | undefined) =>
+      Stream.suspend(() => {
+        server.showReads += 1;
+        return Stream.fromIterable(server.shows);
+      }),
+    readEpisodeNotes: () => Effect.sync(() => server.notes),
     readAllProgress: Effect.suspend(() => {
       server.progressReads += 1;
       return server.progressFailure
@@ -99,10 +134,11 @@ const start = Effect.fnUntraced(function* (
     source: signedIn,
     storageUnavailable: false,
   }));
-  return yield* startBooksLibrary(source, connection, {
+  const { books, shows, ...both } = yield* startBooksAndShows(source, connection, {
     storage,
     openCovers: () => makePretendCovers,
   });
+  return { ...books, shows, ...both };
 });
 type Library = Effect.Success<ReturnType<typeof start>>;
 
@@ -113,6 +149,7 @@ const until = Effect.fnUntraced(function* (ready: () => boolean) {
 const whole = (library: Library) => until(() => library.state.getState().status === "whole");
 const titles = (items: ReadonlyArray<{ readonly title: string }>) =>
   items.map(({ title }) => title);
+const idsOf = (items: ReadonlyArray<{ readonly id: string }>) => items.map(({ id }) => id);
 const shown = (library: Library) => titles(library.books("name"));
 
 /** What a first run leaves in storage. */
@@ -356,3 +393,190 @@ it("a Chapter lasts until the next one, and the last until the end of the Book",
     { title: "Three", durationSeconds: 0 },
   ]);
 });
+
+const showsWhole = ({ shows }: Library) => until(() => shows.state.getState().status === "whole");
+
+it.effect("a Show lists its Episodes newest first, and can leave out the finished ones", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.shows = [
+      showsPart({
+        shows: [
+          show("a", [
+            episode("undated"),
+            episode("old", { publishedAt: 1 * DAY }),
+            // It got to the server first, which doesn't matter.
+            episode("new", { publishedAt: 9 * DAY, addedAt: 1 }),
+            episode("middle", { publishedAt: 5 * DAY, addedAt: 2 }),
+          ]),
+          show("b", [episode("other", { publishedAt: 7 * DAY })]),
+        ],
+      }),
+    ];
+    server.progress = [
+      listenedTo("middle", { kind: "episode", finished: true, positionSeconds: 0 }),
+      listenedTo("old", { kind: "episode", positionSeconds: 150 }),
+      // A Book can't have an Episode's progress.
+      listenedTo("new", { finished: true }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* showsWhole(library);
+    yield* until(() => library.shows.unfinished().length > 0);
+    const { shows } = library;
+    expect(idsOf(shows.episodesOf("a"))).toEqual(["new", "middle", "old", "undated"]);
+    expect(idsOf(shows.episodesOf("a", true))).toEqual(["new", "old", "undated"]);
+    expect(idsOf(shows.othersThan({ id: "middle", showId: "a" }))).toEqual([
+      "new",
+      "old",
+      "undated",
+    ]);
+    expect(shows.episode("old")).toMatchObject({
+      show: { id: "a", title: "Show a" },
+      heard: { finished: false, share: 0.25, secondsLeft: 450 },
+    });
+    expect(shows.episode("new")?.heard).toBeUndefined();
+  }),
+);
+
+it.effect("new Episodes are from the last 30 days and weren't started", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(100 * DAY);
+    const { server, source } = makeServer();
+    server.shows = [
+      showsPart({
+        shows: [
+          show("a", [
+            episode("begun", { publishedAt: 99 * DAY }),
+            episode("finished", { publishedAt: 99 * DAY }),
+            episode("recent", { publishedAt: 72 * DAY, addedAt: 5 }),
+            // It was just Fetched.
+            episode("old", { publishedAt: 69 * DAY, addedAt: 100 * DAY }),
+            episode("undated", { addedAt: 100 * DAY }),
+            // Its feed has a wrong date.
+            episode("future", { publishedAt: 9000 * DAY }),
+          ]),
+          show("b", [episode("Newest", { title: "Zebra", publishedAt: 98 * DAY, addedAt: 1 })]),
+        ],
+      }),
+    ];
+    server.progress = [
+      listenedTo("begun", { kind: "episode" }),
+      listenedTo("finished", { kind: "episode", finished: true, positionSeconds: 0 }),
+      listenedTo("recent", { kind: "episode", positionSeconds: 0 }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* showsWhole(library);
+    yield* until(() => library.shows.unfinished().length > 0);
+    const { shows } = library;
+    expect(titles(shows.newEpisodes("published"))).toEqual(["Zebra", "Episode recent"]);
+    expect(titles(shows.newEpisodes("name"))).toEqual(["Episode recent", "Zebra"]);
+    expect(titles(shows.newEpisodes("recently-added"))).toEqual(["Episode recent", "Zebra"]);
+
+    // Someone who comes back to the app days later doesn't find it there any more.
+    yield* TestClock.adjust("3 days");
+    yield* library.setForeground(true);
+    yield* until(() => shows.newEpisodes("published").length === 1);
+    expect(titles(shows.newEpisodes("published"))).toEqual(["Zebra"]);
+  }),
+);
+
+it.effect("unfinished Episodes of any Show come latest first, without those Dismissed", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const ids = ["early", "late", "finished", "dismissed", "untouched"];
+    server.shows = [
+      showsPart({
+        shows: [
+          show("quiet", [episode("later")], { title: "A Quiet Hour", addedAt: 9 }),
+          show(
+            "signal",
+            ids.map((id) => episode(id)),
+            { title: "The Signal", addedAt: 1 },
+          ),
+          show("empty", [], { title: "Empty" }),
+        ],
+      }),
+    ];
+    server.progress = [
+      listenedTo("early", { kind: "episode", updatedAt: 3 }),
+      listenedTo("late", { kind: "episode", updatedAt: 9 }),
+      listenedTo("later", { kind: "episode", updatedAt: 5 }),
+      listenedTo("finished", { kind: "episode", finished: true, updatedAt: 10 }),
+      listenedTo("dismissed", { kind: "episode", dismissed: true }),
+      listenedTo("untouched", { kind: "episode", positionSeconds: 0 }),
+      listenedTo("gone from the server", { kind: "episode" }),
+      listenedTo("1"),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* showsWhole(library);
+    yield* until(() => library.shows.unfinished().length > 0);
+    const { shows } = library;
+    expect(shows.unfinished().map(({ id }) => id)).toEqual(["late", "later", "early"]);
+    expect(titles(shows.shows("name"))).toEqual(["Empty", "A Quiet Hour", "The Signal"]);
+    expect(titles(shows.shows("recently-played"))[0]).toBe("The Signal");
+    expect(titles(shows.shows("recently-added"))[0]).toBe("A Quiet Hour");
+  }),
+);
+
+it.effect("a Show that changed loses the Episodes that are gone, and the others stay", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.shows = [
+      showsPart({ shows: [show("a", [episode("1"), episode("2")]), show("b", [episode("3")])] }),
+    ];
+    server.progress = [listenedTo("3", { kind: "episode" })];
+    const storage = yield* makePretendStorage;
+    yield* Effect.scoped(Effect.flatMap(start(source, storage), showsWhole));
+
+    // Within the hour they are there without asking again, with how far each was heard.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const library = yield* start(source, storage);
+        yield* showsWhole(library);
+        yield* until(() => library.shows.unfinished().length === 1);
+        expect(titles(library.shows.shows("name"))).toEqual(["Show a", "Show b"]);
+        expect(server.showReads).toBe(1);
+      }),
+    );
+
+    yield* TestClock.adjust("61 minutes");
+    server.shows = [
+      showsPart({ unchanged: ["b"] }),
+      showsPart({ shows: [show("a", [episode("2"), episode("4")], { updatedAt: 2 })] }),
+    ];
+    const library = yield* start(source, storage);
+    yield* until(() => library.shows.episode("4") !== undefined);
+    expect(library.shows.episode("1")).toBeUndefined();
+    expect(titles(library.shows.episodesOf("a"))).toEqual(["Episode 2", "Episode 4"]);
+    expect(titles(library.shows.episodesOf("b"))).toEqual(["Episode 3"]);
+  }),
+);
+
+it.effect("Shows don't wait for Books, and another account never sees them", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.shows = [showsPart({ shows: [show("a", [episode("1")])] })];
+    const storage = yield* makePretendStorage;
+    yield* Effect.scoped(
+      Effect.flatMap(start({ ...source, readBooks: () => Stream.never }, storage), showsWhole),
+    );
+    server.shows = [showsPart({ shows: [show("b", [episode("2")])] })];
+    const library = yield* start(source, storage, { ...account, username: "other" });
+    yield* showsWhole(library);
+    expect(titles(library.shows.shows("name"))).toEqual(["Show b"]);
+    expect(library.shows.episode("1")).toBeUndefined();
+  }),
+);
+
+it.effect("notes are read when they are asked for, and an Episode can have none", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    server.notes = "<p>Hello<script>alert(1)</script></p>";
+    expect(yield* library.shows.readNotes(episode("1"))).toEqual([
+      { kind: "paragraph", content: [{ text: "Hello" }] },
+    ]);
+    server.notes = undefined;
+    expect(yield* library.shows.readNotes(episode("1"))).toEqual([]);
+  }),
+);

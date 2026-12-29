@@ -27,6 +27,7 @@ import { libraryViews, oneOf, useLibrarySearch } from "./library-search.ts";
 import { OneList, ViewTabs } from "./library-views.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
+import { Shows } from "./shows-view.tsx";
 import { TrackTable } from "./track-table.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 
@@ -71,15 +72,7 @@ export function LibraryPage() {
         )}
         {mediums.map((connected) => (
           <TabsContent key={connected} value={connected} tabIndex={-1}>
-            {connected === "music" ? (
-              <Music />
-            ) : connected === "audiobook" ? (
-              <Books />
-            ) : (
-              <p className="text-title text-muted-foreground">
-                <Trans>What is on your servers will appear here.</Trans>
-              </p>
-            )}
+            {connected === "music" ? <Music /> : connected === "audiobook" ? <Books /> : <Shows />}
           </TabsContent>
         ))}
       </Tabs>

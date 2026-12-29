@@ -1,6 +1,8 @@
 import {
   albumOrders,
   type AlbumOrder,
+  type EpisodeOrder,
+  episodeOrders,
   libraryOrders,
   type Medium,
   playlistOrders,
@@ -19,16 +21,22 @@ export const libraryViews = [
   "genres",
   "favourites",
 ] as const;
-export type LibraryView = (typeof libraryViews)[number];
+type LibraryView = (typeof libraryViews)[number];
 
 export const bookViews = ["all", "authors", "series", "collections"] as const;
-export type BookView = (typeof bookViews)[number];
+type BookView = (typeof bookViews)[number];
+
+export const showViews = ["shows", "new-episodes"] as const;
+type ShowView = (typeof showViews)[number];
 
 const favouriteKinds = ["tracks", "albums", "artists"] as const;
 
-export type Order = AlbumOrder | PlaylistOrder;
+export type Order = AlbumOrder | PlaylistOrder | EpisodeOrder;
+/** The first one is the usual one. */
+export type Orders = readonly [Order, ...ReadonlyArray<Order>];
+export type AnyView = LibraryView | BookView | ShowView;
 
-const ordersOf: Readonly<Record<LibraryView | BookView, ReadonlyArray<Order>>> = {
+const ordersOf: Readonly<Record<AnyView, Orders>> = {
   albums: albumOrders,
   artists: libraryOrders,
   tracks: trackOrders,
@@ -39,6 +47,8 @@ const ordersOf: Readonly<Record<LibraryView | BookView, ReadonlyArray<Order>>> =
   authors: libraryOrders,
   series: libraryOrders,
   collections: libraryOrders,
+  shows: libraryOrders,
+  "new-episodes": episodeOrders,
 };
 
 /** The one that the address asks for, if there is such a one. */
@@ -49,7 +59,7 @@ export interface LibrarySearch {
   /** Missing until the page puts it there, and where there is only one. */
   readonly medium?: Medium;
   /** Missing for the first view of a library. */
-  readonly view?: LibraryView | BookView;
+  readonly view?: AnyView;
   /** Which Favourites are shown. */
   readonly list?: (typeof favouriteKinds)[number];
   readonly sort?: Order;
@@ -57,20 +67,30 @@ export interface LibrarySearch {
   readonly reversed?: true;
 }
 
+const firstViews = new Set<AnyView>([libraryViews[0], bookViews[0], showViews[0]]);
+
 /** What the address says about the library. It is there so that going back finds the same view and order. */
 export function librarySearch(asked: Readonly<Record<string, unknown>>): LibrarySearch {
-  const view = oneOf([...libraryViews, ...bookViews], asked["view"]) ?? "albums";
+  const view = oneOf([...libraryViews, ...bookViews, ...showViews], asked["view"]) ?? "albums";
   const medium = oneOf(mediums, asked["medium"]);
   const list = view === "favourites" ? oneOf(favouriteKinds, asked["list"]) : undefined;
   const sort = oneOf(ordersOf[view], asked["sort"]);
   return {
     ...(medium === undefined ? {} : { medium }),
-    ...(view === "albums" || view === "all" ? {} : { view }),
+    ...(firstViews.has(view) ? {} : { view }),
     ...(list === undefined || list === "tracks" ? {} : { list }),
-    ...(sort === undefined || sort === "name" ? {} : { sort }),
+    ...(sort === undefined || sort === ordersOf[view][0] ? {} : { sort }),
     ...(view === "tracks" && asked["reversed"] === true ? { reversed: true } : {}),
   };
 }
+
+export interface ShowSearch {
+  /** Only the Episodes that aren't finished. */
+  readonly unfinished?: true;
+}
+
+export const showSearch = (asked: Readonly<Record<string, unknown>>): ShowSearch =>
+  asked["unfinished"] === true ? { unfinished: true } : {};
 
 export interface PlaylistSearch {
   readonly sort?: PlaylistOrder;

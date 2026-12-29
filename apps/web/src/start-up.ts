@@ -5,7 +5,7 @@ import {
   MusicOnDevice,
   MusicSource,
   Player,
-  startBooksLibrary,
+  startBooksAndShows,
   startCore,
   startMusicLibrary,
   startSourceConnection,
@@ -67,7 +67,7 @@ export const activeTab = Effect.runSync(
           tell: notices.show,
           clearNotice: notices.clear,
         });
-        const booksLibrary = yield* startBooksLibrary(audiobookshelf, spoken.state, {
+        const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
           openCovers: openBrowserCovers("book-covers"),
         });
@@ -75,11 +75,11 @@ export const activeTab = Effect.runSync(
         // Side by side, so that neither waits for the other.
         const visibility = () => {
           void runLibrary(musicLibrary.setForeground(!document.hidden));
-          void runLibrary(booksLibrary.setForeground(!document.hidden));
+          void runLibrary(booksAndShows.setForeground(!document.hidden));
         };
         const refresh = () => {
           void runLibrary(musicLibrary.refreshEdits);
-          void runLibrary(booksLibrary.refresh);
+          void runLibrary(booksAndShows.refresh);
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
@@ -117,7 +117,11 @@ export const activeTab = Effect.runSync(
               ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
             }),
           ),
-          libraries: { music: musicLibrary, books: booksLibrary },
+          libraries: {
+            music: musicLibrary,
+            books: booksAndShows.books,
+            shows: booksAndShows.shows,
+          },
           sources: { music, "books-and-shows": spoken },
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };

@@ -1,0 +1,190 @@
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import type { StoreApi } from "zustand/vanilla";
+import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
+import { makeCheckedLibrary } from "./checked-library.ts";
+import { makeCovers, type OpenCovers } from "./covers.ts";
+import { makeKeptItems } from "./kept-items.ts";
+import { readNotes } from "./notes.ts";
+import { logOperation } from "./observability.ts";
+import { makeShowViews } from "./show-views.ts";
+import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import {
+  Book,
+  BookCollection,
+  type BooksAndShowsSourceService,
+  type BooksLibraryPart,
+  type Episode,
+  LibraryName,
+  Show,
+  type ShowsLibraryPart,
+} from "./sources.ts";
+import { noStorage, Storage, type StorageService } from "./storage.ts";
+import { openStoredData } from "./stored-data.ts";
+
+const HOUR = 3_600_000;
+
+const KeptProgressSchema = Schema.Struct({
+  id: Schema.String,
+  positionSeconds: Schema.Finite,
+  updatedAt: Schema.Finite,
+  finished: Schema.Boolean,
+  dismissed: Schema.Boolean,
+}) satisfies Schema.Codec<KeptProgress, unknown>;
+
+/**
+ * The device's own copies of the Books and the Shows Library, with how far each Book and Episode was
+ * heard. They start by themselves when the connection is signed in, wait neither for each other nor for
+ * music, and work without storage too.
+ */
+export const startBooksAndShows = Effect.fnUntraced(function* (
+  source: Pick<
+    BooksAndShowsSourceService,
+    "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
+  >,
+  connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
+  device: { readonly storage: StorageService; readonly openCovers: OpenCovers },
+) {
+  const storage = yield* openStoredData().pipe(
+    Effect.provideService(Storage, device.storage),
+    Effect.orElseSucceed(() => noStorage),
+  );
+  const covers = yield* makeCovers(source.resolveCover);
+
+  const names = Schema.fromJsonString(Schema.Array(LibraryName));
+  const bookKinds = {
+    // The Books first, because the library opens on them.
+    books: makeKeptItems("books/books", Schema.fromJsonString(Schema.Array(Book))),
+    // Also of Episodes, because the server gives both at once.
+    progress: makeKeptItems(
+      "books/progress",
+      Schema.fromJsonString(Schema.Array(KeptProgressSchema)),
+    ),
+    authors: makeKeptItems("books/authors", names),
+    series: makeKeptItems("books/series", names),
+    collections: makeKeptItems(
+      "books/collections",
+      Schema.fromJsonString(Schema.Array(BookCollection)),
+    ),
+  };
+  const { progress } = bookKinds;
+  const { forget: forgetBooks, ...bookViews } = makeBookViews(bookKinds);
+  const books = yield* makeCheckedLibrary({
+    name: "books",
+    storage,
+    kinds: bookKinds,
+    listed: [bookKinds.books, bookKinds.authors, bookKinds.series, bookKinds.collections],
+    read: () => source.readBooks(bookKinds.books.get),
+    put(part: BooksLibraryPart, put) {
+      put(bookKinds.books, part.books);
+      put(bookKinds.authors, part.authors);
+      put(bookKinds.series, part.series);
+      put(bookKinds.collections, part.collections);
+    },
+    forget: forgetBooks,
+  });
+
+  // Each brings along hundreds of Episodes.
+  const shows = makeKeptItems("shows/shows", Schema.fromJsonString(Schema.Array(Show)), 10);
+  /** To the hour, so that Episodes stop being new without all lists being worked out every time. */
+  let now = 0;
+  const { forget: forgetShows, ...showViews } = makeShowViews({ shows, progress }, () => now);
+  const showsLibrary = yield* makeCheckedLibrary({
+    name: "shows",
+    storage,
+    kinds: { shows },
+    listed: [shows],
+    read: () => source.readShows(shows.get),
+    put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
+    forget: forgetShows,
+  });
+
+  const noteTime = Effect.map(Clock.currentTimeMillis, (time) => {
+    const hour = Math.floor(time / HOUR) * HOUR;
+    if (hour === now) return;
+    now = hour;
+    showsLibrary.changed();
+  });
+
+  const readProgress = Effect.gen(function* () {
+    const { items, unreadable } = yield* source.readAllProgress;
+    const seen = new Set(unreadable.map((item) => item && progressId(item)));
+    let changed = false;
+    for (const { kind, id, positionSeconds, updatedAt, finished, dismissed } of items) {
+      const key = progressId({ kind, id });
+      seen.add(key);
+      if (progress.put({ id: key, positionSeconds, updatedAt, finished, dismissed }))
+        changed = true;
+    }
+    if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id))) changed = true;
+    if (!changed) return;
+    books.changed();
+    showsLibrary.changed();
+    yield* Effect.ignore(books.save);
+  });
+
+  const wake = yield* Queue.sliding<void>(1);
+  const refresh = Effect.asVoid(Queue.offer(wake, undefined));
+
+  /** Reads it now and whenever it is asked for, and less and less often while that fails. */
+  const followProgress = Effect.gen(function* () {
+    let delay = 1000;
+    while (true) {
+      yield* noteTime;
+      const result = yield* Effect.result(
+        logOperation("command.library.read-progress", readProgress),
+      );
+      const again =
+        Result.isFailure(result) && result.failure.reason !== "sign-in-required"
+          ? Effect.sleep(delay)
+          : Effect.never;
+      delay = Result.isSuccess(result) ? 1000 : Math.min(delay * 2, 300_000);
+      yield* Effect.raceFirst(Queue.take(wake), again);
+    }
+  });
+
+  const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
+    yield* noteTime;
+    yield* covers.open(device.openCovers(owner));
+    const keepBooks = Effect.andThen(
+      // Progress is loaded with the Books.
+      books.open(owner, showsLibrary.changed),
+      Effect.all([books.check, followProgress], { concurrency: "unbounded", discard: true }),
+    );
+    const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check);
+    yield* Effect.all([keepBooks, keepShows], { concurrency: "unbounded", discard: true });
+  });
+
+  yield* accountsOf(connection).pipe(
+    Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
+    Stream.runDrain,
+    Effect.forkScoped,
+  );
+
+  const ownCovers = { shown: covers.shown, load: covers.load };
+  return {
+    books: { state: books.state, ...bookViews, covers: ownCovers },
+    shows: {
+      state: showsLibrary.state,
+      ...showViews,
+      covers: ownCovers,
+      /** An Episode's notes, which aren't kept. Without any, there are none in it. */
+      readNotes: (episode: Pick<Episode, "id" | "showId">) =>
+        logOperation(
+          "command.library.read-notes",
+          Effect.map(source.readEpisodeNotes(episode), (notes) => readNotes(notes ?? "")),
+        ),
+    },
+    /** Reads progress again. */
+    refresh,
+    setForeground: (visible: boolean) => (visible ? refresh : Effect.void),
+  };
+});
+
+type BooksAndShows = Effect.Success<ReturnType<typeof startBooksAndShows>>;
+export type RunningBooksLibrary = BooksAndShows["books"];
+export type RunningShowsLibrary = BooksAndShows["shows"];

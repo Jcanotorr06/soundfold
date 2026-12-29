@@ -624,6 +624,37 @@ export const checkBooksLibrary = Effect.fnUntraced(function* (
   return book;
 });
 
+/** Reads a signed-in Source's Shows, and gives an Episode of one of them. */
+export const checkShowsLibrary = Effect.fnUntraced(function* (
+  source: Pick<BooksAndShowsSourceService, "readShows" | "readEpisodeNotes">,
+) {
+  const parts = yield* Stream.runCollect(source.readShows(() => undefined));
+  const all = parts.flatMap((part) => part.shows);
+  const shows = new Map(all.map((show) => [show.id, show]));
+  yield* check(shows.size > 0, "spoken-fixture-has-show");
+  yield* check(all.length === shows.size, "read-shows-once");
+  yield* check(
+    all.every(({ id, episodes }) => episodes.every(({ showId }) => showId === id)),
+    "read-episodes-with-their-show",
+  );
+  const episode = all.flatMap(({ episodes }) => episodes)[0];
+  if (!episode) return yield* new ContractViolation({ check: "spoken-fixture-has-episode" });
+
+  const again = yield* Stream.runCollect(source.readShows((id) => shows.get(id)));
+  yield* check(
+    again.every((part) => part.shows.length === 0) &&
+      new Set(again.flatMap((part) => part.unchanged)).size === shows.size,
+    "read-unchanged-shows-only-once",
+  );
+  yield* source.readEpisodeNotes(episode);
+  const gone = yield* Effect.result(source.readEpisodeNotes({ ...episode, id: "missing" }));
+  yield* check(
+    Result.isFailure(gone) && gone.failure.reason === "missing",
+    "say-that-notes-are-missing",
+  );
+  return episode;
+});
+
 export function checkBooksAndShowsSource(input: {
   readonly source: BooksAndShowsSourceService;
   readonly signIn: readonly [string, Parameters<BooksAndShowsSourceService["signIn"]>[1]];
@@ -639,10 +670,7 @@ export function checkBooksAndShowsSource(input: {
         yield* check(Option.isSome(yield* Stream.runHead(changes)), "report-library-change");
       }
       const book = yield* checkBooksLibrary(source);
-      const show = (yield* source.readShows())[0];
-      if (!show) return yield* new ContractViolation({ check: "spoken-fixture-has-show" });
-      const episode = (yield* source.readEpisodes(show.id))[0];
-      if (!episode) return yield* new ContractViolation({ check: "spoken-fixture-has-episode" });
+      const episode = yield* checkShowsLibrary(source);
       const item = { kind: "book", id: book.id } as const;
       const media = yield* source.resolveSpoken(item, []);
       yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");

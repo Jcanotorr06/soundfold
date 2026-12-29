@@ -15,7 +15,7 @@ export type BookGroup = Group & { readonly books: ReadonlyArray<Book> };
 
 export type UnfinishedBook = {
   readonly book: Book;
-  readonly positionSeconds: number;
+  readonly secondsLeft: number;
   /** How much of it was heard, from 0 to 1. */
   readonly share: number;
 };
@@ -26,6 +26,8 @@ type InSeries = Pick<LibraryName, "id" | "title"> & { readonly sequence?: string
 /** One item's progress, by what `progressId` gives. */
 export type KeptProgress = Progress & { readonly id: string };
 export const progressId = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
+/** The Episode that progress is of. Missing for that of a Book. */
+export const episodeIdOf = (key: string) => /^episode\/(.*)$/su.exec(key)?.[1];
 
 type Kept<Item extends { readonly id: string }> = Pick<
   ReturnType<typeof makeKeptItems<Item>>,
@@ -180,7 +182,8 @@ export function makeBookViews(kept: {
           const { positionSeconds } = progress;
           if (positionSeconds <= 0) return [];
           const share = book.durationSeconds > 0 ? positionSeconds / book.durationSeconds : 0;
-          return [{ book, positionSeconds, share: Math.min(1, share) }];
+          const secondsLeft = Math.max(0, book.durationSeconds - positionSeconds);
+          return [{ book, secondsLeft, share: Math.min(1, share) }];
         }),
       ),
 

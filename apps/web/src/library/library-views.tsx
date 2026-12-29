@@ -3,18 +3,12 @@ import type { ReactNode } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
-import {
-  type BookView,
-  type LibraryView,
-  oneOf,
-  type Order,
-  useLibrarySearch,
-} from "./library-search.ts";
+import { type AnyView, oneOf, type Orders, useLibrarySearch } from "./library-search.ts";
 import { SortSelect } from "./sort-select.tsx";
 import { type LibraryKind, useLibrary } from "./use-library.ts";
 
 /** The views of a library, one below each of its tabs. */
-export function ViewTabs<View extends LibraryView | BookView>({
+export function ViewTabs<View extends AnyView>({
   views,
   shown,
 }: {
@@ -59,7 +53,7 @@ export function OneList({
   children,
 }: {
   readonly library?: LibraryKind;
-  readonly orders: ReadonlyArray<Order>;
+  readonly orders: Orders;
   readonly isEmpty: boolean;
   readonly empty: ReactNode;
   readonly children: ReactNode;
@@ -71,7 +65,7 @@ export function OneList({
       <div className="mt-4 flex justify-end">
         <SortSelect
           orders={orders}
-          value={oneOf(orders, sort) ?? "name"}
+          value={oneOf(orders, sort) ?? orders[0]}
           onChange={(chosen) => change({ sort: chosen, reversed: undefined })}
         />
       </div>

@@ -8,6 +8,7 @@ import {
 import { AlbumPage } from "./library/album-page.tsx";
 import { AuthorPage, CollectionPage, SeriesPage } from "./library/book-group-pages.tsx";
 import { BookPage } from "./library/book-page.tsx";
+import { EpisodePage } from "./library/episode-page.tsx";
 import { ArtistPage, GenrePage } from "./library/group-pages.tsx";
 import { LibraryPage } from "./library/library-page.tsx";
 import {
@@ -15,8 +16,11 @@ import {
   librarySearch,
   type PlaylistSearch,
   playlistSearch,
+  type ShowSearch,
+  showSearch,
 } from "./library/library-search.ts";
 import { PlaylistPage } from "./library/playlist-page.tsx";
+import { ShowPage } from "./library/show-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
@@ -52,6 +56,13 @@ const pages = [
     path: "/library/collections/$collectionId",
     component: CollectionPage,
   }),
+  createRoute({
+    getParentRoute,
+    path: "/library/shows/$showId",
+    component: ShowPage,
+    validateSearch: (asked: ShowSearch) => showSearch({ ...asked }),
+  }),
+  createRoute({ getParentRoute, path: "/library/episodes/$episodeId", component: EpisodePage }),
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),

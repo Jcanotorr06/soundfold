@@ -1,4 +1,8 @@
-import type { RunningBooksLibrary, RunningMusicLibrary } from "@soundfold/core";
+import type {
+  RunningBooksLibrary,
+  RunningMusicLibrary,
+  RunningShowsLibrary,
+} from "@soundfold/core";
 import type { CoverSource } from "@soundfold/design";
 import * as Result from "effect/Result";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -8,14 +12,17 @@ import { useCommand } from "../use-command.ts";
 
 const emptySubscribe = () => () => {};
 
-/** Each Source has a library with covers of its own. */
+/** Each Medium has a library of its own. Books and Shows share their covers, which come from one Source. */
 interface Libraries {
   readonly music: RunningMusicLibrary;
   readonly books: RunningBooksLibrary;
+  readonly shows: RunningShowsLibrary;
 }
 export type LibraryKind = keyof Libraries;
 
-function useRunningLibrary<Kind extends LibraryKind>(kind: Kind): Libraries[Kind] | undefined {
+export function useRunningLibrary<Kind extends LibraryKind>(
+  kind: Kind,
+): Libraries[Kind] | undefined {
   const tab = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
   const libraries: Libraries | undefined =
     tab.status === "active" ? tab.running.libraries : undefined;

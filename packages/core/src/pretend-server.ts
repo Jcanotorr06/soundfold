@@ -12,12 +12,11 @@ import {
   type Bookmark,
   type BooksAndShowsSourceService,
   type Favourite,
-  type LibraryPage,
-  type LibraryName,
   type MusicSourceService,
   type Progress,
   type QueuePlace,
   type SaveSourceSession,
+  type Show,
   type SourceEffect,
   type SourceSignIn,
   type SpokenItem,
@@ -71,9 +70,22 @@ const books: ReadonlyArray<Book> = [
     updatedAt: 1,
   },
 ];
-const shows = [{ id: "show", title: "Fixture Show", updatedAt: 1 }];
-const episodes = [
-  { id: "episode", title: "Fixture Episode", showId: "show", durationSeconds: 60, publishedAt: 1 },
+const shows: ReadonlyArray<Show> = [
+  {
+    id: "show",
+    title: "Fixture Show",
+    episodes: [
+      {
+        id: "episode",
+        title: "Fixture Episode",
+        showId: "show",
+        durationSeconds: 60,
+        publishedAt: 1,
+      },
+    ],
+    episodeCount: 1,
+    updatedAt: 1,
+  },
 ];
 
 function fixtureFile(id: string, durationSeconds: number) {
@@ -87,15 +99,6 @@ function fixtureFile(id: string, durationSeconds: number) {
 const missing = Effect.fail(new SourceFailure({ reason: "missing" }));
 const spokenKey = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
 const favouriteKey = ({ kind, id }: Favourite) => `${kind}/${id}`;
-
-function pageOf<A extends LibraryName>(items: ReadonlyArray<A>, page?: LibraryPage) {
-  if (!page) return items;
-  const ordered =
-    page.order === "recently-added"
-      ? [...items].sort((first, second) => (second.addedAt ?? 0) - (first.addedAt ?? 0))
-      : items;
-  return ordered.slice(page.offset, page.offset + page.limit);
-}
 
 /** One made-up account per Source. Each client has its own sign-in and shares server data. */
 export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryChanges) => {
@@ -293,7 +296,18 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
             })),
           ),
         ),
-      readShows: (page) => request("read-shows", Effect.succeed(pageOf(shows, page))),
+      readShows: (known) =>
+        Stream.fromEffect(
+          request(
+            "read-shows",
+            Effect.sync(() => ({
+              shows: shows.filter(({ id }) => !known(id)),
+              unchanged: shows.flatMap(({ id }) => (known(id) ? [id] : [])),
+              unreadable: [],
+              share: 1,
+            })),
+          ),
+        ),
       resolveCover: (id) =>
         request(
           "resolve-cover",
@@ -303,12 +317,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         "watch-library",
         Effect.map(PubSub.subscribe(libraryChanges), Stream.fromSubscription),
       ),
-      readEpisodes: (showId) =>
-        request(
-          "read-episodes",
-          Effect.sync(() => episodes.filter((episode) => episode.showId === showId)),
-        ),
-      readEpisodeNotes: (id) =>
+      readEpisodeNotes: ({ id }) =>
         request("read-episode-notes", id === "episode" ? Effect.succeed("Fixture notes") : missing),
       readAllProgress: request(
         "read-all-progress",

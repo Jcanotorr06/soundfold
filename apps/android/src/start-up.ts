@@ -14,7 +14,7 @@ import {
   noStorage,
   Player,
   type RunningMusicLibrary,
-  startBooksLibrary,
+  startBooksAndShows,
   startCore,
   startMusicLibrary,
   startPretendCore,
@@ -95,7 +95,7 @@ export const appOpened = Effect.runPromise(
       tell: notices.show,
       clearNotice: notices.clear,
     });
-    const booksLibrary = yield* startBooksLibrary(audiobookshelf, spoken.state, {
+    const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
       storage,
       openCovers: openDeviceCovers("book-covers"),
     });
@@ -105,7 +105,7 @@ export const appOpened = Effect.runPromise(
         AppState.addEventListener("change", (state) => {
           // Side by side, so that neither waits for the other.
           void run(musicLibrary.setForeground(state === "active"));
-          void run(booksLibrary.setForeground(state === "active"));
+          void run(booksAndShows.setForeground(state === "active"));
         }),
       ),
       (listener) => Effect.sync(() => listener.remove()),
@@ -134,7 +134,7 @@ export const appOpened = Effect.runPromise(
     );
     return {
       core,
-      libraries: { music: musicLibrary, books: booksLibrary },
+      libraries: { music: musicLibrary, books: booksAndShows.books, shows: booksAndShows.shows },
       sources: { music, "books-and-shows": spoken },
     };
   }).pipe(Scope.provide(app)),

@@ -225,21 +225,35 @@ function makeMoreBooks(root: string) {
   }
 }
 
-function makeShow(root: string) {
-  const directory = join(root, "podcasts", "The Signal 2");
-  mkdirSync(directory, { recursive: true });
-  cover(directory, "320x320", "navy");
-  for (const episode of [2, 10]) {
-    const title = `Épisode ${episode}`;
+/** Shows in two libraries. The date of the other Episode is set each time, so that it stays new. */
+function makeShows(root: string) {
+  for (const { folder, author, title, episode, date } of [
+    { folder: "podcasts", author: "Ana Núñez", title: "The Signal 2", episode: "Épisode 10" },
+    {
+      folder: "podcasts",
+      author: "Ana Núñez",
+      title: "The Signal 2",
+      episode: "Épisode 2",
+      date: "2019-03-12",
+    },
+    {
+      folder: "more-podcasts",
+      author: "Ben Ode",
+      title: "Low Tide",
+      episode: "Slack Water",
+      date: "2020-06-01",
+    },
+  ]) {
+    const directory = join(root, folder, title);
+    if (!existsSync(directory)) {
+      mkdirSync(directory, { recursive: true });
+      cover(directory, "320x320", folder === "podcasts" ? "navy" : "olive");
+    }
     audio(
-      join(directory, `${title}.mp3`),
-      `sine=frequency=${400 + episode}:duration=20`,
+      join(directory, `${episode}.mp3`),
+      `sine=frequency=${400 + episode.length}:duration=20`,
       "libmp3lame",
-      {
-        title,
-        album: "The Signal 2",
-        artist: "Ana Núñez",
-      },
+      { title: episode, album: title, artist: author, ...(date === undefined ? {} : { date }) },
     );
   }
 }
@@ -256,7 +270,7 @@ try {
   makeAlbums(staging);
   makeBooks(staging);
   makeMoreBooks(staging);
-  makeShow(staging);
+  makeShows(staging);
   if (size === "large") makeLargeMusic(staging);
   renameSync(staging, output);
 } finally {

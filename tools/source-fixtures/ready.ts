@@ -297,23 +297,51 @@ async function prepareAudiobookshelf() {
     const created = await check(await request(`${api}/collections`, collection, headers));
     await created.body?.cancel();
   }
-  const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
-  const begun = idOf(first, "The Atlas 2");
-  if (!rows(mediaProgress).some(({ libraryItemId }) => libraryItemId === begun)) {
-    const saved = await check(
-      await request(
-        `${api}/me/progress/${begun}`,
-        { currentTime: 60, duration: 90, progress: 60 / 90 },
-        listenerHeaders,
-        "PATCH",
-      ),
-    );
-    await saved.body?.cancel();
-  }
 
-  const shows = media((await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1)).items);
-  assert.equal(shows[0]?.numEpisodes, 2, "Audiobookshelf should index both Episodes");
-  console.log("Audiobookshelf is ready with 5 Books, 1 ebook and 1 Show");
+  const signal = await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1);
+  const tide = await prepareLibrary("Fixture More Shows", "podcast", "more-podcasts", 1);
+  const { episodes } = record(
+    (await json(await request(`${api}/items/${idOf(signal, "The Signal 2")}`, undefined, headers)))
+      .media,
+  );
+  const latest = rows(episodes).find(({ title }) => title === "Épisode 10");
+  assert.equal(rows(episodes).length, 2, "Audiobookshelf should index both Episodes");
+  assert(typeof latest?.id === "string", "Audiobookshelf should have Épisode 10");
+  const published = await check(
+    await request(
+      `${api}/podcasts/${idOf(signal, "The Signal 2")}/episode/${latest.id}`,
+      {
+        publishedAt: Date.now() - 24 * 60 * 60 * 1000,
+        description:
+          '<p>Ana meets <b>Ben Ode</b>. See <a href="https://example.com/tides">the tides</a>.</p><ul><li>High water</li><li>Low water</li></ul>',
+      },
+      headers,
+      "PATCH",
+    ),
+  );
+  await published.body?.cancel();
+
+  const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
+  const low = idOf(tide, "Low Tide");
+  const { media: lowTide } = await json(await request(`${api}/items/${low}`, undefined, headers));
+  const slackWater = rows(record(lowTide).episodes)[0]?.id;
+  assert(typeof slackWater === "string", "Audiobookshelf should have an Episode of Low Tide");
+  for (const { itemId, path, currentTime, duration } of [
+    { itemId: idOf(first, "The Atlas 2"), path: "", currentTime: 60, duration: 90 },
+    { itemId: low, path: `/${slackWater}`, currentTime: 5, duration: 20 },
+  ]) {
+    if (rows(mediaProgress).some(({ libraryItemId }) => libraryItemId === itemId)) continue;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
+    const saved = await request(
+      `${api}/me/progress/${itemId}${path}`,
+      { currentTime, duration, progress: currentTime / duration },
+      listenerHeaders,
+      "PATCH",
+    );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await (await check(saved)).body?.cancel();
+  }
+  console.log("Audiobookshelf is ready with 5 Books, 1 ebook and 2 Shows");
 }
 
 await Promise.all([prepareNavidrome(), prepareAudiobookshelf()]);

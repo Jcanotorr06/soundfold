@@ -1,0 +1,100 @@
+import { useLingui } from "@lingui/react/macro";
+import {
+  type EpisodeOrder,
+  episodeOrders,
+  type LibraryOrder,
+  libraryOrders,
+} from "@soundfold/core";
+import { type ReactNode, useState } from "react";
+
+import { EpisodeList } from "./episode-list.tsx";
+import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
+import { ShowGrid } from "./show-grid.tsx";
+import { UnfinishedEpisodesRow } from "./unfinished-episodes.tsx";
+import { useShowsLibrary } from "./use-shows-library.ts";
+
+/** The library of Shows, below what `children` draws. */
+export function Shows({ children }: { readonly children: ReactNode }) {
+  const { t } = useLingui();
+  const [view, setView] = useState<"shows" | "new-episodes">("shows");
+  const [order, setOrder] = useState<LibraryOrder>("name");
+  const [episodeOrder, setEpisodeOrder] = useState<EpisodeOrder>("published");
+  const top = (
+    <LibraryTop
+      library="shows"
+      heading={children}
+      row={<UnfinishedEpisodesRow />}
+      view={view}
+      views={[
+        { value: "shows", label: t`Shows` },
+        { value: "new-episodes", label: t`New Episodes` },
+      ]}
+      onChange={(chosen) => {
+        setView(chosen);
+        // Each view starts in its usual order.
+        setOrder("name");
+        setEpisodeOrder("published");
+      }}
+    />
+  );
+  // Another order starts at its top.
+  return view === "shows" ? (
+    <AllShows
+      key={order}
+      order={order}
+      header={
+        <>
+          {top}
+          <SortRow orders={libraryOrders} order={order} onChange={setOrder} />
+        </>
+      }
+    />
+  ) : (
+    <NewEpisodes
+      key={episodeOrder}
+      order={episodeOrder}
+      header={
+        <>
+          {top}
+          <SortRow orders={episodeOrders} order={episodeOrder} onChange={setEpisodeOrder} />
+        </>
+      }
+    />
+  );
+}
+
+function AllShows({ order, header }: ViewProps) {
+  const { t } = useLingui();
+  const shows = useShowsLibrary((library) => library.shows(order)) ?? [];
+  return (
+    <ShowGrid
+      shows={shows}
+      header={
+        <ViewHeader
+          library="shows"
+          above={header}
+          isEmpty={shows.length === 0}
+          empty={t`There are no Shows on your server yet.`}
+        />
+      }
+    />
+  );
+}
+
+function NewEpisodes({ order, header }: ViewProps<EpisodeOrder>) {
+  const { t } = useLingui();
+  const episodes = useShowsLibrary((library) => library.newEpisodes(order)) ?? [];
+  return (
+    <EpisodeList
+      episodes={episodes}
+      header={
+        <ViewHeader
+          library="shows"
+          above={header}
+          isEmpty={episodes.length === 0}
+          empty={t`No new Episodes in the last 30 days.`}
+        />
+      }
+    />
+  );
+}

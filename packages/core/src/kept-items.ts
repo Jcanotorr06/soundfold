@@ -2,17 +2,16 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { StorageChange, StorageKey, StorageService } from "./storage.ts";
 
-/** Small enough that reading or writing one doesn't hold up the screen. */
-const RECORD_SIZE = 500;
-
 /**
  * One kind of item from the library copy, in memory. In storage, the items share numbered records, so
  * that a change to one of them rewrites only its own record.
  */
 export function makeKeptItems<Item extends { readonly id: string }>(
   /** Which library, and which kind of item in it. */
-  name: `${"music" | "books"}/${string}`,
+  name: `${"music" | "books" | "shows"}/${string}`,
   schema: Schema.Codec<ReadonlyArray<Item>, string>,
+  /** Few enough in a record that reading or writing one doesn't hold up the screen. */
+  recordSize = 500,
 ) {
   const keyOf = (index: number): StorageKey => ({ area: "library", key: `${name}/${index}` });
   let records: Array<Map<string, Item>> = [];
@@ -21,7 +20,7 @@ export function makeKeptItems<Item extends { readonly id: string }>(
 
   function add(item: Item) {
     let record = records.at(-1);
-    if (!record || record.size >= RECORD_SIZE) {
+    if (!record || record.size >= recordSize) {
       record = new Map();
       records.push(record);
     }

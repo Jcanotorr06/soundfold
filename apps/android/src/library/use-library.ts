@@ -1,14 +1,19 @@
-import type { RunningBooksLibrary, RunningMusicLibrary } from "@soundfold/core";
+import type {
+  RunningBooksLibrary,
+  RunningMusicLibrary,
+  RunningShowsLibrary,
+} from "@soundfold/core";
 import type { CoverSource } from "@soundfold/design";
 import * as Result from "effect/Result";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useCommand } from "../use-command.ts";
 
-/** Each Source has a library with covers of its own. */
+/** Each Medium has a library of its own. Books and Shows share their covers, which come from one Source. */
 interface Libraries {
   readonly music: RunningMusicLibrary;
   readonly books: RunningBooksLibrary;
+  readonly shows: RunningShowsLibrary;
 }
 export type LibraryKind = keyof Libraries;
 
