@@ -45,6 +45,8 @@ export interface KeptQueue {
   readonly repeat: Repeat;
   readonly place: PlaybackStart;
   readonly listening?: TrackListening;
+  /** Its last Track was heard to the end. Only known until the app closes, and then it is at its start. */
+  readonly ended?: boolean;
 }
 
 const TrackListening = Schema.Struct({
@@ -229,7 +231,8 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         return turn.withPermit(write);
       }),
     /** Makes a Queue a Recent Queue. The next save has it. */
-    setAside: Effect.fnUntraced(function* ({ owner, tracks, unshuffled, ...rest }: KeptQueue) {
+    setAside: Effect.fnUntraced(function* (queue: KeptQueue) {
+      const { owner, tracks, unshuffled, ended: _ended, ...rest } = queue;
       const track = tracks[rest.place.index];
       if (!track) return undefined;
       const replaced: RecentQueue = {

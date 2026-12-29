@@ -5,7 +5,14 @@ import * as Stream from "effect/Stream";
 import { startBookmarks } from "./bookmarks.ts";
 import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
-import { defaultSkips, isSpoken, Player, PlayerFailure, type RemoteCommand } from "./player.ts";
+import {
+  defaultSkips,
+  isSpoken,
+  type Medium,
+  Player,
+  PlayerFailure,
+  type RemoteCommand,
+} from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
@@ -103,7 +110,7 @@ export const startCore = Effect.gen(function* () {
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
   const { playSpoken, markFinished, setShowSpeed, goToChapter, skipChapter } = listening.commands;
-  const { goToBookmark } = listening.commands;
+  const { goToBookmark, resume } = listening.commands;
   const bookmarkPosition = logOperation(
     "command.player.bookmark-position",
     listening.commands.bookmarkPosition.pipe(
@@ -161,6 +168,7 @@ export const startCore = Effect.gen(function* () {
       goToBookmark: (bookId: string, positionSeconds: number) =>
         playerAction("go-to-bookmark", goToBookmark(bookId, positionSeconds)),
       skipChapter: (direction: -1 | 1) => playerAction("skip-chapter", skipChapter(direction)),
+      resume: (medium: Medium) => playerAction("resume", resume(medium)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),

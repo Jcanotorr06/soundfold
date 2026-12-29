@@ -49,11 +49,36 @@ const saySpokenItem: Upgrade = (read) =>
     }),
   );
 
+const CURRENT = { area: "places", key: "books/current" } as const;
+const Current = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
+
+/** Version 5 keeps the last Book and the last Episode, and which Medium was played latest. */
+const keepParked: Upgrade = (read) =>
+  Effect.map(read(CURRENT), (stored) =>
+    Option.match(Schema.decodeUnknownOption(Current)(stored), {
+      onNone: () => [],
+      onSome: (current) => [
+        {
+          ...CURRENT,
+          value: JSON.stringify({
+            ...current,
+            latest: ["book" in current ? "audiobook" : "podcast"],
+          }),
+        },
+      ],
+    }),
+  );
+
 /**
  * From version 1 to 2, from 2 to 3, and so on. When a new version of Soundfold stores something another
  * way, add a step at the end. Never change one that was released.
  */
-const upgrades: ReadonlyArray<Upgrade> = [readMusicAgain, keepUnsentBookProgress, saySpokenItem];
+const upgrades: ReadonlyArray<Upgrade> = [
+  readMusicAgain,
+  keepUnsentBookProgress,
+  saySpokenItem,
+  keepParked,
+];
 
 const VERSION = { area: "format", key: "version" } as const;
 

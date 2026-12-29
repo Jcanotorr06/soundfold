@@ -105,3 +105,23 @@ it.effect("Places in Books that an older version kept are still there", () =>
     });
   }),
 );
+
+it.effect("what an older version kept as current is still current", () =>
+  Effect.gen(function* () {
+    const account = { address: "https://home.example", username: "Ana" };
+    const spoken = { title: "Tides", durationSeconds: 60 };
+    const book = { ...spoken, id: "tides", authors: [], narrators: [], series: [], chapters: [] };
+    const show = { id: "signal", title: "Signal" };
+    const episode = { ...spoken, id: "pilot", showId: show.id, show };
+    for (const kept of [{ book: { ...book, updatedAt: 1 } }, { episode }]) {
+      const storage = yield* makePretendStorage;
+      yield* storage.write([
+        { area: "format", key: "version", value: "4" },
+        { area: "places", key: "books/current", value: JSON.stringify({ ...account, ...kept }) },
+      ]);
+      const places = yield* openSpokenPlaces(storage);
+      yield* places.read;
+      expect(places.current(account)).toEqual(Object.values(kept)[0]);
+    }
+  }),
+);

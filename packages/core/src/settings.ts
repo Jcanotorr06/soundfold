@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
-import { defaultSkips, type Medium } from "./player.ts";
+import { defaultSkips, type Medium, mediums } from "./player.ts";
 import type { ReplayGain } from "./replay-gain.ts";
 import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -38,7 +38,6 @@ export const skipChoices: ReadonlyArray<number> = [5, 10, 15, 30, 45, 60];
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
 const replayGains: ReadonlyArray<ReplayGain> = ["automatic", "album", "track", "off"];
-const mediums: ReadonlyArray<Medium> = ["music", "audiobook", "podcast"];
 
 const record = (key: keyof Settings) => ({ area: "settings", key }) as const;
 
