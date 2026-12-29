@@ -19,7 +19,12 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { readAllProgress, readBooks } from "./audiobookshelf-library.ts";
+import {
+  readAllProgress,
+  readBooks,
+  readProgress,
+  saveProgress,
+} from "./audiobookshelf-library.ts";
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
 import { resolveSpoken } from "./audiobookshelf-playback.ts";
 import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
@@ -69,7 +74,7 @@ interface Request {
   /** For the log, without the IDs that a path can hold. */
   readonly name: string;
   readonly path: string;
-  readonly method: "GET" | "POST";
+  readonly method: "GET" | "POST" | "PATCH";
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string | undefined;
 }
@@ -210,12 +215,12 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   });
 
   /** Asks for something that needs the listener to be signed in, and renews the session if it must. */
-  const ask: Ask = Effect.fnUntraced(function* (name, path, body) {
+  const ask: Ask = Effect.fnUntraced(function* (name, path, body, method) {
     const sending = (address: string, token: string) =>
       send(address, {
         name,
         path,
-        method: body === undefined ? "GET" : "POST",
+        method: method ?? (body === undefined ? "GET" : "POST"),
         headers: { ...bearer(token), ...(body === undefined ? {} : json) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -244,6 +249,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     readShows: readShows(ask),
     readEpisodeNotes: readEpisodeNotes(ask),
     readAllProgress: readAllProgress(ask),
+    readProgress: readProgress(ask),
+    saveProgress: saveProgress(ask),
     resolveSpoken: resolveSpoken(
       ask,
       Effect.map(signedIn, ({ current }) => current),
@@ -329,6 +336,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       | "readShows"
       | "readEpisodeNotes"
       | "readAllProgress"
+      | "readProgress"
+      | "saveProgress"
       | "resolveCover"
       | "resolveSpoken"
     >;

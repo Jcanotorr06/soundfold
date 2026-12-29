@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -16,7 +18,14 @@ import { makePretendServer } from "./pretend-server.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
-import { type Book, BooksAndShowsSource, MusicSource, type Track } from "./sources.ts";
+import {
+  type Book,
+  BooksAndShowsSource,
+  type BooksAndShowsSourceService,
+  MusicSource,
+  SourceFailure,
+  type Track,
+} from "./sources.ts";
 import { StorageFailure, type StorageService } from "./storage.ts";
 
 const book = (id: string, more: Partial<Book> = {}): Book => ({
@@ -56,14 +65,15 @@ const openApp = Effect.fnUntraced(function* (
     owner = account,
     progress = new Map<string, KeptProgress>(),
     books = shelf,
+    progressSource,
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
     readonly progress?: ReadonlyMap<string, KeptProgress>;
     readonly books?: ReadonlyArray<Book>;
+    readonly progressSource?: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">;
   } = {},
 ) {
-  const server = yield* makePretendServer;
   const connection = createStore<SourceStatus>(() => ({
     source: owner,
     storageUnavailable: false,
@@ -82,11 +92,10 @@ const openApp = Effect.fnUntraced(function* (
   const core = yield* startCore.pipe(
     Effect.provideService(Player, device.player),
     Effect.provideService(MusicSource, {
-      ...server.music(),
       resolveTrack: () => Effect.succeed(media),
     }),
     Effect.provideService(BooksAndShowsSource, {
-      ...server.booksAndShows(),
+      ...progressSource,
       resolveSpoken: () => Effect.succeed(media),
     }),
     Effect.provideService(MusicOnDevice, { connection, covers, storage, settings, notices }),
@@ -126,6 +135,258 @@ const openApp = Effect.fnUntraced(function* (
 /** An app that is never closed, because closing it is another thing than killing it. */
 const openToKill = (...options: Parameters<typeof openApp>) =>
   openApp(...options).pipe(Scope.provide(Scope.makeUnsafe()));
+
+it.effect("Audiobookshelf gets the current Book's Place while it plays and on pause", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage, { progressSource: source });
+    const read = source.readProgress({ kind: "book", id: "tides" });
+    yield* app.playBook("tides");
+    yield* app.listen(5);
+    expect(yield* read).toMatchObject({ positionSeconds: 5, finished: false });
+    yield* app.listen(2);
+    yield* app.pause;
+    yield* app.settle;
+    expect(yield* read).toMatchObject({ positionSeconds: 7, finished: false });
+  }),
+);
+
+const signIn = (source: ReturnType<Effect.Success<typeof makePretendServer>["booksAndShows"]>) =>
+  source.signIn(
+    account.address,
+    { kind: "password", username: "fixture", password: Redacted.make("fixture-password") },
+    () => Effect.void,
+  );
+
+it.effect("unsent Book progress reaches Audiobookshelf after an app was killed", () =>
+  Effect.gen(function* () {
+    const offlineServer = yield* makePretendServer;
+    const offline = offlineServer.booksAndShows();
+    yield* signIn(offline);
+    const storage = yield* makePretendStorage;
+    const before = yield* openToKill(storage, { progressSource: offline });
+    yield* before.playBook("tides");
+    yield* offlineServer.setOnline(false);
+    yield* before.listen(7);
+    yield* before.pause;
+    yield* before.settle;
+
+    const online = (yield* makePretendServer).booksAndShows();
+    yield* signIn(online);
+    const sent = yield* Deferred.make<void>();
+    const after = yield* openApp(storage, {
+      progressSource: {
+        readProgress: online.readProgress,
+        saveProgress: (item, progress) =>
+          online
+            .saveProgress(item, progress)
+            .pipe(Effect.andThen(Deferred.succeed(sent, undefined)), Effect.asVoid),
+      },
+    });
+    yield* Deferred.await(sent);
+    expect(after.state().player).toMatchObject({ status: "paused", positionSeconds: 7 });
+    expect(yield* online.readProgress({ kind: "book", id: "tides" })).toMatchObject({
+      positionSeconds: 7,
+      finished: false,
+    });
+  }),
+);
+
+it.effect(
+  "a lost reply to an earlier save leaves the latest Place ready to send after restart",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* makePretendServer;
+      const source = server.booksAndShows();
+      yield* signIn(source);
+      const storage = yield* makePretendStorage;
+      const lostReply = yield* Deferred.make<void>();
+      const unreachable = new SourceFailure({ reason: "unreachable" });
+      const before = yield* openToKill(storage, {
+        progressSource: {
+          readProgress: (item) =>
+            Effect.flatMap(Deferred.isDone(lostReply), (lost) =>
+              lost ? Effect.fail(unreachable) : source.readProgress(item),
+            ),
+          saveProgress: (item, progress) =>
+            source
+              .saveProgress(item, progress)
+              .pipe(
+                Effect.andThen(Deferred.succeed(lostReply, undefined)),
+                Effect.andThen(Effect.fail(unreachable)),
+              ),
+        },
+      });
+      yield* before.playBook("tides");
+      yield* before.listen(5);
+      yield* Deferred.await(lostReply);
+      yield* before.listen(2);
+      yield* before.pause;
+      yield* before.settle;
+
+      const read = source.readProgress({ kind: "book", id: "tides" });
+      expect(yield* read).toMatchObject({ positionSeconds: 5 });
+      const sent = yield* Deferred.make<void>();
+      yield* openApp(storage, {
+        progressSource: {
+          readProgress: source.readProgress,
+          saveProgress: (item, progress) =>
+            source
+              .saveProgress(item, progress)
+              .pipe(Effect.andThen(Deferred.succeed(sent, undefined)), Effect.asVoid),
+        },
+      });
+      yield* Deferred.await(sent);
+      expect(yield* read).toMatchObject({ positionSeconds: 7 });
+    }),
+);
+
+for (const [lastWrite, why] of [
+  [2, "the Place was saved on the device"],
+  [3, "the next server write was recorded"],
+  [4, "the server write was verified"],
+] as const) {
+  it.effect(`a Book's Place survives a kill just after ${why}`, () =>
+    Effect.gen(function* () {
+      const source = (yield* makePretendServer).booksAndShows();
+      yield* signIn(source);
+      const storage = yield* makePretendStorage;
+      const killed = yield* Deferred.make<void>();
+      let writes = 0;
+      const before = yield* openToKill(
+        {
+          ...storage,
+          write: (changes) =>
+            Effect.suspend(() => {
+              if (++writes < lastWrite) return storage.write(changes);
+              if (writes > lastWrite) return Effect.never;
+              return storage
+                .write(changes)
+                .pipe(
+                  Effect.andThen(Deferred.succeed(killed, undefined)),
+                  Effect.andThen(Effect.never),
+                );
+            }),
+        },
+        { progressSource: source },
+      );
+      yield* before.playBook("tides");
+      yield* before.listen(5);
+      yield* Deferred.await(killed);
+
+      const sent = yield* Deferred.make<void>();
+      const after = yield* openApp(storage, {
+        progressSource: {
+          readProgress: source.readProgress,
+          saveProgress: (item, progress) =>
+            source
+              .saveProgress(item, progress)
+              .pipe(Effect.andThen(Deferred.succeed(sent, undefined)), Effect.asVoid),
+        },
+      });
+      if (lastWrite < 4) yield* Deferred.await(sent);
+      else yield* after.settle;
+      expect(yield* source.readProgress({ kind: "book", id: "tides" })).toMatchObject({
+        positionSeconds: 5,
+      });
+      expect(after.state().player).toMatchObject({ status: "paused", positionSeconds: 5 });
+      expect(yield* Deferred.isDone(sent)).toBe(lastWrite < 4);
+    }),
+  );
+}
+
+it.effect("the end and the menu finish a Book, and the menu can make it unfinished", () =>
+  Effect.gen(function* () {
+    const progressSource = (yield* makePretendServer).booksAndShows();
+    yield* signIn(progressSource);
+    const storage = yield* makePretendStorage;
+    const short = book("short", { durationSeconds: 8, chapters: [] });
+    const app = yield* openApp(storage, { progressSource, books: [short] });
+    const read = progressSource.readProgress({ kind: "book", id: short.id });
+
+    yield* app.playBook(short.id);
+    yield* app.listen(8);
+    expect(app.state().player.status).toBe("ended");
+    expect(yield* read).toMatchObject({ finished: true });
+    yield* app.playBook(short.id);
+    expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 0 });
+    yield* app.listen(2);
+    yield* app.markBookFinished(short.id, true);
+    yield* app.settle;
+    expect(app.state().player.status).toBe("ended");
+    expect(yield* read).toMatchObject({ finished: true });
+    yield* app.markBookFinished(short.id, false);
+    yield* app.settle;
+    expect(yield* read).toMatchObject({ finished: false, positionSeconds: 0 });
+    yield* app.playBook(short.id);
+    expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 0 });
+  }),
+);
+
+it.effect("a Book that Audiobookshelf finishes while paused can be replayed within a minute", () =>
+  Effect.gen(function* () {
+    const progressSource = (yield* makePretendServer).booksAndShows();
+    yield* signIn(progressSource);
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage, { progressSource });
+    yield* app.playBook("tides");
+    yield* app.listen(7);
+    yield* app.pause;
+    yield* app.settle;
+    yield* TestClock.adjust(1000);
+    yield* progressSource.saveProgress(
+      { kind: "book", id: "tides" },
+      {
+        positionSeconds: 3600,
+        durationSeconds: 3600,
+        finished: true,
+        dismissed: false,
+      },
+    );
+    yield* TestClock.adjust(15_000);
+    expect(app.state().player.status).toBe("ended");
+    yield* app.playBook("tides");
+    expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 0 });
+  }),
+);
+
+it.effect("Pause cancels a Book resume while it waits for Audiobookshelf", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const answered = yield* Deferred.make<void>();
+    const asked = yield* Deferred.make<void>();
+    let slow = false;
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage, {
+      progressSource: {
+        saveProgress: source.saveProgress,
+        readProgress: (item) =>
+          Effect.suspend(() =>
+            slow
+              ? Deferred.succeed(asked, undefined).pipe(
+                  Effect.andThen(Deferred.await(answered)),
+                  Effect.andThen(source.readProgress(item)),
+                )
+              : source.readProgress(item),
+          ),
+      },
+    });
+    yield* app.playBook("tides");
+    yield* app.listen(7);
+    yield* app.pause;
+    yield* TestClock.adjust(MINUTE + 1000);
+    slow = true;
+    const resuming = yield* Effect.forkScoped(app.play, { startImmediately: true });
+    yield* Deferred.await(asked);
+    yield* app.pause;
+    yield* Deferred.succeed(answered, undefined);
+    yield* Fiber.join(resuming);
+    expect(app.state().player).toMatchObject({ status: "paused", positionSeconds: 7 });
+  }),
+);
 
 it.effect("every Book keeps its own Place, also after the app was killed", () =>
   Effect.gen(function* () {

@@ -360,11 +360,25 @@ async function prepareAudiobookshelf() {
     { itemId: idOf(first, "The Atlas 2"), path: "", currentTime: 60, duration: 90 },
     { itemId: low, path: `/${slackWater}`, currentTime: 5, duration: 20 },
   ]) {
-    if (rows(mediaProgress).some(({ libraryItemId }) => libraryItemId === itemId)) continue;
+    const kept = rows(mediaProgress).find(({ libraryItemId }) => libraryItemId === itemId);
+    if (kept && !resetJourneyData) continue;
+    const progressUrl = `${api}/me/progress/${itemId}${path}`;
+    if (kept?.isFinished === true) {
+      // Audiobookshelf resets currentTime when unfinishing, even if the PATCH supplies a position.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Reset this item's flag before seeding its Place.
+      const unfinished = await request(
+        progressUrl,
+        { isFinished: false },
+        listenerHeaders,
+        "PATCH",
+      ).then(check);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Release the response before the next write.
+      await unfinished.body?.cancel();
+    }
     // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
     const saved = await request(
-      `${api}/me/progress/${itemId}${path}`,
-      { currentTime, duration, progress: currentTime / duration },
+      progressUrl,
+      { currentTime, duration, progress: currentTime / duration, hideFromContinueListening: false },
       listenerHeaders,
       "PATCH",
     );

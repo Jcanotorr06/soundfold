@@ -78,3 +78,11 @@ tags:
     text: ^Play$
     waitToSettleTimeoutMs: 500
 - assertVisible: ^Pause$
+- tapOn: More for The Atlas 2
+- tapOn: ^Mark as finished$
+- assertVisible: ^Play$
+- tapOn: More for The Atlas 2
+- takeScreenshot: finished-book-menu
+- tapOn: ^Mark as unfinished$
+- tapOn: More for The Atlas 2
+- assertVisible: ^Mark as finished$

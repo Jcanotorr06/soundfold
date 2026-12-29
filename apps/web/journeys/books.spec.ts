@@ -133,17 +133,36 @@ test("menus lead to the Book and to each author, but not to the page that is ope
   const more = (title: string) =>
     page.locator("ul:not(section ul)").getByRole("button", { name: `More for ${title}` });
   await more("Night Tide").click();
-  await expect(menuItems(page)).toHaveText(["Go to Book", "Go to Ana Núñez", "Go to Ben Ode"]);
+  await expect(menuItems(page)).toHaveText([
+    "Mark as finished",
+    "Go to Book",
+    "Go to Ana Núñez",
+    "Go to Ben Ode",
+  ]);
   await menuItems(page).filter({ hasText: "Ben Ode" }).click();
   await expect(heading(page, "Ben Ode")).toBeFocused();
   await more("Night Tide").click();
-  await expect(menuItems(page)).toHaveText(["Go to Book", "Go to Ana Núñez"]);
+  await expect(menuItems(page)).toHaveText(["Mark as finished", "Go to Book", "Go to Ana Núñez"]);
   await page.keyboard.press("Escape");
   await more("A Quiet Room").click();
   await menuItems(page).filter({ hasText: "Go to Book" }).click();
   await expect(heading(page, "A Quiet Room")).toBeFocused();
   await page.getByRole("button", { name: "More for A Quiet Room" }).click();
-  await expect(menuItems(page)).toHaveText(["Go to author"]);
+  await expect(menuItems(page)).toHaveText(["Mark as unfinished", "Go to author"]);
+});
+
+test("the Book menu can finish a Book and mark it unfinished again", async ({ page }) => {
+  await openBooks(page);
+  await row(page).getByRole("link", { name: "Night Tide" }).click();
+  const more = page.getByRole("button", { name: "More for Night Tide" });
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Mark as finished", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Mark as unfinished", exact: true }).press("Enter");
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: "Mark as finished", exact: true })).toBeVisible();
 });
 
 test("the row at the top has the unfinished Books, with how far they are", async ({ page }) => {

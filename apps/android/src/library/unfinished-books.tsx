@@ -3,6 +3,7 @@ import type { UnfinishedBook } from "@soundfold/core";
 import { lengthText, spokenLength } from "@soundfold/text";
 
 import { Text } from "../components/text.tsx";
+import { useListening } from "../playback/use-player.ts";
 import { BookLink } from "./book-grid.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { UnfinishedRow } from "./unfinished-row.tsx";
@@ -12,7 +13,8 @@ const nothing: ReadonlyArray<UnfinishedBook> = [];
 
 export function UnfinishedBooksRow() {
   const { t } = useLingui();
-  const unfinished = useBooksLibrary((library) => library.unfinished()) ?? nothing;
+  const places = useListening(({ bookPlaces }) => bookPlaces);
+  const unfinished = useBooksLibrary((library) => library.unfinished(places)) ?? nothing;
   return (
     <UnfinishedRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
       {(one) => <Unfinished {...one} />}

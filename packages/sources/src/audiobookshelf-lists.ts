@@ -6,8 +6,13 @@ import * as Stream from "effect/Stream";
 
 import { idOf } from "./read-items.ts";
 
-/** Sends a request for the account that is signed in. With a body, it is a POST. */
-export type Ask = (name: string, path: string, body?: object) => SourceEffect<unknown>;
+/** Sends a request for the account that is signed in. A body defaults to POST. */
+export type Ask = (
+  name: string,
+  path: string,
+  body?: object,
+  method?: "PATCH",
+) => SourceEffect<unknown>;
 
 export const text = Schema.optionalKey(Schema.NullOr(Schema.String));
 export const list = Schema.Array(Schema.Unknown);

@@ -21,6 +21,7 @@ import { ItemScreen } from "./item-screen.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
 import { PlayButton } from "./play-buttons.tsx";
+import { useBookCompletion } from "./use-book-completion.ts";
 import { useBooksLibrary } from "./use-books-library.ts";
 import { useGoToAuthor } from "./use-go-to.ts";
 
@@ -55,6 +56,7 @@ function ShownBook({ book }: { readonly book: Book }) {
   const { t } = useLingui();
   const { title, authors, narrators, year, durationSeconds, coverId } = book;
   const series = useBooksLibrary((library) => library.seriesOf(book)) ?? [];
+  const completion = useBookCompletion(book);
   const goToAuthor = useGoToAuthor();
   const chapters = chaptersOf(book);
   const readers = namesText(narrators);
@@ -86,9 +88,11 @@ function ShownBook({ book }: { readonly book: Book }) {
                 look="secondary"
               />
             ))}
-            {authors.length > 0 && (
-              <WithMenu name={title} items={() => goToAuthor(authors)} className="" />
-            )}
+            <WithMenu
+              name={title}
+              items={() => [...completion, ...goToAuthor(authors)]}
+              className=""
+            />
           </View>
         </>
       }

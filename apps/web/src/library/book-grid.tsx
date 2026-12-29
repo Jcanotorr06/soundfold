@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { BookCompletionItem } from "./book-completion-item.tsx";
 import { CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
 import { GoToBookItem } from "./go-to-book-item.tsx";
@@ -16,13 +17,14 @@ export function BookGrid({ books }: { readonly books: ReadonlyArray<Book> }) {
 }
 
 export function BookTile({
-  book: { id, title, authors, coverId },
+  book,
   children,
 }: {
   readonly book: Book;
   /** More about it, below its author. */
   readonly children?: ReactNode;
 }) {
+  const { id, title, authors, coverId } = book;
   return (
     <WithMenu
       name={title}
@@ -31,6 +33,7 @@ export function BookTile({
       buttonClassName="absolute -end-3 top-1 mt-[100%]"
       items={
         <>
+          <BookCompletionItem book={book} />
           <GoToBookItem bookId={id} />
           <GoToAuthorItems names={authors} />
         </>

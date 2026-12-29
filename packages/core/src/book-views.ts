@@ -1,3 +1,4 @@
+import { type BookPlace, whereBookGoesOn } from "./book-places.ts";
 import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
@@ -80,6 +81,7 @@ export function makeBookViews(kept: {
   const credited = makeMemo<string, ReadonlyArray<BookGroup>>();
   const inSeries = makeMemo<string, ReadonlyArray<InSeries>>();
   const unfinished = makeMemo<"all", ReadonlyArray<UnfinishedBook>>();
+  let lastPlaces: ReadonlyMap<string, BookPlace> | undefined;
 
   const progressOf = ({ id }: Pick<Book, "id">) =>
     kept.progress.get(progressId({ kind: "book", id }));
@@ -176,19 +178,32 @@ export function makeBookViews(kept: {
       inSeries.get(book.id, () =>
         book.series.map((series) => ({ ...series, id: idOf(series.title) })),
       ),
-    /** What was begun and not Dismissed, the latest first. */
-    unfinished: () =>
-      unfinished.get("all", () =>
-        booksIn("recently-played").flatMap((book) => {
+    /** What was begun and not Dismissed, including Places saved on this device. */
+    unfinished: (places?: ReadonlyMap<string, BookPlace>) => {
+      if (places !== lastPlaces) unfinished.forget();
+      lastPlaces = places;
+      return unfinished.get("all", () => {
+        const times = new Map<string, number>();
+        const inProgress = new Map<string, UnfinishedBook>();
+        const books = booksIn("name");
+        for (const book of books) {
           const progress = progressOf(book);
-          if (!progress || progress.finished || progress.dismissed) return [];
-          const { positionSeconds } = progress;
-          if (positionSeconds <= 0) return [];
+          const place = places?.get(book.id);
+          const { positionSeconds, isElsewhere } = whereBookGoesOn(book, place, progress);
+          if (positionSeconds <= 0 || (progress?.dismissed && (isElsewhere || !place?.pending)))
+            continue;
           const share = book.durationSeconds > 0 ? positionSeconds / book.durationSeconds : 0;
           const secondsLeft = Math.max(0, book.durationSeconds - positionSeconds);
-          return [{ book, secondsLeft, share: Math.min(1, share) }];
-        }),
-      ),
+          noteTime(times, book.id, isElsewhere ? progress?.updatedAt : place?.leftAt);
+          inProgress.set(book.id, { book, secondsLeft, share });
+        }
+        return sortItems(
+          books.filter(({ id }) => inProgress.has(id)),
+          "recently-played",
+          times,
+        ).flatMap(({ id }) => inProgress.get(id) ?? []);
+      });
+    },
 
     /** Call this when something changes, so that the lists are worked out again. */
     forget: () => {

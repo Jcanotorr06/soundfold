@@ -22,6 +22,7 @@ import { Cover } from "../cover-light/cover.tsx";
 import { useMotion } from "../device-settings.ts";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useAddToPlaylist } from "../library/use-add-to-playlist.ts";
+import { useBookCompletion } from "../library/use-book-completion.ts";
 import { useGoToAlbum, useGoToArtist, useGoToAuthor, useGoToBook } from "../library/use-go-to.ts";
 import { type LibraryKind, useCover } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
@@ -41,6 +42,7 @@ export function PlayerScreen() {
   const router = useRouter();
   const track = useCurrentTrack();
   const book = useCurrentBook();
+  const completion = useBookCompletion(book);
   const playing = useListening(isPlaying) ?? false;
   const addToPlaylist = useAddToPlaylist();
   const goToAlbum = useGoToAlbum("player");
@@ -82,7 +84,7 @@ export function PlayerScreen() {
           {book && (
             <WithMenu
               name={book.title}
-              items={() => [goToBook(book.id), ...goToAuthor(book.authors)]}
+              items={() => [...completion, goToBook(book.id), ...goToAuthor(book.authors)]}
               className=""
             />
           )}

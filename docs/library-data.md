@@ -76,7 +76,7 @@ Episodes match by title only, not by their notes.
 - **Collections** keep their own IDs, so two with the same name stay apart. Their Books stay in the order that the server gives.
 - None is shown without a Book to hear. Their dates are the latest of their Books.
 - Renaming an author, a narrator or a series doesn't always change the `updatedAt` of its Books. The check therefore also compares the names that the server lists with each Book.
-- **Unfinished Books** are those begun and neither finished nor Dismissed, the latest first. "Recently played" goes by the time that Audiobookshelf last saved progress.
+- **Unfinished Books** are those begun and neither finished nor Dismissed, the latest first, using the Book's [Place](listening.md#places-and-parking) even while it is waiting to be sent. The "Recently played" sort goes by the time that Audiobookshelf last saved progress.
 
 ## Shows and Episodes
 

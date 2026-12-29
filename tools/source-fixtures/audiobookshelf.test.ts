@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  checkBookProgress,
   checkBooksLibrary,
   checkShowsLibrary,
   checkSourceConnection,
@@ -48,6 +49,15 @@ fixture("Audiobookshelf satisfies the shared Source connection checks", () =>
     const source = yield* makeAudiobookshelf(network);
     const session = yield* checkSourceConnection({ source, signIn: [address, credentials] });
     expect(source.accountName(session)).toBe("fixture");
+  }),
+);
+
+fixture("Audiobookshelf saves Book progress, completion and replay", () =>
+  Effect.gen(function* () {
+    const source = yield* makeAudiobookshelf(network);
+    yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
+    const book = yield* checkBooksLibrary(source);
+    yield* checkBookProgress(source, book);
   }),
 );
 

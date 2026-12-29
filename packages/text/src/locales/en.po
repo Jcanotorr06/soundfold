@@ -598,6 +598,22 @@ msgstr "Loading your library"
 msgid "Main"
 msgstr "Main"
 
+#: packages/text/src/index.ts
+msgid "Mark as finished"
+msgstr "Mark as finished"
+
+#: packages/text/src/index.ts
+msgid "Mark as unfinished"
+msgstr "Mark as unfinished"
+
+#: packages/text/src/index.ts
+msgid "Marked as finished"
+msgstr "Marked as finished"
+
+#: packages/text/src/index.ts
+msgid "Marked as unfinished"
+msgstr "Marked as unfinished"
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Medium"
@@ -1061,6 +1077,10 @@ msgstr "Soundfold couldn't reach {server}. Check the server address and your net
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
 msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't save the change to this Book's completion."
+msgstr "Soundfold couldn't save the change to this Book's completion."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."

@@ -23,6 +23,7 @@ name: Browses Books, authors, series and collections, and finds them there after
     element: More for The Atlas 2
     centerElement: true
 - tapOn: More for The Atlas 2
+- assertVisible: Mark as finished
 - assertVisible: Go to Book
 - takeScreenshot: book-menu
 - tapOn: Go to author

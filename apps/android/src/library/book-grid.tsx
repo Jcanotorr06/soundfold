@@ -8,6 +8,7 @@ import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useBookCompletion } from "./use-book-completion.ts";
 import { useGoToAuthor, useGoToBook } from "./use-go-to.ts";
 
 /** Books side by side, on a screen of their own or on that of an author, a series or a collection. */
@@ -26,7 +27,7 @@ export function BookGrid({
 }
 
 export function BookLink({
-  book: { id, title, authors, coverId },
+  book,
   spoken = "",
   children,
 }: {
@@ -36,14 +37,16 @@ export function BookLink({
   /** More about it, below its author. */
   readonly children?: ReactNode;
 }) {
+  const { id, title, authors, coverId } = book;
   const router = useRouter();
   const goToBook = useGoToBook();
   const goToAuthor = useGoToAuthor();
+  const completion = useBookCompletion(book);
   const names = namesText(authors);
   return (
     <WithMenu
       name={title}
-      items={() => [goToBook(id), ...goToAuthor(authors)]}
+      items={() => [...completion, goToBook(id), ...goToAuthor(authors)]}
       className="relative"
       belowCover
     >

@@ -24,11 +24,14 @@ const readMusicAgain: Upgrade = (read) =>
     }),
   );
 
+/** Version 3 can carry unsent Book progress in existing Place records. Older apps must leave it alone. */
+const keepUnsentBookProgress: Upgrade = () => Effect.succeed([]);
+
 /**
  * From version 1 to 2, from 2 to 3, and so on. When a new version of Soundfold stores something another
  * way, add a step at the end. Never change one that was released.
  */
-const upgrades: ReadonlyArray<Upgrade> = [readMusicAgain];
+const upgrades: ReadonlyArray<Upgrade> = [readMusicAgain, keepUnsentBookProgress];
 
 const VERSION = { area: "format", key: "version" } as const;
 

@@ -8,11 +8,11 @@ import { defaultSkips, isSpoken, Player, PlayerFailure, type RemoteCommand } fro
 import {
   BooksAndShowsSource,
   MusicSource,
-  type Progress,
   type QueuePlace,
   type SourceFailure,
   type SpokenItem,
   type SpokenMedia,
+  type BooksAndShowsSourceService,
 } from "./sources.ts";
 import type { SourceKind } from "./storage.ts";
 
@@ -86,7 +86,7 @@ export const startCore = Effect.gen(function* () {
   );
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
-  const { playBook, goToChapter, skipChapter } = listening.commands;
+  const { playBook, markBookFinished, goToChapter, skipChapter } = listening.commands;
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   /** Changes the Track, or skips by the set lengths in a Book or an Episode. */
@@ -107,6 +107,8 @@ export const startCore = Effect.gen(function* () {
       playShuffled: (tracks: Parameters<typeof playShuffled>[0]) =>
         playerAction("play-shuffled", playShuffled(tracks)),
       playBook: (id: string) => playerAction("play-book", playBook(id)),
+      markBookFinished: (id: string, finished: boolean) =>
+        playerAction("mark-book-finished", markBookFinished(id, finished)),
       goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
       skipChapter: (direction: -1 | 1) => playerAction("skip-chapter", skipChapter(direction)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
@@ -139,6 +141,7 @@ export const startCore = Effect.gen(function* () {
         ),
     },
     booksAndShows: {
+      retryProgress: listening.retryBookProgress,
       readProgress: (item: SpokenItem) =>
         logOperation(
           "command.books-and-shows.read-progress",
@@ -148,7 +151,7 @@ export const startCore = Effect.gen(function* () {
             ({ readProgress }) => readProgress?.(item) ?? missingSpoken,
           ),
         ),
-      saveProgress: (item: SpokenItem, progress: Omit<Progress, "updatedAt">) =>
+      saveProgress: (...[item, progress]: Parameters<BooksAndShowsSourceService["saveProgress"]>) =>
         logOperation(
           "command.books-and-shows.save-progress",
           withSource(
