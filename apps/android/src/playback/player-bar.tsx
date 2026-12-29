@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { playedShare } from "@soundfold/core";
+import { namesText } from "@soundfold/text";
 import { useRouter } from "expo-router";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
@@ -7,15 +8,19 @@ import { Text } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { PlayerControls } from "./player-controls.tsx";
-import { useCurrentTrack, useListening } from "./use-player.ts";
+import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
 
-/** What is played, as a card above the navigation. It is there once there is a Queue. */
+/** What is played, as a card above the navigation. It is there once there is a Queue or a Book. */
 export function PlayerBar() {
   const { t } = useLingui();
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
   const track = useCurrentTrack();
-  if (!track) return null;
+  const book = useCurrentBook();
+  const chapter = useChapterName();
+  const played = book ?? track;
+  if (!played) return null;
+  const secondLine = book ? (chapter ?? namesText(book.authors)) : track?.artist;
   const open = () => router.push("/player");
   // At larger text sizes both wrap, and the card grows.
   const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
@@ -31,18 +36,18 @@ export function PlayerBar() {
             className="size-12 active:opacity-80"
             onPress={open}
           >
-            <LibraryCover coverId={track.coverId} />
+            <LibraryCover coverId={played.coverId} library={book ? "books" : "music"} />
           </Pressable>
           <Pressable
-            accessibilityLabel={[track.title, track.artist].filter(Boolean).join(", ")}
+            accessibilityLabel={[played.title, secondLine].filter(Boolean).join(", ")}
             className="min-h-12 shrink grow justify-center active:opacity-80"
             onPress={open}
           >
             <Text {...lines} className="text-caption font-bold text-foreground">
-              {track.title}
+              {played.title}
             </Text>
             <Text {...lines} className="text-caption text-muted-foreground">
-              {track.artist}
+              {secondLine}
             </Text>
           </Pressable>
         </View>
@@ -53,7 +58,7 @@ export function PlayerBar() {
   );
 }
 
-/** How far the Track is, along the edge of the card. Seeking is in the open player. */
+/** How far the Track or the Book is, along the edge of the card. Seeking is in the open player. */
 function ThinLine() {
   const share = useListening(playedShare) ?? 0;
   return (

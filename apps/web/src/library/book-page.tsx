@@ -1,11 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf } from "@soundfold/core";
+import { type Book, chaptersOf, whereBookGoesOn } from "@soundfold/core";
 import { chapterText, lengthText, namesText, seriesText, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
-import { buttonVariants } from "#components/ui/button.tsx";
+import { Icon } from "#components/icon.tsx";
+import { Button, buttonVariants } from "#components/ui/button.tsx";
 import { MenuButton } from "#components/with-menu.tsx";
 
+import { useCore, useListening } from "../player/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { Length } from "./length.tsx";
@@ -19,6 +22,26 @@ export function BookPage() {
   const book = useBooksLibrary((library) => library.book(bookId));
   if (book) return <ShownBook book={book} />;
   return <MissingPage name={t`Book`} intro={t`This Book isn't in your library.`} library="books" />;
+}
+
+/** It resumes a Book that was begun on any device and not finished. */
+function PlayButton({ book }: { readonly book: Book }) {
+  const run = useCommand();
+  const core = useCore();
+  const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
+  const progress = useBooksLibrary((library) => library.progress(book.id));
+  const isBegun = whereBookGoesOn(book, place, progress).positionSeconds > 0;
+  return (
+    <Button
+      size="lg"
+      onClick={() => {
+        if (core) void run(core.commands.player.playBook(book.id));
+      }}
+    >
+      <Icon name="playFill" />
+      {isBegun ? <Trans>Resume</Trans> : <Trans>Play</Trans>}
+    </Button>
+  );
 }
 
 function ShownBook({ book }: { readonly book: Book }) {
@@ -46,6 +69,7 @@ function ShownBook({ book }: { readonly book: Book }) {
             <span className="sr-only">{spokenLength(durationSeconds)}</span>
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
+            <PlayButton book={book} />
             {series.map(({ id, title: name, sequence }) => (
               <Link
                 key={id}
@@ -57,10 +81,7 @@ function ShownBook({ book }: { readonly book: Book }) {
               </Link>
             ))}
             {authors.length > 0 && (
-              // By itself, its dots are below the text.
-              <div className="first:-ms-3">
-                <MenuButton name={title} items={<GoToAuthorItems names={authors} />} />
-              </div>
+              <MenuButton name={title} items={<GoToAuthorItems names={authors} />} />
             )}
           </div>
         </>

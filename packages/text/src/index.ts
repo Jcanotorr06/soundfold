@@ -81,6 +81,18 @@ export function spokenClock(seconds: number): string {
   return all.replace(/\s+/gu, " ").trim();
 }
 
+/** Names the buttons that skip. The number is the one on the button, so that it can also be said. */
+export const skipText = (direction: "back" | "forward", seconds: number): string =>
+  direction === "back"
+    ? plural(seconds, { one: "Back # second", other: "Back # seconds" })
+    : plural(seconds, { one: "Forward # second", other: "Forward # seconds" });
+
+/** How fast a Book plays, as in "1.2×". */
+export function speedText(speed: number): string {
+  const number = new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(speed);
+  return t`${number}×`;
+}
+
 /** What a screen reader says for `lengthText`, as in "3 hours 12 minutes". */
 export function spokenLength(seconds: number): string {
   return spokenClock(seconds < 59.5 ? Math.round(seconds) : Math.round(seconds / 60) * 60);
@@ -127,6 +139,12 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Queue replaced`, action: t`Undo` };
     case "continued":
       return { message: t`Continued from ${notice.device}`, action: t`Go back` };
+    case "jumped":
+      return { message: t`You moved to another Chapter`, action: t`Go back` };
+    case "places-damaged":
+      return {
+        message: t`Where you were in your Books was damaged on this device. Some Places may have been lost.`,
+      };
     case "favourite-refused":
       return { message: t`Your server refused the favourite change.` };
     case "favourite-unsaved":

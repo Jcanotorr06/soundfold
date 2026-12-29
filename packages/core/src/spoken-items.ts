@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import type { RunningBooksLibrary, RunningShowsLibrary } from "./books-and-shows-library.ts";
 import type { PlaybackItem, SkipLengths } from "./player.ts";
+import type { Book } from "./sources.ts";
 
 /** What the listener chose for a Medium. */
 type SpokenSettings = { readonly speed: number; readonly skips?: SkipLengths };
@@ -14,6 +15,23 @@ const coverOf = ({ covers }: Pick<RunningBooksLibrary, "covers">, coverId: strin
         Effect.orElseSucceed(() => ({})),
       );
 
+export const toBookItem = (
+  book: Book,
+  settings: SpokenSettings,
+  /** Where the cover is on this device. */
+  cover: Pick<PlaybackItem, "cover">,
+): PlaybackItem => ({
+  ...settings,
+  ...cover,
+  ...(book.parts ? { parts: book.parts } : {}),
+  id: book.id,
+  medium: "audiobook",
+  title: book.title,
+  secondLine: book.authors.join(", "),
+  durationSeconds: book.durationSeconds,
+  gainDb: 0,
+});
+
 /** A Book, ready to play as one item. Gives nothing when the library doesn't have it. */
 export const bookItem = Effect.fnUntraced(function* (
   library: Pick<RunningBooksLibrary, "book" | "covers">,
@@ -21,19 +39,7 @@ export const bookItem = Effect.fnUntraced(function* (
   settings: SpokenSettings,
 ) {
   const book = library.book(bookId);
-  if (!book) return undefined;
-  const item: PlaybackItem = {
-    ...settings,
-    ...(yield* coverOf(library, book.coverId)),
-    ...(book.parts ? { parts: book.parts } : {}),
-    id: book.id,
-    medium: "audiobook",
-    title: book.title,
-    secondLine: book.authors.join(", "),
-    durationSeconds: book.durationSeconds,
-    gainDb: 0,
-  };
-  return item;
+  return book && toBookItem(book, settings, yield* coverOf(library, book.coverId));
 });
 
 /** An Episode, ready to play. Gives nothing when the library doesn't have it. */

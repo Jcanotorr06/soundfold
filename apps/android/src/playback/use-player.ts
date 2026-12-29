@@ -1,4 +1,10 @@
-import { currentTrack, type ListeningState, type RunningCore } from "@soundfold/core";
+import {
+  currentChapter,
+  currentTrack,
+  type ListeningState,
+  type RunningCore,
+} from "@soundfold/core";
+import { chapterText } from "@soundfold/text";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 export const CoreContext = createContext<RunningCore | undefined>(undefined);
@@ -13,6 +19,17 @@ export function useListening<Value>(select: (state: ListeningState) => Value) {
   return useSyncExternalStore(core?.state.subscribe ?? emptySubscribe, () =>
     core ? select(core.state.getState()) : undefined,
   );
+}
+
+/** The Book that is played instead of a Queue. */
+export const useCurrentBook = () => useListening(({ book }) => book);
+
+/** What the current Chapter is called, or nothing while there is none. */
+export function useChapterName() {
+  const book = useCurrentBook();
+  const index = useListening(currentChapter) ?? -1;
+  const chapter = book?.chapters[index];
+  return chapter && chapterText(chapter.title, index + 1);
 }
 
 export const useCurrentTrack = () => useListening(currentTrack);

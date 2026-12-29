@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf } from "@soundfold/core";
+import { type Book, chaptersOf, whereBookGoesOn } from "@soundfold/core";
 import {
   chapterText,
   clockText,
@@ -15,9 +15,12 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useCore, useListening } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { ItemScreen } from "./item-screen.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
+import { PlayButton } from "./play-buttons.tsx";
 import { useBooksLibrary } from "./use-books-library.ts";
 import { useGoToAuthor } from "./use-go-to.ts";
 
@@ -28,6 +31,24 @@ export function BookScreen() {
   if (book) return <ShownBook book={book} />;
   return (
     <MissingScreen heading={t`Book`} intro={t`This Book isn't in your library.`} library="books" />
+  );
+}
+
+/** It resumes a Book that was begun on any device and not finished. */
+function PlayBook({ book }: { readonly book: Book }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
+  const progress = useBooksLibrary((library) => library.progress(book.id));
+  const isBegun = whereBookGoesOn(book, place, progress).positionSeconds > 0;
+  return (
+    <PlayButton
+      name={isBegun ? t`Resume` : t`Play`}
+      onPlay={() => {
+        if (core) void run(core.commands.player.playBook(book.id));
+      }}
+    />
   );
 }
 
@@ -57,6 +78,7 @@ function ShownBook({ book }: { readonly book: Book }) {
             {factsWith(lengthText(durationSeconds)).join(" · ")}
           </Text>
           <View className="mt-6 flex-row flex-wrap items-center gap-2">
+            <PlayBook book={book} />
             {series.map(({ id, title: name, sequence }) => (
               <ButtonLink
                 key={id}
@@ -66,12 +88,7 @@ function ShownBook({ book }: { readonly book: Book }) {
               />
             ))}
             {authors.length > 0 && (
-              <WithMenu
-                name={title}
-                items={() => goToAuthor(authors)}
-                // By itself, its dots are below the text.
-                className={series.length === 0 ? "-ms-3" : ""}
-              />
+              <WithMenu name={title} items={() => goToAuthor(authors)} className="" />
             )}
           </View>
         </>

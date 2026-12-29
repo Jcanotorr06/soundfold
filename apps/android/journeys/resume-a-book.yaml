@@ -1,0 +1,80 @@
+appId: io.github.jcanotorr06.soundfold
+name: Resumes a Book, moves by Chapter, and has its Place and speed after a restart
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: flows/connect-audiobookshelf.yaml
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000
+- tapOn: Library
+- extendedWaitUntil:
+    visible: The Atlas 2, Ana Núñez, 30 seconds left
+    timeout: 15000
+- scrollUntilVisible:
+    element: The Atlas 2, Ana Núñez, 30 seconds left
+    centerElement: true
+- tapOn: The Atlas 2, Ana Núñez, 30 seconds left
+- scrollUntilVisible:
+    element: ^Resume$
+    centerElement: true
+- takeScreenshot: book-to-resume
+# The server says that it was left a minute in, so it goes on 30 seconds before that.
+- tapOn:
+    text: ^Resume$
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: The Atlas 2, Chapter .
+    timeout: 15000
+- tapOn:
+    text: The Atlas 2, Chapter .
+    waitToSettleTimeoutMs: 500
+- tapOn: ^Pause$
+- assertVisible: ^Play$
+# However late it was paused, this is in the first Chapter.
+- scrollUntilVisible:
+    element: Back 15 seconds
+    centerElement: true
+- tapOn: Back 15 seconds
+- assertVisible: Chapter 1
+- takeScreenshot: book-in-the-player
+- scrollUntilVisible:
+    element: ^Chapters$
+    centerElement: true
+- tapOn: ^Chapters$
+- scrollUntilVisible:
+    element: Chapter 2, .*
+    centerElement: true
+- takeScreenshot: chapters
+- tapOn: Chapter 2, .*
+- extendedWaitUntil:
+    visible: You moved to another Chapter
+    timeout: 5000
+- takeScreenshot: way-back
+- tapOn: Go back
+- assertNotVisible: You moved to another Chapter
+- scrollUntilVisible:
+    element: Speed, 1×
+    centerElement: true
+- tapOn: Speed, 1×
+- scrollUntilVisible:
+    element: 1.5×
+- takeScreenshot: speeds
+- tapOn: 1.5×
+- assertVisible: Speed, 1.5×
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: The Atlas 2, Chapter 1
+    timeout: 15000
+- tapOn: Open the player
+- assertVisible: Speed, 1.5×
+- tapOn:
+    text: ^Play$
+    waitToSettleTimeoutMs: 500
+- assertVisible: ^Pause$

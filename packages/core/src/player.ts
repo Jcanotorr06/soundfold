@@ -105,6 +105,8 @@ export type RemoteCommand =
         | "shuffle"
         | "repeat"
         | "change-speed"
+        | "previous-chapter"
+        | "next-chapter"
         | "bookmark";
     }
   | { readonly type: "seek"; readonly positionSeconds: number };

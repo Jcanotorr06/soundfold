@@ -15,8 +15,10 @@ import { Icon } from "#components/icon.tsx";
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { useCoverSource } from "../library/use-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
+import { ChaptersPanel } from "../player/chapters-list.tsx";
 import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
-import { useCore, useCurrentTrack } from "../player/use-player.ts";
+import { SidePanelButton } from "../player/side-panel.tsx";
+import { useCore, useCurrentBook, useCurrentTrack } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -190,19 +192,30 @@ function Covering({
 
 /** Lights the player, open or collapsed, from the cover of what is played. */
 function PlayerLight({ children }: { readonly children: ReactNode }) {
-  const cover = useCoverSource(useCurrentTrack()?.coverId);
+  const book = useCurrentBook();
+  const track = useCurrentTrack();
+  const cover = useCoverSource((book ?? track)?.coverId, book ? "books" : "music");
   return <CoverLight cover={cover}>{children}</CoverLight>;
 }
 
 function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
+  const { t } = useLingui();
   const router = useRouter();
   const run = useCommand();
   const core = useCore();
   // The player fills the window by itself.
   const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
   // Stays open from page to page.
-  const [isQueueOpen, showQueue] = useState(false);
-  const isQueueShown = isQueueOpen && !isPlayer;
+  const [isListOpen, showList] = useState(false);
+  const book = useCurrentBook();
+  // Not every Book has Chapters.
+  const hasList = !book || book.chapters.length > 0;
+  const isListShown = isListOpen && !isPlayer && hasList;
+  const listButton = book ? (
+    <SidePanelButton name={t`Chapters`} icon="listNumbers" shown={isListShown} show={showList} />
+  ) : (
+    <QueueButton shown={isListShown} show={showList} />
+  );
 
   // The button that brought the app to this tab has gone, and focus with it.
   useEffect(() => {
@@ -223,8 +236,8 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
     function onKeyDown(event: KeyboardEvent) {
       if (core && togglesPlaying(event)) {
         const state = core.state.getState();
-        // Without a Queue, Space scrolls the page as usual.
-        if (!state.queue) return;
+        // With nothing to play, Space scrolls the page as usual.
+        if (!state.queue && !state.book) return;
         event.preventDefault();
         const { play, pause } = core.commands.player;
         if (!event.repeat) void run(isPlaying(state) ? pause : play);
@@ -249,19 +262,24 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
             </header>
           </Covering>
         )}
-        <div className={`grow ${isQueueShown ? "md:pe-88" : ""}`} onFocus={showWhole}>
+        <div className={`grow ${isListShown ? "md:pe-88" : ""}`} onFocus={showWhole}>
           <Outlet />
         </div>
         {!isPlayer && (
           <Covering edge="bottom">
             <NoticeStrip />
-            <BottomBar queueButton={<QueueButton shown={isQueueShown} show={showQueue} />} />
+            <BottomBar listButton={hasList && listButton} />
             <div className="pointer-events-auto border-t bg-background md:hidden">
               <BottomNavigation />
             </div>
           </Covering>
         )}
-        {isQueueShown && <QueuePanel close={() => showQueue(false)} />}
+        {isListShown &&
+          (book ? (
+            <ChaptersPanel key={book.id} book={book} close={() => showList(false)} />
+          ) : (
+            <QueuePanel close={() => showList(false)} />
+          ))}
         <Announcer />
       </div>
     </PlayerLight>

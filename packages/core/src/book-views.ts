@@ -81,7 +81,8 @@ export function makeBookViews(kept: {
   const inSeries = makeMemo<string, ReadonlyArray<InSeries>>();
   const unfinished = makeMemo<"all", ReadonlyArray<UnfinishedBook>>();
 
-  const progressOf = (book: Book) => kept.progress.get(progressId({ kind: "book", id: book.id }));
+  const progressOf = ({ id }: Pick<Book, "id">) =>
+    kept.progress.get(progressId({ kind: "book", id }));
 
   function playTimes(books: ReadonlyArray<Book>) {
     const times = new Map<string, number>();
@@ -155,6 +156,8 @@ export function makeBookViews(kept: {
   return {
     books: booksIn,
     book: kept.books.get,
+    /** How far the server says a Book was heard, on any device. */
+    progress: (id: string) => progressOf({ id }),
     authors: groupsIn("authors"),
     series: groupsIn("series"),
     collections: groupsIn("collections"),

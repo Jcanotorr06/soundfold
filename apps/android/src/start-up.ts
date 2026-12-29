@@ -6,6 +6,7 @@ import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
+  BooksOnDevice,
   LastListening,
   makeNotices,
   makePretendPlayer,
@@ -32,7 +33,7 @@ import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
 import { makeAndroidPlayer } from "./playback/android-player.ts";
-import { showQueueButtons } from "./playback/queue-buttons.ts";
+import { showExtraButtons } from "./playback/extra-buttons.ts";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
@@ -122,13 +123,20 @@ export const appOpened = Effect.runPromise(
         notices,
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
       }),
+      Effect.provideService(BooksOnDevice, {
+        connection: spoken.state,
+        library: booksAndShows.books,
+        storage,
+        settings: settings.state,
+        notices,
+      }),
     );
     // Starts with the app and not with a screen, so that a headset can wake it.
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
     yield* Effect.acquireRelease(
-      Effect.sync(() => showQueueButtons(core.state)),
+      Effect.sync(() => showExtraButtons(core.state)),
       (stop) => Effect.sync(stop),
     );
     return {

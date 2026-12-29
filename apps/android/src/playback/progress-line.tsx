@@ -8,7 +8,8 @@ import { useCSSVariable } from "uniwind";
 import { Text } from "../components/text.tsx";
 import { useMotion } from "../device-settings.ts";
 import { useCommand } from "../use-command.ts";
-import { useCore, useListening } from "./use-player.ts";
+import { Arches } from "./arches.tsx";
+import { useCore, useCurrentBook, useListening } from "./use-player.ts";
 import { useWave, Wave } from "./wave.tsx";
 
 const STEP_SECONDS = 10;
@@ -28,7 +29,7 @@ function useSpokenPosition(seconds: number, total: number, isMoving: boolean) {
   return spokenPosition(said.seconds, said.total);
 }
 
-/** Where the Track is, as its wave. It is a slider to seek with. */
+/** Where the Track or the Book is, as a line in its shape. It is a slider to seek with. */
 export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
@@ -36,7 +37,9 @@ export function ProgressLine() {
   const total = useListening(({ player }) => player.item?.durationSeconds) ?? 0;
   const position = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
-  const wave = useWave(isMoving, useMotion(), useIsFocused());
+  const book = useCurrentBook();
+  const isLimited = useListening(({ player }) => player.seekingLimited) ?? false;
+  const wave = useWave(isMoving && !book, useMotion(), useIsFocused());
   const [primary, input] = useCSSVariable(["--primary", "--input"]).map(String);
   const [width, setWidth] = useState(0);
   /** Where the listener is taking it, until the player is there. */
@@ -47,6 +50,19 @@ export function ProgressLine() {
   const shown = Math.min(target ?? position, total);
   const spoken = useSpokenPosition(shown, total, isMoving && target === undefined);
   const played = total > 0 ? (shown / total) * width : 0;
+
+  const shape = (color: string | undefined, thickness: 2 | 4) =>
+    book ? (
+      <Arches
+        chapters={book.chapters}
+        total={total}
+        width={width}
+        color={color ?? ""}
+        thickness={thickness}
+      />
+    ) : (
+      <Wave width={width} color={color ?? ""} thickness={thickness} wave={wave} />
+    );
 
   function seek(seconds: number) {
     if (!core) return;
@@ -87,11 +103,11 @@ export function ProgressLine() {
         <View className="h-6">
           <View className="absolute inset-y-0 end-0 overflow-hidden" style={{ start: played }}>
             <View className="absolute inset-y-0" style={{ start: -played, width }}>
-              <Wave width={width} color={input ?? ""} thickness={2} wave={wave} />
+              {shape(input, 2)}
             </View>
           </View>
           <View className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: played }}>
-            <Wave width={width} color={primary ?? ""} thickness={4} wave={wave} />
+            {shape(primary, 4)}
           </View>
           {/* The Place. */}
           <View
@@ -105,6 +121,11 @@ export function ProgressLine() {
         <Text className="text-caption text-muted-foreground tabular-nums">{clockText(shown)}</Text>
         <Text className="text-caption text-muted-foreground tabular-nums">{clockText(total)}</Text>
       </View>
+      {isLimited && (
+        <Text className="mt-1 text-center text-caption text-muted-foreground">
+          {t`Jumps are limited here, and may not land exactly.`}
+        </Text>
+      )}
     </View>
   );
 }

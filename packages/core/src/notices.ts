@@ -17,6 +17,8 @@ interface Failure {
 export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
   | ({ readonly type: "continued"; readonly device: string } & Offer)
+  /** To another Chapter of the Book. */
+  | ({ readonly type: "jumped" } & Offer)
   | {
       readonly type:
         | "favourite-refused"
@@ -26,6 +28,7 @@ export type Notice =
         | "playlist-unsaved"
         | "playlists-damaged"
         | "recent-queues-unreadable"
+        | "places-damaged"
         | "link-unopened";
     }
   /** So many Tracks couldn't be added. */

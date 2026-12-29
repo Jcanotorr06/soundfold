@@ -1,15 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
-import { isLastTrack, isPlaying } from "@soundfold/core";
+import { defaultSkips, isLastTrack, isPlaying } from "@soundfold/core";
+import { skipText } from "@soundfold/text";
 
 import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 
 import { useCommand } from "../use-command.ts";
-import { useCore, useListening } from "./use-player.ts";
+import { SkipIcon } from "./skip-icon.tsx";
+import { useCore, useCurrentBook, useListening } from "./use-player.ts";
 
 /**
- * Previous, play or pause, and next. In the collapsed player they are smaller, and a narrow window has no
- * room there for previous.
+ * Previous, play or pause, and next. A Book has back and forward instead. In the collapsed player they are
+ * smaller, and a narrow window has no room there for the first one.
  */
 export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
   const { t } = useLingui();
@@ -17,8 +19,11 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const core = useCore();
   const playing = useListening(isPlaying);
   const isLast = useListening(isLastTrack);
+  const isBook = useCurrentBook() !== undefined;
+  const { backSeconds, forwardSeconds } =
+    useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
-  const { play, pause, skip } = core.commands.player;
+  const { play, pause, skip, jump } = core.commands.player;
   const size = collapsed ? "icon" : "icon-lg";
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -26,10 +31,14 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         <Button
           variant="ghost"
           size={size}
-          aria-label={t`Previous`}
-          onClick={() => void run(skip(-1))}
+          aria-label={isBook ? skipText("back", backSeconds) : t`Previous`}
+          onClick={() => void run(isBook ? jump(-backSeconds) : skip(-1))}
         >
-          <Icon name="skipBackFill" />
+          {isBook ? (
+            <SkipIcon name="arrowCounterClockwise" seconds={backSeconds} />
+          ) : (
+            <Icon name="skipBackFill" />
+          )}
         </Button>
       </div>
       <Button
@@ -42,13 +51,17 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
       <Button
         variant="ghost"
         size={size}
-        aria-label={t`Next`}
-        disabled={isLast ?? true}
+        aria-label={isBook ? skipText("forward", forwardSeconds) : t`Next`}
+        disabled={!isBook && (isLast ?? true)}
         // Reaching the last Track mustn't take focus away from here.
         focusableWhenDisabled
-        onClick={() => void run(skip(1))}
+        onClick={() => void run(isBook ? jump(forwardSeconds) : skip(1))}
       >
-        <Icon name="skipForwardFill" />
+        {isBook ? (
+          <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
+        ) : (
+          <Icon name="skipForwardFill" />
+        )}
       </Button>
     </div>
   );

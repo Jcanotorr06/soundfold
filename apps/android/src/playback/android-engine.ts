@@ -63,7 +63,7 @@ import {
 
 import { waitUntilConverted } from "./conversion.ts";
 import { playbackModule } from "./playback-module.ts";
-import { queueButtonCommands } from "./queue-buttons.ts";
+import { extraButtonCommands } from "./extra-buttons.ts";
 
 // Plays a list with Android's own player, through react-native-audio-browser. That player owns the joins
 // between Tracks, and between the files of a Book, and goes on when the phone is locked. What is playing
@@ -150,7 +150,7 @@ function handleButtons(press: (command: RemoteCommand) => void) {
   handleRemoteJumpForward(() => press({ type: "skip-forward" }));
   handleRemoteJumpBackward(() => press({ type: "skip-back" }));
   const ours = playbackModule().addListener("onPlaybackCommand", ({ action }) => {
-    const command = queueButtonCommands[action];
+    const command = extraButtonCommands[action];
     if (command) press(command);
   });
   return () => {
@@ -806,6 +806,8 @@ export async function startAndroidEngine(
       }
       list = { ...list, items, start: { index: 0, positionSeconds: 0 } };
       index += at - before;
+      // A Book can have other skip lengths now.
+      configureFor(current);
       settle();
     },
     setRepeat: (mode: Repeat) => {

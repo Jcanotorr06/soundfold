@@ -1,13 +1,16 @@
 import { useLingui } from "@lingui/react/macro";
-import { playedShare, type Track } from "@soundfold/core";
+import { playedShare } from "@soundfold/core";
+import { namesText } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
+import type { LibraryKind } from "../library/use-library.ts";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
-import { useCurrentTrack, useListening } from "./use-player.ts";
+import { BookSpeed } from "./speed-select.tsx";
+import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
 /** What a browser starts with, in pixels. */
@@ -32,20 +35,49 @@ function useLargerText() {
 
 /**
  * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
- * a bar as wide as the window with every control. It is there once there is a Queue.
+ * a bar as wide as the window with every control. It is there once there is a Queue or a Book.
  */
-export function BottomBar({ queueButton }: { readonly queueButton: ReactNode }) {
+export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
   const track = useCurrentTrack();
-  return track && <CurrentTrack track={track} queueButton={queueButton} />;
+  const book = useCurrentBook();
+  const chapter = useChapterName();
+  if (track) {
+    const { title, artist, coverId } = track;
+    return <Bar title={title} secondLine={artist} coverId={coverId} buttons={listButton} />;
+  }
+  if (!book) return null;
+  return (
+    <Bar
+      title={book.title}
+      secondLine={chapter ?? namesText(book.authors)}
+      coverId={book.coverId}
+      library="books"
+      buttons={
+        <div className="flex items-center gap-2">
+          {/* Below this width, it is in the open player. */}
+          <div className="max-lg:hidden">
+            <BookSpeed />
+          </div>
+          {listButton}
+        </div>
+      }
+    />
+  );
 }
 
-function CurrentTrack({
-  track: { title, artist, coverId },
-  queueButton,
+function Bar({
+  title,
+  secondLine,
+  coverId,
+  library,
+  buttons,
 }: {
-  readonly track: Track;
-  /** Opens the Queue beside the page. A narrow window has it in the open player. */
-  readonly queueButton: ReactNode;
+  readonly title: string;
+  readonly secondLine: string;
+  readonly coverId: string | undefined;
+  readonly library?: LibraryKind;
+  /** What a narrow window has in the open player, such as what opens the Queue beside the page. */
+  readonly buttons: ReactNode;
 }) {
   const { t } = useLingui();
   const [cover, isTextLarger] = useLargerText();
@@ -65,11 +97,11 @@ function CurrentTrack({
             aria-label={t`Open the player`}
             className="w-12 shrink-0 rounded-xs after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <LibraryCover coverId={coverId} />
+            <LibraryCover coverId={coverId} library={library} />
           </Link>
           <div className="min-w-0 wrap-anywhere">
             <p className={`text-caption font-bold ${line}`}>{title}</p>
-            <p className={`text-caption text-muted-foreground ${line}`}>{artist}</p>
+            <p className={`text-caption text-muted-foreground ${line}`}>{secondLine}</p>
           </div>
         </div>
         <PlayerControls collapsed />
@@ -79,14 +111,14 @@ function CurrentTrack({
         <div className="max-md:hidden">
           <Volume />
         </div>
-        <div className="max-md:hidden">{queueButton}</div>
+        <div className="max-md:hidden">{buttons}</div>
       </section>
       <ThinLine />
     </Lit>
   );
 }
 
-/** How far the Track is, along the edge of the card. Seeking is in the open player. */
+/** How far the Track or the Book is, along the edge of the card. Seeking is in the open player. */
 function ThinLine() {
   const share = useListening(playedShare) ?? 0;
   return (

@@ -21,6 +21,12 @@ msgstr "{0, plural, one {# album} other {# albums}}"
 msgid "{0, plural, one {# Book} other {# Books}}"
 msgstr "{0, plural, one {# Book} other {# Books}}"
 
+#. placeholder {0}: chapters.length
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "{0, plural, one {# Chapter} other {# Chapters}}"
+msgstr "{0, plural, one {# Chapter} other {# Chapters}}"
+
 #. placeholder {0}: episodes.length
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
@@ -95,6 +101,10 @@ msgstr "{name} · Soundfold"
 msgid "{name} failed. {reason}"
 msgstr "{name} failed. {reason}"
 
+#: packages/text/src/index.ts
+msgid "{number}×"
+msgstr "{number}×"
+
 #: apps/android/src/app/core-checks.tsx
 msgid "{passed} of {total} interface checks passed."
 msgstr "{passed} of {total} interface checks passed."
@@ -115,6 +125,14 @@ msgstr "{recentCount, plural, one {# Queue} other {# Queues}}"
 #: packages/text/src/index.ts
 msgid "{rest, plural, one {# second} other {# seconds}}"
 msgstr "{rest, plural, one {# second} other {# seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{seconds, plural, one {Back # second} other {Back # seconds}}"
+msgstr "{seconds, plural, one {Back # second} other {Back # seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
+msgstr "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
 
 #: packages/text/src/index.ts
 msgid "{server} returned a server error. Try again when the server is ready."
@@ -264,6 +282,8 @@ msgstr "Book"
 msgid "Book {sequence} of {title}"
 msgstr "Book {sequence} of {title}"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
 #: packages/text/src/index.ts
 msgid "Books"
 msgstr "Books"
@@ -285,7 +305,12 @@ msgid "Chapter {number}"
 msgstr "Chapter {number}"
 
 #: apps/android/src/library/book-screen.tsx
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/book-page.tsx
+#: apps/web/src/player/chapters-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
 msgid "Chapters"
 msgstr "Chapters"
 
@@ -300,6 +325,10 @@ msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or late
 #: apps/web/src/library/track-table.tsx
 msgid "Clear the selection"
 msgstr "Clear the selection"
+
+#: apps/web/src/player/chapters-list.tsx
+msgid "Close the Chapters"
+msgstr "Close the Chapters"
 
 #: apps/android/src/components/menu.tsx
 msgid "Close the menu"
@@ -363,6 +392,11 @@ msgstr "Connect to your Navidrome server."
 #: apps/web/src/sources/connect-page.tsx
 msgid "Connecting…"
 msgstr "Connecting…"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Continue exactly where you stopped"
+msgstr "Continue exactly where you stopped"
 
 #. placeholder {0}: notice.device
 #: packages/text/src/index.ts
@@ -437,6 +471,11 @@ msgstr "Finished"
 msgid "Follow the device"
 msgstr "Follow the device"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "For each Book that you haven't given a speed of its own."
+msgstr "For each Book that you haven't given a speed of its own."
+
 #: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
 msgid "Genre"
@@ -450,6 +489,11 @@ msgstr "Genres"
 #: packages/text/src/index.ts
 msgid "Go back"
 msgstr "Go back"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Go back a little"
+msgstr "Go back a little"
 
 #: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/go-to-artist-items.tsx
@@ -474,7 +518,7 @@ msgid "Go to author"
 msgstr "Go to author"
 
 #: apps/android/src/library/use-go-to.ts
-#: apps/web/src/library/book-grid.tsx
+#: apps/web/src/library/go-to-book-item.tsx
 msgid "Go to Book"
 msgstr "Go to Book"
 
@@ -495,6 +539,11 @@ msgstr "Go to Library"
 msgid "Go to Show"
 msgstr "Go to Show"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
+msgstr "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
+
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -509,6 +558,11 @@ msgstr "I confirm that {address} is my local server and want to connect without 
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "It can run in only one tab at a time."
 msgstr "It can run in only one tab at a time."
+
+#: apps/android/src/playback/progress-line.tsx
+#: apps/web/src/player/progress-line.tsx
+msgid "Jumps are limited here, and may not land exactly."
+msgstr "Jumps are limited here, and may not land exactly."
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Last passed: {lastPassed}"
@@ -613,6 +667,10 @@ msgstr "New Episodes"
 msgid "Next"
 msgstr "Next"
 
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Next Chapter"
+msgstr "Next Chapter"
+
 #: packages/text/src/index.ts
 msgid "No app on this device could open the link."
 msgstr "No app on this device could open the link."
@@ -708,9 +766,11 @@ msgid "Paused"
 msgstr "Paused"
 
 #: apps/android/src/app/core-development.tsx
+#: apps/android/src/library/book-screen.tsx
 #: apps/android/src/library/play-buttons.tsx
 #: apps/android/src/library/playlist-grid.tsx
 #: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/library/book-page.tsx
 #: apps/web/src/library/play-buttons.tsx
 #: apps/web/src/library/playlist-grid.tsx
 #: apps/web/src/player/core-development-page.tsx
@@ -778,6 +838,10 @@ msgstr "Position"
 msgid "Previous"
 msgstr "Previous"
 
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Previous Chapter"
+msgstr "Previous Chapter"
+
 #: apps/android/src/playback/player-screen.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/player-page.tsx
@@ -841,13 +905,13 @@ msgstr "Removed from the Queue"
 msgid "Repeat"
 msgstr "Repeat"
 
-#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/extra-buttons.ts
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Repeat the Queue"
 msgstr "Repeat the Queue"
 
-#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/extra-buttons.ts
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Repeat this Track"
@@ -857,6 +921,16 @@ msgstr "Repeat this Track"
 #: apps/web/src/settings/settings-page.tsx
 msgid "ReplayGain"
 msgstr "ReplayGain"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "Resume"
+msgstr "Resume"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Resuming a Book"
+msgstr "Resuming a Book"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
@@ -937,7 +1011,7 @@ msgstr "Shows"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/extra-buttons.ts
 msgid "Shuffle the Queue"
 msgstr "Shuffle the Queue"
 
@@ -950,6 +1024,16 @@ msgstr "Sign in again"
 #: apps/web/src/sources/source-settings.tsx
 msgid "Sign in again to {name}"
 msgstr "Sign in again to {name}"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Skip back"
+msgstr "Skip back"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Skip forward"
+msgstr "Skip forward"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
@@ -998,6 +1082,17 @@ msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try ag
 #: apps/web/src/sources/source-settings.tsx
 msgid "Sources"
 msgstr "Sources"
+
+#: apps/android/src/playback/speed-select.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/player/speed-select.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Speed"
+msgstr "Speed"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Speed, {now}"
+msgstr "Speed, {now}"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -1195,11 +1290,11 @@ msgstr "Tracks"
 msgid "Try again"
 msgstr "Try again"
 
-#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/extra-buttons.ts
 msgid "Turn repeat off"
 msgstr "Turn repeat off"
 
-#: apps/android/src/playback/queue-buttons.ts
+#: apps/android/src/playback/extra-buttons.ts
 msgid "Turn shuffle off"
 msgstr "Turn shuffle off"
 
@@ -1258,6 +1353,10 @@ msgstr "Welcome to Soundfold"
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
 
+#: packages/text/src/index.ts
+msgid "Where you were in your Books was damaged on this device. Some Places may have been lost."
+msgstr "Where you were in your Books was damaged on this device. Some Places may have been lost."
+
 #: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Year"
@@ -1271,6 +1370,10 @@ msgstr "Yesterday"
 #: apps/web/src/library/show-page.tsx
 msgid "You finished every Episode."
 msgstr "You finished every Episode."
+
+#: packages/text/src/index.ts
+msgid "You moved to another Chapter"
+msgstr "You moved to another Chapter"
 
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."

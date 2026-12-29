@@ -1,9 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Settings } from "@soundfold/core";
-import { useEffect } from "react";
+import { type Settings, skipChoices } from "@soundfold/core";
+import { spokenClock } from "@soundfold/text";
+import { type ReactNode, useEffect } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 
+import { Select } from "../components/select.tsx";
 import { Text } from "../components/text.tsx";
+import { SpeedSelect } from "../playback/speed-select.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { SourceSettings } from "../sources/source-settings.tsx";
 import { settings } from "../start-up.ts";
@@ -52,9 +55,80 @@ export function SettingsScreen() {
         ]}
         onChange={(value) => change({ replayGain: value })}
       />
+      <BookSettings change={change} />
       <SourceSettings />
       {!saved && <NotSaved />}
     </Screen>
+  );
+}
+
+function BookSettings({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
+  const { t } = useLingui();
+  const speed = useSetting((state) => state.bookSpeed);
+  const backSeconds = useSetting((state) => state.bookBackSeconds);
+  const forwardSeconds = useSetting((state) => state.bookForwardSeconds);
+  const goesBack = useSetting((state) => state.goBackOnResume);
+  const lengths = skipChoices.map((seconds) => ({ value: seconds, label: spokenClock(seconds) }));
+  return (
+    <>
+      <View className="mt-section">
+        <Text accessibilityRole="header" className="text-heading text-foreground">
+          {t`Books`}
+        </Text>
+        <Row name={t`Speed`} intro={t`For each Book that you haven't given a speed of its own.`}>
+          <SpeedSelect value={speed} onChange={(bookSpeed) => change({ bookSpeed })} />
+        </Row>
+        <Row name={t`Skip back`}>
+          <Select
+            name={t`Skip back`}
+            value={backSeconds}
+            options={lengths}
+            onChange={(bookBackSeconds) => change({ bookBackSeconds })}
+          />
+        </Row>
+        <Row name={t`Skip forward`}>
+          <Select
+            name={t`Skip forward`}
+            value={forwardSeconds}
+            options={lengths}
+            onChange={(bookForwardSeconds) => change({ bookForwardSeconds })}
+          />
+        </Row>
+      </View>
+      <Choice
+        name={t`Resuming a Book`}
+        intro={t`Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour.`}
+        value={goesBack ? "back" : "exact"}
+        options={[
+          { value: "back", label: t`Go back a little` },
+          { value: "exact", label: t`Continue exactly where you stopped` },
+        ]}
+        onChange={(value) => change({ goBackOnResume: value === "back" })}
+      />
+    </>
+  );
+}
+
+/** A setting on one line. Its button says the name too, so TalkBack skips this one. */
+function Row({
+  name,
+  intro,
+  children,
+}: {
+  readonly name: string;
+  readonly intro?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View className="mt-4 flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <View className="min-w-40 shrink grow basis-0">
+        <Text importantForAccessibility="no" className="text-body text-foreground">
+          {name}
+        </Text>
+        {intro !== undefined && <Text className="text-caption text-muted-foreground">{intro}</Text>}
+      </View>
+      {children}
+    </View>
   );
 }
 

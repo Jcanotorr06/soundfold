@@ -1,27 +1,43 @@
 import { useLingui } from "@lingui/react/macro";
-import { isLastTrack, isPlaying } from "@soundfold/core";
+import { defaultSkips, isLastTrack, isPlaying } from "@soundfold/core";
+import { skipText } from "@soundfold/text";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
 import { useCommand } from "../use-command.ts";
-import { useCore, useListening } from "./use-player.ts";
+import { SkipIcon } from "./skip-icon.tsx";
+import { useCore, useCurrentBook, useListening } from "./use-player.ts";
 
-/** Previous, play or pause, and next. The collapsed player has smaller buttons, and no previous. */
+/**
+ * Previous, play or pause, and next. A Book has back and forward instead. The collapsed player has smaller
+ * buttons, and not the first one.
+ */
 export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
   const playing = useListening(isPlaying);
   const isLast = useListening(isLastTrack) ?? true;
+  const isBook = useCurrentBook() !== undefined;
+  const { backSeconds, forwardSeconds } =
+    useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
-  const { play, pause, skip } = core.commands.player;
+  const { play, pause, skip, jump } = core.commands.player;
   const large = !collapsed;
   return (
     <View className={`flex-row flex-wrap items-center justify-center ${large ? "gap-6" : ""}`}>
       {!collapsed && (
-        <ControlButton name={t`Previous`} large onPress={() => void run(skip(-1))}>
-          <Icon name="skipBackFill" />
+        <ControlButton
+          name={isBook ? skipText("back", backSeconds) : t`Previous`}
+          large
+          onPress={() => void run(isBook ? jump(-backSeconds) : skip(-1))}
+        >
+          {isBook ? (
+            <SkipIcon name="arrowCounterClockwise" seconds={backSeconds} />
+          ) : (
+            <Icon name="skipBackFill" />
+          )}
         </ControlButton>
       )}
       <ControlButton
@@ -33,12 +49,16 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         <Icon name={playing ? "pauseFill" : "playFill"} color="--primary-foreground" />
       </ControlButton>
       <ControlButton
-        name={t`Next`}
+        name={isBook ? skipText("forward", forwardSeconds) : t`Next`}
         large={large}
-        disabled={isLast}
-        onPress={() => void run(skip(1))}
+        disabled={!isBook && isLast}
+        onPress={() => void run(isBook ? jump(forwardSeconds) : skip(1))}
       >
-        <Icon name="skipForwardFill" />
+        {isBook ? (
+          <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
+        ) : (
+          <Icon name="skipForwardFill" />
+        )}
       </ControlButton>
     </View>
   );
