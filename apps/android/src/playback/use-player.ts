@@ -24,6 +24,14 @@ export function useListening<Value>(select: (state: ListeningState) => Value) {
 /** The Book that is played instead of a Queue. */
 export const useCurrentBook = () => useListening(({ book }) => book);
 
+/** The Book's saved and pending bookmarks. */
+export function useBookmarks(bookId: string) {
+  const bookmarks = useCore()?.bookmarks?.state;
+  return useSyncExternalStore(bookmarks?.subscribe ?? emptySubscribe, () =>
+    bookmarks?.getState()?.get(bookId),
+  );
+}
+
 /** What the current Chapter is called, or nothing while there is none. */
 export function useChapterName() {
   const book = useCurrentBook();

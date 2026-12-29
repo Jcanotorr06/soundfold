@@ -39,11 +39,19 @@ const itemClassName =
   "flex min-h-11 cursor-default items-center rounded-xl px-4 py-2 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-ring";
 
 /** Also for a context menu. */
-export function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
+export function DropdownMenuItem({
+  className,
+  variant,
+  ...props
+}: MenuPrimitive.Item.Props & { readonly variant?: "destructive" }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      className={cn(itemClassName, className)}
+      className={cn(
+        itemClassName,
+        variant === "destructive" && "text-destructive data-highlighted:text-destructive",
+        className,
+      )}
       {...props}
     />
   );

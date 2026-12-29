@@ -286,6 +286,12 @@ interface AllProgress {
   readonly unreadable: ReadonlyArray<SpokenItem | undefined>;
 }
 export type Bookmark = { readonly positionSeconds: number; readonly title: string };
+export type BookBookmark = Bookmark & { readonly bookId: string };
+interface AllBookmarks {
+  readonly items: ReadonlyArray<BookBookmark>;
+  /** Book IDs whose bookmarks couldn't all be read. */
+  readonly unreadable: ReadonlyArray<string | undefined>;
+}
 /** @public */
 export type UpNextEdit =
   | { readonly kind: "remove"; readonly episodeId: string }
@@ -329,6 +335,7 @@ export interface BooksAndShowsSourceService extends SourceConnection<
     progress: Omit<Progress, "updatedAt"> & { readonly durationSeconds: number },
   ) => SourceEffect<void>;
   readonly readBookmarks: (bookId: string) => SourceEffect<ReadonlyArray<Bookmark>>;
+  readonly readAllBookmarks: SourceEffect<AllBookmarks>;
   readonly saveBookmark: (bookId: string, bookmark: Bookmark) => SourceEffect<void>;
   readonly removeBookmark: (bookId: string, positionSeconds: number) => SourceEffect<void>;
   readonly readUpNext: SourceEffect<ReadonlyArray<string>>;
@@ -346,7 +353,12 @@ type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
 export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
 /** What the core uses of a spoken Source. Playback alone also works in player checks. */
 type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
-  Partial<Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">>;
+  Partial<
+    Pick<
+      BooksAndShowsSourceService,
+      "readProgress" | "saveProgress" | "readAllBookmarks" | "saveBookmark" | "removeBookmark"
+    >
+  >;
 export const BooksAndShowsSource = Context.Service<PlayableSpokenSource>(
   "@soundfold/core/BooksAndShowsSource",
 );

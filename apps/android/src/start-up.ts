@@ -3,7 +3,7 @@
 import "@formatjs/intl-locale/polyfill-force.js";
 import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
-import { loadText } from "@soundfold/text";
+import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
   BooksOnDevice,
@@ -120,12 +120,15 @@ export const appOpened = Effect.runPromise(
         storage,
         settings: settings.state,
         notices,
+        bookmarkTitle,
       }),
     );
     // Starts with the app and not with a screen, so that a headset can wake it.
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
+    const { bookmarks } = core;
+    if (bookmarks) yield* bookmarks.setForeground(AppState.currentState === "active");
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         AppState.addEventListener("change", (state) => {
@@ -133,6 +136,7 @@ export const appOpened = Effect.runPromise(
           // Side by side, so that neither waits for the other.
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
+          if (bookmarks) void run(bookmarks.setForeground(visible));
           if (visible) void run(core.commands.booksAndShows.retryProgress);
         }),
       ),

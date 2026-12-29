@@ -19,8 +19,8 @@ interface Failure {
 export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
   | ({ readonly type: "continued"; readonly device: string } & Offer)
-  /** To another Chapter of the Book. */
-  | ({ readonly type: "jumped" } & Offer)
+  /** To a Chapter or bookmark of the Book. */
+  | ({ readonly type: "jumped"; readonly to?: "bookmark" } & Offer)
   | {
       readonly type:
         | "favourite-refused"
@@ -32,6 +32,9 @@ export type Notice =
         | "recent-queues-unreadable"
         | "places-damaged"
         | "book-completion-unsaved"
+        | "bookmark-refused"
+        | "bookmark-unsaved"
+        | "bookmarks-damaged"
         | "link-unopened";
     }
   /** So many Tracks couldn't be added. */

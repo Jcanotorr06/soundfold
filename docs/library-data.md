@@ -110,6 +110,8 @@ Ignore capitals and accents, and compare numbers by value, so that "Track 2" com
 
 An edit shows at once and is stored on the device until the server accepts it, even if the app closes. If the server refuses it, undo it and show a short notice. Retry after a failed connection, never after a refusal.
 
+Book bookmarks are kept with the listener's Audiobookshelf account. Saving, renaming and deleting one all use the edit queue. A refresh brings in changes made on other devices while keeping the edits that are still waiting to be sent.
+
 Soundfold saves a pending edit before sending it. It keeps the server's last confirmed state and pending edits in one atomic record per account, and applies the pending edits on top of each refresh. A restart restores the pending edits with the confirmed state. On a lost reply, an edit that sets a value checks the server before sending again.
 
 - **Playlists.** Adding Tracks can wait for a connection. Removing or reordering them, and deleting a playlist, need one, because Navidrome removes Tracks by position and a late removal could hit the wrong one. Check that the playlist hasn't changed just before writing. Smart playlists play but can't be edited, because Soundfold uses [only Navidrome's public API](adr/0010-public-navidrome-api-only.md).

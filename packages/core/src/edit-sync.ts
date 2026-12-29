@@ -35,7 +35,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     synchronise,
   }: {
     /** Also where it is stored. */
-    readonly name: "favourites" | "playlists";
+    readonly name: "favourites" | "playlists" | "bookmarks";
     /** How it is stored. */
     readonly saved: Schema.Codec<JournalSnapshot<Confirmed, Edit>, string>;
     /** Where it starts, also when what was stored can't be read. */

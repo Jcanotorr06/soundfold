@@ -2,12 +2,15 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import { BooksOnDevice } from "./book-places.ts";
+import { startBookmarks } from "./bookmarks.ts";
 import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
 import { defaultSkips, isSpoken, Player, PlayerFailure, type RemoteCommand } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
+  type BookBookmark,
   type QueuePlace,
   type SourceFailure,
   type SpokenItem,
@@ -66,6 +69,19 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
+  const booksOnDevice = Option.getOrUndefined(yield* Effect.serviceOption(BooksOnDevice));
+  const {
+    readAllBookmarks,
+    saveBookmark: sendBookmark,
+    removeBookmark,
+  } = Option.getOrUndefined(booksAndShows) ?? {};
+  const bookmarks =
+    booksOnDevice && readAllBookmarks && sendBookmark && removeBookmark
+      ? yield* startBookmarks(
+          { readAllBookmarks, saveBookmark: sendBookmark, removeBookmark },
+          booksOnDevice,
+        )
+      : undefined;
   const updates = yield* player.observe;
   const { capabilities } = player;
   const resolveSpoken = (media: SpokenMedia) =>
@@ -87,6 +103,7 @@ export const startCore = Effect.gen(function* () {
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
   const { playBook, markBookFinished, goToChapter, skipChapter } = listening.commands;
+  const { bookmarkPosition, goToBookmark } = listening.commands;
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   /** Changes the Track, or skips by the set lengths in a Book or an Episode. */
@@ -110,6 +127,21 @@ export const startCore = Effect.gen(function* () {
       markBookFinished: (id: string, finished: boolean) =>
         playerAction("mark-book-finished", markBookFinished(id, finished)),
       goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
+      bookmarkPosition: logOperation("command.player.bookmark-position", bookmarkPosition),
+      saveBookmark: (bookmark: BookBookmark) =>
+        Effect.suspend(() =>
+          bookmarks && listening.state.getState().book?.id === bookmark.bookId
+            ? bookmarks.save(bookmark)
+            : Effect.succeed(false),
+        ),
+      removeBookmark: (bookId: string, positionSeconds: number) =>
+        Effect.suspend(() =>
+          bookmarks && listening.state.getState().book?.id === bookId
+            ? bookmarks.remove(bookId, positionSeconds)
+            : Effect.succeed(false),
+        ),
+      goToBookmark: (bookId: string, positionSeconds: number) =>
+        playerAction("go-to-bookmark", goToBookmark(bookId, positionSeconds)),
       skipChapter: (direction: -1 | 1) => playerAction("skip-chapter", skipChapter(direction)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
@@ -191,9 +223,18 @@ export const startCore = Effect.gen(function* () {
         return commands.player.skipChapter(-1);
       case "next-chapter":
         return commands.player.skipChapter(1);
-      // Bind this when bookmarks ship.
       case "bookmark":
-        return Effect.void;
+        return Effect.gen(function* () {
+          const title = booksOnDevice?.bookmarkTitle;
+          if (!title) return;
+          const spot = yield* commands.player.bookmarkPosition;
+          if (!spot) return;
+          yield* commands.player.saveBookmark({
+            bookId: spot.bookId,
+            positionSeconds: spot.positionSeconds,
+            title: title(spot),
+          });
+        });
     }
   }
 
@@ -211,7 +252,15 @@ export const startCore = Effect.gen(function* () {
         );
     }
   }).pipe(Effect.forkScoped);
-  return { state: listening.state, commands };
+  return {
+    state: listening.state,
+    commands,
+    bookmarks: bookmarks && {
+      state: bookmarks.state,
+      refresh: bookmarks.refresh,
+      setForeground: bookmarks.setForeground,
+    },
+  };
 });
 
 export type RunningCore = Effect.Success<typeof startCore>;

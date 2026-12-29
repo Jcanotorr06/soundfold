@@ -61,6 +61,33 @@ fixture("Audiobookshelf saves Book progress, completion and replay", () =>
   }),
 );
 
+fixture("Audiobookshelf shares a Book bookmark's position and title across sessions", () =>
+  Effect.gen(function* () {
+    const writer = yield* makeAudiobookshelf(network);
+    const reader = yield* makeAudiobookshelf(network);
+    const admin = { ...credentials, username: "fixture-admin" };
+    yield* writer.signIn(address, admin, () => Effect.void);
+    yield* reader.signIn(address, admin, () => Effect.void);
+    const { id } = yield* checkBooksLibrary(writer);
+    const bookmark = { positionSeconds: 35.25, title: "The turning point" };
+    yield* writer.saveBookmark(id, bookmark);
+    yield* Effect.ensuring(
+      Effect.gen(function* () {
+        expect((yield* reader.readAllBookmarks).items).toContainEqual({ bookId: id, ...bookmark });
+        const renamed = { ...bookmark, title: "The crossing" };
+        yield* reader.saveBookmark(id, renamed);
+        expect(yield* writer.readBookmarks(id)).toContainEqual(renamed);
+        yield* reader.removeBookmark(id, bookmark.positionSeconds);
+        expect((yield* writer.readAllBookmarks).items).not.toContainEqual({
+          bookId: id,
+          ...renamed,
+        });
+      }),
+      writer.removeBookmark(id, bookmark.positionSeconds).pipe(Effect.ignore),
+    );
+  }),
+);
+
 fixture("recovers a rotating Audiobookshelf session after a lost refresh response", () =>
   Effect.gen(function* () {
     // Reject the old access token through the real API without waiting for its expiry.

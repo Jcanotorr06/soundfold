@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
@@ -20,6 +21,7 @@ import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
   type Book,
+  type BookBookmark,
   BooksAndShowsSource,
   type BooksAndShowsSourceService,
   MusicSource,
@@ -66,12 +68,17 @@ const openApp = Effect.fnUntraced(function* (
     progress = new Map<string, KeptProgress>(),
     books = shelf,
     progressSource,
+    bookmarkSource,
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
     readonly progress?: ReadonlyMap<string, KeptProgress>;
     readonly books?: ReadonlyArray<Book>;
     readonly progressSource?: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">;
+    readonly bookmarkSource?: Pick<
+      BooksAndShowsSourceService,
+      "readAllBookmarks" | "saveBookmark" | "removeBookmark"
+    >;
   } = {},
 ) {
   const connection = createStore<SourceStatus>(() => ({
@@ -96,6 +103,7 @@ const openApp = Effect.fnUntraced(function* (
     }),
     Effect.provideService(BooksAndShowsSource, {
       ...progressSource,
+      ...bookmarkSource,
       resolveSpoken: () => Effect.succeed(media),
     }),
     Effect.provideService(MusicOnDevice, { connection, covers, storage, settings, notices }),
@@ -109,6 +117,7 @@ const openApp = Effect.fnUntraced(function* (
       storage,
       settings,
       notices,
+      bookmarkTitle: () => "From the notification",
     }),
   );
   /** Plays for so many seconds, as time also passes. */
@@ -122,6 +131,7 @@ const openApp = Effect.fnUntraced(function* (
   return {
     ...device,
     ...core.commands.player,
+    bookmarks: core.bookmarks,
     listen,
     connection,
     settings,
@@ -601,6 +611,94 @@ it.effect("another Chapter offers the way back until a minute was listened to", 
     yield* playBook("light");
     expect(notice()).toBeUndefined();
   }),
+);
+
+it.effect("rechecks a queued bookmark deletion after an earlier edit reaches the server", () =>
+  Effect.gen(function* () {
+    const removed = { bookId: "tides", positionSeconds: 20, title: "Delete this" };
+    const saved = { bookId: "tides", positionSeconds: 120, title: "Keep this" };
+    const offline = Effect.fail(new SourceFailure({ reason: "offline" }));
+    const remote = new Map<number, BookBookmark>([[20, removed]]);
+    let online = true;
+    const bookmarkSource = {
+      readAllBookmarks: Effect.suspend(() =>
+        online ? Effect.succeed({ items: [...remote.values()], unreadable: [] }) : offline,
+      ),
+      saveBookmark: (bookId, bookmark) =>
+        Effect.sync(() => {
+          remote.set(bookmark.positionSeconds, { bookId, ...bookmark });
+          // Audiobookshelf's own app recreates the bookmark after Soundfold read the list.
+          remote.set(20, removed);
+        }),
+      removeBookmark: (_bookId, seconds) => Effect.sync(() => void remote.delete(seconds)),
+    } satisfies NonNullable<NonNullable<Parameters<typeof openApp>[1]>["bookmarkSource"]>;
+    const app = yield* openApp(yield* makePretendStorage, { bookmarkSource });
+    yield* app.playBook("tides");
+    while (!app.bookmarks?.state.getState()?.get("tides")) yield* TestClock.adjust("1 second");
+    expect(app.bookmarks?.state.getState()?.get("tides")).toEqual([removed]);
+
+    online = false;
+    expect(yield* app.saveBookmark(saved)).toBe(true);
+    expect(yield* app.removeBookmark("tides", 20)).toBe(true);
+    expect(app.bookmarks?.state.getState()?.get("tides")).toEqual([saved]);
+    remote.delete(20);
+    online = true;
+    yield* app.bookmarks?.refresh ?? Effect.void;
+    yield* TestClock.adjust("1 second");
+    expect([...remote.values()]).toEqual([saved]);
+  }),
+);
+
+it.effect(
+  "keeps an offline bookmark from the notification and can go there and back after reopening",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* makePretendServer;
+      const source = server.booksAndShows();
+      yield* source.signIn(
+        account.address,
+        { kind: "password", username: "fixture", password: Redacted.make("fixture-password") },
+        () => Effect.void,
+      );
+      const storage = yield* makePretendStorage;
+      const first = yield* Scope.make();
+      const app = yield* openApp(storage, { bookmarkSource: source }).pipe(Scope.provide(first));
+      while (!app.bookmarks?.state.getState()) yield* TestClock.adjust("1 second");
+      yield* app.playBook("tides");
+      yield* app.seek(120.5);
+      yield* server.setOnline(false);
+      yield* app.press({ type: "bookmark" });
+      yield* TestClock.adjust("1 second");
+      const bookmark = { bookId: "tides", positionSeconds: 120.5, title: "From the notification" };
+      expect(app.bookmarks?.state.getState()?.get("tides")).toEqual([bookmark]);
+      yield* Scope.close(first, Exit.void);
+
+      const reopened = yield* openApp(storage, { bookmarkSource: source });
+      while (!reopened.bookmarks?.state.getState()) yield* TestClock.adjust("1 second");
+      expect(reopened.bookmarks?.state.getState()?.get("tides")).toEqual([bookmark]);
+      yield* server.setOnline(true);
+      yield* source.saveBookmark("tides", { title: "From Audiobookshelf", positionSeconds: 85 });
+      yield* reopened.bookmarks?.setForeground(true) ?? Effect.void;
+      yield* TestClock.adjust("1 second");
+      expect(yield* source.readBookmarks("tides")).toContainEqual({
+        positionSeconds: 120.5,
+        title: "From the notification",
+      });
+      expect(reopened.bookmarks?.state.getState()?.get("tides")).toContainEqual({
+        bookId: "tides",
+        title: "From Audiobookshelf",
+        positionSeconds: 85,
+      });
+
+      yield* reopened.playBook("tides");
+      yield* reopened.seek(70);
+      yield* reopened.goToBookmark("tides", 120.5);
+      expect(reopened.state().player.positionSeconds).toBe(120.5);
+      const notice = reopened.notice();
+      expect(notice).toMatchObject({ type: "jumped", to: "bookmark" });
+      yield* reopened.notices.act(notice?.id ?? -1);
+      expect(reopened.state().player.positionSeconds).toBe(70);
+    }),
 );
 
 it.effect("each Book keeps its own speed, and the others follow the one in Settings", () =>

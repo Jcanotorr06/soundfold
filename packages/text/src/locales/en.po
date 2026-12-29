@@ -92,6 +92,10 @@ msgstr "{minutes} min"
 msgid "{name} · {0}"
 msgstr "{name} · {0}"
 
+#: packages/text/src/index.ts
+msgid "{name} · {time}"
+msgstr "{name} · {time}"
+
 #: apps/web/src/player/player-page.tsx
 #: apps/web/src/shell/page.tsx
 msgid "{name} · Soundfold"
@@ -147,6 +151,12 @@ msgstr "{spoken} left"
 #: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/android/src/playback/extra-buttons.ts
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Add bookmark"
+msgstr "Add bookmark"
 
 #: apps/android/src/library/use-add-to-playlist.ts
 #: apps/web/src/library/add-to-playlist-items.tsx
@@ -282,6 +292,23 @@ msgstr "Book"
 msgid "Book {sequence} of {title}"
 msgstr "Book {sequence} of {title}"
 
+#: packages/text/src/index.ts
+msgid "Bookmark at {time}"
+msgstr "Bookmark at {time}"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Bookmark title"
+msgstr "Bookmark title"
+
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/chapters-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Bookmarks"
+msgstr "Bookmarks"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 #: packages/text/src/index.ts
@@ -294,6 +321,11 @@ msgstr "Books"
 #: apps/web/src/library/playlist-page.tsx
 msgid "By {owner}"
 msgstr "By {owner}"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Cancel"
+msgstr "Cancel"
 
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/source-settings.tsx
@@ -325,6 +357,10 @@ msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or late
 #: apps/web/src/library/track-table.tsx
 msgid "Clear the selection"
 msgstr "Clear the selection"
+
+#: apps/web/src/player/chapters-list.tsx
+msgid "Close the Bookmarks"
+msgstr "Close the Bookmarks"
 
 #: apps/web/src/player/chapters-list.tsx
 msgid "Close the Chapters"
@@ -421,6 +457,11 @@ msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
 #: apps/web/src/settings/settings-page.tsx
 msgid "Dark"
 msgstr "Dark"
+
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "Delete bookmark"
+msgstr "Delete bookmark"
 
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
@@ -691,6 +732,11 @@ msgstr "Next Chapter"
 msgid "No app on this device could open the link."
 msgstr "No app on this device could open the link."
 
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "No bookmarks yet."
+msgstr "No bookmarks yet."
+
 #: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
 msgid "No favourite albums yet."
@@ -916,6 +962,13 @@ msgstr "Remove"
 msgid "Removed from the Queue"
 msgstr "Removed from the Queue"
 
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "Rename bookmark"
+msgstr "Rename bookmark"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Repeat"
@@ -955,6 +1008,15 @@ msgstr "Run interface checks"
 #: apps/android/src/app/core-checks.tsx
 msgid "Running interface checks…"
 msgstr "Running interface checks…"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Save"
+msgstr "Save"
+
+#: packages/text/src/index.ts
+msgid "Saved bookmarks were damaged. Some unsent changes may have been lost."
+msgstr "Saved bookmarks were damaged. Some unsent changes may have been lost."
 
 #: packages/text/src/index.ts
 msgid "Saved favourites were damaged. Some unsent changes may have been lost."
@@ -1118,6 +1180,12 @@ msgstr "Speed, {now}"
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+#: packages/text/src/index.ts
+msgid "The bookmark change could not be saved on this device."
+msgstr "The bookmark change could not be saved on this device."
 
 #: packages/text/src/index.ts
 msgid "The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
@@ -1392,6 +1460,10 @@ msgid "You finished every Episode."
 msgstr "You finished every Episode."
 
 #: packages/text/src/index.ts
+msgid "You moved to a bookmark"
+msgstr "You moved to a bookmark"
+
+#: packages/text/src/index.ts
 msgid "You moved to another Chapter"
 msgstr "You moved to another Chapter"
 
@@ -1407,6 +1479,10 @@ msgstr "Your server doesn't have this Episode any more."
 #: apps/web/src/library/show-page.tsx
 msgid "Your server has no Episodes of this Show yet."
 msgstr "Your server has no Episodes of this Show yet."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the bookmark change."
+msgstr "Your server refused the bookmark change."
 
 #: packages/text/src/index.ts
 msgid "Your server refused the favourite change."

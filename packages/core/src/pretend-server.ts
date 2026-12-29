@@ -343,6 +343,15 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
           "read-bookmarks",
           Effect.sync(() => Array.from(bookmarks.get(id)?.values() ?? [])),
         ),
+      readAllBookmarks: request(
+        "read-all-bookmarks",
+        Effect.sync(() => ({
+          items: Array.from(bookmarks).flatMap(([bookId, entries]) =>
+            Array.from(entries.values(), (item) => ({ bookId, ...item })),
+          ),
+          unreadable: [],
+        })),
+      ),
       saveBookmark: (id, bookmark) =>
         request(
           "save-bookmark",

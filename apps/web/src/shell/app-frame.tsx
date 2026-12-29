@@ -208,11 +208,14 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   // Stays open from page to page.
   const [isListOpen, showList] = useState(false);
   const book = useCurrentBook();
-  // Not every Book has Chapters.
-  const hasList = !book || book.chapters.length > 0;
-  const isListShown = isListOpen && !isPlayer && hasList;
+  const isListShown = isListOpen && !isPlayer;
   const listButton = book ? (
-    <SidePanelButton name={t`Chapters`} icon="listNumbers" shown={isListShown} show={showList} />
+    <SidePanelButton
+      name={book.chapters.length > 0 ? t`Chapters` : t`Bookmarks`}
+      icon={book.chapters.length > 0 ? "listNumbers" : "bookmarkSimple"}
+      shown={isListShown}
+      show={showList}
+    />
   ) : (
     <QueueButton shown={isListShown} show={showList} />
   );
@@ -268,7 +271,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
         {!isPlayer && (
           <Covering edge="bottom">
             <NoticeStrip />
-            <BottomBar listButton={hasList && listButton} />
+            <BottomBar listButton={listButton} />
             <div className="pointer-events-auto border-t bg-background md:hidden">
               <BottomNavigation />
             </div>

@@ -13,6 +13,7 @@ export interface ExtraButton {
     | "repeat-track"
     | "previous-chapter"
     | "next-chapter"
+    | "bookmark"
     | SpeedIcon;
   readonly label: string;
 }

@@ -16,6 +16,11 @@ export type BookSettings = Pick<
   Settings,
   "bookSpeed" | "bookBackSeconds" | "bookForwardSeconds" | "goBackOnResume"
 >;
+export interface BookmarkSpot {
+  readonly bookId: string;
+  readonly positionSeconds: number;
+  readonly chapter?: { readonly title: string; readonly number: number };
+}
 
 /** What the core needs to play Books and to keep each one's Place on the device. */
 export interface BooksOnDeviceService {
@@ -28,6 +33,8 @@ export interface BooksOnDeviceService {
   readonly storage: StorageService;
   readonly settings: Pick<StoreApi<BookSettings>, "getState" | "subscribe">;
   readonly refreshProgress?: Effect.Effect<void>;
+  /** A localized title for a bookmark saved from a media control outside the app. */
+  readonly bookmarkTitle?: (spot: BookmarkSpot) => string;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
     readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;

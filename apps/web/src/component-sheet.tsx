@@ -147,6 +147,7 @@ const plainItems = ["one", "two"].map((name) => (
 const menuItems = (
   <>
     {plainItems}
+    <DropdownMenuItem variant="destructive">{"delete"}</DropdownMenuItem>
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>{"more"}</DropdownMenuSubTrigger>
       <DropdownMenuSubContent>{plainItems}</DropdownMenuSubContent>

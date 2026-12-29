@@ -202,6 +202,8 @@ export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> 
         "authorization, content-type, x-return-tokens, x-refresh-token",
     };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (url.pathname === "/api/me/bookmarks")
+      return route.fulfill({ json: { bookmarks: [] }, headers });
     const encoded = /^\/api\/me\/progress\/([^/]+)$/u.exec(url.pathname)?.[1];
     if (encoded) {
       const id = decodeURIComponent(encoded);

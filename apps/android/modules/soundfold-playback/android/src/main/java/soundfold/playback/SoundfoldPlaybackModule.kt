@@ -76,6 +76,7 @@ private val icons =
         "speed" to CommandButton.ICON_PLAYBACK_SPEED,
         "previous-chapter" to CommandButton.ICON_PREVIOUS,
         "next-chapter" to CommandButton.ICON_NEXT,
+        "bookmark" to CommandButton.ICON_BOOKMARK_UNFILLED,
     )
 
 private const val EXACT_SEEKING = "x-soundfold-exact-seeking"
