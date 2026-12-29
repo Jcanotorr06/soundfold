@@ -85,8 +85,18 @@ export const startCore = Effect.gen(function* () {
     ),
   );
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
-  const { skip, seek, jump, setSpeed } = listening.commands;
+  const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
+  const { playBook, goToChapter, skipChapter } = listening.commands;
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
+
+  /** Changes the Track, or skips by the set lengths in a Book or an Episode. */
+  const step = (direction: -1 | 1) =>
+    Effect.suspend(() => {
+      const { item } = listening.state.getState().player;
+      if (!isSpoken(item)) return skip(direction);
+      const { backSeconds, forwardSeconds } = item?.skips ?? defaultSkips;
+      return jump(direction === 1 ? forwardSeconds : -backSeconds);
+    });
 
   const commands = {
     player: {
@@ -96,6 +106,9 @@ export const startCore = Effect.gen(function* () {
         playerAction("play-tracks", playTracks(tracks, index)),
       playShuffled: (tracks: Parameters<typeof playShuffled>[0]) =>
         playerAction("play-shuffled", playShuffled(tracks)),
+      playBook: (id: string) => playerAction("play-book", playBook(id)),
+      goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
+      skipChapter: (direction: -1 | 1) => playerAction("skip-chapter", skipChapter(direction)),
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
@@ -106,10 +119,13 @@ export const startCore = Effect.gen(function* () {
       playAt: (index: number) => playerAction("play-at", playAt(index)),
       toggleShuffle: playerAction("toggle-shuffle", toggleShuffle),
       stepRepeat: playerAction("step-repeat", stepRepeat),
-      skip: (step: -1 | 1) => playerAction("skip", skip(step)),
+      previous: playerAction("previous", step(-1)),
+      next: playerAction("next", step(1)),
+      skip: (direction: -1 | 1) => playerAction("skip", skip(direction)),
       seek: (seconds: number) => playerAction("seek", seek(seconds)),
       jump: (seconds: number) => playerAction("jump", jump(seconds)),
       setSpeed: (speed: number) => playerAction("set-speed", setSpeed(speed)),
+      stepSpeed: playerAction("step-speed", stepSpeed),
     },
     music: {
       readQueue: logOperation(
@@ -153,9 +169,9 @@ export const startCore = Effect.gen(function* () {
       case "pause":
         return commands.player.pause;
       case "next":
-        return isSpoken(item) ? commands.player.jump(forwardSeconds) : commands.player.skip(1);
+        return commands.player.next;
       case "previous":
-        return isSpoken(item) ? commands.player.jump(-backSeconds) : commands.player.skip(-1);
+        return commands.player.previous;
       case "skip-back":
         return commands.player.jump(-backSeconds);
       case "skip-forward":
@@ -166,8 +182,13 @@ export const startCore = Effect.gen(function* () {
         return commands.player.toggleShuffle;
       case "repeat":
         return commands.player.stepRepeat;
-      // Bind these to listening rules when car commands ship.
       case "change-speed":
+        return commands.player.stepSpeed;
+      case "previous-chapter":
+        return commands.player.skipChapter(-1);
+      case "next-chapter":
+        return commands.player.skipChapter(1);
+      // Bind this when bookmarks ship.
       case "bookmark":
         return Effect.void;
     }

@@ -6,6 +6,8 @@ import { logOperation } from "./observability.ts";
 interface Offer {
   /** Does what the notice offers. If that can fail, it shows a notice of its own. */
   readonly action: Effect.Effect<void>;
+  /** Runs when the listener doesn't want it. */
+  readonly onDismiss?: Effect.Effect<void>;
 }
 
 interface Failure {
@@ -17,6 +19,8 @@ interface Failure {
 export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
   | ({ readonly type: "continued"; readonly device: string } & Offer)
+  /** To another Chapter of the Book. */
+  | ({ readonly type: "jumped" } & Offer)
   | {
       readonly type:
         | "favourite-refused"
@@ -26,6 +30,7 @@ export type Notice =
         | "playlist-unsaved"
         | "playlists-damaged"
         | "recent-queues-unreadable"
+        | "places-damaged"
         | "link-unopened";
     }
   /** So many Tracks couldn't be added. */
@@ -136,7 +141,15 @@ export const makeNotices = Effect.gen(function* () {
           entries = entries.filter(({ notice }) => causeOf(notice) !== cause);
         }),
       ),
-    dismiss: (id: number) => logOperation("command.notices.dismiss", remove(id)),
+    dismiss: (id: number) =>
+      logOperation(
+        "command.notices.dismiss",
+        Effect.suspend(() => {
+          const notice = entries.find((entry) => entry.notice.id === id)?.notice;
+          const onDismiss = notice && "action" in notice ? notice.onDismiss : undefined;
+          return Effect.andThen(remove(id), onDismiss ?? Effect.void);
+        }),
+      ),
     /** Does what the notice offers and takes it away, unless it has already gone. */
     act: (id: number) =>
       logOperation(

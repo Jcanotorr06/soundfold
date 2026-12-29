@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
-import type { Medium } from "./player.ts";
+import { defaultSkips, type Medium } from "./player.ts";
 import type { ReplayGain } from "./replay-gain.ts";
 import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -15,7 +15,21 @@ export interface Settings {
   /** From 0 to 1. Only browsers and Windows have one, because a phone has buttons for it. */
   readonly volume: number;
   readonly replayGain: ReplayGain;
+  /** For each Book that hasn't been given a speed of its own. */
+  readonly bookSpeed: number;
+  readonly bookBackSeconds: number;
+  readonly bookForwardSeconds: number;
+  /** Whether resuming a Book goes back a little. docs/listening.md#resuming */
+  readonly goBackOnResume: boolean;
 }
+
+/** The speeds to choose from: 0.5 to 3, in steps of 0.1. docs/listening.md#settings */
+export const speedChoices: ReadonlyArray<number> = Array.from(
+  { length: 26 },
+  (_, step) => (step + 5) / 10,
+);
+/** The skip lengths to choose from, in seconds. */
+export const skipChoices: ReadonlyArray<number> = [5, 10, 15, 30, 45, 60];
 
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
@@ -39,6 +53,10 @@ export const makeSettings = Effect.gen(function* () {
       libraryMedium: "music",
       volume: 1,
       replayGain: "automatic",
+      bookSpeed: 1,
+      bookBackSeconds: defaultSkips.backSeconds,
+      bookForwardSeconds: defaultSkips.forwardSeconds,
+      goBackOnResume: true,
       saved: true,
     }),
   );
@@ -78,6 +96,10 @@ export const makeSettings = Effect.gen(function* () {
       const medium = yield* opened.read(record("libraryMedium"));
       const volume = Number((yield* opened.read(record("volume"))) ?? 1);
       const replayGain = yield* opened.read(record("replayGain"));
+      const speed = Number(yield* opened.read(record("bookSpeed")));
+      const back = Number(yield* opened.read(record("bookBackSeconds")));
+      const forward = Number(yield* opened.read(record("bookForwardSeconds")));
+      const goBack = yield* opened.read(record("goBackOnResume"));
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
@@ -85,6 +107,10 @@ export const makeSettings = Effect.gen(function* () {
         libraryMedium: mediums.find((known) => known === medium) ?? "music",
         volume: volume >= 0 && volume <= 1 ? volume : 1,
         replayGain: replayGains.find((known) => known === replayGain) ?? "automatic",
+        bookSpeed: speedChoices.includes(speed) ? speed : 1,
+        bookBackSeconds: skipChoices.includes(back) ? back : defaultSkips.backSeconds,
+        bookForwardSeconds: skipChoices.includes(forward) ? forward : defaultSkips.forwardSeconds,
+        goBackOnResume: goBack !== "false",
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

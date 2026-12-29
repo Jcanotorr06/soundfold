@@ -6,7 +6,7 @@ import { episodeNotes, heardEpisodes, showDetails, showLibraries } from "./made-
 const booksAddress = "https://audiobookshelf.test";
 const DAY = Date.UTC(2025, 0, 1);
 
-interface MadeUpBook {
+export interface MadeUpBook {
   readonly id: string;
   readonly libraryId: string;
   readonly title: string;
@@ -18,9 +18,15 @@ interface MadeUpBook {
   readonly chapters?: ReadonlyArray<{ readonly start: number; readonly title: string }>;
   /** One, unless it says otherwise. An ebook has none. */
   readonly numTracks?: number;
+  /** Its sound, for one that a journey plays. */
+  readonly audio?: { readonly file: Buffer; readonly contentType: string };
+  /** In seconds. Two hours, unless it says otherwise. */
+  readonly duration?: number;
+  /** How far it was heard. */
+  readonly currentTime?: number;
 }
 
-/** Each lasts two hours. They are in the order that the server got them, in two of its libraries. */
+/** They are in the order that the server got them, in two of its libraries. */
 const books: ReadonlyArray<MadeUpBook> = [
   {
     id: "night-tide",
@@ -71,14 +77,14 @@ const mediaProgress = [
   ...heardEpisodes,
 ];
 
-const details = ({ numTracks = 1, ...book }: MadeUpBook, index: number) => ({
+const details = ({ numTracks = 1, duration = 7200, ...book }: MadeUpBook, index: number) => ({
   id: book.id,
   libraryId: book.libraryId,
   addedAt: DAY + index,
   updatedAt: DAY,
   media: {
     coverPath: "/cover.jpg",
-    duration: 7200,
+    duration,
     numTracks,
     metadata: {
       title: book.title,
@@ -91,10 +97,9 @@ const details = ({ numTracks = 1, ...book }: MadeUpBook, index: number) => ({
       seriesName: book.sequence ? `The Voyages #${book.sequence}` : "",
     },
     chapters: book.chapters ?? [],
-    tracks: [{ duration: 7200 }],
+    tracks: [{ duration }],
   },
 });
-const allDetails = [...books.map(details), ...showDetails];
 
 const wholePage = (results: ReadonlyArray<unknown>) => ({ results, total: results.length });
 
@@ -126,13 +131,28 @@ const user = {
   refreshToken: "made-up",
 };
 
-function replyTo({ pathname, searchParams }: URL, body: string | null): unknown {
+function replyTo(
+  { pathname, searchParams }: URL,
+  body: string | null,
+  more: ReadonlyArray<MadeUpBook>,
+): unknown {
+  const allDetails = [...[...books, ...more].map(details), ...showDetails];
   const [, , kind, id, part] = pathname.split("/");
   if (kind === "podcasts") return { id: pathname.split("/").at(-1), description: episodeNotes };
   if (pathname === "/status") return { app: "audiobookshelf", serverVersion: "3.0.1" };
   if (pathname === "/login" || pathname === "/auth/refresh" || kind === "authorize")
     return { user };
-  if (kind === "me") return { mediaProgress };
+  if (kind === "me") {
+    const begun = more.flatMap(({ id: bookId, currentTime }, at) =>
+      currentTime === undefined ? [] : [heard(bookId, currentTime, at)],
+    );
+    return { mediaProgress: [...mediaProgress, ...begun] };
+  }
+  if (part === "play") {
+    const { duration = 7200, audio } = more.find((book) => book.id === id) ?? {};
+    const audioTracks = [{ index: 1, duration, mimeType: audio?.contentType }];
+    return { id, playMethod: 0, duration, audioTracks };
+  }
   if (kind === "items") {
     return { libraryItems: allDetails.filter(({ id: asked }) => body?.includes(`"${asked}"`)) };
   }
@@ -152,8 +172,25 @@ function replyTo({ pathname, searchParams }: URL, body: string | null): unknown 
   return { results: listed.slice(page * limit, (page + 1) * limit), total: listed.length };
 }
 
+/** The part of a file that a player asks for. */
+function sendAudio(route: Route, { file, contentType }: NonNullable<MadeUpBook["audio"]>) {
+  const asked = /^bytes=(\d+)-(\d*)$/u.exec(route.request().headers()["range"] ?? "");
+  const start = Number(asked?.[1] ?? 0);
+  const end = asked?.[2] ? Number(asked[2]) + 1 : file.length;
+  return route.fulfill({
+    status: asked ? 206 : 200,
+    body: file.subarray(start, end),
+    contentType,
+    headers: {
+      "access-control-allow-origin": "*",
+      "accept-ranges": "bytes",
+      ...(asked && { "content-range": `bytes ${start}-${end - 1}/${file.length}` }),
+    },
+  });
+}
+
 /** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
-export const routeAudiobookshelf = (page: Page) =>
+export const routeAudiobookshelf = (page: Page, more: ReadonlyArray<MadeUpBook> = []) =>
   page.route(`${booksAddress}/**`, (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -163,6 +200,9 @@ export const routeAudiobookshelf = (page: Page) =>
         "authorization, content-type, x-return-tokens, x-refresh-token",
     };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const played = /^\/public\/session\/([^/]+)\//u.exec(url.pathname)?.[1];
+    const audio = more.find(({ id }) => id === played)?.audio;
+    if (audio) return sendAudio(route, audio);
     // The one of Night Tide is grey, and twice as high as it is wide.
     if (/\/(cover|image)$/u.test(url.pathname))
       return route.fulfill({
@@ -172,7 +212,7 @@ export const routeAudiobookshelf = (page: Page) =>
         contentType: "image/bmp",
         headers,
       });
-    return route.fulfill({ json: replyTo(url, request.postData()), headers });
+    return route.fulfill({ json: replyTo(url, request.postData(), more), headers });
   });
 
 /** Holds back the replies that have the Books until the returned function runs. Route the server first. */

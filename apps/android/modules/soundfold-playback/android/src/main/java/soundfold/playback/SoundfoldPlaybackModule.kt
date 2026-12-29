@@ -68,6 +68,14 @@ private val icons =
         "repeat-off" to CommandButton.ICON_REPEAT_OFF,
         "repeat-queue" to CommandButton.ICON_REPEAT_ALL,
         "repeat-track" to CommandButton.ICON_REPEAT_ONE,
+        "speed-1" to CommandButton.ICON_PLAYBACK_SPEED_1_0,
+        "speed-1.2" to CommandButton.ICON_PLAYBACK_SPEED_1_2,
+        "speed-1.5" to CommandButton.ICON_PLAYBACK_SPEED_1_5,
+        "speed-1.8" to CommandButton.ICON_PLAYBACK_SPEED_1_8,
+        "speed-2" to CommandButton.ICON_PLAYBACK_SPEED_2_0,
+        "speed" to CommandButton.ICON_PLAYBACK_SPEED,
+        "previous-chapter" to CommandButton.ICON_PREVIOUS,
+        "next-chapter" to CommandButton.ICON_NEXT,
     )
 
 private const val EXACT_SEEKING = "x-soundfold-exact-seeking"
@@ -107,9 +115,7 @@ private class SoundfoldPlaybackExtension(
 
     override fun buttons(track: Track?): List<CommandButton> {
         if (track == null) return emptyList()
-        val speed = track.playbackValue("x-soundfold-speed-label")
-        return listOfNotNull(speed?.let { button(CommandButton.ICON_PLAYBACK_SPEED, it, "soundfold.speed") }) +
-            extraButtons.map { button(icons.getValue(it.icon), it.label, it.action) }
+        return extraButtons.map { button(icons.getValue(it.icon), it.label, it.action) }
     }
 
     private fun button(

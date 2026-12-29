@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { isPlaying, type Track } from "@soundfold/core";
+import { type Book, isPlaying, type Track } from "@soundfold/core";
 import { basePalette } from "@soundfold/design";
+import { namesText } from "@soundfold/text";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
@@ -13,15 +14,19 @@ import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
+import { GoToAuthorItems } from "../library/go-to-author-items.tsx";
+import { GoToBookItem } from "../library/go-to-book-item.tsx";
 import { GoToArtistItems } from "../library/go-to-artist-items.tsx";
 import { GoToAlbumItem } from "../library/track-menu-items.tsx";
-import { useCoverSource } from "../library/use-library.ts";
+import { type LibraryKind, useCoverSource } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
+import { ChaptersList } from "./chapters-list.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
-import { useCurrentTrack, useListening } from "./use-player.ts";
+import { BookSpeed } from "./speed-select.tsx";
+import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
 /** The full-screen player. It fills the window by itself, without the navigation and the bottom bar. */
@@ -30,6 +35,7 @@ export function PlayerPage() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const track = useCurrentTrack();
+  const book = useCurrentBook();
   const playing = useListening(isPlaying) ?? false;
   const name = t`Player`;
   return (
@@ -65,23 +71,65 @@ export function PlayerPage() {
               }
             />
           )}
+          {book && (
+            <MenuButton
+              name={book.title}
+              items={
+                <>
+                  <GoToBookItem bookId={book.id} />
+                  <GoToAuthorItems names={book.authors} />
+                </>
+              }
+            />
+          )}
         </div>
-        <div className="mx-auto max-w-xl">{track ? <Playing track={track} /> : <NothingYet />}</div>
+        <div className="mx-auto max-w-xl">
+          {track && <PlayingTrack track={track} />}
+          {/* By its ID, so that another Book's list opens at its own Chapter. */}
+          {book && <PlayingBook key={book.id} book={book} />}
+          {!track && !book && <NothingYet />}
+        </div>
       </main>
     </Lit>
   );
 }
 
-function Playing({ track }: { readonly track: Track }) {
-  const { t } = useLingui();
-  const source = useCoverSource(track.coverId);
+/** What the player shows of a Track or a Book. The list is always last. */
+function Playing({
+  title,
+  secondLine,
+  coverId,
+  library,
+  besideTitle,
+  children,
+  buttons,
+  listName,
+  listIcon,
+  list,
+}: {
+  readonly title: string;
+  readonly secondLine: string;
+  readonly coverId: string | undefined;
+  readonly library?: LibraryKind;
+  readonly besideTitle?: ReactNode;
+  /** Between the second line and the progress line. */
+  readonly children?: ReactNode;
+  /** Before the button that opens the list. */
+  readonly buttons?: ReactNode;
+  readonly listName: string;
+  readonly listIcon: "queue" | "listNumbers";
+  /** Without one, nothing opens it. */
+  readonly list: ReactNode;
+}) {
+  const source = useCoverSource(coverId, library);
   const theme = useTheme();
-  const [isQueueOpen, showQueue] = useState(false);
+  const [isOpen, showList] = useState(false);
+  const isListOpen = isOpen && Boolean(list);
   return (
     // The glow reaches 16% past the cover, and text is only readable beside it.
     <div
       className={
-        isQueueOpen
+        isListOpen
           ? "[--cover:min(18dvh,10rem)]"
           : "[--cover:min(42dvh,26rem,calc(100vw-2*var(--spacing-gutter)))]"
       }
@@ -108,10 +156,11 @@ function Playing({ track }: { readonly track: Track }) {
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-display text-balance">{track.title}</p>
-        <FavouriteButton kind="track" id={track.id} title={track.title} />
+        <p className="min-w-0 flex-1 text-display text-balance">{title}</p>
+        {besideTitle}
       </div>
-      <p className="mt-2 text-title text-muted-foreground">{track.artist}</p>
+      <p className="mt-2 text-title text-muted-foreground">{secondLine}</p>
+      {children}
       <div className="mt-6">
         <ProgressLine />
       </div>
@@ -122,22 +171,55 @@ function Playing({ track }: { readonly track: Track }) {
         <div className="grow">
           <Volume />
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Queue`}
-          aria-expanded={isQueueOpen}
-          onClick={() => showQueue(!isQueueOpen)}
-        >
-          <Icon name="queue" />
-        </Button>
+        {buttons}
+        {Boolean(list) && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={listName}
+            aria-expanded={isListOpen}
+            onClick={() => showList(!isListOpen)}
+          >
+            <Icon name={listIcon} />
+          </Button>
+        )}
       </div>
-      {isQueueOpen && (
-        <div className="mt-4 h-[max(50dvh,20rem)] border-t">
-          <QueueList />
-        </div>
-      )}
+      {isListOpen && <div className="mt-4 h-[max(50dvh,20rem)] border-t">{list}</div>}
     </div>
+  );
+}
+
+function PlayingTrack({ track: { id, title, artist, coverId } }: { readonly track: Track }) {
+  const { t } = useLingui();
+  return (
+    <Playing
+      title={title}
+      secondLine={artist}
+      coverId={coverId}
+      besideTitle={<FavouriteButton kind="track" id={id} title={title} />}
+      listName={t`Queue`}
+      listIcon="queue"
+      list={<QueueList />}
+    />
+  );
+}
+
+function PlayingBook({ book }: { readonly book: Book }) {
+  const { t } = useLingui();
+  const chapter = useChapterName();
+  return (
+    <Playing
+      title={book.title}
+      secondLine={namesText(book.authors)}
+      coverId={book.coverId}
+      library="books"
+      buttons={<BookSpeed />}
+      listName={t`Chapters`}
+      listIcon="listNumbers"
+      list={book.chapters.length > 0 && <ChaptersList book={book} />}
+    >
+      {chapter !== undefined && <p className="mt-2 text-body">{chapter}</p>}
+    </Playing>
   );
 }
 

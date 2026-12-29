@@ -13,6 +13,8 @@ export type MenuItem = {
   readonly name: string;
   /** Tells apart items that can have the same name. */
   readonly id?: string;
+  /** For a menu that chooses one of its items: whether this is the one. */
+  readonly checked?: boolean;
 } & (
   | { readonly onPress: () => void }
   /** Opens a list of its own in the place of the menu. Back returns to the menu. */
@@ -68,7 +70,8 @@ export function WithMenu({
   );
 }
 
-function Menu({
+/** A list to choose from, over the lower part of the screen. */
+export function Menu({
   name,
   items,
   close,
@@ -116,9 +119,12 @@ function Menu({
               {shown.items.map((item) => (
                 <Pressable
                   key={item.id ?? item.name}
-                  accessibilityRole="menuitem"
+                  accessibilityRole={item.checked === undefined ? "menuitem" : "radio"}
                   accessibilityLabel={item.name}
-                  accessibilityState={"items" in item ? { expanded: false } : {}}
+                  accessibilityState={{
+                    ...("items" in item ? { expanded: false } : {}),
+                    ...(item.checked === undefined ? {} : { checked: item.checked }),
+                  }}
                   className="-mx-3 min-h-12 flex-row items-center justify-between gap-4 rounded-xl px-3 py-2 active:bg-secondary"
                   onPress={() => {
                     if ("items" in item) {
@@ -130,6 +136,7 @@ function Menu({
                   }}
                 >
                   <Text className="shrink text-body text-foreground">{item.name}</Text>
+                  {item.checked === true && <Icon name="check" color="--primary" />}
                   {"items" in item && (
                     <View className="-rotate-90 rtl:rotate-90">
                       <Icon name="caretDown" />

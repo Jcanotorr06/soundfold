@@ -45,9 +45,9 @@ export function useGoToArtist(from: From = "library") {
   };
 }
 
-export function useGoToBook() {
+export function useGoToBook(from: From = "library") {
   const { t } = useLingui();
-  const open = useOpen("library");
+  const open = useOpen(from);
   return (id: string): MenuItem => ({
     name: t`Go to Book`,
     onPress: () => open({ pathname: "/library/books/[id]", params: { id } }),
@@ -64,9 +64,9 @@ export function useGoToShow() {
 }
 
 /** One for each author that a Book names. */
-export function useGoToAuthor() {
+export function useGoToAuthor(from: From = "library") {
   const { t } = useLingui();
-  const open = useOpen("library");
+  const open = useOpen(from);
   const library = useRunningLibrary("books");
   const here = useContext(AuthorPageContext);
   return (names: ReadonlyArray<string>): ReadonlyArray<MenuItem> => {

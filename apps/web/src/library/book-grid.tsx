@@ -1,14 +1,13 @@
-import { Trans } from "@lingui/react/macro";
 import type { Book } from "@soundfold/core";
 import { namesText } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { DropdownMenuItem } from "#components/ui/dropdown-menu.tsx";
 import { WithMenu } from "#components/with-menu.tsx";
 
 import { CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
+import { GoToBookItem } from "./go-to-book-item.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
 /** Books side by side, on a page of their own or on that of an author, a series or a collection. */
@@ -32,9 +31,7 @@ export function BookTile({
       buttonClassName="absolute -end-3 top-1 mt-[100%]"
       items={
         <>
-          <DropdownMenuItem render={<Link to="/library/books/$bookId" params={{ bookId: id }} />}>
-            <Trans>Go to Book</Trans>
-          </DropdownMenuItem>
+          <GoToBookItem bookId={id} />
           <GoToAuthorItems names={authors} />
         </>
       }

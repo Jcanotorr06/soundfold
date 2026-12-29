@@ -1,4 +1,5 @@
 // Design tokens, the icons and the cover color calculation, as plain functions and values.
+export { archesPath } from "./arches.ts";
 export { mix } from "./color.ts";
 export { COVER_SAMPLE, type CoverPixels, GLOW_REACH } from "./cover-light.ts";
 export { type IconName, iconPaths, iconViewBox } from "./icons.ts";

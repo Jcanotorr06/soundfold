@@ -1,6 +1,21 @@
 import { requireNativeModule } from "expo";
 
-type ButtonIcon = "shuffle-on" | "shuffle-off" | "repeat-off" | "repeat-queue" | "repeat-track";
+/** Named after the speed that they show. The last one is for any other. */
+export type SpeedIcon = "speed-1" | "speed-1.2" | "speed-1.5" | "speed-1.8" | "speed-2" | "speed";
+
+export interface ExtraButton {
+  readonly action: string;
+  readonly icon:
+    | "shuffle-on"
+    | "shuffle-off"
+    | "repeat-off"
+    | "repeat-queue"
+    | "repeat-track"
+    | "previous-chapter"
+    | "next-chapter"
+    | SpeedIcon;
+  readonly label: string;
+}
 
 /** Our own Kotlin, in modules/soundfold-playback. */
 interface PlaybackModule {
@@ -11,14 +26,8 @@ interface PlaybackModule {
     event: "onPlaybackCommand",
     listener: (event: { readonly action: string }) => void,
   ) => { readonly remove: () => void };
-  /** The buttons beside previous, play and next, on the notification and in a car. */
-  readonly showButtons: (
-    buttons: ReadonlyArray<{
-      readonly action: string;
-      readonly icon: ButtonIcon;
-      readonly label: string;
-    }>,
-  ) => void;
+  /** The buttons beside the main ones, on the notification and in a car. */
+  readonly showButtons: (buttons: ReadonlyArray<ExtraButton>) => void;
 }
 
 export const playbackModule = () =>

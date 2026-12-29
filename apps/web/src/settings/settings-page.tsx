@@ -1,9 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Settings } from "@soundfold/core";
-import { useId } from "react";
+import { type Settings, skipChoices } from "@soundfold/core";
+import { spokenClock } from "@soundfold/text";
+import { type ReactNode, useId } from "react";
 
+import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 
+import { SpeedSelect } from "../player/speed-select.tsx";
 import { Page } from "../shell/page.tsx";
 import { SourceSettings } from "../sources/source-settings.tsx";
 import { settings } from "../start-up.ts";
@@ -52,6 +55,7 @@ export function SettingsPage() {
         ]}
         onChange={(value) => change({ replayGain: value })}
       />
+      <BookSettings change={change} />
       <SourceSettings />
       {/* Always there, because a screen reader announces only what changes inside it. */}
       <output className="mt-section block text-body text-muted-foreground">
@@ -60,6 +64,101 @@ export function SettingsPage() {
         )}
       </output>
     </Page>
+  );
+}
+
+function BookSettings({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
+  const { t } = useLingui();
+  const speed = useSetting((state) => state.bookSpeed);
+  const backSeconds = useSetting((state) => state.bookBackSeconds);
+  const forwardSeconds = useSetting((state) => state.bookForwardSeconds);
+  const goesBack = useSetting((state) => state.goBackOnResume);
+  return (
+    <>
+      <section className="mt-section">
+        <h2 className="text-heading">
+          <Trans>Books</Trans>
+        </h2>
+        <Row name={t`Speed`} intro={t`For each Book that you haven't given a speed of its own.`}>
+          <SpeedSelect
+            name={t`Speed`}
+            value={speed}
+            onChange={(bookSpeed) => change({ bookSpeed })}
+          />
+        </Row>
+        <Row name={t`Skip back`}>
+          <SkipSelect
+            name={t`Skip back`}
+            value={backSeconds}
+            onChange={(bookBackSeconds) => change({ bookBackSeconds })}
+          />
+        </Row>
+        <Row name={t`Skip forward`}>
+          <SkipSelect
+            name={t`Skip forward`}
+            value={forwardSeconds}
+            onChange={(bookForwardSeconds) => change({ bookForwardSeconds })}
+          />
+        </Row>
+      </section>
+      <Choice
+        name={t`Resuming a Book`}
+        intro={t`Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour.`}
+        value={goesBack ? "back" : "exact"}
+        options={[
+          { value: "back", label: t`Go back a little` },
+          { value: "exact", label: t`Continue exactly where you stopped` },
+        ]}
+        onChange={(value) => change({ goBackOnResume: value === "back" })}
+      />
+    </>
+  );
+}
+
+/** A setting on one line. What is in it has the name too, so a screen reader skips this one. */
+function Row({
+  name,
+  intro,
+  children,
+}: {
+  readonly name: string;
+  readonly intro?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0 grow basis-60">
+        <p aria-hidden className="text-body">
+          {name}
+        </p>
+        {intro !== undefined && <p className="text-caption text-muted-foreground">{intro}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SkipSelect({
+  name,
+  value,
+  onChange,
+}: {
+  readonly name: string;
+  readonly value: number;
+  readonly onChange: (seconds: number) => void;
+}) {
+  return (
+    <NativeSelect
+      aria-label={name}
+      value={value}
+      onChange={({ target }) => onChange(Number(target.value))}
+    >
+      {skipChoices.map((seconds) => (
+        <NativeSelectOption key={seconds} value={seconds}>
+          {spokenClock(seconds)}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
   );
 }
 

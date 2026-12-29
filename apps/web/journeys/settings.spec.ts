@@ -5,6 +5,7 @@ import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts"
 import { expectNoAxeViolations } from "./axe.ts";
 import { DARK, LIGHT } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
+import { waitUntilSaved } from "./wait-until-saved.ts";
 
 const option = (page: Page, group: string, name: string) =>
   page.getByRole("radiogroup", { name: group }).getByRole("radio", { name });
@@ -15,25 +16,6 @@ const choose = async (page: Page, group: string, name: string) => {
   await option(page, group, name).click();
   await expect(option(page, group, name)).toBeChecked();
 };
-
-/** A reload in the middle of a save stops it. The browser reads only once earlier saves are done. */
-const waitUntilSaved = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const opening = indexedDB.open("soundfold");
-        opening.addEventListener("error", () => reject(opening.error ?? new Error("No database.")));
-        opening.addEventListener("success", () => {
-          const database = opening.result;
-          const reading = database.transaction(database.objectStoreNames);
-          reading.objectStore("records").count();
-          reading.addEventListener("complete", () => {
-            database.close();
-            resolve();
-          });
-        });
-      }),
-  );
 
 test("settings are kept after a reload and in a new tab", async ({ context, page }) => {
   await openShell(page, "/settings");

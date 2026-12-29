@@ -1,5 +1,6 @@
 import {
   BooksAndShowsSource,
+  BooksOnDevice,
   makeFetchNetwork,
   makeNotices,
   makeSettings,
@@ -117,6 +118,13 @@ export const activeTab = Effect.runSync(
               settings: settings.state,
               notices,
               ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
+            }),
+            Effect.provideService(BooksOnDevice, {
+              connection: spoken.state,
+              library: booksAndShows.books,
+              storage,
+              settings: settings.state,
+              notices,
             }),
           ),
           libraries: {
