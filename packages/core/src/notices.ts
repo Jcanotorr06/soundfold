@@ -130,6 +130,10 @@ export const makeNotices = Effect.gen(function* () {
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
+    /** Whether a notice's time limit is paused by an accessibility hold. */
+    isHeld: (type: Notice["type"]) =>
+      holds.has("screen-reader") ||
+      (store.getState().notice?.type === type && (holds.has("focus") || holds.has("pointer"))),
     /** A failure is left out if its cause was told before and hasn't been cleared since. */
     show: (notice: Notice) =>
       logOperation(

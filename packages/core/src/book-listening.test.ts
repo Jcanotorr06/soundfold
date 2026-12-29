@@ -613,6 +613,22 @@ it.effect("another Chapter offers the way back until a minute was listened to", 
   }),
 );
 
+it.effect("a bookmark's way back waits while its notice is in use", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.playBook("tides");
+    yield* app.goToBookmark("tides", 120);
+    yield* app.notices.hold("focus", true);
+    yield* app.listen(60);
+    expect(app.notice()).toMatchObject({ type: "jumped", to: "bookmark" });
+    yield* app.notices.hold("focus", false);
+    yield* app.listen(59);
+    expect(app.notice()).toMatchObject({ type: "jumped", to: "bookmark" });
+    yield* app.listen(1);
+    expect(app.notice()).toBeUndefined();
+  }),
+);
+
 it.effect("rechecks a queued bookmark deletion after an earlier edit reaches the server", () =>
   Effect.gen(function* () {
     const removed = { bookId: "tides", positionSeconds: 20, title: "Delete this" };
@@ -698,6 +714,16 @@ it.effect(
       expect(notice).toMatchObject({ type: "jumped", to: "bookmark" });
       yield* reopened.notices.act(notice?.id ?? -1);
       expect(reopened.state().player.positionSeconds).toBe(70);
+
+      // The server can know about a rename that hasn't reached the notification's device yet.
+      yield* source.saveBookmark("tides", { positionSeconds: 120.5, title: "Renamed elsewhere" });
+      yield* reopened.seek(120.5);
+      yield* reopened.press({ type: "bookmark" });
+      yield* TestClock.adjust("1 second");
+      expect(yield* source.readBookmarks("tides")).toContainEqual({
+        positionSeconds: 120.5,
+        title: "Renamed elsewhere",
+      });
     }),
 );
 

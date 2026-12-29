@@ -11,13 +11,12 @@ import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { useTheme } from "../settings/use-theme.ts";
 import { useCommand } from "../use-command.ts";
-import { useBookmarks, useCore } from "./use-player.ts";
+import { useCore } from "./use-player.ts";
 
 export function BookmarkButton({ book }: { readonly book: Book }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const bookmarks = useBookmarks(book.id);
   const [draft, setDraft] = useState<BookBookmark>();
   if (!core?.bookmarks) return null;
   return (
@@ -30,13 +29,7 @@ export function BookmarkButton({ book }: { readonly book: Book }) {
           const result = await run(core.commands.player.bookmarkPosition);
           if (Result.isFailure(result) || result.success?.bookId !== book.id) return;
           const { positionSeconds } = result.success;
-          setDraft(
-            bookmarks?.find((bookmark) => bookmark.positionSeconds === positionSeconds) ?? {
-              bookId: book.id,
-              positionSeconds,
-              title: bookmarkTitle(result.success),
-            },
-          );
+          setDraft({ bookId: book.id, positionSeconds, title: bookmarkTitle(result.success) });
         }}
       >
         <Icon name="bookmarkSimple" />

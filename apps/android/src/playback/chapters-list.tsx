@@ -52,38 +52,41 @@ export function ChaptersList({
             {bookmarks.map((bookmark) => {
               const { bookId, positionSeconds, title } = bookmark;
               return (
-                <View key={positionSeconds} className="flex-row items-center gap-2 pe-3">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title}, ${spokenClock(positionSeconds)}`}
-                    className="min-h-14 min-w-0 grow flex-row items-center gap-4 py-2 active:bg-secondary"
-                    onPress={() => {
-                      if (!core) return;
-                      void run(core.commands.player.goToBookmark(bookId, positionSeconds));
-                      onJump();
-                    }}
-                  >
-                    <Text className="min-w-0 shrink grow text-body text-foreground">{title}</Text>
-                    <Text className="text-caption text-muted-foreground tabular-nums">
-                      {clockText(positionSeconds)}
-                    </Text>
-                  </Pressable>
-                  <WithMenu
-                    name={title}
-                    className=""
-                    items={() => [
-                      { name: t`Rename bookmark`, onPress: () => setEditing(bookmark) },
-                      {
-                        name: t`Delete bookmark`,
-                        destructive: true,
-                        onPress: () => {
-                          if (core)
-                            void run(core.commands.player.removeBookmark(bookId, positionSeconds));
-                        },
+                <WithMenu
+                  key={positionSeconds}
+                  name={title}
+                  className="flex-row items-center gap-2 pe-3"
+                  items={() => [
+                    { name: t`Rename bookmark`, onPress: () => setEditing(bookmark) },
+                    {
+                      name: t`Delete bookmark`,
+                      destructive: true,
+                      onPress: () => {
+                        if (core)
+                          void run(core.commands.player.removeBookmark(bookId, positionSeconds));
                       },
-                    ]}
-                  />
-                </View>
+                    },
+                  ]}
+                >
+                  {(openMenu) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${title}, ${spokenClock(positionSeconds)}`}
+                      className="min-h-14 min-w-0 grow flex-row items-center gap-4 py-2 active:bg-secondary"
+                      onLongPress={openMenu}
+                      onPress={() => {
+                        if (!core) return;
+                        void run(core.commands.player.goToBookmark(bookId, positionSeconds));
+                        onJump();
+                      }}
+                    >
+                      <Text className="min-w-0 shrink grow text-body text-foreground">{title}</Text>
+                      <Text className="text-caption text-muted-foreground tabular-nums">
+                        {clockText(positionSeconds)}
+                      </Text>
+                    </Pressable>
+                  )}
+                </WithMenu>
               );
             })}
           </View>

@@ -5,7 +5,7 @@ import * as Result from "effect/Result";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { DropdownMenuItem } from "#components/ui/dropdown-menu.tsx";
-import { MenuButton } from "#components/with-menu.tsx";
+import { WithMenu } from "#components/with-menu.tsx";
 
 import { Length } from "../library/length.tsx";
 import { useCommand } from "../use-command.ts";
@@ -69,22 +69,10 @@ export function ChaptersList({
               {bookmarks.map((bookmark) => {
                 const { bookId, positionSeconds, title } = bookmark;
                 return (
-                  <li key={positionSeconds} className="flex items-center">
-                    <button
-                      type="button"
-                      className="flex min-h-14 min-w-0 grow items-center gap-3 rounded-sm px-2 py-2 text-start hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      onClick={() => {
-                        if (core)
-                          void run(core.commands.player.goToBookmark(bookId, positionSeconds));
-                      }}
-                    >
-                      <span className="min-w-0 grow text-body wrap-anywhere">{title}</span>
-                      <span className="shrink-0 text-caption whitespace-nowrap text-muted-foreground tabular-nums">
-                        <Length seconds={positionSeconds} />
-                      </span>
-                    </button>
-                    <MenuButton
+                  <li key={positionSeconds}>
+                    <WithMenu
                       name={title}
+                      className="flex items-center"
                       items={
                         <>
                           <DropdownMenuItem onClick={() => setEditing(bookmark)}>
@@ -105,7 +93,21 @@ export function ChaptersList({
                           </DropdownMenuItem>
                         </>
                       }
-                    />
+                    >
+                      <button
+                        type="button"
+                        className="flex min-h-14 min-w-0 grow items-center gap-3 rounded-sm px-2 py-2 text-start hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        onClick={() => {
+                          if (core)
+                            void run(core.commands.player.goToBookmark(bookId, positionSeconds));
+                        }}
+                      >
+                        <span className="min-w-0 grow text-body wrap-anywhere">{title}</span>
+                        <span className="shrink-0 text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+                          <Length seconds={positionSeconds} />
+                        </span>
+                      </button>
+                    </WithMenu>
                   </li>
                 );
               })}

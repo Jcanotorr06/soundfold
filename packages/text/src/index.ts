@@ -80,7 +80,8 @@ export function clockText(seconds: number): string {
 }
 
 /** The suggested title for a bookmark, using the Chapter and its position in the Book. */
-export function bookmarkTitle({ positionSeconds, chapter }: BookmarkSpot): string {
+export function bookmarkTitle({ positionSeconds, chapter, savedTitle }: BookmarkSpot): string {
+  if (savedTitle) return savedTitle;
   const time = clockText(positionSeconds);
   if (!chapter) return t`Bookmark at ${time}`;
   const name = chapterText(chapter.title, chapter.number);

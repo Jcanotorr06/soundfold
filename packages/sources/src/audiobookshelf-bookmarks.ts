@@ -59,4 +59,4 @@ export const removeBookmark =
       `${pathFor(bookId)}/${positionSeconds}`,
       undefined,
       "DELETE",
-    ).pipe(Effect.asVoid);
+    ).pipe(Effect.flatMap(decode(Schema.Undefined)));

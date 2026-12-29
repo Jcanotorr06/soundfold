@@ -20,6 +20,7 @@ export interface BookmarkSpot {
   readonly bookId: string;
   readonly positionSeconds: number;
   readonly chapter?: { readonly title: string; readonly number: number };
+  readonly savedTitle?: string;
 }
 
 /** What the core needs to play Books and to keep each one's Place on the device. */
@@ -38,6 +39,7 @@ export interface BooksOnDeviceService {
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
     readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly isHeld?: (type: Notice["type"]) => boolean;
   };
 }
 

@@ -103,7 +103,26 @@ export const startCore = Effect.gen(function* () {
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
   const { playBook, markBookFinished, goToChapter, skipChapter } = listening.commands;
-  const { bookmarkPosition, goToBookmark } = listening.commands;
+  const { goToBookmark } = listening.commands;
+  const bookmarkPosition = logOperation(
+    "command.player.bookmark-position",
+    listening.commands.bookmarkPosition.pipe(
+      Effect.map((spot) => {
+        if (!spot) return undefined;
+        const saved = bookmarks?.state
+          .getState()
+          ?.get(spot.bookId)
+          ?.find(({ positionSeconds }) => positionSeconds === spot.positionSeconds);
+        return { ...spot, ...(saved && { savedTitle: saved.title }) };
+      }),
+    ),
+  );
+  const saveBookmark = (bookmark: BookBookmark, keepTitle = false) =>
+    Effect.suspend(() =>
+      bookmarks && listening.state.getState().book?.id === bookmark.bookId
+        ? bookmarks.save(bookmark, keepTitle)
+        : Effect.succeed(false),
+    );
   const { resumeQueue, add, move, remove, playAt, toggleShuffle, stepRepeat } = listening.commands;
 
   /** Changes the Track, or skips by the set lengths in a Book or an Episode. */
@@ -127,13 +146,8 @@ export const startCore = Effect.gen(function* () {
       markBookFinished: (id: string, finished: boolean) =>
         playerAction("mark-book-finished", markBookFinished(id, finished)),
       goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
-      bookmarkPosition: logOperation("command.player.bookmark-position", bookmarkPosition),
-      saveBookmark: (bookmark: BookBookmark) =>
-        Effect.suspend(() =>
-          bookmarks && listening.state.getState().book?.id === bookmark.bookId
-            ? bookmarks.save(bookmark)
-            : Effect.succeed(false),
-        ),
+      bookmarkPosition,
+      saveBookmark: (bookmark: BookBookmark) => saveBookmark(bookmark),
       removeBookmark: (bookId: string, positionSeconds: number) =>
         Effect.suspend(() =>
           bookmarks && listening.state.getState().book?.id === bookId
@@ -229,11 +243,10 @@ export const startCore = Effect.gen(function* () {
           if (!title) return;
           const spot = yield* commands.player.bookmarkPosition;
           if (!spot) return;
-          yield* commands.player.saveBookmark({
-            bookId: spot.bookId,
-            positionSeconds: spot.positionSeconds,
-            title: title(spot),
-          });
+          yield* saveBookmark(
+            { bookId: spot.bookId, positionSeconds: spot.positionSeconds, title: title(spot) },
+            true,
+          );
         });
     }
   }

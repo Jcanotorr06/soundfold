@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  checkBookBookmarks,
   checkBookProgress,
   checkBooksLibrary,
   checkShowsLibrary,
@@ -69,22 +70,7 @@ fixture("Audiobookshelf shares a Book bookmark's position and title across sessi
     yield* writer.signIn(address, admin, () => Effect.void);
     yield* reader.signIn(address, admin, () => Effect.void);
     const { id } = yield* checkBooksLibrary(writer);
-    const bookmark = { positionSeconds: 35.25, title: "The turning point" };
-    yield* writer.saveBookmark(id, bookmark);
-    yield* Effect.ensuring(
-      Effect.gen(function* () {
-        expect((yield* reader.readAllBookmarks).items).toContainEqual({ bookId: id, ...bookmark });
-        const renamed = { ...bookmark, title: "The crossing" };
-        yield* reader.saveBookmark(id, renamed);
-        expect(yield* writer.readBookmarks(id)).toContainEqual(renamed);
-        yield* reader.removeBookmark(id, bookmark.positionSeconds);
-        expect((yield* writer.readAllBookmarks).items).not.toContainEqual({
-          bookId: id,
-          ...renamed,
-        });
-      }),
-      writer.removeBookmark(id, bookmark.positionSeconds).pipe(Effect.ignore),
-    );
+    yield* checkBookBookmarks(writer, id, reader);
   }),
 );
 

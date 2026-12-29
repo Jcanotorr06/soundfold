@@ -13,7 +13,11 @@ const Position = Schema.Struct({
   positionSeconds: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 const Bookmark = Schema.Struct({ ...Position.fields, title: Schema.String });
-const Edit = Schema.Struct({ ...Position.fields, title: Schema.NullOr(Schema.String) });
+const Edit = Schema.Struct({
+  ...Position.fields,
+  title: Schema.NullOr(Schema.String),
+  keepTitle: Schema.optionalKey(Schema.Boolean),
+});
 const Saved = Schema.fromJsonString(
   Schema.Struct({ confirmed: Schema.Array(Bookmark), pending: Schema.Array(Edit) }),
 );
@@ -28,7 +32,12 @@ const index = (items: ReadonlyArray<BookBookmark>) =>
 function apply(items: Map<string, BookBookmark>, edit: Edit) {
   const key = keyOf(edit);
   if (edit.title === null) items.delete(key);
-  else items.set(key, { ...edit, title: edit.title });
+  else if (!edit.keepTitle || !items.has(key))
+    items.set(key, {
+      bookId: edit.bookId,
+      positionSeconds: edit.positionSeconds,
+      title: edit.title,
+    });
 }
 
 function shown({ confirmed, pending }: Snapshot) {
@@ -83,7 +92,7 @@ export const startBookmarks = Effect.fnUntraced(function* (
           yield* refresh;
           return;
         }
-        const { bookId, positionSeconds, title } = edit;
+        const { bookId, positionSeconds, title, keepTitle } = edit;
         const key = keyOf(edit);
         const already = remote.get(key)?.title;
         const readable = !partial.has(undefined) && !partial.has(bookId);
@@ -92,7 +101,7 @@ export const startBookmarks = Effect.fnUntraced(function* (
             ? already === undefined && readable
               ? Effect.void
               : source.removeBookmark(bookId, positionSeconds)
-            : already === title
+            : already === title || (keepTitle && already !== undefined)
               ? Effect.void
               : source.saveBookmark(bookId, { positionSeconds, title });
         const result = yield* Effect.result(write);
@@ -128,9 +137,9 @@ export const startBookmarks = Effect.fnUntraced(function* (
 
   return {
     state: { getState: state.getState, subscribe: state.subscribe },
-    save: ({ bookId, positionSeconds, title }: BookBookmark) =>
+    save: ({ bookId, positionSeconds, title }: BookBookmark, keepTitle = false) =>
       title.trim() && Number.isFinite(positionSeconds) && positionSeconds >= 0
-        ? edit({ bookId, positionSeconds, title: title.trim() })
+        ? edit({ bookId, positionSeconds, title: title.trim(), ...(keepTitle && { keepTitle }) })
         : Effect.succeed(false),
     remove: (bookId: string, positionSeconds: number) =>
       Number.isFinite(positionSeconds) && positionSeconds >= 0
