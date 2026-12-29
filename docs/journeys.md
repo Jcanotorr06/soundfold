@@ -1,0 +1,43 @@
+# Journeys
+
+How to run the journeys that try the finished apps, and what they cover. [Testing](testing.md) says when they must run.
+
+## Web app
+
+Playwright runs the sign-in journey from the keyboard. Start the [Source fixtures](testing.md#sources) and set `SOUNDFOLD_SOURCE_FIXTURES=1` to check sign-in against both servers and test Audiobookshelf's origin setting in Chromium. The shell journeys use a made-up server response. Book resume, search, and removing and reordering in a playlist get journeys as those features arrive. Album pages and the library use a made-up library of 60 albums. The journeys so far open the app at a wrong address and get home, move between the pages with links, reload, the back button and Ctrl+K, and take the app over in a second tab. They also change settings, then reload, crash the browser, clear its storage, or have it refuse storage. In the library, they check that albums load behind the progress line, sort in each order, open from the keyboard, keep their place on the way back, are there at once after a reload, and show Greek, Cyrillic and accented titles in the app's own font. They open artists and genres and follow **Go to artist**. With a made-up Audiobookshelf, they browse Books, authors, series and collections, open a Book, follow its menu, and check that neither library waits for the other's server. They also browse Shows and new Episodes, leave out finished ones, scroll through a Show with hundreds, and open an Episode whose notes try to run scripts and break the page. In the table of Tracks, they sort by its columns, select with the pointer and the keyboard, use the menus and drag to the Queue. They play and shuffle playlists, sort one, and add to one from the menus of an album, a playlist and the player, from the selection bar, and from a Track with only the keyboard. They check that only the player takes the color of what plays, that an album's page takes the color of its own cover, and that light turns to dark at once. They play an album from **Play** and from a Track, use the bottom bar and the full player with a pointer and with the keyboard, check that the card of a narrow window leaves the end of the page and what has focus in reach, and keeps its edge and progress in a Windows contrast theme, and find the Queue paused at its Place after a reload. They change the Queue from menus, from the keyboard and by dragging, also in a Queue of many screens, and record the sound to check that the current Track plays on without a gap. They replace a Queue, and bring it back with **Undo**, from the library and from the Queue list, also after a reload.
+
+They also open the component sheet, a page with every component in every variant and size that isn't part of the app. axe checks it in light and dark, and with the pointer over each variant. It also fails if a button is under 24 pixels, if an icon button loses its shape in a full row, or if one class overrides another. On a page lit by made-up covers, at `/cover-light/`, they check that covers stay whole, and what reduced motion and more contrast change. At `/notices/`, a page in the app's own frame, they show made-up notices and control the clock. The last checks load every icon that the page and its manifest name, and the licence of the [icons that the app draws](visual-design.md#icons).
+
+At `/player-development`, a page for development, they play a made-up album with the real player. They record what it sends to the speakers, and check the gain around joins after a pause, a jump and a stall. They also check that addresses are looked up late, that the browser's media controls work, and what happens just below and above both [time limits](failures-and-diagnostics.md#the-connection-drops). To listen yourself, run `pnpm --filter @soundfold/web dev`, connect a Navidrome server and open that address from the browser's console with `history.pushState({}, "", "/player-development")` followed by `dispatchEvent(new PopStateEvent("popstate"))`. Reloading would forget the sign-in.
+
+They run against the finished build. `pnpm --filter @soundfold/web journeys` builds the app and runs them in Chromium, and `journeys:every-browser` adds Firefox and WebKit. If Playwright says a browser is missing, run `pnpm --filter @soundfold/web exec playwright install`.
+
+## Android app
+
+An agent runs a few Maestro journeys on an emulator and puts the result in the PR. Start the [Source fixtures](testing.md#sources) before running the Android journeys. They connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, and an eleventh does the same with Shows and Episodes, and reads an Episode's notes.
+
+With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. The command checks for Java and Android SDK Platform-Tools before it touches a device. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. The command generates the native project, builds a release APK for that device's processor, installs it and runs the journeys. It prints the output folder, which holds screenshots in light and dark at standard text size, and in dark at 200% text size. It restores the device's theme and text size even if a journey fails. Look at the screenshots as well as the test results, since a journey can pass on a screen with no colors.
+
+### Temporary emulator
+
+In Android Studio's SDK Manager, install Android Emulator, Android SDK Platform-Tools, Android SDK Command-line Tools and a phone system image for your computer's architecture. Use the installed image's package ID. For example, with the Google Play x86-64 image for Android API 37.0, run:
+
+```sh
+pnpm --filter @soundfold/tools emulator:start 'system-images;android-37.0;google_apis_playstore;x86_64'
+```
+
+The command creates an Android Virtual Device (AVD) in the system's temporary directory, prints its generated name and log path, and starts it without a window on a free port. When Android finishes booting, it prints the serial, such as `emulator-5556`. Set `ANDROID_SERIAL` to that value in the terminal where you run the journeys. When you finish, pass the name printed at startup to the removal command:
+
+```sh
+pnpm --filter @soundfold/tools emulator:remove soundfold-avd-ABC123
+```
+
+The command stops the emulator with that name if it is running and removes the temporary AVD and its log. Keep the name to remove the temporary files if startup fails.
+
+### Cover light
+
+Run the Android journey command with `EXPO_PUBLIC_COVER_LIGHT=1` to build a screen lit by made-up covers and run its journey too. Open `soundfold://cover-light` to see it. To measure how smoothly the phone draws it, leave it open and run `pnpm --filter @soundfold/tools measure:android-frames 20`.
+
+### Notices
+
+Run the Android journey command with `EXPO_PUBLIC_NOTICES=1` to build a screen that shows made-up notices and run its journey too. Open `soundfold://notices` to see it, such as to try it with TalkBack.

@@ -22,7 +22,7 @@ import { useCore } from "./use-player.ts";
 // Plays an album of the connected Navidrome at soundfold://player-development?album=<title>&run=<number>,
 // or a Book or an Episode of the connected Audiobookshelf with "title". Without either, "seek" and "speed"
 // change what plays.
-// docs/testing.md#android-player has the other parameters. tools/measure-android-player.ts opens it, and
+// docs/measuring.md#android-player has the other parameters. tools/measure-android-player.ts opens it, and
 // it isn't part of the app.
 
 const names = {

@@ -16,7 +16,7 @@ Every client keeps a [copy of the library list](adr/0009-library-copy-on-every-d
 
 While the app runs, the core holds the list in memory, and storage only saves and loads it. Playback never waits for the list to load, so that the car starts quickly.
 
-[Measured](testing.md#library-measurements) with 50,000 Tracks in 1,005 albums on December 26, 2026:
+[Measured](measuring.md#android-library) with 50,000 Tracks in 1,005 albums on December 26, 2026:
 
 | | Pixel 9 | Chromium on a PC |
 | --- | --- | --- |
