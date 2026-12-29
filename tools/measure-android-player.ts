@@ -19,6 +19,7 @@ import {
   press,
   readSession,
   record,
+  requireUnlocked,
   takeButtons,
   untilState,
 } from "./android-phone.ts";
@@ -52,15 +53,21 @@ const JOIN_SECONDS = 246_000 / 48_000;
 async function measureJoins() {
   const names = Object.keys(ALBUMS);
   const total = names.length * ALBUM_SECONDS;
-  for (const gain of ["album", "track"]) {
+  await requireUnlocked();
+  // Once the phone is locked, the next list may not load, so that round comes last.
+  for (const [gain, isLocked] of [
+    ["track", false],
+    ["album", true],
+  ] as const) {
+    const request = { album: Object.values(ALBUMS).join("|"), gain };
     // oxlint-disable-next-line no-await-in-loop -- The phone has one player.
-    const recording = await record(total + 12, async () => {
-      await playLocked({ album: Object.values(ALBUMS).join("|"), gain });
-    });
+    const recording = await record(total + 12, () =>
+      isLocked ? playLocked(request) : open(request),
+    );
     const { rate } = recording;
     const { first, last } = findSound(recording);
     console.log(
-      `\nWith the ${gain}'s gain, locked: ${milliseconds((last - first) / rate)} long instead of ` +
+      `\nWith the ${gain}'s gain, ${isLocked ? "locked" : "unlocked"}: ${milliseconds((last - first) / rate)} long instead of ` +
         `${total} s, at most ${milliseconds(longestQuietInside(recording))} quiet anywhere\n`,
     );
     console.log("| Join | Quiet | Shift in the wave | Change in level |");

@@ -145,7 +145,7 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 
 | Word | What it measures |
 | --- | --- |
-| `joins` | Quiet, shift and change in level at the join of each album, with the screen locked. It plays them once with the album's gain and once with each Track's own |
+| `joins` | Quiet, shift and change in level at the join of each album. It plays them once with each Track's own gain, and once with the album's gain and the screen locked |
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
 | `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
@@ -154,7 +154,7 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 | `skips` | How far the buttons of a headset move a Book, with the screen locked |
 | `interruption` | How loud music and a Book are while a notification sounds. Turn off Do Not Disturb first |
 
-Unlock the phone first. `skips` and `joins` lock it. A headset's buttons go to the app that last played, so the tool stops rather than press one in an app of the phone's owner.
+Unlock the phone before each one, because `joins` and `skips` lock it. A headset's buttons go to the app that last played, so the tool stops rather than press one in an app of the phone's owner.
 
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
 
