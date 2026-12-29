@@ -613,20 +613,25 @@ it.effect("another Chapter offers the way back until a minute was listened to", 
   }),
 );
 
-it.effect("a bookmark's way back waits while its notice is in use", () =>
-  Effect.gen(function* () {
-    const app = yield* openApp(yield* makePretendStorage);
-    yield* app.playBook("tides");
-    yield* app.goToBookmark("tides", 120);
-    yield* app.notices.hold("focus", true);
-    yield* app.listen(60);
-    expect(app.notice()).toMatchObject({ type: "jumped", to: "bookmark" });
-    yield* app.notices.hold("focus", false);
-    yield* app.listen(59);
-    expect(app.notice()).toMatchObject({ type: "jumped", to: "bookmark" });
-    yield* app.listen(1);
-    expect(app.notice()).toBeUndefined();
-  }),
+it.effect.each(["Chapter", "bookmark"] as const)(
+  "the way back after opening a %s waits while its notice is in use",
+  (destination) =>
+    Effect.gen(function* () {
+      const app = yield* openApp(yield* makePretendStorage);
+      yield* app.playBook("tides");
+      if (destination === "Chapter") yield* app.goToChapter(1);
+      else yield* app.goToBookmark("tides", 120);
+      for (const hold of ["focus", "pointer", "screen-reader"] as const) {
+        yield* app.notices.hold(hold, true);
+        yield* app.listen(60);
+        expect(app.notice()?.type).toBe("jumped");
+        yield* app.notices.hold(hold, false);
+      }
+      yield* app.listen(59);
+      expect(app.notice()?.type).toBe("jumped");
+      yield* app.listen(1);
+      expect(app.notice()).toBeUndefined();
+    }),
 );
 
 it.effect("rechecks a queued bookmark deletion after an earlier edit reaches the server", () =>

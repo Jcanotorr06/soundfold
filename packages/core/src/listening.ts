@@ -199,9 +199,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
    */
   let unheard: { readonly from: number; readonly to: number } | undefined;
   /** Where the listener was before a jump, and how long they listened since. */
-  let wayBack:
-    | { readonly from: number; readonly toBookmark: boolean; heardSeconds: number }
-    | undefined;
+  let wayBack: { readonly from: number; heardSeconds: number } | undefined;
   let pass: TrackListening | undefined;
   let previous = initial;
   /** What was last given to storage. */
@@ -952,7 +950,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* seek(positionSeconds);
     if (!books || (now.status === "ended" && bookmarkBookId === undefined)) return;
     if (bookmarkBookId !== undefined && store.getState().book?.id !== bookmarkBookId) return;
-    wayBack = { from, toBookmark: bookmarkBookId !== undefined, heardSeconds: 0 };
+    wayBack = { from, heardSeconds: 0 };
     const goBack = Effect.suspend(() => {
       wayBack = undefined;
       return Effect.catch(seek(from), (error) => Effect.sync(() => fail(error)));
@@ -974,7 +972,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       const elapsed = now.positionSeconds - previous.positionSeconds;
       if (!wayBack || now.positionRevision !== previous.positionRevision || elapsed <= 0)
         return Effect.void;
-      if (wayBack.toBookmark && books?.notices.isHeld?.("jumped")) return Effect.void;
+      if (books?.notices.isHeld?.("jumped")) return Effect.void;
       wayBack.heardSeconds += elapsed / now.speed;
       return wayBack.heardSeconds < WAY_BACK_SECONDS ? Effect.void : forgetWayBack;
     });
