@@ -737,7 +737,12 @@ export function checkBooksAndShowsSource(input: {
       const item = { kind: "book", id: book.id } as const;
       const media = yield* source.resolveSpoken(item, []);
       yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");
-      yield* source.saveProgress(item, { positionSeconds: 35, finished: false, dismissed: false });
+      yield* source.saveProgress(item, {
+        positionSeconds: 35,
+        finished: false,
+        dismissed: false,
+        durationSeconds: book.durationSeconds,
+      });
       yield* check(
         (yield* source.readProgress(item))?.positionSeconds === 35,
         "read-written-book-progress",

@@ -4,12 +4,11 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
-import type { KeptProgress } from "./book-views.ts";
-import type { RunningBooksLibrary } from "./books-and-shows-library.ts";
+import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
 import { type Settings, speedChoices } from "./settings.ts";
 import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
-import { Book } from "./sources.ts";
+import { Book, type Progress } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
@@ -21,11 +20,14 @@ export type BookSettings = Pick<
 /** What the core needs to play Books and to keep each one's Place on the device. */
 export interface BooksOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
-  readonly library: Pick<RunningBooksLibrary, "book" | "progress"> & {
-    readonly covers: Pick<RunningBooksLibrary["covers"], "shown" | "load">;
+  readonly library: {
+    readonly book: (id: string) => Book | undefined;
+    readonly progress: (id: string) => Progress | undefined;
+    readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
   };
   readonly storage: StorageService;
   readonly settings: Pick<StoreApi<BookSettings>, "getState" | "subscribe">;
+  readonly refreshProgress?: Effect.Effect<void>;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
     readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
@@ -40,8 +42,17 @@ const BookPlace = Schema.Struct({
   finished: Schema.Boolean,
   /** When it was last heard or moved in on this device, or 0 if never. */
   leftAt: Schema.Finite,
-  /** The time of the server's progress when this device began to play it. */
-  serverTime: Schema.optionalKey(Schema.Finite),
+  /** The last observed server progress. Null means it had never been played. */
+  serverTime: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+  /** Pending progress is saved in the same write as the local Place. */
+  pending: Schema.optionalKey(
+    Schema.Struct({
+      durationSeconds: Schema.Finite,
+      sent: Schema.optionalKey(
+        Schema.Struct({ positionSeconds: Schema.Finite, finished: Schema.Boolean }),
+      ),
+    }),
+  ),
   /** Missing while the Book has no speed of its own. */
   speed: Schema.optionalKey(Schema.Finite),
 });
@@ -128,6 +139,8 @@ export const openBookPlaces = Effect.fnUntraced(function* (device: StorageServic
     leaveCurrent: () => {
       current = undefined;
     },
+    get: (owner: SourceDetails, id: string): BookPlace | undefined =>
+      places.find((place) => place.bookId === id && isSameAccount(place, owner)),
     of: (owner: SourceDetails): ReadonlyMap<string, BookPlace> =>
       new Map(
         places.filter((place) => isSameAccount(place, owner)).map((place) => [place.bookId, place]),
@@ -152,20 +165,31 @@ export const openBookPlaces = Effect.fnUntraced(function* (device: StorageServic
 export function whereBookGoesOn(
   { durationSeconds }: Pick<Book, "durationSeconds">,
   place: BookPlace | undefined,
-  progress: KeptProgress | undefined,
+  progress: Progress | undefined,
 ) {
   // Only what the server hadn't said before can be newer, however wrong its clock is.
   const isElsewhere =
     progress !== undefined &&
-    (!place || (progress.updatedAt !== place.serverTime && progress.updatedAt > place.leftAt));
+    (!place ||
+      (progress.updatedAt !== place.serverTime &&
+        (progress.updatedAt > place.leftAt ||
+          (progress.finished && progress.updatedAt > (place.serverTime ?? -Infinity)))));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
   const isOver = finished || positionSeconds >= durationSeconds;
-  return { positionSeconds: isOver ? 0 : Math.max(0, positionSeconds), isElsewhere };
+  return {
+    positionSeconds: isOver ? 0 : Math.max(0, positionSeconds),
+    isElsewhere,
+    finished: isOver,
+  };
 }
 
 /** Whether a Book was begun on any device and not finished, so that playing it resumes it. */
 export const isBookBegun = (...known: Parameters<typeof whereBookGoesOn>) =>
   whereBookGoesOn(...known).positionSeconds > 0;
+
+/** Whether the latest known Place marks this Book as finished. */
+export const isBookFinished = (...known: Parameters<typeof whereBookGoesOn>) =>
+  whereBookGoesOn(...known).finished;
 
 const MINUTE = 60_000;
 

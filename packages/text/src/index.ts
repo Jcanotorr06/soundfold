@@ -10,6 +10,10 @@ export function loadText(): void {
   i18n.loadAndActivate({ locale: "en", messages });
 }
 
+/** The action in a Book's menu that changes whether it is finished. */
+export const bookCompletionAction = (finished: boolean) =>
+  finished ? t`Mark as unfinished` : t`Mark as finished`;
+
 /** Names a whole Medium, as in a heading. One item says what it is instead: "Book · Jane Austen". */
 export function mediumHeading(medium: Medium): string {
   switch (medium) {

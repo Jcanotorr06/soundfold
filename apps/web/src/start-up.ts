@@ -122,6 +122,7 @@ export const activeTab = Effect.runSync(
             Effect.provideService(BooksOnDevice, {
               connection: spoken.state,
               library: booksAndShows.books,
+              refreshProgress: booksAndShows.refresh,
               storage,
               settings: settings.state,
               notices,

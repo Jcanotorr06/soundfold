@@ -207,24 +207,22 @@ function progressItem({ libraryItemId, episodeId }: typeof ProgressItem.Type) {
 }
 
 const isProgress = Schema.is(RawProgress);
-const readProgress = reader("progress", RawProgress, (raw) => {
+const toProgress = (raw: typeof RawProgress.Type) => ({
+  positionSeconds: raw.currentTime,
+  updatedAt: raw.lastUpdate,
+  finished: raw.isFinished,
+  dismissed: raw.hideFromContinueListening,
+});
+
+const readProgressList = reader("progress", RawProgress, (raw) => {
   const item = progressItem(raw);
-  if (!item) return [];
-  return [
-    {
-      ...item,
-      positionSeconds: raw.currentTime,
-      updatedAt: raw.lastUpdate,
-      finished: raw.isFinished,
-      dismissed: raw.hideFromContinueListening,
-    },
-  ];
+  return item ? [{ ...item, ...toProgress(raw) }] : [];
 });
 
 export const readAllProgress = (ask: Ask): BooksAndShowsSourceService["readAllProgress"] =>
   Effect.gen(function* () {
     const { mediaProgress } = yield* ask("api.me", "/api/me").pipe(Effect.flatMap(decode(Me)));
-    const { items } = yield* readProgress(mediaProgress);
+    const { items } = yield* readProgressList(mediaProgress);
     // By what the progress is of, because its own ID says nothing about that.
     const unreadable = mediaProgress
       .filter((raw) => !isProgress(raw))
@@ -235,3 +233,47 @@ export const readAllProgress = (ask: Ask): BooksAndShowsSourceService["readAllPr
       );
     return { items: items.flat(), unreadable };
   });
+
+const progressPath = (id: string) => `/api/me/progress/${encodeURIComponent(id)}`;
+
+export const readProgress =
+  (ask: Ask): BooksAndShowsSourceService["readProgress"] =>
+  (item) =>
+    item.kind === "book"
+      ? ask("api.me.progress.read", progressPath(item.id)).pipe(
+          Effect.flatMap(decode(RawProgress)),
+          Effect.map(toProgress),
+          Effect.catchIf(
+            ({ reason }) => reason === "missing",
+            () => Effect.undefined,
+          ),
+        )
+      : Effect.map(readAllProgress(ask), ({ items }) =>
+          items.find(({ kind, id }) => kind === item.kind && id === item.id),
+        );
+
+export const saveProgress =
+  (ask: Ask): BooksAndShowsSourceService["saveProgress"] =>
+  (item, { durationSeconds, positionSeconds, finished, dismissed }) => {
+    const path =
+      item.kind === "book"
+        ? progressPath(item.id)
+        : `${progressPath(item.showId)}/${encodeURIComponent(item.id)}`;
+    return Effect.asVoid(
+      ask(
+        "api.me.progress.save",
+        path,
+        {
+          duration: durationSeconds,
+          currentTime: positionSeconds,
+          progress: durationSeconds > 0 ? positionSeconds / durationSeconds : 0,
+          hideFromContinueListening: dismissed,
+          // Explicitly unfinishing resets currentTime. A nonzero Place updates the server's progress
+          // percentage and clears a previous finish when the listener plays the Book again.
+          ...(finished || positionSeconds === 0 ? { isFinished: finished } : {}),
+          ...(finished ? {} : { markAsFinishedTimeRemaining: 0 }),
+        },
+        "PATCH",
+      ),
+    );
+  };

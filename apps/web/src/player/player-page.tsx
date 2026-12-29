@@ -13,6 +13,7 @@ import { Colors } from "../cover-light/colors.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
+import { BookCompletionItem } from "../library/book-completion-item.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { GoToAuthorItems } from "../library/go-to-author-items.tsx";
 import { GoToBookItem } from "../library/go-to-book-item.tsx";
@@ -76,6 +77,7 @@ export function PlayerPage() {
               name={book.title}
               items={
                 <>
+                  <BookCompletionItem book={book} />
                   <GoToBookItem bookId={book.id} />
                   <GoToAuthorItems names={book.authors} />
                 </>

@@ -325,8 +325,8 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readAllProgress: SourceEffect<AllProgress>;
   readonly readProgress: (item: SpokenItem) => SourceEffect<Progress | undefined>;
   readonly saveProgress: (
-    item: SpokenItem,
-    progress: Omit<Progress, "updatedAt">,
+    item: SpokenMedia,
+    progress: Omit<Progress, "updatedAt"> & { readonly durationSeconds: number },
   ) => SourceEffect<void>;
   readonly readBookmarks: (bookId: string) => SourceEffect<ReadonlyArray<Bookmark>>;
   readonly saveBookmark: (bookId: string, bookmark: Bookmark) => SourceEffect<void>;
@@ -344,7 +344,7 @@ export interface BooksAndShowsSourceService extends SourceConnection<
 type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
   Partial<Pick<MusicSourceService, "readQueue" | "saveQueue">>;
 export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
-/** What the core uses of a spoken Source. Audiobookshelf's doesn't have progress yet. */
+/** What the core uses of a spoken Source. Playback alone also works in player checks. */
 type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
   Partial<Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">>;
 export const BooksAndShowsSource = Context.Service<PlayableSpokenSource>(

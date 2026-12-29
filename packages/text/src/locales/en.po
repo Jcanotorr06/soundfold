@@ -598,6 +598,14 @@ msgstr "Loading your library"
 msgid "Main"
 msgstr "Main"
 
+#: packages/text/src/index.ts
+msgid "Mark as finished"
+msgstr "Mark as finished"
+
+#: packages/text/src/index.ts
+msgid "Mark as unfinished"
+msgstr "Mark as unfinished"
+
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
 msgid "Medium"

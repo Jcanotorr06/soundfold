@@ -9,6 +9,7 @@ import { MenuButton } from "#components/with-menu.tsx";
 
 import { useCore, useListening } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
+import { BookCompletionItem } from "./book-completion-item.tsx";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { Length } from "./length.tsx";
@@ -79,9 +80,15 @@ function ShownBook({ book }: { readonly book: Book }) {
                 {seriesText(name, sequence)}
               </Link>
             ))}
-            {authors.length > 0 && (
-              <MenuButton name={title} items={<GoToAuthorItems names={authors} />} />
-            )}
+            <MenuButton
+              name={title}
+              items={
+                <>
+                  <BookCompletionItem book={book} />
+                  <GoToAuthorItems names={authors} />
+                </>
+              }
+            />
           </div>
         </>
       }

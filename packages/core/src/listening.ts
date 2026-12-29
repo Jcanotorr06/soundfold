@@ -23,6 +23,7 @@ import {
   toSpeed,
   whereBookGoesOn,
 } from "./book-places.ts";
+import { startBookProgress } from "./book-progress.ts";
 import {
   type KeptQueue,
   makeId,
@@ -54,7 +55,7 @@ import {
   unshuffleTracks,
 } from "./queue-order.ts";
 import { queueGainsDb, type ReplayGain } from "./replay-gain.ts";
-import type { Book, Track } from "./sources.ts";
+import type { Book, Progress, Track } from "./sources.ts";
 import { toBookItem } from "./spoken-items.ts";
 
 export interface LastListeningService {
@@ -188,8 +189,10 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   let soughtQueue = false;
   let soughtBook = false;
   let bookOwner: SourceDetails | undefined;
-  /** The time of the server's progress when the current Book began to play here. */
-  let serverTime: number | undefined;
+  /** The server revision read for this start, until something is heard. */
+  let bookStart:
+    | { readonly serverTime: BookPlace["serverTime"]; readonly before: BookPlace["serverTime"] }
+    | undefined;
   /**
    * Where the listener left the current Book and where it goes on, until something is heard. Its Place
    * stays as it was until then, so that failed tries don't move it.
@@ -227,31 +230,52 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     };
   }
 
-  /** Notes something about the current Book. */
-  function putPlace(change: Partial<BookPlace>) {
-    const { book, bookPlaces } = store.getState();
-    if (!places || !book || !bookOwner) return;
-    const { id: bookId } = book;
-    const none: BookPlace = { bookId, positionSeconds: 0, finished: false, leftAt: 0 };
-    places.put(bookOwner, { ...none, ...bookPlaces.get(bookId), ...change });
-    store.setState({ bookPlaces: places.of(bookOwner) });
+  function showPlaces(forAccount: SourceDetails) {
+    if (places && bookOwner && isSameAccount(forAccount, bookOwner)) {
+      store.setState({ bookPlaces: places.of(bookOwner) });
+    }
+  }
+  const bookProgress = books && places && (yield* startBookProgress(books, places, showPlaces));
+  const placeFor = (id: string) => bookOwner && places?.get(bookOwner, id);
+
+  /** Notes something about a Book. */
+  function putPlace(
+    change: Partial<BookPlace>,
+    id = store.getState().book?.id,
+    durationSeconds?: number,
+  ) {
+    if (!places || !id || !bookOwner) return;
+    const none: BookPlace = { bookId: id, positionSeconds: 0, finished: false, leftAt: 0 };
+    const last = placeFor(id);
+    places.put(bookOwner, {
+      ...none,
+      ...last,
+      ...change,
+      ...(bookProgress && durationSeconds !== undefined
+        ? { pending: { ...last?.pending, durationSeconds } }
+        : {}),
+    });
+    showPlaces(bookOwner);
   }
 
   /** Saves the Places in the Books, without making anyone wait. */
   const savePlaces = Effect.suspend(() => {
     if (!places) return Effect.void;
-    const saving = Effect.catch(places.save, () => Effect.logError("book-places.save"));
+    const saving = places.save.pipe(
+      Effect.catch(() => Effect.logError("book-places.save")),
+      Effect.andThen(bookProgress?.signal ?? Effect.void),
+    );
     return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
   });
 
   /** Saves the Place in the current Book if it has changed enough. */
   const keepBook = (afterSeek = false) =>
     Effect.gen(function* () {
-      const { book, bookPlaces, player: now } = store.getState();
+      const { book, player: now } = store.getState();
       if (!book) return;
-      const last = bookPlaces.get(book.id);
-      const { positionSeconds } = now;
-      const finished = now.status === "ended";
+      const last = placeFor(book.id);
+      const finished = now.status === "ended" || now.positionSeconds >= book.durationSeconds;
+      const positionSeconds = finished ? book.durationSeconds : now.positionSeconds;
       const isAt = (place: number) => Math.abs(place - positionSeconds) <= LANDING_SECONDS;
       if (unheard && !finished && (isAt(unheard.from) || isAt(unheard.to))) return;
       unheard = undefined;
@@ -259,12 +283,21 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       const isProgress = isPlaying({ player: now }) && !afterSeek;
       if (last?.finished === finished && (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0))
         return;
-      putPlace({
-        positionSeconds,
-        finished,
-        leftAt: yield* Clock.currentTimeMillis,
-        ...(serverTime === undefined ? {} : { serverTime }),
-      });
+      const serverTime =
+        bookStart && bookStart.before === last?.serverTime
+          ? bookStart.serverTime
+          : last?.serverTime;
+      bookStart = undefined;
+      putPlace(
+        {
+          positionSeconds,
+          finished,
+          leftAt: yield* Clock.currentTimeMillis,
+          ...(serverTime === undefined ? {} : { serverTime }),
+        },
+        book.id,
+        book.durationSeconds,
+      );
       yield* savePlaces;
     });
 
@@ -367,7 +400,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   };
 
   /** Shows a Book that the player doesn't have yet. */
-  function chooseBook(book: Book, status: "paused" | "playing", positionSeconds: number) {
+  function chooseBook(book: Book, status: "paused" | "playing" | "ended", positionSeconds: number) {
     const own = store.getState().bookPlaces.get(book.id)?.speed;
     const speed = own ?? books?.settings.getState().bookSpeed ?? 1;
     const item = bookItemOf(book, speed);
@@ -440,19 +473,33 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   });
 
   /** Plays a Book that the player doesn't have, from its Place. */
-  const startBook = Effect.fnUntraced(function* (book: Book) {
-    const place = store.getState().bookPlaces.get(book.id);
-    const progress = books?.library.progress(book.id);
-    const { positionSeconds: from, isElsewhere } = whereBookGoesOn(book, place, progress);
+  const startBook = Effect.fnUntraced(function* (
+    book: Book,
+    known?: Option.Option<Progress | undefined>,
+  ) {
+    const read = known ?? (yield* readBookProgress(book.id));
+    const place = placeFor(book.id);
+    const progress = Option.getOrElse(read, () => books?.library.progress(book.id));
+    const { positionSeconds: from, isElsewhere, finished } = whereBookGoesOn(book, place, progress);
     const to = yield* resumesAt(book, from, isElsewhere);
     chooseBook(book, "playing", to);
     unheard = { from, to };
-    serverTime = progress?.updatedAt;
+    const serverTime = Option.isSome(read)
+      ? (progress?.updatedAt ?? null)
+      : (place?.serverTime ?? progress?.updatedAt);
+    bookStart = { serverTime, before: place?.serverTime };
     if (bookOwner) places?.setCurrent(bookOwner, book);
-    if (!place) putPlace({ positionSeconds: from });
+    if (!place) putPlace({ positionSeconds: from, finished });
     yield* savePlaces;
     yield* playLoadedBook;
   });
+
+  const readBookProgress = (id: string) =>
+    bookProgress
+      ? bookProgress
+          .read(id)
+          .pipe(Effect.timeoutOption("1 second"), Effect.orElseSucceed(Option.none))
+      : Effect.succeedNone;
 
   const forgetWayBack = Effect.suspend(() => {
     if (!wayBack) return Effect.void;
@@ -469,6 +516,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** The same, but after a restart the Queue is the current one again. */
   const leaveBookForMusic = Effect.gen(function* () {
     yield* leaveBook;
+    bookStart = undefined;
     places?.leaveCurrent();
     yield* savePlaces;
   });
@@ -706,6 +754,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const isInOrder = yield* places.read;
     soughtBook = true;
     store.setState({ bookPlaces: places.of(bookOwner) });
+    yield* bookProgress?.signal ?? Effect.void;
     if (!isInOrder) yield* books.notices.show({ type: "places-damaged" });
     const current = places.current();
     // What was played since the app opened is newer.
@@ -718,7 +767,6 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const { positionSeconds } = whereBookGoesOn(book, place, undefined);
     chooseBook(book, "paused", positionSeconds);
     unheard = { from: positionSeconds, to: positionSeconds };
-    ({ serverTime } = place);
   });
 
   const findQueue = Effect.gen(function* () {
@@ -935,6 +983,14 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Goes on with the current Book, which the player already has. */
   const resumeLoadedBook = Effect.fnUntraced(function* (book: Book, now: PlayerSnapshot) {
     if (isPlaying({ player: now })) return yield* player.play;
+    const place = store.getState().bookPlaces.get(book.id);
+    const cached = books?.library.progress(book.id);
+    const away = (yield* Clock.currentTimeMillis) - (place?.leftAt ?? 0);
+    const read = away >= 60_000 ? yield* readBookProgress(book.id) : Option.none();
+    const progress = Option.getOrElse(read, () => cached);
+    if (whereBookGoesOn(book, place, progress).finished) {
+      return yield* start(startBook(book, read));
+    }
     const from = unheard?.from ?? now.positionSeconds;
     const to = Math.min(now.positionSeconds, yield* resumesAt(book, from, false));
     unheard = { from, to };
@@ -1090,6 +1146,39 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         yield* leaveBook;
         if (device) yield* device.notices.clear("queue-replaced");
         yield* start(startBook(book));
+      }),
+      markBookFinished: Effect.fnUntraced(function* (id: string, finished: boolean) {
+        yield* FiberHandle.awaitEmpty(finding);
+        const forAccount = bookOwner;
+        const current = store.getState().book;
+        const book = books?.library.book(id) ?? (current?.id === id ? current : undefined);
+        if (!book || !forAccount) return yield* new PlayerFailure({ reason: "unavailable" });
+        const read = yield* readBookProgress(id);
+        if (!bookOwner || !isSameAccount(bookOwner, forAccount)) return;
+        const last = placeFor(id);
+        const progress = Option.getOrElse(read, () => books?.library.progress(id));
+        const serverTime = progress?.updatedAt ?? (Option.isSome(read) ? null : last?.serverTime);
+        const positionSeconds = finished ? book.durationSeconds : 0;
+        const leftAt = yield* Clock.currentTimeMillis;
+        if (store.getState().book?.id === id) {
+          yield* FiberHandle.clear(starting);
+          chooseBook(book, finished ? "ended" : "paused", positionSeconds);
+          unheard = { from: positionSeconds, to: positionSeconds };
+          bookStart = undefined;
+          yield* forgetWayBack;
+          yield* Effect.ignore(player.pause);
+        }
+        putPlace(
+          {
+            finished,
+            positionSeconds,
+            leftAt,
+            ...(serverTime === undefined ? {} : { serverTime }),
+          },
+          id,
+          book.durationSeconds,
+        );
+        yield* savePlaces;
       }),
       goToChapter,
       /** Goes to the start of the Chapter before or after the current one. */

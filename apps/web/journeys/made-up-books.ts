@@ -74,7 +74,6 @@ const mediaProgress = [
   heard("first-light", 1800, 1),
   heard("quiet-room", 7200, 2, { isFinished: true }),
   heard("old-map", 60, 3, { hideFromContinueListening: true }),
-  ...heardEpisodes,
 ];
 
 const details = ({ numTracks = 1, duration = 7200, ...book }: MadeUpBook, index: number) => ({
@@ -135,6 +134,7 @@ function replyTo(
   { pathname, searchParams }: URL,
   body: string | null,
   more: ReadonlyArray<MadeUpBook>,
+  bookProgress: ReadonlyMap<string, ReturnType<typeof heard>>,
 ): unknown {
   const allDetails = [...[...books, ...more].map(details), ...showDetails];
   const [, , kind, id, part] = pathname.split("/");
@@ -142,12 +142,7 @@ function replyTo(
   if (pathname === "/status") return { app: "audiobookshelf", serverVersion: "3.0.1" };
   if (pathname === "/login" || pathname === "/auth/refresh" || kind === "authorize")
     return { user };
-  if (kind === "me") {
-    const begun = more.flatMap(({ id: bookId, currentTime }, at) =>
-      currentTime === undefined ? [] : [heard(bookId, currentTime, at)],
-    );
-    return { mediaProgress: [...mediaProgress, ...begun] };
-  }
+  if (kind === "me") return { mediaProgress: [...bookProgress.values(), ...heardEpisodes] };
   if (part === "play") {
     const { duration = 7200, audio } = more.find((book) => book.id === id) ?? {};
     const audioTracks = [{ index: 1, duration, mimeType: audio?.contentType }];
@@ -190,16 +185,45 @@ function sendAudio(route: Route, { file, contentType }: NonNullable<MadeUpBook["
 }
 
 /** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
-export const routeAudiobookshelf = (page: Page, more: ReadonlyArray<MadeUpBook> = []) =>
-  page.route(`${booksAddress}/**`, (route: Route) => {
+export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> = []) {
+  const begun = more.flatMap(({ id, currentTime }, at) =>
+    currentTime === undefined ? [] : [heard(id, currentTime, at)],
+  );
+  const bookProgress = new Map(
+    [...mediaProgress, ...begun].map((progress) => [progress.libraryItemId, progress]),
+  );
+  return page.route(`${booksAddress}/**`, (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
     const headers = {
       "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
       "access-control-allow-headers":
         "authorization, content-type, x-return-tokens, x-refresh-token",
     };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const encoded = /^\/api\/me\/progress\/([^/]+)$/u.exec(url.pathname)?.[1];
+    if (encoded) {
+      const id = decodeURIComponent(encoded);
+      if (request.method() === "PATCH") {
+        const payload: unknown = request.postDataJSON();
+        if (
+          !payload ||
+          typeof payload !== "object" ||
+          !("currentTime" in payload) ||
+          typeof payload.currentTime !== "number"
+        ) {
+          return route.fulfill({ status: 400, headers });
+        }
+        const isFinished = "isFinished" in payload && payload.isFinished === true;
+        bookProgress.set(id, heard(id, payload.currentTime, Date.now() - DAY, { isFinished }));
+        return route.fulfill({ status: 200, headers });
+      }
+      const progress = bookProgress.get(id);
+      return progress
+        ? route.fulfill({ json: progress, headers })
+        : route.fulfill({ status: 404, headers });
+    }
     const played = /^\/public\/session\/([^/]+)\//u.exec(url.pathname)?.[1];
     const audio = more.find(({ id }) => id === played)?.audio;
     if (audio) return sendAudio(route, audio);
@@ -212,8 +236,9 @@ export const routeAudiobookshelf = (page: Page, more: ReadonlyArray<MadeUpBook> 
         contentType: "image/bmp",
         headers,
       });
-    return route.fulfill({ json: replyTo(url, request.postData(), more), headers });
+    return route.fulfill({ json: replyTo(url, request.postData(), more, bookProgress), headers });
   });
+}
 
 /** Holds back the replies that have the Books until the returned function runs. Route the server first. */
 export async function holdBackBooks(page: Page) {
