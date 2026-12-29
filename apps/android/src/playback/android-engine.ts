@@ -2,7 +2,9 @@ import { t } from "@lingui/core/macro";
 import {
   audioReplyFailure,
   defaultSkips,
+  HLS,
   idlePlayer,
+  isSpoken,
   type PlaybackFile,
   type PlaybackItem,
   type PlaybackMedia,
@@ -59,7 +61,7 @@ import {
   updateNowPlaying,
 } from "react-native-audio-browser";
 
-import { HLS, waitUntilConverted } from "./conversion.ts";
+import { waitUntilConverted } from "./conversion.ts";
 import { playbackModule } from "./playback-module.ts";
 import { queueButtonCommands } from "./queue-buttons.ts";
 
@@ -99,9 +101,14 @@ interface Entry {
   given?: Set<number>;
   /** Android has to know this before it asks for the address. */
   isConversion?: boolean;
+  /** When the wait for its conversion began, unless it was heard since. */
+  convertingSince?: number;
   /** Whether a file that is gone was already looked up again since anything was heard. */
   renewed?: boolean;
 }
+
+/** How long a conversion may keep the first sound away while the server goes on answering. */
+const LONGEST_CONVERSION = 60_000;
 
 /** A change to one part of the library's queue. */
 interface Exchange {
@@ -169,8 +176,6 @@ async function askServer(file: PlaybackFile): Promise<void> {
   }
 }
 
-const isSpoken = (item: PlaybackItem | undefined) => item !== undefined && item.medium !== "music";
-
 /**
  * Without anything after the current item, Android leaves out Next, which skips in a Book. It keeps Next
  * while its own list repeats, so that is on until this long before the end. By then it would load the
@@ -221,6 +226,8 @@ export async function startAndroidEngine(
   let keepsNext = false;
   /** Counts the jumps in a conversion, each of which waits for the server. */
   let jumps = 0;
+  /** Where the one that waits goes, so that the next one starts from there. */
+  let awaited: number | undefined;
   /** Those waiting for something to change. */
   const waiting = new Set<() => void>();
 
@@ -334,7 +341,7 @@ export async function startAndroidEngine(
       status: status(),
       index,
       item,
-      positionSeconds: Math.min(Math.max(position, 0), item.durationSeconds),
+      positionSeconds: awaited ?? Math.min(Math.max(position, 0), item.durationSeconds),
       positionRevision,
       // A conversion has no length until all of it has arrived, so a jump may not land in the right place.
       seekingLimited: (state === "playing" || state === "ready") && duration === 0,
@@ -405,6 +412,7 @@ export async function startAndroidEngine(
       !isOurs && now !== index && (published.status === "paused" || published.status === "failed");
     if (now !== index) {
       seeking = undefined;
+      awaited = undefined;
       // Something else was chosen from the car's own list.
       if (stopped) takeOver();
       index = now;
@@ -420,7 +428,10 @@ export async function startAndroidEngine(
     if (state === "playing") {
       started = true;
       const entry = entries[index];
-      if (entry) entry.renewed = false;
+      if (entry) {
+        entry.renewed = false;
+        delete entry.convertingSince;
+      }
     }
     if (!stopped && getPlayWhenReady() && (state === "loading" || state === "buffering")) {
       silentSince ??= performance.now();
@@ -502,9 +513,7 @@ export async function startAndroidEngine(
       case undefined: {
         const file = entries[(isAtJoin() ? nextIndex() : undefined) ?? index]?.found;
         if (!file || file instanceof PlayerFailure) return failure("unavailable");
-        const asked = askServer(file);
-        log(asked);
-        return asked.then(
+        return ask(file).then(
           () => failure("unsupported-media"),
           (reason: unknown) => (reason instanceof PlayerFailure ? reason : failure("unavailable")),
         );
@@ -512,16 +521,23 @@ export async function startAndroidEngine(
     }
   }
 
+  function ask(file: PlaybackFile) {
+    const asked = askServer(file);
+    log(asked);
+    return asked;
+  }
+
   /** The files of an item. Those of a Book are kept while the server still has them. */
   async function findFiles(entry: Entry, part: number, { resolve }: List, signal: AbortSignal) {
     if (entry.media && entry.given?.has(part)) {
       const file = entry.media.files[part];
       const isThere =
-        entry.item.parts !== undefined &&
+        // A new session would start the conversion over.
+        (entry.item.parts !== undefined || entry.isConversion === true) &&
         file !== undefined &&
         // What the build brings can't be asked for this way, and doesn't go away.
         (!Redacted.value(file.url).startsWith("http") ||
-          (await askServer(file).then(
+          (await ask(file).then(
             () => true,
             (reason: unknown) => {
               if (reason instanceof PlayerFailure && reason.reason === "connection") throw reason;
@@ -558,10 +574,12 @@ export async function startAndroidEngine(
     const { signal } = lookups;
     const part = Number(/\/(\d+)$/u.exec(src?.slice(UNREACHABLE.length) ?? "")?.[1] ?? 0);
     try {
-      const file = (await findFiles(entry, part, list, signal))[part];
+      const files = await findFiles(entry, part, list, signal);
       signal.throwIfAborted();
+      // It is one file, however many the Book has.
+      const isConversion = files[0].contentType === HLS;
+      const file = files[isConversion ? 0 : part];
       if (!file) throw failure("media-missing");
-      const isConversion = file.contentType === HLS;
       if (isConversion !== (entry.isConversion ?? false)) {
         entry.isConversion = isConversion;
         changeKind(entry);
@@ -569,7 +587,12 @@ export async function startAndroidEngine(
       }
       if (
         isConversion &&
-        !(await convert(file, entries[index] === entry ? getProgress().position : 0, signal))
+        !(await convert(
+          entry,
+          file,
+          entries[index] === entry ? (awaited ?? getProgress().position) : 0,
+          signal,
+        ))
       )
         return { path: UNREACHABLE };
       entry.found = file;
@@ -587,11 +610,17 @@ export async function startAndroidEngine(
   }
 
   /** Ends once the server has made enough to play from there, or with false when that takes long. */
-  const convert = (file: PlaybackFile, seconds: number, signal: AbortSignal) =>
-    waitUntilConverted(file, seconds, signal, () => {
+  function convert(entry: Entry, file: PlaybackFile, seconds: number, signal: AbortSignal) {
+    const since = (entry.convertingSince ??= performance.now());
+    const converted = waitUntilConverted(file, seconds, signal, () => {
+      const now = performance.now();
       // The first start may take longer when the server is there and working.
-      if (!started && silentSince !== undefined) silentSince = performance.now();
+      if (!started && silentSince !== undefined && now - since < LONGEST_CONVERSION)
+        silentSince = now;
     });
+    log(converted.then(() => {}));
+    return converted;
+  }
 
   /** Ends when something is true, or when another command takes over. */
   function until(condition: () => boolean): Promise<void> {
@@ -731,6 +760,7 @@ export async function startAndroidEngine(
       jumps += 1;
       list = next;
       seeking = undefined;
+      awaited = undefined;
       positionRevision += 1;
       entries = next.items.map(makeEntry);
       syncFavourites();
@@ -805,12 +835,16 @@ export async function startAndroidEngine(
       checkPosition(entry?.item, seconds);
       jumps += 1;
       const jump = jumps;
-      if (entry?.isConversion && entry.found && !(entry.found instanceof PlayerFailure)) {
-        // Android gives up on a piece that isn't there yet.
-        await convert(entry.found, seconds, lookups.signal).catch(() => false);
-        if (jump !== jumps || entries[index] !== entry) return;
-      }
       publish();
+      if (entry?.isConversion && entry.found && !(entry.found instanceof PlayerFailure)) {
+        awaited = seconds;
+        positionRevision += 1;
+        publish();
+        // Android gives up on a piece that isn't there yet.
+        await convert(entry, entry.found, seconds, lookups.signal).catch(() => false);
+        if (jump !== jumps || entries[index] !== entry) return;
+        awaited = undefined;
+      }
       const from = snapshot().positionSeconds;
       seeking =
         seconds === from ? undefined : { from, to: seconds, requestedAt: performance.now() };
@@ -823,6 +857,7 @@ export async function startAndroidEngine(
       jumps += 1;
       takeOver();
       seeking = undefined;
+      awaited = undefined;
       positionRevision += 1;
       skip(at, 0);
       settle();

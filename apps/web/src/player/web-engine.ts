@@ -1,5 +1,7 @@
 import {
+  HLS,
   idlePlayer,
+  isSpoken,
   type PlaybackFile,
   type PlaybackItem,
   type PlaybackMedia,
@@ -21,7 +23,7 @@ import {
   openGaplessBuffer,
   openMediaBuffer,
 } from "./gapless-buffer.ts";
-import { HLS, openHlsFile } from "./hls-file.ts";
+import { openHlsFile } from "./hls-file.ts";
 import { failure, openFile, readFileBytes } from "./media-file.ts";
 import { readMp3Frames } from "./mp3-frames.ts";
 import { makeOutput } from "./output.ts";
@@ -832,7 +834,7 @@ export function startWebEngine(
     let file = await find();
     const name = nameOf(next, one);
     const joins = file.contentType === "audio/flac" && canJoinFlac() && !notJoined.has(name);
-    const spokenMp3 = next.medium !== "music" && (file.contentType === MP3 || file.codec === "mp3");
+    const spokenMp3 = isSpoken(next) && (file.contentType === MP3 || file.codec === "mp3");
     const type = spokenMp3 && !approximateMp3.has(name) ? mp3BufferType() : undefined;
     const hold = (deck: Deck): Section => {
       const start = deck.sections.at(-1)?.end ?? 0;

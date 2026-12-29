@@ -45,6 +45,8 @@ async function until(what: string, seconds: number, isDone: () => Promise<boolea
 export const untilState = (state: string, seconds: number) =>
   until(`waiting for ${state}`, seconds, async () => (await readSession()).state === state);
 
+const SETTLE_SECONDS = 1;
+
 /**
  * Records what the phone's apps play until the time is over. The phone itself is silent meanwhile. Its
  * whole output would come with a volume of its own, which can be too low to measure.
@@ -59,7 +61,7 @@ export async function record(seconds: number, work: () => Promise<void>): Promis
     "--audio-source=playback",
     "--audio-codec=raw",
     `--record=${file}`,
-    `--time-limit=${seconds}`,
+    `--time-limit=${seconds + SETTLE_SECONDS}`,
   ]);
   let log = "";
   const started = new Promise<void>((done, failed) => {
@@ -75,6 +77,8 @@ export async function record(seconds: number, work: () => Promise<void>): Promis
   const ended = new Promise((done) => recorder.on("close", done));
   try {
     await started;
+    // The phone sends its sound here only a moment later, which would cut off the beginning.
+    await sleep(SETTLE_SECONDS * 1000);
     await work();
     await ended;
     return readWav(readFileSync(file));

@@ -7,6 +7,7 @@ import { milliseconds, seekError } from "../journeys/recorded-sound.ts";
 import { followAddress } from "../journeys/signed-in-shell.ts";
 import {
   FIXTURE_SECONDS,
+  FIXTURE_SWEEP,
   fixtureBook,
   LONG_SWEEP,
   THREE_HOURS,
@@ -41,7 +42,7 @@ for (const target of [605, 125, 336, 46]) {
       await expect(page.getByTestId("seeking-limited")).toHaveText("false");
       await press(page, "play");
       await untilPosition(page, target + 1.7);
-      const error = seekError(await recording(), target, 0.8);
+      const error = seekError(await recording(), target, FIXTURE_SWEEP);
       report(`${milliseconds(error)} from the reference`);
       expect(Math.abs(error)).toBeLessThanOrEqual(1);
     } finally {
@@ -137,7 +138,7 @@ test("Seek: resume a VBR MP3 at its saved position", async ({ page }) => {
     await expect(page.getByTestId("seeking-limited")).toHaveText("false");
     await press(page, "play");
     await untilPosition(page, target + 1.7);
-    const error = seekError(await recording(), target, 0.8);
+    const error = seekError(await recording(), target, FIXTURE_SWEEP);
     report(`${milliseconds(error)} from the reference`);
     expect(Math.abs(error)).toBeLessThanOrEqual(1);
   } finally {
@@ -153,7 +154,7 @@ test("Seek: into the second file of a Book, back, and resuming there", async ({ 
     await openBook(page, audio.address, FIXTURE_SECONDS, FIXTURE_SECONDS + 336, 2);
     await expect(page.getByTestId("seeking-limited")).toHaveText("false");
     const hear = async (target: number) =>
-      seekError(await hearFrom(page, target, recording), target % FIXTURE_SECONDS, 0.8);
+      seekError(await hearFrom(page, target, recording), target % FIXTURE_SECONDS, FIXTURE_SWEEP);
     const jump = async (target: number) => {
       await seek(page, target);
       return hear(target);
@@ -205,7 +206,7 @@ for (const limitation of [
       await seek(page, 46);
       await press(page, "play");
       await untilPosition(page, 47.7);
-      expect(Math.abs(seekError(await recording(), 46, 0.8))).toBeLessThan(5);
+      expect(Math.abs(seekError(await recording(), 46, FIXTURE_SWEEP))).toBeLessThan(5);
       report("played through the browser with seeking marked limited");
     } finally {
       await audio.close();

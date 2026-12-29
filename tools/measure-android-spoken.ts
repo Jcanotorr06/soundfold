@@ -120,7 +120,7 @@ export async function measureSeeking() {
     name: "ALAC, converted",
     request: { title: "Copper Bell" },
     sweep: FIXTURE_SWEEP,
-    places: [150, 250, 20],
+    places: [200, 250, 20],
     fileSeconds: 300,
   });
   await measureJumps({

@@ -172,7 +172,7 @@ export const finishItem = (player: PlayerService) =>
     );
   }).pipe(Effect.scoped);
 
-/** The real players take about half a minute, including two connection timeouts. */
+/** The real players need about half a minute for the longest checks, which wait for a lost connection twice. */
 const withinLimit = <Failure, Needs>(
   checks: Effect.Effect<void, Failure, Needs>,
   currentStep: () => string,

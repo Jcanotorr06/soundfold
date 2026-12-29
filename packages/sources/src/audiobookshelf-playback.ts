@@ -1,5 +1,6 @@
 import {
   type AudioCapabilities,
+  HLS,
   type PlaybackFile,
   type PlaybackMedia,
   type SourceEffect,
@@ -11,7 +12,6 @@ import * as Schema from "effect/Schema";
 
 import { type Ask, decode } from "./audiobookshelf-lists.ts";
 
-const HLS = "application/vnd.apple.mpegurl";
 const CONVERTED = 2;
 
 const Session = Schema.Struct({
@@ -63,7 +63,8 @@ export function resolveSpoken(
       capabilities.some(
         (able) =>
           able.contentType === mimeType &&
-          (able.codec === undefined || codec === undefined || able.codec === codec),
+          // The server has many names for WAV's one codec, such as "pcm_s16le".
+          (!able.codec || !codec || codec === able.codec || codec.startsWith(`${able.codec}_`)),
       );
     let session = yield* open({ supportedMimeTypes });
     // The server looks only at the type, which AAC and ALAC share.

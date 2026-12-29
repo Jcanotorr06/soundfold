@@ -37,7 +37,7 @@ The Android versions need a device, so they run from a hidden screen in developm
 
 The browser's own storage and cover store run from a page at `/core-checks/`, which the [journeys](#web-app) open. That page also checks that a tab that was taken over can't write, and that storage works again after the listener clears the site's data.
 
-The web player runs from the same page, once with FLAC and once with WAV, which takes the path with two audio elements. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute. If the shared Player checks reach their 55-second deadline, they report the check that was in progress.
+The web player runs from the same page with FLAC and with WAV, which takes the path with two audio elements, each time with music and with a two-file Book. Its sound comes from a server that the journey starts, so the journey can cut the connection. The checks need real sound and real time, so each run takes about half a minute. If the shared Player checks reach their 55-second deadline, they report the check that was in progress.
 
 ### Sources
 
@@ -172,9 +172,9 @@ The measuring tools record real output and measure gaps, ReplayGain and Book see
 
 For the browser, start the [Source fixtures](#sources) and run `pnpm --filter @soundfold/web measure`. It needs Edge installed. In Chromium, Edge and Firefox, it plays through `/player-development`, records what the page sends to the speakers, and prints a table to paste into the PR. It also measures how a made-up library of 50,000 Tracks loads, sorts and scrolls. That part needs no fixtures, so to run it alone, add `long-list`. For each join, the table has the quiet and how far the wave shifted. It also shows how loud each Track was compared with its own gain.
 
-Add `book-seek` to run just the MP3 measurements. These compare the decoded output with the original frequency sweeps in the 12-minute fixture and in a three-hour MP3 made with FFmpeg in Docker. For a cold seek near the end of the three-hour file, they time how long the seek takes to be ready and count the audio bytes read by the engine. The tool also checks that playback continues with limited seeking when the frame reader rejects the file or the browser cannot open an MP3 buffer.
+Add `spoken` to measure jumps in the AAC and the converted ALAC Book, and how fast and how high a rising tone sounds at 0.5× to 3×. Add `book-seek` to run just the MP3 measurements. These compare the decoded output with the original frequency sweeps in the 12-minute fixture and in a three-hour MP3 made with FFmpeg in Docker. For a cold seek near the end of the three-hour file, they time how long the seek takes to be ready and count the audio bytes read by the engine. The tool also checks that playback continues with limited seeking when the frame reader rejects the file or the browser cannot open an MP3 buffer.
 
-After connecting a Source in a development build, open `/player-development?book=<encoded-audio-url>&duration=<seconds>` to try a single MP3 Book. The audio URL must allow browser requests from the app's origin. Add `&resume=<seconds>` to start at a saved position.
+After connecting a Source in a development build, open `/player-development?book=<encoded-audio-url>&duration=<seconds>` to try an MP3 Book. The audio URL must allow browser requests from the app's origin. Several addresses and lengths with `|` between them are one Book. Add `&resume=<seconds>` to start at a saved position, `&type=` for another type of audio, `&speed=` for the speed, and `&back=` and `&forward=` for the skip lengths in seconds. For a Book or an Episode of the connected Audiobookshelf, give its `title` instead of `book` and `duration`.
 
 ## Test data
 
@@ -183,7 +183,7 @@ Tests use only made-up libraries and generated audio, from a script in the repo.
 To generate media outside Docker, run `node tools/source-fixtures/generate-library.ts small <new-output-directory>` with FFmpeg on PATH. Use `large` for exactly 50,000 Tracks, including the small music library.
 
 - **Music:** five two-Track albums in FLAC, MP3, Opus, AAC and ALAC, with square covers. Two have genres. Each album splits the same waveform at sample 246,000. Compare playback against `reference/gapless.flac` at 48 kHz. The FLAC and Opus albums have different Track and album ReplayGain values, including a positive Track gain.
-- **Books:** a two-file Book, a 12-minute variable-bitrate MP3 and a PDF ebook without audio, with tall covers. A second library has three short Books, two of them in a series and one without a cover. The long MP3 has a frequency sweep starting at 220 Hz and rising 0.8 Hz per second, with noise during the first two seconds of every ten-second interval.
+- **Books:** a two-file Book, a 12-minute variable-bitrate MP3 and a PDF ebook without audio, with tall covers. A second library has five short Books, two of them in a series and one without a cover. One is an AAC file, and one is two ALAC files, which most devices need converted. Both rise in pitch like the long MP3. The long MP3 has a frequency sweep starting at 220 Hz and rising 0.8 Hz per second, with noise during the first two seconds of every ten-second interval.
 - **Shows:** one Show with two locally generated Episodes, and one with a single Episode in a second library. Names across the Libraries include accents, numbers and leading articles.
 
 ## Tools

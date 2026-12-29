@@ -35,6 +35,9 @@ export type PlaybackItem = {
 /** @public */
 export type BookParts = readonly [number, number, ...number[]];
 
+/** The type of what Audiobookshelf converts, which comes in pieces. */
+export const HLS = "application/vnd.apple.mpegurl";
+
 export type PlaybackFile = {
   readonly url: Redacted.Redacted;
   readonly headers?: Redacted.Redacted<Readonly<Record<string, string>>>;
@@ -153,6 +156,10 @@ export interface PlayerService {
 }
 
 export const Player = Context.Service<PlayerService>("@soundfold/core/Player");
+
+/** Whether it is a Book or an Episode, which have skips and a speed. */
+export const isSpoken = (item: PlaybackItem | undefined) =>
+  item !== undefined && item.medium !== "music";
 
 export const defaultSkips: SkipLengths = { backSeconds: 15, forwardSeconds: 30 };
 

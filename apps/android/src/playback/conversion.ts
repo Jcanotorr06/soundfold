@@ -2,8 +2,6 @@ import { audioReplyFailure, type PlaybackFile, PlayerFailure } from "@soundfold/
 import * as Redacted from "effect/Redacted";
 import { fetch } from "expo/fetch";
 
-export const HLS = "application/vnd.apple.mpegurl";
-
 /** Audiobookshelf converts into pieces of this many seconds. */
 const PIECE_SECONDS = 6;
 /**
@@ -27,11 +25,11 @@ const wait = (milliseconds: number, signal: AbortSignal) =>
   });
 
 /** Whether a piece was made. Asking also makes the server go there, if it is far from it. */
-async function isMade(file: PlaybackFile, piece: number, signal: AbortSignal) {
+async function isMade(file: PlaybackFile, piece: number, limit: number, signal: AbortSignal) {
   const request = new AbortController();
   const stop = () => request.abort();
   signal.addEventListener("abort", stop, { once: true });
-  const timer = setTimeout(stop, LONGEST);
+  const timer = setTimeout(stop, limit);
   try {
     const address = Redacted.value(file.url).replace(/output\.m3u8$/u, `output-${piece}.ts`);
     const { status } = await fetch(address, { credentials: "omit", signal: request.signal });
@@ -59,11 +57,12 @@ export async function waitUntilConverted(
   const first = Math.min(last, Math.floor(seconds / PIECE_SECONDS));
   const until = performance.now() + LONGEST;
   // The nearest one first, so that the server goes there and not past it.
+  const left = () => until - performance.now();
   for (const piece of new Set([first, Math.min(last, first + PIECES_AHEAD)])) {
     // oxlint-disable-next-line no-await-in-loop -- The second one matters only after the first.
-    while (!(await isMade(file, piece, signal))) {
+    while (!(await isMade(file, piece, left(), signal))) {
       onAnswer();
-      if (signal.aborted || performance.now() > until) return false;
+      if (signal.aborted || left() < AGAIN) return false;
       // oxlint-disable-next-line no-await-in-loop -- It gives the server time.
       await wait(AGAIN, signal);
     }

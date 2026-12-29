@@ -8,8 +8,6 @@ import * as Redacted from "effect/Redacted";
 
 import { failure } from "./media-file.ts";
 
-export const HLS = "application/vnd.apple.mpegurl";
-
 /** How often it asks again for a piece that the server hasn't converted yet. */
 const AGAIN = 500;
 const MOST_TRIES = 120;

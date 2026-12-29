@@ -324,7 +324,7 @@ fixture("asks Audiobookshelf to convert only what the device can't play", () =>
     const [key, bell] = [yield* book("Brass Key"), yield* book("Copper Bell")];
     // The server gives AAC and ALAC the same type.
     expect((yield* source.resolveSpoken(key, [mp3, aac])).files).toMatchObject([aac]);
-    expect((yield* source.resolveSpoken(bell, [mp3, aac, alac])).files).toMatchObject([alac]);
+    expect((yield* source.resolveSpoken(bell, [mp3, aac, alac])).files).toMatchObject([alac, alac]);
     const { files } = yield* source.resolveSpoken(bell, [mp3, aac]);
     expect(files).toMatchObject([{ contentType: hls, durationSeconds: 300 }]);
     expect(yield* askForAudio(files[0])).toBe(206);

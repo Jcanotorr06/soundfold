@@ -1,4 +1,4 @@
-import type { PlayerSnapshot, RemoteCommand } from "@soundfold/core";
+import { isSpoken, type PlayerSnapshot, type RemoteCommand } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
 /**
@@ -35,9 +35,8 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
           : null;
       }
       if (item?.medium !== shown?.item?.medium) {
-        const isSpoken = item !== undefined && item.medium !== "music";
         for (const [action, handler] of skipButtons)
-          session.setActionHandler(action, isSpoken ? handler : null);
+          session.setActionHandler(action, isSpoken(item) ? handler : null);
       }
       session.playbackState = item ? (isPlaying ? "playing" : "paused") : "none";
       if (item) {
