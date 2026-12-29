@@ -4,24 +4,34 @@ import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
-import { type BookPlace, type BooksOnDeviceService, type openBookPlaces } from "./book-places.ts";
+import {
+  type SpokenPlace,
+  type SpokenOnDeviceService,
+  type openSpokenPlaces,
+} from "./spoken-places.ts";
 import { logOperation } from "./observability.ts";
 import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
-import { BooksAndShowsSource, type Progress, SourceFailure } from "./sources.ts";
+import {
+  BooksAndShowsSource,
+  type Progress,
+  SourceFailure,
+  type SpokenItem,
+  type SpokenMedia,
+} from "./sources.ts";
 
 const matches = (
   remote: Progress | undefined,
-  local: Pick<BookPlace, "positionSeconds" | "finished">,
+  local: Pick<SpokenPlace, "positionSeconds" | "finished">,
 ) =>
   remote !== undefined &&
   remote.finished === local.finished &&
   (local.finished || Math.abs(remote.positionSeconds - local.positionSeconds) < 0.01);
 
 /** Sends saved Places one at a time. The device keeps the most recent Place and the last attempt. */
-export const startBookProgress = Effect.fnUntraced(function* (
-  device: BooksOnDeviceService,
-  places: Effect.Success<ReturnType<typeof openBookPlaces>>,
-  changed: (account: SourceDetails) => void,
+export const startSpokenProgress = Effect.fnUntraced(function* (
+  device: SpokenOnDeviceService,
+  places: Effect.Success<ReturnType<typeof openSpokenPlaces>>,
+  changed: (account: SourceDetails, kind: SpokenItem["kind"]) => void,
 ) {
   const source = Option.getOrUndefined(yield* Effect.serviceOption(BooksAndShowsSource));
   const readProgress = source?.readProgress;
@@ -31,11 +41,10 @@ export const startBookProgress = Effect.fnUntraced(function* (
   const wake = yield* Queue.sliding<void>(1);
   const signal = Effect.asVoid(Queue.offer(wake, undefined));
 
-  const send = Effect.fnUntraced(function* (owner: SourceDetails, place: BookPlace) {
-    const { bookId, pending, positionSeconds, finished, serverTime } = place;
+  const send = Effect.fnUntraced(function* (owner: SourceDetails, place: SpokenPlace) {
+    const { item, pending, positionSeconds, finished, serverTime } = place;
     if (!pending) return;
-    const item = { kind: "book", id: bookId } as const;
-    const latest = () => places.get(owner, bookId);
+    const latest = () => places.get(owner, item);
     let remote = yield* readProgress(item);
     let local = latest();
     if (local?.pending !== pending) return;
@@ -72,7 +81,7 @@ export const startBookProgress = Effect.fnUntraced(function* (
         ? {}
         : { pending: next }),
     });
-    changed(owner);
+    changed(owner, item.kind);
     yield* places.save;
     yield* device.refreshProgress ?? Effect.void;
   });
@@ -81,10 +90,9 @@ export const startBookProgress = Effect.fnUntraced(function* (
     let delay = 1000;
     while (true) {
       let failed = false;
-      for (const place of places.of(owner).values()) {
-        if (!place.pending) continue;
+      for (const place of places.unsent(owner)) {
         const result = yield* Effect.result(
-          logOperation("command.book-progress.sync", send(owner, place)),
+          logOperation("command.spoken-progress.sync", send(owner, place)),
         );
         failed ||= Result.isFailure(result);
       }
@@ -98,5 +106,5 @@ export const startBookProgress = Effect.fnUntraced(function* (
     Stream.runDrain,
     Effect.forkScoped,
   );
-  return { signal, read: (id: string) => readProgress({ kind: "book", id }) };
+  return { signal, read: (item: SpokenMedia) => readProgress(item) };
 });

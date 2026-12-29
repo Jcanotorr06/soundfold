@@ -352,6 +352,14 @@ async function prepareAudiobookshelf() {
   await published.body?.cancel();
 
   const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
+  // A journey plays this one. The next round needs it as new as it was.
+  const played = rows(mediaProgress).find(({ episodeId }) => episodeId === latest.id);
+  if (played && resetJourneyData) {
+    const progressUrl = `${api}/me/progress/${String(played.id)}`;
+    // Without a body it would be a GET.
+    const removed = await request(progressUrl, {}, listenerHeaders, "DELETE");
+    await (await check(removed)).body?.cancel();
+  }
   const low = idOf(tide, "Low Tide");
   const { media: lowTide } = await json(await request(`${api}/items/${low}`, undefined, headers));
   const slackWater = rows(record(lowTide).episodes)[0]?.id;

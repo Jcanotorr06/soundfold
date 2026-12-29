@@ -7,6 +7,7 @@ import { View } from "react-native";
 
 import { CheckBox } from "../components/check-box.tsx";
 import { Text } from "../components/text.tsx";
+import { ShowSpeed } from "../playback/speed-select.tsx";
 import { EpisodeList } from "./episode-list.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
@@ -39,9 +40,12 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
             library="shows"
             intro={author}
             about={
-              <Text className="mt-2 text-body text-muted-foreground">
-                {plural(episodes.length, { one: "# Episode", other: "# Episodes" })}
-              </Text>
+              <>
+                <Text className="mt-2 text-body text-muted-foreground">
+                  {plural(episodes.length, { one: "# Episode", other: "# Episodes" })}
+                </Text>
+                <ShowSpeed showId={id} />
+              </>
             }
           />
           <View className="px-gutter pb-2">

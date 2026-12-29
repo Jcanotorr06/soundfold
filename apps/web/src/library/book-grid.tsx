@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
-import { BookCompletionItem } from "./book-completion-item.tsx";
+import { BookCompletionItem } from "./completion-items.tsx";
 import { CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
 import { GoToBookItem } from "./go-to-book-item.tsx";

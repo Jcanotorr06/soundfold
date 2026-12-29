@@ -8,6 +8,7 @@ import { Text } from "../components/text.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { UnfinishedRow } from "./unfinished-row.tsx";
+import { useEpisodeCompletion } from "./use-completion.ts";
 import { useEpisodeLength } from "./use-episode-length.ts";
 import { useGoToShow } from "./use-go-to.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
@@ -27,10 +28,16 @@ export function UnfinishedEpisodesRow() {
 function Unfinished({ episode }: { readonly episode: EpisodeOfShow }) {
   const router = useRouter();
   const goToShow = useGoToShow();
+  const completion = useEpisodeCompletion();
   const { shown, spoken } = useEpisodeLength()(episode);
   const { id, title, show, heard } = episode;
   return (
-    <WithMenu name={title} items={() => [goToShow(show.id)]} className="relative" belowCover>
+    <WithMenu
+      name={title}
+      items={() => [...completion(episode.id), goToShow(show.id)]}
+      className="relative"
+      belowCover
+    >
       {(openMenu) => (
         <Pressable
           accessibilityRole="link"

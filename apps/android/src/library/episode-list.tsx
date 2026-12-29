@@ -1,14 +1,19 @@
-import type { EpisodeOfShow } from "@soundfold/core";
+import { useLingui } from "@lingui/react/macro";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable, View } from "react-native";
 
+import { Icon } from "../components/icon.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useCore } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { RowList } from "./row-list.tsx";
+import { useEpisodeCompletion } from "./use-completion.ts";
 import { useGoToShow } from "./use-go-to.ts";
 import { useEpisodeDetails } from "./use-episode-length.ts";
 
@@ -28,6 +33,7 @@ export function EpisodeList({
   readonly header: ReactElement;
 }) {
   const goToShow = useGoToShow();
+  const completion = useEpisodeCompletion();
   return (
     <RowList
       items={episodes}
@@ -35,33 +41,35 @@ export function EpisodeList({
       extraOf={({ heard }) => (heard && !heard.finished ? LINE : 0)}
       header={header}
     >
-      {(episode) =>
-        isOfOneShow ? (
-          <View className="grow flex-row border-b border-border">
-            <EpisodeLink episode={episode} />
-          </View>
-        ) : (
-          <WithMenu
-            name={episode.title}
-            items={() => [goToShow(episode.showId)]}
-            className="grow flex-row items-center border-b border-border"
-          >
-            {(openMenu) => <EpisodeLink episode={episode} withShow onHold={openMenu} />}
-          </WithMenu>
-        )
-      }
+      {(episode) => (
+        <WithMenu
+          name={episode.title}
+          items={() => [
+            ...completion(episode.id, episode.heard?.finished),
+            ...(isOfOneShow ? [] : [goToShow(episode.showId)]),
+          ]}
+          className="grow flex-row items-center border-b border-border"
+        >
+          {(openMenu) => (
+            <>
+              <EpisodeLink episode={episode} withShow={!isOfOneShow} onHold={openMenu} />
+              <PlayEpisode episode={episode} />
+            </>
+          )}
+        </WithMenu>
+      )}
     </RowList>
   );
 }
 
 function EpisodeLink({
   episode,
-  withShow = false,
+  withShow,
   onHold,
 }: {
   readonly episode: EpisodeOfShow;
-  readonly withShow?: boolean;
-  readonly onHold?: () => void;
+  readonly withShow: boolean;
+  readonly onHold: () => void;
 }) {
   const router = useRouter();
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
@@ -85,6 +93,25 @@ function EpisodeLink({
         <Text className="text-caption text-muted-foreground">{shown}</Text>
         {heard && !heard.finished && <HeardLine share={heard.share} className="mt-2 max-w-48" />}
       </View>
+    </Pressable>
+  );
+}
+
+function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const { id, title } = episode;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={isEpisodeBegun(episode) ? t`Resume ${title}` : t`Play ${title}`}
+      className="size-12 items-center justify-center rounded-full active:bg-secondary"
+      onPress={() => {
+        if (core) void run(core.commands.player.playEpisode(id));
+      }}
+    >
+      <Icon name="playFill" />
     </Pressable>
   );
 }

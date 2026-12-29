@@ -7,8 +7,8 @@ How Soundfold keeps a listener's **Place** in each **Medium**, what plays next, 
 One Medium is current. The others stay Parked until the listener finishes, replaces or Dismisses them.
 
 - Every unfinished Book and Episode keeps its own position, not only the last one played.
-- The device saves the Place in a Book as often as [that in the Queue](#the-queue), together with the Book's own speed. Resuming changes the Place only once something is heard. When the app opens again, the current Book is there, paused at its Place.
-- Soundfold sends the latest saved Place in a Book to Audiobookshelf during playback and on pause. If the Source cannot be reached, the latest Place stays pending on the device, including through an app restart.
+- The device saves the Place in a Book or an Episode as often as [that in the Queue](#the-queue). Resuming changes the Place only once something is heard. When the app opens again, the current Book or Episode is there, paused at its Place.
+- Soundfold sends the latest saved Place in a Book or an Episode to Audiobookshelf during playback and on pause. If the Source cannot be reached, the latest Place stays pending on the device, including through an app restart.
 - Up to two Mediums can be Parked at once, with no time limit.
 - Dismissing hides the offer to resume and keeps the position.
 
@@ -68,7 +68,7 @@ On the phone, additions, removals and moves work offline. On reconnect, read the
 | Book | Mark it finished, stop, and offer the next Book in the series, or else what is Parked |
 | Sleep timer | Pause. No auto-play and no offers, and the Medium stays current |
 
-A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book while it is paused, so a short pause can still resume right away. The Book menu can also mark it unfinished, leaving it at the beginning.
+A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book or Episode while it is paused, so a short pause can still resume right away. The menu of a Book or an Episode can also mark it unfinished, leaving it at the beginning.
 
 How the offers look is in [Screens](screens.md#when-playback-ends).
 

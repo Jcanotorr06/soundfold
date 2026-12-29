@@ -2,7 +2,6 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { BooksOnDevice } from "./book-places.ts";
 import { startBookmarks } from "./bookmarks.ts";
 import { startListening } from "./listening.ts";
 import { logOperation } from "./observability.ts";
@@ -17,6 +16,7 @@ import {
   type SpokenMedia,
   type BooksAndShowsSourceService,
 } from "./sources.ts";
+import { SpokenOnDevice } from "./spoken-places.ts";
 import type { SourceKind } from "./storage.ts";
 
 export class SourceMissing extends Data.TaggedError("SourceMissing")<{
@@ -69,17 +69,17 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
-  const booksOnDevice = Option.getOrUndefined(yield* Effect.serviceOption(BooksOnDevice));
+  const spokenOnDevice = Option.getOrUndefined(yield* Effect.serviceOption(SpokenOnDevice));
   const {
     readAllBookmarks,
     saveBookmark: sendBookmark,
     removeBookmark,
   } = Option.getOrUndefined(booksAndShows) ?? {};
   const bookmarks =
-    booksOnDevice && readAllBookmarks && sendBookmark && removeBookmark
+    spokenOnDevice && readAllBookmarks && sendBookmark && removeBookmark
       ? yield* startBookmarks(
           { readAllBookmarks, saveBookmark: sendBookmark, removeBookmark },
-          booksOnDevice,
+          spokenOnDevice,
         )
       : undefined;
   const updates = yield* player.observe;
@@ -102,7 +102,7 @@ export const startCore = Effect.gen(function* () {
   );
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
-  const { playBook, markBookFinished, goToChapter, skipChapter } = listening.commands;
+  const { playSpoken, markFinished, setShowSpeed, goToChapter, skipChapter } = listening.commands;
   const { goToBookmark } = listening.commands;
   const bookmarkPosition = logOperation(
     "command.player.bookmark-position",
@@ -142,9 +142,13 @@ export const startCore = Effect.gen(function* () {
         playerAction("play-tracks", playTracks(tracks, index)),
       playShuffled: (tracks: Parameters<typeof playShuffled>[0]) =>
         playerAction("play-shuffled", playShuffled(tracks)),
-      playBook: (id: string) => playerAction("play-book", playBook(id)),
-      markBookFinished: (id: string, finished: boolean) =>
-        playerAction("mark-book-finished", markBookFinished(id, finished)),
+      playBook: (id: string) => playerAction("play-book", playSpoken({ kind: "book", id })),
+      playEpisode: (id: string) =>
+        playerAction("play-episode", playSpoken({ kind: "episode", id })),
+      markFinished: (item: SpokenItem, finished: boolean) =>
+        playerAction("mark-finished", markFinished(item, finished)),
+      setShowSpeed: (showId: string, speed: number) =>
+        playerAction("set-show-speed", setShowSpeed(showId, speed)),
       goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
       bookmarkPosition,
       saveBookmark: (bookmark: BookBookmark) => saveBookmark(bookmark),
@@ -187,8 +191,8 @@ export const startCore = Effect.gen(function* () {
         ),
     },
     booksAndShows: {
-      retryProgress: listening.retryBookProgress,
-      readProgress: (item: SpokenItem) =>
+      retryProgress: listening.retryProgress,
+      readProgress: (item: SpokenMedia) =>
         logOperation(
           "command.books-and-shows.read-progress",
           withSource(
@@ -239,7 +243,7 @@ export const startCore = Effect.gen(function* () {
         return commands.player.skipChapter(1);
       case "bookmark":
         return Effect.gen(function* () {
-          const title = booksOnDevice?.bookmarkTitle;
+          const title = spokenOnDevice?.bookmarkTitle;
           if (!title) return;
           const spot = yield* commands.player.bookmarkPosition;
           if (!spot) return;

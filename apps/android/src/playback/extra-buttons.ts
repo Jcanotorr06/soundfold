@@ -35,14 +35,17 @@ function buttonsFor({
   shuffled,
   repeat,
   book,
+  episode,
   player: { speed },
 }: ListeningState): ReadonlyArray<ExtraButton> {
-  if (book) {
+  if (book ?? episode) {
     const now = speedText(speed);
     return [
       { action: "soundfold.speed", icon: speedIcons[speed] ?? "speed", label: t`Speed, ${now}` },
-      { action: "soundfold.bookmark", icon: "bookmark", label: t`Add bookmark` },
-      ...(book.chapters.length > 0
+      ...(book
+        ? [{ action: "soundfold.bookmark", icon: "bookmark", label: t`Add bookmark` } as const]
+        : []),
+      ...(book && book.chapters.length > 0
         ? ([
             {
               action: "soundfold.previous-chapter",
@@ -74,6 +77,7 @@ export function showExtraButtons({ getState, subscribe }: RunningCore["state"]) 
       state.repeat === before.repeat &&
       !state.queue === !before.queue &&
       state.book === before.book &&
+      !state.episode === !before.episode &&
       state.player.speed === before.player.speed;
     if (!isSame) playbackModule().showButtons(buttonsFor(state));
   });

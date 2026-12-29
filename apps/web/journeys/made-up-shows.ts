@@ -9,12 +9,12 @@ export const showLibraries = ["shows", "more-shows"];
 /** The day before, at noon, so that it is yesterday whatever the time is. */
 const yesterday = new Date(now - DAY).setHours(12, 0, 0, 0);
 
-const episode = (id: string, title: string, publishedAt: number | null) => ({
+const episode = (id: string, title: string, publishedAt: number | null, duration = 3600) => ({
   id,
   title,
   publishedAt,
   addedAt: CHANGED,
-  duration: 3600,
+  duration,
   audioFile: { metadata: { filename: `${id}.mp3` } },
 });
 
@@ -79,6 +79,13 @@ export const heardEpisodes = [
   heard("tide", "slack", 1800, 3),
   heard("tide", "dismissed", 60, 4, { hideFromContinueListening: true }),
 ];
+
+/** A Show that a journey can play, with Episodes of two minutes. One was begun on another device. */
+export const playedShow = show("harbour", "shows", { title: "The Harbour", author: "Dora Lind" }, [
+  episode("fog", "Fog Signal", now - 2 * DAY, 120),
+  episode("ferry", "Ferry Bell", now - 4 * DAY, 120),
+]);
+export const heardOfPlayedShow = heard("harbour", "fog", 65, 5);
 
 /** As somebody who means harm could write them. */
 export const episodeNotes = `

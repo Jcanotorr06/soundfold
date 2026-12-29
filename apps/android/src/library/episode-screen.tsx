@@ -1,10 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
+import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useCore } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
@@ -12,6 +15,8 @@ import { HeardLine } from "./heard-line.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
+import { PlayButton } from "./play-buttons.tsx";
+import { useEpisodeCompletion } from "./use-completion.ts";
 import { useEpisodeDetails } from "./use-episode-length.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
@@ -32,6 +37,9 @@ export function EpisodeScreen() {
 
 function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const completion = useEpisodeCompletion();
   const { id, title, show, heard } = episode;
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
@@ -53,11 +61,22 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                 {heard && !heard.finished && (
                   <HeardLine share={heard.share} className="mt-2 max-w-48" />
                 )}
-                <View className="mt-6">
+                <View className="mt-6 flex-row flex-wrap items-center gap-2">
+                  <PlayButton
+                    name={isEpisodeBegun(episode) ? t`Resume` : t`Play`}
+                    onPlay={() => {
+                      if (core) void run(core.commands.player.playEpisode(id));
+                    }}
+                  />
                   <ButtonLink
                     href={{ pathname: "/library/shows/[id]", params: { id: show.id } }}
                     text={show.title}
                     look="secondary"
+                  />
+                  <WithMenu
+                    name={title}
+                    items={() => completion(id, episode.heard?.finished)}
+                    className=""
                   />
                 </View>
               </>

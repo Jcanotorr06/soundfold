@@ -6,7 +6,7 @@ import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
-  BooksOnDevice,
+  SpokenOnDevice,
   LastListening,
   makeNotices,
   makePretendPlayer,
@@ -121,9 +121,9 @@ export const appOpened = Effect.runPromise(
         notices,
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
       }),
-      Effect.provideService(BooksOnDevice, {
+      Effect.provideService(SpokenOnDevice, {
         connection: spoken.state,
-        library: booksAndShows.books,
+        library: booksAndShows,
         refreshProgress: booksAndShows.refresh,
         storage,
         settings: settings.state,

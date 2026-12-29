@@ -4,6 +4,7 @@ import {
   type BooksAndShowsSourceService,
   type BooksLibraryPart,
   type LibraryName,
+  type SpokenMedia,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -234,35 +235,32 @@ export const readAllProgress = (ask: Ask): BooksAndShowsSourceService["readAllPr
     return { items: items.flat(), unreadable };
   });
 
-const progressPath = (id: string) => `/api/me/progress/${encodeURIComponent(id)}`;
+/** The server keeps an Episode's progress with its Show. */
+const progressPath = (item: SpokenMedia) =>
+  (item.kind === "book" ? [item.id] : [item.showId, item.id]).reduce(
+    (path, id) => `${path}/${encodeURIComponent(id)}`,
+    "/api/me/progress",
+  );
 
 export const readProgress =
   (ask: Ask): BooksAndShowsSourceService["readProgress"] =>
   (item) =>
-    item.kind === "book"
-      ? ask("api.me.progress.read", progressPath(item.id)).pipe(
-          Effect.flatMap(decode(RawProgress)),
-          Effect.map(toProgress),
-          Effect.catchIf(
-            ({ reason }) => reason === "missing",
-            () => Effect.undefined,
-          ),
-        )
-      : Effect.map(readAllProgress(ask), ({ items }) =>
-          items.find(({ kind, id }) => kind === item.kind && id === item.id),
-        );
+    ask("api.me.progress.read", progressPath(item)).pipe(
+      Effect.flatMap(decode(RawProgress)),
+      Effect.map(toProgress),
+      Effect.catchIf(
+        ({ reason }) => reason === "missing",
+        () => Effect.undefined,
+      ),
+    );
 
 export const saveProgress =
   (ask: Ask): BooksAndShowsSourceService["saveProgress"] =>
-  (item, { durationSeconds, positionSeconds, finished, dismissed }) => {
-    const path =
-      item.kind === "book"
-        ? progressPath(item.id)
-        : `${progressPath(item.showId)}/${encodeURIComponent(item.id)}`;
-    return Effect.asVoid(
+  (item, { durationSeconds, positionSeconds, finished, dismissed }) =>
+    Effect.asVoid(
       ask(
         "api.me.progress.save",
-        path,
+        progressPath(item),
         {
           duration: durationSeconds,
           currentTime: positionSeconds,
@@ -276,4 +274,3 @@ export const saveProgress =
         "PATCH",
       ),
     );
-  };

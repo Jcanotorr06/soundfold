@@ -26,6 +26,9 @@ it.effect("settings are as the listener left them after a restart", () =>
       bookSpeed: 1,
       bookBackSeconds: 15,
       bookForwardSeconds: 30,
+      showSpeed: 1,
+      showBackSeconds: 15,
+      showForwardSeconds: 30,
       goBackOnResume: true,
       saved: true,
     });
@@ -45,6 +48,9 @@ it.effect("settings are as the listener left them after a restart", () =>
       bookSpeed: 1.3,
       bookBackSeconds: 5,
       bookForwardSeconds: 60,
+      showSpeed: 1,
+      showBackSeconds: 15,
+      showForwardSeconds: 30,
       goBackOnResume: false,
       saved: true,
     });
@@ -110,6 +116,9 @@ it.effect("settings start on their defaults when storage is refused", () =>
       bookSpeed: 1,
       bookBackSeconds: 15,
       bookForwardSeconds: 30,
+      showSpeed: 1,
+      showBackSeconds: 15,
+      showForwardSeconds: 30,
       goBackOnResume: true,
       saved: false,
     });

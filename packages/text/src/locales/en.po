@@ -370,6 +370,10 @@ msgstr "Close the Chapters"
 msgid "Close the menu"
 msgstr "Close the menu"
 
+#: apps/web/src/player/notes-panel.tsx
+msgid "Close the notes"
+msgstr "Close the notes"
+
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Close the player"
@@ -516,6 +520,11 @@ msgstr "Follow the device"
 #: apps/web/src/settings/settings-page.tsx
 msgid "For each Book that you haven't given a speed of its own."
 msgstr "For each Book that you haven't given a speed of its own."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "For each Show that you haven't given a speed of its own."
+msgstr "For each Show that you haven't given a speed of its own."
 
 #: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
@@ -782,7 +791,11 @@ msgid "None of your Books names its author."
 msgstr "None of your Books names its author."
 
 #: apps/android/src/library/episode-notes.tsx
+#: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/episode-notes.tsx
+#: apps/web/src/player/notes-panel.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
 msgid "Notes"
 msgstr "Notes"
 
@@ -829,16 +842,21 @@ msgstr "Paused"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/library/book-screen.tsx
+#: apps/android/src/library/episode-screen.tsx
 #: apps/android/src/library/play-buttons.tsx
 #: apps/android/src/library/playlist-grid.tsx
 #: apps/android/src/playback/player-controls.tsx
-#: apps/web/src/library/book-page.tsx
 #: apps/web/src/library/play-buttons.tsx
 #: apps/web/src/library/playlist-grid.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
 msgid "Play"
 msgstr "Play"
+
+#: apps/android/src/library/episode-list.tsx
+#: apps/web/src/library/episode-list.tsx
+msgid "Play {title}"
+msgstr "Play {title}"
 
 #: apps/android/src/library/use-add-to-queue.ts
 #: apps/android/src/playback/queue-list.tsx
@@ -992,14 +1010,20 @@ msgid "ReplayGain"
 msgstr "ReplayGain"
 
 #: apps/android/src/library/book-screen.tsx
-#: apps/web/src/library/book-page.tsx
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/play-buttons.tsx
 msgid "Resume"
 msgstr "Resume"
 
+#: apps/android/src/library/episode-list.tsx
+#: apps/web/src/library/episode-list.tsx
+msgid "Resume {title}"
+msgstr "Resume {title}"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
-msgid "Resuming a Book"
-msgstr "Resuming a Book"
+msgid "Resuming Books and Episodes"
+msgstr "Resuming Books and Episodes"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
@@ -1075,7 +1099,9 @@ msgid "Show"
 msgstr "Show"
 
 #: apps/android/src/library/shows.tsx
+#: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/library/shows-view.tsx
+#: apps/web/src/settings/settings-page.tsx
 #: packages/text/src/index.ts
 msgid "Shows"
 msgstr "Shows"
@@ -1141,8 +1167,8 @@ msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
 msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
 
 #: packages/text/src/index.ts
-msgid "Soundfold couldn't save the change to this Book's completion."
-msgstr "Soundfold couldn't save the change to this Book's completion."
+msgid "Soundfold couldn't save whether the Book or Episode is finished."
+msgstr "Soundfold couldn't save whether the Book or Episode is finished."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
@@ -1442,8 +1468,8 @@ msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
 
 #: packages/text/src/index.ts
-msgid "Where you were in your Books was damaged on this device. Some Places may have been lost."
-msgstr "Where you were in your Books was damaged on this device. Some Places may have been lost."
+msgid "Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost."
+msgstr "Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost."
 
 #: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx

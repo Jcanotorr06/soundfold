@@ -1,15 +1,20 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { buttonVariants } from "#components/ui/button.tsx";
+import { MenuButton } from "#components/with-menu.tsx";
 
+import { useCore } from "../player/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { EpisodeDetails, EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingPage } from "./missing-page.tsx";
+import { PlayOrResume } from "./play-buttons.tsx";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
 export function EpisodePage() {
@@ -24,6 +29,8 @@ export function EpisodePage() {
 }
 
 function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+  const run = useCommand();
+  const core = useCore();
   const now = useNow();
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
   const { id, title, show } = episode;
@@ -37,7 +44,13 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
           <p className="mt-2 text-body text-muted-foreground">
             <EpisodeDetails episode={episode} now={now} />
           </p>
-          <p className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <PlayOrResume
+              begun={isEpisodeBegun(episode)}
+              onPlay={() => {
+                if (core) void run(core.commands.player.playEpisode(id));
+              }}
+            />
             <Link
               to="/library/shows/$showId"
               params={{ showId: show.id }}
@@ -45,7 +58,8 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
             >
               {show.title}
             </Link>
-          </p>
+            <MenuButton name={title} items={<EpisodeCompletionItem episode={episode} />} />
+          </div>
         </>
       }
     >
@@ -56,7 +70,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
           <h2 className="text-title">
             <Trans>More Episodes</Trans>
           </h2>
-          <EpisodeList episodes={others} isOfOneShow />
+          <EpisodeList name={`others ${id}`} episodes={others} isOfOneShow />
         </section>
       )}
     </ItemPage>

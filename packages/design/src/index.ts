@@ -5,6 +5,7 @@ export { COVER_SAMPLE, type CoverPixels, GLOW_REACH } from "./cover-light.ts";
 export { type IconName, iconPaths, iconViewBox } from "./icons.ts";
 export { type CoverSource, lightReader, pngAddress, unlit } from "./light-reader.ts";
 export { madeUpCover, madeUpCovers } from "./made-up-covers.ts";
+export { swellsPath } from "./swells.ts";
 export {
   backdrop,
   basePalette,

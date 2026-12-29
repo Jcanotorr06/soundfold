@@ -19,13 +19,13 @@ import {
   type RemoteCommand,
 } from "./player.ts";
 import type {
-  Book,
   BooksAndShowsSourceService,
   Favourite,
   MusicPlaylistService,
   MusicSourceService,
   SourceConnection,
   SourceSession,
+  SpokenMedia,
   Track,
 } from "./sources.ts";
 import type { SecureStorageService, StorageFailure, StorageService } from "./storage.ts";
@@ -719,12 +719,12 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
   return episode;
 });
 
-/** Writes a Book's Place, including finishing it, replaying it and marking it unfinished. */
-export const checkBookProgress = Effect.fnUntraced(function* (
+/** Writes the Place in a Book or an Episode, also finishing it, replaying it and marking it unfinished. */
+export const checkSpokenProgress = Effect.fnUntraced(function* (
   source: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress" | "readAllProgress">,
-  { id, durationSeconds }: Pick<Book, "id" | "durationSeconds">,
+  item: SpokenMedia,
+  durationSeconds: number,
 ) {
-  const item = { kind: "book", id } as const;
   const read = source.readProgress(item);
   const save = (positionSeconds: number, finished = false) =>
     source.saveProgress(item, { durationSeconds, positionSeconds, finished, dismissed: false });
@@ -732,22 +732,22 @@ export const checkBookProgress = Effect.fnUntraced(function* (
   yield* save(0);
   yield* save(nearEnd);
   const almost = yield* read;
-  yield* check(almost?.positionSeconds === nearEnd && !almost.finished, "save-near-end-of-book");
+  yield* check(almost?.positionSeconds === nearEnd && !almost.finished, "save-near-the-end");
   yield* save(durationSeconds, true);
-  yield* check((yield* read)?.finished === true, "mark-book-finished");
+  yield* check((yield* read)?.finished === true, "mark-finished");
   yield* save(5);
   const replay = yield* read;
-  yield* check(replay?.positionSeconds === 5 && !replay.finished, "replay-finished-book");
+  yield* check(replay?.positionSeconds === 5 && !replay.finished, "replay-finished");
   yield* save(durationSeconds, true);
   yield* save(0);
   const reset = yield* read;
-  yield* check(reset?.positionSeconds === 0 && !reset.finished, "mark-book-unfinished");
+  yield* check(reset?.positionSeconds === 0 && !reset.finished, "mark-unfinished");
   yield* save(35);
-  yield* check((yield* read)?.positionSeconds === 35, "read-written-book-progress");
+  yield* check((yield* read)?.positionSeconds === 35, "read-written-progress");
   yield* check(
     (yield* source.readAllProgress).items.some(
       (progress) =>
-        progress.kind === "book" && progress.id === id && progress.positionSeconds === 35,
+        progress.kind === item.kind && progress.id === item.id && progress.positionSeconds === 35,
     ),
     "read-all-written-progress",
   );
@@ -815,11 +815,11 @@ export function checkBooksAndShowsSource(input: {
       const item = { kind: "book", id: book.id } as const;
       const media = yield* source.resolveSpoken(item, []);
       yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");
-      yield* checkBookProgress(source, book);
-      yield* check(
-        (yield* source.readProgress({ kind: "episode", id: episode.id })) === undefined,
-        "keep-progress-per-item",
-      );
+      yield* checkSpokenProgress(source, item, book.durationSeconds);
+      const { id, showId } = episode;
+      const heard = { kind: "episode", id, showId } as const;
+      yield* check((yield* source.readProgress(heard)) === undefined, "keep-progress-per-item");
+      yield* checkSpokenProgress(source, heard, episode.durationSeconds);
       yield* checkBookBookmarks(source, book.id);
       yield* source.changeUpNext([{ kind: "add", episodeId: episode.id }]);
       yield* check((yield* source.readUpNext).includes(episode.id), "read-written-up-next");

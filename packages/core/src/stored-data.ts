@@ -27,11 +27,33 @@ const readMusicAgain: Upgrade = (read) =>
 /** Version 3 can carry unsent Book progress in existing Place records. Older apps must leave it alone. */
 const keepUnsentBookProgress: Upgrade = () => Effect.succeed([]);
 
+const PLACES = { area: "places", key: "books/places" } as const;
+const Places = Schema.fromJsonString(Schema.Array(Schema.Record(Schema.String, Schema.Unknown)));
+
+/** Version 4 also keeps the Places in Episodes, so each one says what it is in. */
+const saySpokenItem: Upgrade = (read) =>
+  Effect.map(read(PLACES), (stored) =>
+    Option.match(Schema.decodeUnknownOption(Places)(stored), {
+      onNone: () => [],
+      onSome: (places) => [
+        {
+          ...PLACES,
+          value: JSON.stringify(
+            places.map(({ bookId, ...place }) => ({
+              ...place,
+              item: { kind: "book", id: bookId },
+            })),
+          ),
+        },
+      ],
+    }),
+  );
+
 /**
  * From version 1 to 2, from 2 to 3, and so on. When a new version of Soundfold stores something another
  * way, add a step at the end. Never change one that was released.
  */
-const upgrades: ReadonlyArray<Upgrade> = [readMusicAgain, keepUnsentBookProgress];
+const upgrades: ReadonlyArray<Upgrade> = [readMusicAgain, keepUnsentBookProgress, saySpokenItem];
 
 const VERSION = { area: "format", key: "version" } as const;
 

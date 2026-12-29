@@ -8,7 +8,7 @@ import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 
-import { BooksOnDevice, type BookSettings } from "./book-places.ts";
+import { SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
 import type { KeptProgress } from "./book-views.ts";
 import { startCore } from "./core.ts";
 import { MusicOnDevice } from "./music-queue.ts";
@@ -18,13 +18,16 @@ import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { Settings } from "./settings.ts";
+import { makeShowViews } from "./show-views.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
   type Book,
   type BookBookmark,
   BooksAndShowsSource,
   type BooksAndShowsSourceService,
+  type Episode,
   MusicSource,
+  type Show,
   SourceFailure,
   type Track,
 } from "./sources.ts";
@@ -46,6 +49,24 @@ const book = (id: string, more: Partial<Book> = {}): Book => ({
   ...more,
 });
 const shelf = [book("tides"), book("light")];
+
+const episode = (id: string, showId: string): Episode => ({
+  id,
+  title: `Episode ${id}`,
+  showId,
+  durationSeconds: 1800,
+});
+const showOf = (id: string, episodeIds: ReadonlyArray<string>): Show => ({
+  id,
+  title: `Show ${id}`,
+  coverId: id,
+  episodes: episodeIds.map((episodeId) => episode(episodeId, id)),
+  episodeCount: episodeIds.length,
+  updatedAt: 1,
+});
+const feeds = [showOf("signal", ["pilot", "tenth"]), showOf("tide", ["slack"])];
+
+const ids = (items: ReadonlyArray<{ readonly id: string }>) => items.map(({ id }) => id);
 
 const track = (id: string): Track => ({
   id,
@@ -87,14 +108,27 @@ const openApp = Effect.fnUntraced(function* (
   }));
   const device = yield* makePretendPlayer;
   const notices = yield* makeNotices;
-  const settings = createStore<BookSettings & Pick<Settings, "replayGain">>(() => ({
+  const settings = createStore<SpokenSettings & Pick<Settings, "replayGain">>(() => ({
     replayGain: "automatic",
     bookSpeed: 1,
     bookBackSeconds: 15,
     bookForwardSeconds: 30,
+    showSpeed: 1,
+    showBackSeconds: 15,
+    showForwardSeconds: 30,
     goBackOnResume: true,
   }));
   const media = { files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }] } as const;
+  const shows = makeShowViews(
+    {
+      shows: { all: () => feeds, get: (id) => feeds.find((show) => show.id === id) },
+      progress: {
+        all: () => Array.from(progress.values()),
+        get: (id) => Array.from(progress.values()).find((one) => one.id === id),
+      },
+    },
+    () => 0,
+  );
   const covers = { shown: () => undefined, load: () => Effect.succeed("device://cover") };
   const core = yield* startCore.pipe(
     Effect.provideService(Player, device.player),
@@ -107,12 +141,15 @@ const openApp = Effect.fnUntraced(function* (
       resolveSpoken: () => Effect.succeed(media),
     }),
     Effect.provideService(MusicOnDevice, { connection, covers, storage, settings, notices }),
-    Effect.provideService(BooksOnDevice, {
+    Effect.provideService(SpokenOnDevice, {
       connection,
       library: {
-        covers,
-        book: (id) => books.find((one) => one.id === id),
-        progress: (id) => progress.get(id),
+        books: {
+          covers,
+          book: (id) => books.find((one) => one.id === id),
+          progress: (id) => progress.get(id),
+        },
+        shows: { ...shows, followPlaces: shows.setPlaces },
       },
       storage,
       settings,
@@ -132,6 +169,7 @@ const openApp = Effect.fnUntraced(function* (
     ...device,
     ...core.commands.player,
     bookmarks: core.bookmarks,
+    shows,
     listen,
     connection,
     settings,
@@ -323,11 +361,11 @@ it.effect("the end and the menu finish a Book, and the menu can make it unfinish
     yield* app.playBook(short.id);
     expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 0 });
     yield* app.listen(2);
-    yield* app.markBookFinished(short.id, true);
+    yield* app.markFinished({ kind: "book", id: short.id }, true);
     yield* app.settle;
     expect(app.state().player.status).toBe("ended");
     expect(yield* read).toMatchObject({ finished: true });
-    yield* app.markBookFinished(short.id, false);
+    yield* app.markFinished({ kind: "book", id: short.id }, false);
     yield* app.settle;
     expect(yield* read).toMatchObject({ finished: false, positionSeconds: 0 });
     yield* app.playBook(short.id);
@@ -435,6 +473,9 @@ const saves = [
   { why: "a seek while paused", id: "tides", positionSeconds: 90, speed: 1.5 },
   { why: "another Book", id: "light", positionSeconds: 0, speed: 1 },
   { why: "five seconds of that one", id: "light", positionSeconds: 5, speed: 1 },
+  { why: "an Episode", id: "pilot", positionSeconds: 0, speed: 1 },
+  { why: "five seconds of the Episode", id: "pilot", positionSeconds: 5, speed: 1 },
+  { why: "another speed for its Show", id: "pilot", positionSeconds: 5, speed: 1.2 },
 ];
 
 /** Storage of an app that is killed after so many saves. Whatever it does then never happens. */
@@ -448,7 +489,7 @@ function killedAfter(count: number, storage: StorageService): StorageService {
 }
 
 for (const [at, { why, id, ...place }] of saves.entries()) {
-  it.effect(`the Book, its Place and its speed survive being killed after ${why}`, () =>
+  it.effect(`what is played, its Place and its speed survive being killed after ${why}`, () =>
     Effect.gen(function* () {
       const storage = yield* makePretendStorage;
       const before = yield* openToKill(killedAfter(at + 1, storage));
@@ -462,15 +503,15 @@ for (const [at, { why, id, ...place }] of saves.entries()) {
         before.seek(90),
         before.playBook("light"),
         before.listen(5),
+        before.playEpisode("pilot"),
+        before.listen(5),
+        before.setSpeed(1.2),
       ])
         yield* Effect.andThen(step, before.settle);
 
       const { state, player, settle } = yield* openApp(storage);
       yield* settle;
-      expect(state()).toMatchObject({
-        book: { id },
-        player: { status: "paused", item: { id }, ...place },
-      });
+      expect(state().player).toMatchObject({ status: "paused", item: { id }, ...place });
       expect((yield* player.snapshot).status).toBe("idle");
     }),
   );
@@ -973,5 +1014,167 @@ it.effect("another account sees neither the Book nor its Place", () =>
     yield* settle;
     yield* playBook("tides");
     expect(yield* player.snapshot).toMatchObject({ positionSeconds: 20 });
+  }),
+);
+
+it.effect("every Episode keeps its own Place, and its Show, also after the app was killed", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { playBook, playEpisode, listen, seek, pause, settle } = yield* openToKill(storage);
+    yield* playEpisode("pilot");
+    yield* seek(600);
+    yield* playBook("tides");
+    yield* listen(20);
+    yield* playEpisode("slack");
+    yield* listen(30);
+    yield* pause;
+    yield* settle;
+
+    const again = yield* openApp(storage);
+    yield* again.settle;
+    expect(again.state()).toMatchObject({
+      book: undefined,
+      episode: { id: "slack", show: { id: "tide", title: "Show tide" } },
+      player: { status: "paused", positionSeconds: 30, item: { id: "slack", medium: "podcast" } },
+    });
+    yield* again.playEpisode("pilot");
+    expect(yield* again.player.snapshot).toMatchObject({
+      status: "playing",
+      item: { id: "pilot", showId: "signal" },
+      positionSeconds: 600,
+    });
+    yield* again.playBook("tides");
+    expect(again.state()).toMatchObject({ book: { id: "tides" }, episode: undefined });
+    expect(yield* again.player.snapshot).toMatchObject({ positionSeconds: 20 });
+  }),
+);
+
+it.effect(
+  "the lists of Shows follow an Episode at once, also while the server can't be reached",
+  () =>
+    Effect.gen(function* () {
+      const storage = yield* makePretendStorage;
+      const app = yield* openToKill(storage);
+      const { shows } = app;
+      const others = shows.episodesOf("tide");
+      yield* app.playEpisode("pilot");
+      yield* app.seek(450);
+      expect(shows.episode("pilot")?.heard).toEqual({
+        finished: false,
+        share: 0.25,
+        secondsLeft: 1350,
+      });
+      expect(ids(shows.unfinished())).toEqual(["pilot"]);
+
+      yield* app.markFinished({ kind: "episode", id: "pilot" }, true);
+      expect(shows.episode("pilot")?.heard?.finished).toBe(true);
+      expect(ids(shows.unfinished())).toEqual([]);
+      expect(ids(shows.episodesOf("signal", true))).toEqual(["tenth"]);
+
+      // One that isn't played, and that the library may not have shown yet.
+      yield* app.markFinished({ kind: "episode", id: "tenth" }, true);
+      expect(ids(shows.episodesOf("signal", true))).toEqual([]);
+      yield* app.markFinished({ kind: "episode", id: "pilot" }, false);
+      expect(shows.episode("pilot")?.heard).toBeUndefined();
+      expect(ids(shows.episodesOf("signal", true))).toEqual(["pilot"]);
+      expect(shows.episodesOf("tide")).toBe(others);
+      yield* app.settle;
+
+      const again = yield* openApp(storage);
+      yield* again.settle;
+      expect(ids(again.shows.episodesOf("signal", true))).toEqual(["pilot"]);
+    }),
+);
+
+it.effect("Audiobookshelf gets an Episode's Place and its end", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const app = yield* openApp(yield* makePretendStorage, { progressSource: source });
+    const read = source.readProgress({ kind: "episode", id: "pilot", showId: "signal" });
+    yield* app.playEpisode("pilot");
+    yield* app.listen(7);
+    yield* app.pause;
+    yield* app.settle;
+    expect(yield* read).toMatchObject({ showId: "signal", positionSeconds: 7, finished: false });
+    yield* app.seek(1797);
+    yield* app.play;
+    yield* app.listen(4);
+    expect(app.state().player.status).toBe("ended");
+    expect(yield* read).toMatchObject({ positionSeconds: 1800, finished: true });
+  }),
+);
+
+it.effect("an Episode that was heard on another device goes on from there", () =>
+  Effect.gen(function* () {
+    const progress = new Map([
+      [
+        "pilot",
+        {
+          id: "episode/pilot",
+          positionSeconds: 1000,
+          updatedAt: 60 * MINUTE,
+          finished: false,
+          dismissed: false,
+        },
+      ],
+    ]);
+    const { playEpisode, player } = yield* openApp(yield* makePretendStorage, { progress });
+    yield* playEpisode("pilot");
+    expect(yield* player.snapshot).toMatchObject({ positionSeconds: 970 });
+  }),
+);
+
+it.effect("each Show keeps its own speed, and the others follow the one in Settings", () =>
+  Effect.gen(function* () {
+    const { playBook, playEpisode, setSpeed, setShowSpeed, settings, state, settle } =
+      yield* openApp(yield* makePretendStorage);
+    settings.setState({ showSpeed: 1.3 });
+    yield* playEpisode("pilot");
+    yield* settle;
+    expect(state().player.speed).toBe(1.3);
+    yield* setSpeed(2);
+    yield* playEpisode("slack");
+    yield* settle;
+    expect(state().player.speed).toBe(1.3);
+    yield* playEpisode("tenth");
+    yield* settle;
+    expect(state().player.speed).toBe(2);
+    // On the Show's page, while one of its Episodes plays.
+    yield* setShowSpeed("signal", 1.5);
+    yield* setShowSpeed("tide", 0.8);
+    settings.setState({ showSpeed: 1 });
+    yield* settle;
+    expect(state().player.speed).toBe(1.5);
+    expect(state().showSpeeds).toEqual(
+      new Map([
+        ["signal", 1.5],
+        ["tide", 0.8],
+      ]),
+    );
+    yield* playBook("tides");
+    yield* settle;
+    expect(state().player.speed).toBe(1);
+  }),
+);
+
+it.effect("buttons skip in an Episode by the lengths for Shows", () =>
+  Effect.gen(function* () {
+    const { playBook, playEpisode, press, settings, seek, state, settle } = yield* openApp(
+      yield* makePretendStorage,
+    );
+    settings.setState({ showBackSeconds: 10, showForwardSeconds: 60 });
+    yield* playEpisode("pilot");
+    yield* seek(100);
+    yield* press({ type: "skip-forward" });
+    yield* settle;
+    expect(state().player.positionSeconds).toBe(160);
+    settings.setState({ showBackSeconds: 45 });
+    yield* settle;
+    yield* press({ type: "previous" });
+    yield* settle;
+    expect(state().player.positionSeconds).toBe(115);
+    yield* playBook("tides");
+    expect(state().player.item?.skips).toEqual({ backSeconds: 15, forwardSeconds: 30 });
   }),
 );

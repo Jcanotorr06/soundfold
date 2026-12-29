@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type Book, isPlaying, type Track } from "@soundfold/core";
+import { type Book, type EpisodeInShow, isPlaying, type Track } from "@soundfold/core";
 import { basePalette, colorVariables, GLOW_REACH } from "@soundfold/design";
 import { namesText } from "@soundfold/text";
 import { useRouter } from "expo-router";
@@ -20,11 +20,19 @@ import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { useMotion } from "../device-settings.ts";
+import { EpisodeNotes } from "../library/episode-notes.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useAddToPlaylist } from "../library/use-add-to-playlist.ts";
-import { useBookCompletion } from "../library/use-book-completion.ts";
-import { useGoToAlbum, useGoToArtist, useGoToAuthor, useGoToBook } from "../library/use-go-to.ts";
+import { useBookCompletion, useEpisodeCompletion } from "../library/use-completion.ts";
+import {
+  useGoToAlbum,
+  useGoToArtist,
+  useGoToAuthor,
+  useGoToBook,
+  useGoToShow,
+} from "../library/use-go-to.ts";
 import { type LibraryKind, useCover } from "../library/use-library.ts";
+import { useShowsLibrary } from "../library/use-shows-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { BookmarkButton } from "./bookmark-editor.tsx";
@@ -32,8 +40,14 @@ import { ChaptersList } from "./chapters-list.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
-import { BookSpeed } from "./speed-select.tsx";
-import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
+import { CurrentSpeed } from "./speed-select.tsx";
+import {
+  useChapterName,
+  useCurrentBook,
+  useCurrentEpisode,
+  useCurrentTrack,
+  useListening,
+} from "./use-player.ts";
 
 const GUTTER = 24;
 
@@ -43,13 +57,17 @@ export function PlayerScreen() {
   const router = useRouter();
   const track = useCurrentTrack();
   const book = useCurrentBook();
+  const episode = useCurrentEpisode();
   const completion = useBookCompletion(book);
+  const episodeCompletion = useEpisodeCompletion();
+  const isEpisodeFinished = useShowsLibrary((library) => episode && library.isFinished(episode));
   const playing = useListening(isPlaying) ?? false;
   const addToPlaylist = useAddToPlaylist();
   const goToAlbum = useGoToAlbum("player");
   const goToArtist = useGoToArtist("player");
   const goToBook = useGoToBook("player");
   const goToAuthor = useGoToAuthor("player");
+  const goToShow = useGoToShow("player");
   const scroller = useRef<ScrollViewInstance>(null);
   const animated = useMotion();
   return (
@@ -89,6 +107,16 @@ export function PlayerScreen() {
               className=""
             />
           )}
+          {episode && (
+            <WithMenu
+              name={episode.title}
+              items={() => [
+                ...episodeCompletion(episode.id, isEpisodeFinished),
+                goToShow(episode.showId),
+              ]}
+              className=""
+            />
+          )}
         </View>
         {track && <PlayingTrack track={track} />}
         {/* By its ID, so that another Book's list opens at its own Chapter. */}
@@ -100,13 +128,15 @@ export function PlayerScreen() {
             onChapter={() => scroller.current?.scrollTo({ y: 0, animated })}
           />
         )}
-        {!track && !book && <NothingYet />}
+        {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
+        {episode && <PlayingEpisode key={episode.id} episode={episode} />}
+        {!track && !book && !episode && <NothingYet />}
       </ScrollView>
     </Lit>
   );
 }
 
-/** What the player shows of a Track or a Book. The list is always last. */
+/** What the player shows of a Track, a Book or an Episode. The list, or the notes, are always last. */
 function Playing({
   title,
   secondLine,
@@ -126,10 +156,10 @@ function Playing({
   readonly besideTitle?: ReactNode;
   /** Between the second line and the progress line. */
   readonly children?: ReactNode;
-  /** Before the button that opens the list. */
+  /** Before the button that opens the list or the notes. */
   readonly buttons?: ReactNode;
   readonly listName: string;
-  readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple";
+  readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple" | "article";
   /** Without one, nothing opens it. */
   readonly list: ReactNode;
 }) {
@@ -238,7 +268,7 @@ function PlayingBook({
       library="books"
       buttons={
         <>
-          <BookSpeed />
+          <CurrentSpeed />
           <BookmarkButton book={book} />
         </>
       }
@@ -248,6 +278,26 @@ function PlayingBook({
     >
       {chapter !== undefined && <Text className="mt-2 text-body text-foreground">{chapter}</Text>}
     </Playing>
+  );
+}
+
+function PlayingEpisode({
+  episode: { id, showId, title, show },
+}: {
+  readonly episode: EpisodeInShow;
+}) {
+  const { t } = useLingui();
+  return (
+    <Playing
+      title={title}
+      secondLine={show.title}
+      coverId={show.coverId}
+      library="shows"
+      buttons={<CurrentSpeed />}
+      listName={t`Notes`}
+      listIcon="article"
+      list={<EpisodeNotes id={id} showId={showId} inPlayer />}
+    />
   );
 }
 

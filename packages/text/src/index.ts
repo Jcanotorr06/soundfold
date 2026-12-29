@@ -10,11 +10,11 @@ export function loadText(): void {
   i18n.loadAndActivate({ locale: "en", messages });
 }
 
-/** The action in a Book's menu that changes whether it is finished. */
-export const bookCompletionAction = (finished: boolean) =>
+/** The action in the menu of a Book or an Episode that changes whether it is finished. */
+export const completionAction = (finished: boolean) =>
   finished ? t`Mark as unfinished` : t`Mark as finished`;
 
-export const bookCompletionDone = (finished: boolean) =>
+export const completionDone = (finished: boolean) =>
   finished ? t`Marked as finished` : t`Marked as unfinished`;
 
 /** Names a whole Medium, as in a heading. One item says what it is instead: "Book · Jane Austen". */
@@ -103,7 +103,7 @@ export const skipText = (direction: "back" | "forward", seconds: number): string
     ? plural(seconds, { one: "Back # second", other: "Back # seconds" })
     : plural(seconds, { one: "Forward # second", other: "Forward # seconds" });
 
-/** How fast a Book plays, as in "1.2×". */
+/** How fast speech plays, as in "1.2×". */
 export function speedText(speed: number): string {
   const number = new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(speed);
   return t`${number}×`;
@@ -163,10 +163,10 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       };
     case "places-damaged":
       return {
-        message: t`Where you were in your Books was damaged on this device. Some Places may have been lost.`,
+        message: t`Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost.`,
       };
-    case "book-completion-unsaved":
-      return { message: t`Soundfold couldn't save the change to this Book's completion.` };
+    case "completion-unsaved":
+      return { message: t`Soundfold couldn't save whether the Book or Episode is finished.` };
     case "bookmark-refused":
       return { message: t`Your server refused the bookmark change.` };
     case "bookmark-unsaved":

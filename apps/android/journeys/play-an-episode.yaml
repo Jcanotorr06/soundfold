@@ -1,0 +1,81 @@
+appId: io.github.jcanotorr06.soundfold
+name: Plays an Episode at its Show's speed, reads its notes, and has its Place after a restart
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: flows/connect-audiobookshelf.yaml
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000
+- tapOn: Library
+- tapOn: ^Shows$
+- extendedWaitUntil:
+    visible: Slack Water, Low Tide, 15 seconds left
+    timeout: 15000
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+# The Episodes are 20 seconds long. Slowly, they last until this has paused one.
+- scrollUntilVisible:
+    element: Speed, 1×
+    centerElement: true
+- tapOn: Speed, 1×
+- tapOn: 0.5×
+- assertVisible: Speed, 0.5×
+- takeScreenshot: show-with-speed
+- scrollUntilVisible:
+    element: Play Épisode 10
+    centerElement: true
+- takeScreenshot: episodes-to-play
+- tapOn:
+    text: Play Épisode 10
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Épisode 10, The Signal 2
+    timeout: 15000
+- tapOn:
+    text: Open the player
+    waitToSettleTimeoutMs: 500
+- tapOn: ^Pause$
+- assertVisible: ^Play$
+- assertNotVisible: ^0:00$
+- takeScreenshot: episode-in-the-player
+- scrollUntilVisible:
+    element: Speed, 0.5×
+    centerElement: true
+- tapOn: ^Notes$
+- scrollUntilVisible:
+    element: Ana meets Ben Ode. See the tides.
+    centerElement: true
+- takeScreenshot: notes-in-the-player
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Épisode 10, The Signal 2
+    timeout: 15000
+- tapOn: Open the player
+- assertVisible: Speed, 0.5×
+# It is paused at its Place, and not at the beginning.
+- assertNotVisible: ^0:00$
+- tapOn: More for Épisode 10
+- tapOn: ^Mark as finished$
+- tapOn: More for Épisode 10
+- assertVisible: ^Mark as unfinished$
+- takeScreenshot: finished-episode-menu
+- tapOn: ^Go to Show$
+# The list knows at once, before the server is asked again.
+- scrollUntilVisible:
+    element: Épisode 10, .*, Finished
+    centerElement: true
+- takeScreenshot: finished-episode
+- tapOn: More for Épisode 10
+- tapOn: ^Mark as unfinished$
+- extendedWaitUntil:
+    visible: Épisode 10, .*, 20 seconds
+    timeout: 5000

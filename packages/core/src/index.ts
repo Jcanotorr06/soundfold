@@ -1,6 +1,12 @@
 // What Soundfold does on every client: the running core, the listening and library rules, and the
 // interfaces that apps and Sources fill in. Apps read its state and send it commands.
-export { type BookmarkSpot, BooksOnDevice, isBookBegun, isBookFinished } from "./book-places.ts";
+export {
+  type BookmarkSpot,
+  type EpisodeInShow,
+  isBegun,
+  isFinished,
+  SpokenOnDevice,
+} from "./spoken-places.ts";
 export { type BookGroup, chaptersOf, type UnfinishedBook } from "./book-views.ts";
 export * from "./books-and-shows-library.ts";
 export { albumItems } from "./album-items.ts";
@@ -10,6 +16,7 @@ export * from "./covers.ts";
 export * from "./downloader.ts";
 export {
   currentChapter,
+  currentSpoken,
   currentTrack,
   isLastTrack,
   isPlaying,
@@ -34,7 +41,7 @@ export * from "./music-library.ts";
 export { MusicOnDevice, type RecentQueue } from "./music-queue.ts";
 export { droppedAt, type RowDrag, rowKeys } from "./queue-order.ts";
 export type { NoteBlock, NoteText } from "./notes.ts";
-export type { EpisodeOfShow } from "./show-views.ts";
+export { type EpisodeOfShow, isEpisodeBegun } from "./show-views.ts";
 export * from "./network.ts";
 export * from "./source-connection.ts";
 export * from "./notices.ts";

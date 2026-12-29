@@ -24,3 +24,19 @@ export function PlayButtons({
     </>
   );
 }
+
+/** The main button on the page of a Book or an Episode. */
+export function PlayOrResume({
+  begun,
+  onPlay,
+}: {
+  readonly begun: boolean;
+  readonly onPlay: () => void;
+}) {
+  return (
+    <Button size="lg" onClick={onPlay}>
+      <Icon name="playFill" />
+      {begun ? <Trans>Resume</Trans> : <Trans>Play</Trans>}
+    </Button>
+  );
+}

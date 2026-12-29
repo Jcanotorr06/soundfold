@@ -8,19 +8,29 @@ import { Text } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { PlayerControls } from "./player-controls.tsx";
-import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
+import {
+  useChapterName,
+  useCurrentBook,
+  useCurrentEpisode,
+  useCurrentTrack,
+  useListening,
+} from "./use-player.ts";
 
-/** What is played, as a card above the navigation. It is there once there is a Queue or a Book. */
+/** What is played, as a card above the navigation. It is there once there is a Queue, a Book or an Episode. */
 export function PlayerBar() {
   const { t } = useLingui();
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
   const track = useCurrentTrack();
   const book = useCurrentBook();
+  const episode = useCurrentEpisode();
   const chapter = useChapterName();
-  const played = book ?? track;
-  if (!played) return null;
-  const secondLine = book ? (chapter ?? namesText(book.authors)) : track?.artist;
+  const title = (book ?? episode ?? track)?.title;
+  if (title === undefined) return null;
+  const secondLine = book
+    ? (chapter ?? namesText(book.authors))
+    : (episode?.show.title ?? track?.artist);
+  const coverId = (book ?? episode?.show ?? track)?.coverId;
   const open = () => router.push("/player");
   // At larger text sizes both wrap, and the card grows.
   const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
@@ -36,15 +46,15 @@ export function PlayerBar() {
             className="size-12 active:opacity-80"
             onPress={open}
           >
-            <LibraryCover coverId={played.coverId} library={book ? "books" : "music"} />
+            <LibraryCover coverId={coverId} library={track ? "music" : "books"} />
           </Pressable>
           <Pressable
-            accessibilityLabel={[played.title, secondLine].filter(Boolean).join(", ")}
+            accessibilityLabel={[title, secondLine].filter(Boolean).join(", ")}
             className="min-h-12 shrink grow justify-center active:opacity-80"
             onPress={open}
           >
             <Text {...lines} className="text-caption font-bold text-foreground">
-              {played.title}
+              {title}
             </Text>
             <Text {...lines} className="text-caption text-muted-foreground">
               {secondLine}
@@ -58,7 +68,7 @@ export function PlayerBar() {
   );
 }
 
-/** How far the Track or the Book is, along the edge of the card. Seeking is in the open player. */
+/** How far the Track, the Book or the Episode is, along the edge of the card. Seeking is in the open player. */
 function ThinLine() {
   const share = useListening(playedShare) ?? 0;
   return (

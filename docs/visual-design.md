@@ -70,7 +70,7 @@ Teal and blue are darker in light, because the originals are too pale to read th
 
 ## Progress line
 
-Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Book, and swells for an Episode. A small version of the same shape marks items in mixed lists.
+Each Medium has its own shape: a wave for a Track, one arch per Chapter for a Book, and uneven swells for an Episode, where a wider swell also rises higher. A small version of the same shape marks items in mixed lists.
 
 ## App icon
 

@@ -1,20 +1,20 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf, isBookBegun } from "@soundfold/core";
+import { type Book, chaptersOf, isBegun } from "@soundfold/core";
 import { chapterText, lengthText, namesText, seriesText, spokenLength } from "@soundfold/text";
 import { Link, useParams } from "@tanstack/react-router";
 
-import { Icon } from "#components/icon.tsx";
-import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { buttonVariants } from "#components/ui/button.tsx";
 import { MenuButton } from "#components/with-menu.tsx";
 
 import { useCore, useListening } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
-import { BookCompletionItem } from "./book-completion-item.tsx";
+import { BookCompletionItem } from "./completion-items.tsx";
 import { GoToAuthorItems } from "./go-to-author-items.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { Length } from "./length.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingPage } from "./missing-page.tsx";
+import { PlayOrResume } from "./play-buttons.tsx";
 import { useBooksLibrary } from "./use-books-library.ts";
 
 export function BookPage() {
@@ -30,17 +30,13 @@ function PlayButton({ book }: { readonly book: Book }) {
   const core = useCore();
   const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
   const progress = useBooksLibrary((library) => library.progress(book.id));
-  const isBegun = isBookBegun(book, place, progress);
   return (
-    <Button
-      size="lg"
-      onClick={() => {
+    <PlayOrResume
+      begun={isBegun(book, place, progress)}
+      onPlay={() => {
         if (core) void run(core.commands.player.playBook(book.id));
       }}
-    >
-      <Icon name="playFill" />
-      {isBegun ? <Trans>Resume</Trans> : <Trans>Play</Trans>}
-    </Button>
+    />
   );
 }
 

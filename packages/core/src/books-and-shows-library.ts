@@ -92,7 +92,11 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
   const shows = makeKeptItems("shows/shows", Schema.fromJsonString(Schema.Array(Show)), 10);
   /** To the hour, so that Episodes stop being new without all lists being worked out every time. */
   let now = 0;
-  const { forget: forgetShows, ...showViews } = makeShowViews({ shows, progress }, () => now);
+  const {
+    forget: forgetShows,
+    setPlaces,
+    ...showViews
+  } = makeShowViews({ shows, progress }, () => now);
   const showsLibrary = yield* makeCheckedLibrary({
     name: "shows",
     storage,
@@ -152,7 +156,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     yield* covers.open(device.openCovers(owner));
     const keepBooks = Effect.andThen(
       // Progress is loaded with the Books.
-      books.open(owner, showsLibrary.changed),
+      books.open(owner, () => showsLibrary.changed()),
       Effect.all([books.check, followProgress], { concurrency: "unbounded", discard: true }),
     );
     const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check);
@@ -172,6 +176,10 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       state: showsLibrary.state,
       ...showViews,
       covers: ownCovers,
+      /** Shows how far each Episode was heard on this device, before the server knows. */
+      followPlaces: (places: Parameters<typeof setPlaces>[0]) => {
+        if (setPlaces(places)) showsLibrary.changed(false);
+      },
       /** An Episode's notes, which aren't kept. Without any, there are none in it. */
       readNotes: (episode: Pick<Episode, "id" | "showId">) =>
         logOperation(

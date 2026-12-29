@@ -95,8 +95,8 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
-    /** Says that something in it changed. */
-    changed: () => publish(true),
+    /** Says that something in it changed. Its lists can have been worked out again already. */
+    changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
       yield* copy.open(owner, () => {

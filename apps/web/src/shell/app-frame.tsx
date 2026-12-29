@@ -9,16 +9,29 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
+import {
+  currentSpoken,
+  firstSourceKind,
+  isPlaying,
+  otherSourceKind,
+  type SourceKind,
+} from "@soundfold/core";
 import { Icon } from "#components/icon.tsx";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { useCoverSource } from "../library/use-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
 import { ChaptersPanel } from "../player/chapters-list.tsx";
+import { NotesPanel } from "../player/notes-panel.tsx";
 import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
 import { SidePanelButton } from "../player/side-panel.tsx";
-import { useCore, useCurrentBook, useCurrentTrack } from "../player/use-player.ts";
+import {
+  useCore,
+  useCurrentBook,
+  useCurrentEpisode,
+  useCurrentTrack,
+  useListening,
+} from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -192,9 +205,10 @@ function Covering({
 
 /** Lights the player, open or collapsed, from the cover of what is played. */
 function PlayerLight({ children }: { readonly children: ReactNode }) {
-  const book = useCurrentBook();
+  const spokenCoverId = useListening(({ book, episode }) => (book ?? episode?.show)?.coverId);
   const track = useCurrentTrack();
-  const cover = useCoverSource((book ?? track)?.coverId, book ? "books" : "music");
+  // Books and Shows share their covers.
+  const cover = useCoverSource(track ? track.coverId : spokenCoverId, track ? "music" : "books");
   return <CoverLight cover={cover}>{children}</CoverLight>;
 }
 
@@ -208,6 +222,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   // Stays open from page to page.
   const [isListOpen, showList] = useState(false);
   const book = useCurrentBook();
+  const episode = useCurrentEpisode();
   const isListShown = isListOpen && !isPlayer;
   const listButton = book ? (
     <SidePanelButton
@@ -216,6 +231,8 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
       shown={isListShown}
       show={showList}
     />
+  ) : episode ? (
+    <SidePanelButton name={t`Notes`} icon="article" shown={isListShown} show={showList} />
   ) : (
     <QueueButton shown={isListShown} show={showList} />
   );
@@ -240,7 +257,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
       if (core && togglesPlaying(event)) {
         const state = core.state.getState();
         // With nothing to play, Space scrolls the page as usual.
-        if (!state.queue && !state.book) return;
+        if (!state.queue && !currentSpoken(state)) return;
         event.preventDefault();
         const { play, pause } = core.commands.player;
         if (!event.repeat) void run(isPlaying(state) ? pause : play);
@@ -280,6 +297,8 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
         {isListShown &&
           (book ? (
             <ChaptersPanel key={book.id} book={book} close={() => showList(false)} />
+          ) : episode ? (
+            <NotesPanel key={episode.id} episode={episode} close={() => showList(false)} />
           ) : (
             <QueuePanel close={() => showList(false)} />
           ))}

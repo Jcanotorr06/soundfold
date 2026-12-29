@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { Checkbox } from "#components/ui/checkbox.tsx";
 
+import { ShowSpeed } from "../player/speed-select.tsx";
 import { EpisodeList } from "./episode-list.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { showSearch } from "./library-search.ts";
@@ -31,9 +32,12 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
       library="shows"
       intro={author}
       about={
-        <p className="mt-2 text-body text-muted-foreground">
-          <Plural value={episodes.length} one="# Episode" other="# Episodes" />
-        </p>
+        <>
+          <p className="mt-2 text-body text-muted-foreground">
+            <Plural value={episodes.length} one="# Episode" other="# Episodes" />
+          </p>
+          <ShowSpeed showId={id} />
+        </>
       }
     >
       <LoadingLine library="shows" />
@@ -61,7 +65,7 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
           )}
         </div>
         {listed.length > 0 ? (
-          <EpisodeList episodes={listed} isOfOneShow />
+          <EpisodeList name={`show ${id} ${unfinished}`} episodes={listed} isOfOneShow />
         ) : (
           <p className="mt-6 text-muted-foreground">
             {episodes.length === 0 ? (
