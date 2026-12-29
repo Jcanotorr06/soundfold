@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { dateText, lengthText, spokenLength } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -10,6 +10,7 @@ import { Button } from "#components/ui/button.tsx";
 import { WithMenu } from "#components/with-menu.tsx";
 
 import { useCore } from "../player/use-player.ts";
+import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
@@ -52,6 +53,13 @@ export function EpisodeList({
     getItemKey: (index) => episodes[index]?.id ?? index,
   });
   useEffect(() => () => keepHeights(name, shape, virtualizer), [virtualizer, name, shape]);
+  // The Episode whose row has focus. A row that leaves the list takes its focus along.
+  const focused = useRef<string>(undefined);
+  useEffect(() => {
+    if (focused.current === undefined || episodes.some(({ id }) => id === focused.current)) return;
+    focused.current = undefined;
+    if (document.activeElement === document.body) focusPage();
+  }, [episodes]);
   const rows = virtualizer.getVirtualItems();
   const [first, last] = [rows[0], rows.at(-1)];
   return (
@@ -67,6 +75,7 @@ export function EpisodeList({
         const episode = episodes[index];
         return (
           episode && (
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- It only notes which row has focus.
             <li
               key={key}
               ref={virtualizer.measureElement}
@@ -74,13 +83,15 @@ export function EpisodeList({
               aria-setsize={episodes.length}
               aria-posinset={index + 1}
               className="border-b"
+              onFocus={() => (focused.current = episode.id)}
+              onBlur={() => (focused.current = undefined)}
             >
               <WithMenu
                 name={episode.title}
                 className="flex items-center"
                 items={
                   <>
-                    <EpisodeCompletionItem id={episode.id} />
+                    <EpisodeCompletionItem episode={episode} />
                     {!isOfOneShow && <GoToShowItem showId={episode.showId} />}
                   </>
                 }
@@ -127,9 +138,6 @@ function EpisodeLink({
     </Link>
   );
 }
-
-/** Whether playing it resumes it. */
-export const isEpisodeBegun = ({ heard }: EpisodeOfShow) => heard !== undefined && !heard.finished;
 
 function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();

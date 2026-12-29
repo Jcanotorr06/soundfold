@@ -44,6 +44,7 @@ tags:
     waitToSettleTimeoutMs: 500
 - tapOn: ^Pause$
 - assertVisible: ^Play$
+- assertNotVisible: ^0:00$
 - takeScreenshot: episode-in-the-player
 - scrollUntilVisible:
     element: Speed, 0.5×
@@ -60,6 +61,8 @@ tags:
     timeout: 15000
 - tapOn: Open the player
 - assertVisible: Speed, 0.5×
+# It is paused at its Place, and not at the beginning.
+- assertNotVisible: ^0:00$
 - tapOn: More for Épisode 10
 - tapOn: ^Mark as finished$
 - tapOn: More for Épisode 10

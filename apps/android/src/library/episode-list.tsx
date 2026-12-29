@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable, View } from "react-native";
@@ -44,7 +44,10 @@ export function EpisodeList({
       {(episode) => (
         <WithMenu
           name={episode.title}
-          items={() => [...completion(episode), ...(isOfOneShow ? [] : [goToShow(episode.showId)])]}
+          items={() => [
+            ...completion(episode.id, episode.heard?.finished),
+            ...(isOfOneShow ? [] : [goToShow(episode.showId)]),
+          ]}
           className="grow flex-row items-center border-b border-border"
         >
           {(openMenu) => (
@@ -93,9 +96,6 @@ function EpisodeLink({
     </Pressable>
   );
 }
-
-/** Whether playing it resumes it. */
-export const isEpisodeBegun = ({ heard }: EpisodeOfShow) => heard !== undefined && !heard.finished;
 
 function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();

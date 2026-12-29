@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { buttonVariants } from "#components/ui/button.tsx";
@@ -9,7 +9,7 @@ import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
-import { EpisodeDetails, EpisodeList, isEpisodeBegun } from "./episode-list.tsx";
+import { EpisodeDetails, EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { LoadingLine } from "./loading-line.tsx";
@@ -58,7 +58,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
             >
               {show.title}
             </Link>
-            <MenuButton name={title} items={<EpisodeCompletionItem id={id} />} />
+            <MenuButton name={title} items={<EpisodeCompletionItem episode={episode} />} />
           </div>
         </>
       }

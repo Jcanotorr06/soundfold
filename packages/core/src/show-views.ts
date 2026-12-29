@@ -10,7 +10,7 @@ import {
   sortItems,
 } from "./sorting.ts";
 import type { Episode, Show } from "./sources.ts";
-import { type EpisodeInShow, type SpokenPlace, whereItGoesOn } from "./spoken-places.ts";
+import { type EpisodeInShow, howFar, type SpokenPlace } from "./spoken-places.ts";
 
 const HOUR = 3_600_000;
 /** An Episode is new for 30 days after it was published. */
@@ -31,6 +31,10 @@ type Kept<Item extends { readonly id: string }> = Pick<
   ReturnType<typeof makeKeptItems<Item>>,
   "all" | "get"
 >;
+
+/** Whether playing it resumes it. */
+export const isEpisodeBegun = ({ heard }: Pick<EpisodeOfShow, "heard">) =>
+  heard !== undefined && !heard.finished;
 
 const noEpisodes: ReadonlyArray<EpisodeOfShow> = [];
 
@@ -65,16 +69,13 @@ export function makeShowViews(
         ),
     );
 
+  const howFarIn = (one: Pick<Episode, "id" | "durationSeconds">) =>
+    howFar(one, places.get(one.id), progressOf(one.id));
+
   function heardOf(one: Episode): EpisodeOfShow["heard"] {
-    const { id, durationSeconds } = one;
-    const { finished, positionSeconds } = whereItGoesOn(one, places.get(id), progressOf(id));
+    const { finished, begun, share, secondsLeft } = howFarIn(one);
     if (finished) return { finished, share: 1, secondsLeft: 0 };
-    if (positionSeconds <= 0) return undefined;
-    return {
-      finished,
-      share: durationSeconds > 0 ? positionSeconds / durationSeconds : 0,
-      secondsLeft: Math.max(0, durationSeconds - positionSeconds),
-    };
+    return begun ? { finished, share, secondsLeft } : undefined;
   }
 
   const episode = (id: string) =>
@@ -138,19 +139,19 @@ export function makeShowViews(
     unfinished: () =>
       unfinished.get("all", () => {
         const known = kept.progress.all().flatMap(({ id }) => episodeIdOf(id) ?? []);
-        const begun = Array.from(new Set([...known, ...places.keys()]))
+        const listed = Array.from(new Set([...known, ...places.keys()]))
           .flatMap((id) => {
-            const [one, place, progress] = [episodes().get(id), places.get(id), progressOf(id)];
+            const one = episodes().get(id);
             if (!one) return [];
-            const { isElsewhere } = whereItGoesOn(one, place, progress);
-            // Playing it here again brings a Dismissed one back.
-            if (progress?.dismissed && (isElsewhere || !place?.pending)) return [];
-            return [{ id, at: (isElsewhere ? progress?.updatedAt : place?.leftAt) ?? 0 }];
+            const { begun, dismissed, lastHeardAt = 0 } = howFarIn(one);
+            return begun && !dismissed ? [{ id, at: lastHeardAt }] : [];
           })
           .sort((one, other) => other.at - one.at);
-        const listed = withShows(begun).filter(({ heard }) => heard && !heard.finished);
-        return listed.length === 0 ? noEpisodes : listed;
+        return listed.length === 0 ? noEpisodes : withShows(listed);
       }),
+
+    /** Whether it was heard to its end or marked so. The player can keep one that has left its Show. */
+    isFinished: (one: Pick<Episode, "id" | "durationSeconds">) => howFarIn(one).finished,
 
     /** How far the server says an Episode was heard, on any device. */
     progress: progressOf,

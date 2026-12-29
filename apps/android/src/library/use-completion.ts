@@ -1,4 +1,4 @@
-import { type Book, type EpisodeOfShow, isFinished, type SpokenItem } from "@soundfold/core";
+import { type Book, isFinished, type SpokenItem } from "@soundfold/core";
 import { completionAction, completionDone } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { AccessibilityInfo } from "react-native";
@@ -33,6 +33,5 @@ export function useBookCompletion(book: Book | undefined): MenuItem[] {
 
 export function useEpisodeCompletion() {
   const completion = useCompletion();
-  return ({ id, heard }: Pick<EpisodeOfShow, "id" | "heard">) =>
-    completion({ kind: "episode", id }, heard?.finished ?? false);
+  return (id: string, finished = false) => completion({ kind: "episode", id }, finished);
 }

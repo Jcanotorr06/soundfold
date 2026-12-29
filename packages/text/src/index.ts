@@ -166,7 +166,7 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
         message: t`Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost.`,
       };
     case "completion-unsaved":
-      return { message: t`Soundfold couldn't save whether this is finished.` };
+      return { message: t`Soundfold couldn't save whether the Book or Episode is finished.` };
     case "bookmark-refused":
       return { message: t`Your server refused the bookmark change.` };
     case "bookmark-unsaved":

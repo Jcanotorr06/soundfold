@@ -1,4 +1,4 @@
-import { type SpokenPlace, whereItGoesOn } from "./spoken-places.ts";
+import { howFar, type SpokenPlace } from "./spoken-places.ts";
 import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
@@ -187,14 +187,13 @@ export function makeBookViews(kept: {
         const inProgress = new Map<string, UnfinishedBook>();
         const books = booksIn("name");
         for (const book of books) {
-          const progress = progressOf(book);
-          const place = places?.get(book.id);
-          const { positionSeconds, isElsewhere } = whereItGoesOn(book, place, progress);
-          if (positionSeconds <= 0 || (progress?.dismissed && (isElsewhere || !place?.pending)))
-            continue;
-          const share = book.durationSeconds > 0 ? positionSeconds / book.durationSeconds : 0;
-          const secondsLeft = Math.max(0, book.durationSeconds - positionSeconds);
-          noteTime(times, book.id, isElsewhere ? progress?.updatedAt : place?.leftAt);
+          const { begun, dismissed, share, secondsLeft, lastHeardAt } = howFar(
+            book,
+            places?.get(book.id),
+            progressOf(book),
+          );
+          if (!begun || dismissed) continue;
+          noteTime(times, book.id, lastHeardAt);
           inProgress.set(book.id, { book, secondsLeft, share });
         }
         return sortItems(

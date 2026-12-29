@@ -9,7 +9,13 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { firstSourceKind, isPlaying, otherSourceKind, type SourceKind } from "@soundfold/core";
+import {
+  currentSpoken,
+  firstSourceKind,
+  isPlaying,
+  otherSourceKind,
+  type SourceKind,
+} from "@soundfold/core";
 import { Icon } from "#components/icon.tsx";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
@@ -251,7 +257,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
       if (core && togglesPlaying(event)) {
         const state = core.state.getState();
         // With nothing to play, Space scrolls the page as usual.
-        if (!state.queue && !state.book && !state.episode) return;
+        if (!state.queue && !currentSpoken(state)) return;
         event.preventDefault();
         const { play, pause } = core.commands.player;
         if (!event.repeat) void run(isPlaying(state) ? pause : play);

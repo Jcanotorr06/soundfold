@@ -1,4 +1,4 @@
-import { type Book, isFinished, type SpokenItem } from "@soundfold/core";
+import { type Book, type Episode, isFinished, type SpokenItem } from "@soundfold/core";
 import { completionAction, completionDone } from "@soundfold/text";
 import * as Result from "effect/Result";
 
@@ -44,7 +44,7 @@ export function BookCompletionItem({ book }: { readonly book: Book }) {
   );
 }
 
-export function EpisodeCompletionItem({ id }: { readonly id: string }) {
-  const finished = useShowsLibrary((library) => library.episode(id)?.heard?.finished) ?? false;
-  return <CompletionItem item={{ kind: "episode", id }} finished={finished} />;
+export function EpisodeCompletionItem({ episode }: { readonly episode: Episode }) {
+  const finished = useShowsLibrary((library) => library.isFinished(episode)) ?? false;
+  return <CompletionItem item={{ kind: "episode", id: episode.id }} finished={finished} />;
 }

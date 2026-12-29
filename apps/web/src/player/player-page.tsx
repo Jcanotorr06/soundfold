@@ -99,7 +99,7 @@ export function PlayerPage() {
               name={episode.title}
               items={
                 <>
-                  <EpisodeCompletionItem id={episode.id} />
+                  <EpisodeCompletionItem episode={episode} />
                   <GoToShowItem showId={episode.showId} />
                 </>
               }

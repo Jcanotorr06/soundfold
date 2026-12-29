@@ -1167,8 +1167,8 @@ msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
 msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
 
 #: packages/text/src/index.ts
-msgid "Soundfold couldn't save whether this is finished."
-msgstr "Soundfold couldn't save whether this is finished."
+msgid "Soundfold couldn't save whether the Book or Episode is finished."
+msgstr "Soundfold couldn't save whether the Book or Episode is finished."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."

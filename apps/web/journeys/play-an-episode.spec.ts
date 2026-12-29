@@ -137,3 +137,15 @@ test("marking an Episode as finished changes every list at once", async ({ page 
   await choose(page, "Fog Signal", "Mark as unfinished");
   await expect(main(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
 });
+
+test("a new Episode that plays leaves New Episodes, and focus stays on the page", async ({
+  page,
+}) => {
+  await openShow(page);
+  await followAddress(page, "/library?medium=podcast&view=new-episodes");
+  await button(page, "Play Ferry Bell").press("Enter");
+  await expect(bar(page)).toContainText("Ferry BellThe Harbour");
+  await expect(row(page, "Ferry Bell")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(row(page, "Episode 10")).toBeVisible();
+});

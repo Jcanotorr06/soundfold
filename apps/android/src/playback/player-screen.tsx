@@ -60,7 +60,7 @@ export function PlayerScreen() {
   const episode = useCurrentEpisode();
   const completion = useBookCompletion(book);
   const episodeCompletion = useEpisodeCompletion();
-  const heard = useShowsLibrary((library) => episode && library.episode(episode.id)?.heard);
+  const isEpisodeFinished = useShowsLibrary((library) => episode && library.isFinished(episode));
   const playing = useListening(isPlaying) ?? false;
   const addToPlaylist = useAddToPlaylist();
   const goToAlbum = useGoToAlbum("player");
@@ -111,7 +111,7 @@ export function PlayerScreen() {
             <WithMenu
               name={episode.title}
               items={() => [
-                ...episodeCompletion({ id: episode.id, ...(heard ? { heard } : {}) }),
+                ...episodeCompletion(episode.id, isEpisodeFinished),
                 goToShow(episode.showId),
               ]}
               className=""

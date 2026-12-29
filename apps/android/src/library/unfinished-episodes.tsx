@@ -34,7 +34,7 @@ function Unfinished({ episode }: { readonly episode: EpisodeOfShow }) {
   return (
     <WithMenu
       name={title}
-      items={() => [...completion(episode), goToShow(show.id)]}
+      items={() => [...completion(episode.id), goToShow(show.id)]}
       className="relative"
       belowCover
     >

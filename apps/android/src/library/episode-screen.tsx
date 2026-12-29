@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { EpisodeOfShow } from "@soundfold/core";
+import { type EpisodeOfShow, isEpisodeBegun } from "@soundfold/core";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 
@@ -9,7 +9,7 @@ import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
-import { EpisodeList, isEpisodeBegun } from "./episode-list.tsx";
+import { EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { ItemHeader } from "./item-header.tsx";
@@ -73,7 +73,11 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                     text={show.title}
                     look="secondary"
                   />
-                  <WithMenu name={title} items={() => completion(episode)} className="" />
+                  <WithMenu
+                    name={title}
+                    items={() => completion(id, episode.heard?.finished)}
+                    className=""
+                  />
                 </View>
               </>
             }

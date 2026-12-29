@@ -19,28 +19,32 @@ export function UnfinishedEpisodesRow() {
   const unfinished = useShowsLibrary((library) => library.unfinished()) ?? nothing;
   return (
     <UnfinishedRow name={t`Unfinished Episodes`} items={unfinished} idOf={({ id }) => id}>
-      {({ id, title, show, heard }) => (
+      {(episode) => (
         <WithMenu
-          name={title}
+          name={episode.title}
           className="relative"
           // Beside the text. The margin is as large as the item is wide, and so is the cover.
           buttonClassName="absolute -end-3 top-1 mt-[100%]"
           items={
             <>
-              <EpisodeCompletionItem id={id} />
-              <GoToShowItem showId={show.id} />
+              <EpisodeCompletionItem episode={episode} />
+              <GoToShowItem showId={episode.show.id} />
             </>
           }
         >
           <Link
             to="/library/episodes/$episodeId"
-            params={{ episodeId: id }}
+            params={{ episodeId: episode.id }}
             className={tileClassName}
           >
-            <LibraryCover coverId={show.coverId} library="shows" />
-            <span className="mt-3 block pe-8 text-body">{title}</span>
-            <span className="block pe-8 text-caption text-muted-foreground">{show.title}</span>
-            {heard && <HowFar share={heard.share} secondsLeft={heard.secondsLeft} />}
+            <LibraryCover coverId={episode.show.coverId} library="shows" />
+            <span className="mt-3 block pe-8 text-body">{episode.title}</span>
+            <span className="block pe-8 text-caption text-muted-foreground">
+              {episode.show.title}
+            </span>
+            {episode.heard && (
+              <HowFar share={episode.heard.share} secondsLeft={episode.heard.secondsLeft} />
+            )}
           </Link>
         </WithMenu>
       )}

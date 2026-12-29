@@ -98,7 +98,8 @@ export type ListeningState = {
 /** The current Track of the Queue, or nothing while there is no Queue. */
 export const currentTrack = ({ queue, player }: ListeningState) => queue?.[player.index];
 
-const currentSpoken = ({ book, episode }: ListeningState) => book ?? episode;
+/** The Book or the Episode that is played, or nothing. */
+export const currentSpoken = ({ book, episode }: ListeningState) => book ?? episode;
 
 /** Which Chapter of the current Book its Place is in. It is -1 when there is none. */
 export const currentChapter = ({ book, player }: ListeningState) =>

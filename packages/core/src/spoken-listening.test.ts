@@ -149,7 +149,7 @@ const openApp = Effect.fnUntraced(function* (
           book: (id) => books.find((one) => one.id === id),
           progress: (id) => progress.get(id),
         },
-        shows: { ...shows, covers, followPlaces: shows.setPlaces },
+        shows: { ...shows, followPlaces: shows.setPlaces },
       },
       storage,
       settings,

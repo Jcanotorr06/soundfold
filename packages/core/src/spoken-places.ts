@@ -43,10 +43,7 @@ export const mediaOf = (spoken: Spoken): SpokenMedia =>
     ? { kind: "episode", id: spoken.id, showId: spoken.showId }
     : { kind: "book", id: spoken.id };
 
-type SpokenLibrary = {
-  readonly progress: (id: string) => Progress | undefined;
-  readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
-};
+type SpokenLibrary = { readonly progress: (id: string) => Progress | undefined };
 
 export interface BookmarkSpot {
   readonly bookId: string;
@@ -59,7 +56,11 @@ export interface BookmarkSpot {
 export interface SpokenOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly library: {
-    readonly books: SpokenLibrary & { readonly book: (id: string) => Book | undefined };
+    readonly books: SpokenLibrary & {
+      readonly book: (id: string) => Book | undefined;
+      /** Those of Shows too. */
+      readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
+    };
     readonly shows: SpokenLibrary & {
       readonly episode: (id: string) => EpisodeInShow | undefined;
       /** Hears where the listener is in each Episode, by its ID, whenever that changes. */
@@ -167,7 +168,10 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   const readPlaces = Effect.gen(function* () {
     const stored = yield* storage.read(PLACES);
     const found = Schema.decodeUnknownOption(PlacesRecord)(stored);
-    const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(yield* storage.read(SPEEDS));
+    const storedSpeeds = yield* storage.read(SPEEDS);
+    const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(storedSpeeds);
+    if (storedSpeeds !== undefined && Option.isNone(foundSpeeds))
+      yield* Effect.logError("show-speeds.read");
     savedPlaces = Option.getOrElse(found, () => []);
     // Usually there are none yet. After a failed read, there can be newer ones.
     places = places.reduce(withPlace, savedPlaces);
@@ -214,7 +218,8 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     current: (owner: SourceDetails): Spoken | undefined =>
       current && isSameAccount(current, owner) ? (current.book ?? current.episode) : undefined,
     setCurrent: ({ address, username }: SourceDetails, spoken: Spoken) => {
-      if (current?.book === spoken && isSameAccount(current, { address, username })) return;
+      const kept = current?.book ?? current?.episode;
+      if (current && kept === spoken && isSameAccount(current, { address, username })) return;
       current = isEpisode(spoken)
         ? { address, username, episode: spoken }
         : { address, username, book: spoken };
@@ -291,6 +296,22 @@ export const isBegun = (...known: Parameters<typeof whereItGoesOn>) =>
 /** Whether the latest known Place marks it as finished. */
 export const isFinished = (...known: Parameters<typeof whereItGoesOn>) =>
   whereItGoesOn(...known).finished;
+
+/** How much of it was heard, for the lists of what is unfinished. */
+export function howFar(...known: Parameters<typeof whereItGoesOn>) {
+  const [{ durationSeconds }, place, progress] = known;
+  const { positionSeconds, finished, isElsewhere } = whereItGoesOn(...known);
+  return {
+    finished,
+    begun: positionSeconds > 0,
+    /** From 0 to 1. */
+    share: durationSeconds > 0 ? positionSeconds / durationSeconds : 0,
+    secondsLeft: Math.max(0, durationSeconds - positionSeconds),
+    /** Playing it here again brings a Dismissed one back. */
+    dismissed: progress?.dismissed === true && (isElsewhere || !place?.pending),
+    lastHeardAt: isElsewhere ? progress?.updatedAt : place?.leftAt,
+  };
+}
 
 const MINUTE = 60_000;
 

@@ -9,7 +9,7 @@ import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
-import { CoreContext, useCurrentBook, useCurrentTrack } from "../playback/use-player.ts";
+import { CoreContext, useCurrentTrack, useListening } from "../playback/use-player.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
 
@@ -40,8 +40,9 @@ export default function RootLayout() {
 
 /** Lights the player, open or collapsed, from the cover of what is played. */
 function PlayerLight({ children }: { readonly children: ReactNode }) {
-  const book = useCurrentBook();
+  const spokenCoverId = useListening(({ book, episode }) => (book ?? episode?.show)?.coverId);
   const track = useCurrentTrack();
-  const cover = useCoverSource((book ?? track)?.coverId, book ? "books" : "music");
+  // Books and Shows share their covers.
+  const cover = useCoverSource(track ? track.coverId : spokenCoverId, track ? "music" : "books");
   return <CoverLight cover={cover}>{children}</CoverLight>;
 }

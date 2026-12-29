@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { defaultSkips, isLastTrack, isPlaying } from "@soundfold/core";
+import { currentSpoken, defaultSkips, isLastTrack, isPlaying } from "@soundfold/core";
 import { skipText } from "@soundfold/text";
 
 import { Icon } from "#components/icon.tsx";
@@ -19,7 +19,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const core = useCore();
   const playing = useListening(isPlaying);
   const isLast = useListening(isLastTrack);
-  const isSpoken = useListening(({ book, episode }) => (book ?? episode) !== undefined);
+  const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
