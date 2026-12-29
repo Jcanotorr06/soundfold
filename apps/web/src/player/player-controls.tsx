@@ -7,10 +7,10 @@ import { Button } from "#components/ui/button.tsx";
 
 import { useCommand } from "../use-command.ts";
 import { SkipIcon } from "./skip-icon.tsx";
-import { useCore, useCurrentBook, useListening } from "./use-player.ts";
+import { useCore, useListening } from "./use-player.ts";
 
 /**
- * Previous, play or pause, and next. A Book has back and forward instead. In the collapsed player they are
+ * Previous, play or pause, and next. A Book and an Episode have back and forward instead. In the collapsed player they are
  * smaller, and a narrow window has no room there for the first one.
  */
 export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
@@ -19,7 +19,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const core = useCore();
   const playing = useListening(isPlaying);
   const isLast = useListening(isLastTrack);
-  const isBook = useCurrentBook() !== undefined;
+  const isSpoken = useListening(({ book, episode }) => (book ?? episode) !== undefined);
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
   if (!core) return null;
@@ -31,10 +31,10 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         <Button
           variant="ghost"
           size={size}
-          aria-label={isBook ? skipText("back", backSeconds) : t`Previous`}
+          aria-label={isSpoken ? skipText("back", backSeconds) : t`Previous`}
           onClick={() => void run(previous)}
         >
-          {isBook ? (
+          {isSpoken ? (
             <SkipIcon name="arrowCounterClockwise" seconds={backSeconds} />
           ) : (
             <Icon name="skipBackFill" />
@@ -51,13 +51,13 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
       <Button
         variant="ghost"
         size={size}
-        aria-label={isBook ? skipText("forward", forwardSeconds) : t`Next`}
-        disabled={!isBook && (isLast ?? true)}
+        aria-label={isSpoken ? skipText("forward", forwardSeconds) : t`Next`}
+        disabled={!isSpoken && (isLast ?? true)}
         // Reaching the last Track mustn't take focus away from here.
         focusableWhenDisabled
         onClick={() => void run(next)}
       >
-        {isBook ? (
+        {isSpoken ? (
           <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
         ) : (
           <Icon name="skipForwardFill" />

@@ -31,6 +31,9 @@ export function useBookmarks(bookId: string | undefined) {
   );
 }
 
+/** The Episode that is played instead of a Queue. */
+export const useCurrentEpisode = () => useListening(({ episode }) => episode);
+
 /** What the current Chapter is called, or nothing while there is none. */
 export function useChapterName() {
   const book = useCurrentBook();

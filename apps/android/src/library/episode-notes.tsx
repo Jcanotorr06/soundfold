@@ -3,24 +3,53 @@ import type { NoteBlock, NoteText, SourceFailure } from "@soundfold/core";
 import { notesError } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
-import { AccessibilityInfo, Linking, Pressable, View } from "react-native";
+import { AccessibilityInfo, Linking, Pressable, ScrollView, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { notices } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useRunningLibrary } from "./use-library.ts";
 
-/** An Episode's notes, which are asked for each time that it is opened. */
-export function EpisodeNotes({ id, showId }: { readonly id: string; readonly showId: string }) {
+/**
+ * An Episode's notes, which are asked for each time that it is opened. In the player they fill the height
+ * that they get, and scroll inside it.
+ */
+export function EpisodeNotes({
+  id,
+  showId,
+  inPlayer = false,
+}: {
+  readonly id: string;
+  readonly showId: string;
+  readonly inPlayer?: boolean;
+}) {
   const { t } = useLingui();
   const [attempt, setAttempt] = useState(1);
+  const title = (
+    <Text
+      accessibilityRole="header"
+      className={`text-title text-foreground ${inPlayer ? "py-2" : "mb-2"}`}
+    >
+      {t`Notes`}
+    </Text>
+  );
+  const notes = (
+    <Notes key={attempt} id={id} showId={showId} onTryAgain={() => setAttempt(attempt + 1)} />
+  );
+  if (!inPlayer)
+    return (
+      <>
+        {title}
+        {notes}
+      </>
+    );
   return (
-    <>
-      <Text accessibilityRole="header" className="mb-2 text-title text-foreground">
-        {t`Notes`}
-      </Text>
-      <Notes key={attempt} id={id} showId={showId} onTryAgain={() => setAttempt(attempt + 1)} />
-    </>
+    <View className="flex-1">
+      {title}
+      <ScrollView nestedScrollEnabled className="flex-1">
+        {notes}
+      </ScrollView>
+    </View>
   );
 }
 

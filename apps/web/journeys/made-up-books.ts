@@ -1,10 +1,19 @@
 import type { Page, Route } from "@playwright/test";
 
 import { madeUpCover } from "./made-up-library.ts";
-import { episodeNotes, heardEpisodes, showDetails, showLibraries } from "./made-up-shows.ts";
+import {
+  episodeNotes,
+  heardEpisodes,
+  heardOfPlayedShow,
+  playedShow,
+  showDetails,
+  showLibraries,
+} from "./made-up-shows.ts";
 
 const booksAddress = "https://audiobookshelf.test";
 const DAY = Date.UTC(2025, 0, 1);
+
+type Sound = { readonly file: Buffer; readonly contentType: string };
 
 export interface MadeUpBook {
   readonly id: string;
@@ -19,7 +28,7 @@ export interface MadeUpBook {
   /** One, unless it says otherwise. An ebook has none. */
   readonly numTracks?: number;
   /** Its sound, for one that a journey plays. */
-  readonly audio?: { readonly file: Buffer; readonly contentType: string };
+  readonly audio?: Sound;
   /** In seconds. Two hours, unless it says otherwise. */
   readonly duration?: number;
   /** How far it was heard. */
@@ -134,19 +143,26 @@ function replyTo(
   { pathname, searchParams }: URL,
   body: string | null,
   more: ReadonlyArray<MadeUpBook>,
-  bookProgress: ReadonlyMap<string, ReturnType<typeof heard>>,
+  episodeSound: Sound | undefined,
+  progress: ReadonlyMap<string, object>,
 ): unknown {
-  const allDetails = [...[...books, ...more].map(details), ...showDetails];
-  const [, , kind, id, part] = pathname.split("/");
+  const allDetails = [
+    ...[...books, ...more].map(details),
+    ...showDetails,
+    ...(episodeSound ? [playedShow] : []),
+  ];
+  const [, , kind, id, part, episodeId] = pathname.split("/");
   if (kind === "podcasts") return { id: pathname.split("/").at(-1), description: episodeNotes };
   if (pathname === "/status") return { app: "audiobookshelf", serverVersion: "3.0.1" };
   if (pathname === "/login" || pathname === "/auth/refresh" || kind === "authorize")
     return { user };
-  if (kind === "me") return { mediaProgress: [...bookProgress.values(), ...heardEpisodes] };
+  if (kind === "me") return { mediaProgress: [...progress.values()] };
   if (part === "play") {
-    const { duration = 7200, audio } = more.find((book) => book.id === id) ?? {};
+    const { duration = 7200, audio } = episodeId
+      ? { duration: 120, audio: episodeSound }
+      : (more.find((book) => book.id === id) ?? {});
     const audioTracks = [{ index: 1, duration, mimeType: audio?.contentType }];
-    return { id, playMethod: 0, duration, audioTracks };
+    return { id: episodeId ?? id, playMethod: 0, duration, audioTracks };
   }
   if (kind === "items") {
     return { libraryItems: allDetails.filter(({ id: asked }) => body?.includes(`"${asked}"`)) };
@@ -168,7 +184,7 @@ function replyTo(
 }
 
 /** The part of a file that a player asks for. */
-function sendAudio(route: Route, { file, contentType }: NonNullable<MadeUpBook["audio"]>) {
+function sendAudio(route: Route, { file, contentType }: Sound) {
   const asked = /^bytes=(\d+)-(\d*)$/u.exec(route.request().headers()["range"] ?? "");
   const start = Number(asked?.[1] ?? 0);
   const end = asked?.[2] ? Number(asked[2]) + 1 : file.length;
@@ -184,13 +200,25 @@ function sendAudio(route: Route, { file, contentType }: NonNullable<MadeUpBook["
   });
 }
 
+const progressKey = (id: string, episodeId?: string | null) => `${id}/${episodeId ?? ""}`;
+
 /** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
-export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> = []) {
+export function routeAudiobookshelf(
+  page: Page,
+  more: ReadonlyArray<MadeUpBook> = [],
+  /** With it, there is another Show, whose Episodes have this sound. */
+  episodeSound?: Sound,
+) {
   const begun = more.flatMap(({ id, currentTime }, at) =>
     currentTime === undefined ? [] : [heard(id, currentTime, at)],
   );
-  const bookProgress = new Map(
-    [...mediaProgress, ...begun].map((progress) => [progress.libraryItemId, progress]),
+  const allProgress = new Map<string, object>(
+    [
+      ...mediaProgress,
+      ...begun,
+      ...heardEpisodes,
+      ...(episodeSound ? [heardOfPlayedShow] : []),
+    ].map((one) => [progressKey(one.libraryItemId, one.episodeId), one]),
   );
   return page.route(`${booksAddress}/**`, (route: Route) => {
     const request = route.request();
@@ -204,9 +232,12 @@ export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> 
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (url.pathname === "/api/me/bookmarks")
       return route.fulfill({ json: { bookmarks: [] }, headers });
-    const encoded = /^\/api\/me\/progress\/([^/]+)$/u.exec(url.pathname)?.[1];
+    const [, encoded, encodedEpisode] =
+      /^\/api\/me\/progress\/([^/]+)(?:\/([^/]+))?$/u.exec(url.pathname) ?? [];
     if (encoded) {
       const id = decodeURIComponent(encoded);
+      const episodeId = encodedEpisode === undefined ? null : decodeURIComponent(encodedEpisode);
+      const key = progressKey(id, episodeId);
       if (request.method() === "PATCH") {
         const payload: unknown = request.postDataJSON();
         if (
@@ -218,16 +249,20 @@ export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> 
           return route.fulfill({ status: 400, headers });
         }
         const isFinished = "isFinished" in payload && payload.isFinished === true;
-        bookProgress.set(id, heard(id, payload.currentTime, Date.now() - DAY, { isFinished }));
+        allProgress.set(
+          key,
+          heard(id, payload.currentTime, Date.now() - DAY, { episodeId, isFinished }),
+        );
         return route.fulfill({ status: 200, headers });
       }
-      const progress = bookProgress.get(id);
+      const progress = allProgress.get(key);
       return progress
         ? route.fulfill({ json: progress, headers })
         : route.fulfill({ status: 404, headers });
     }
     const played = /^\/public\/session\/([^/]+)\//u.exec(url.pathname)?.[1];
-    const audio = more.find(({ id }) => id === played)?.audio;
+    const isEpisode = playedShow.media.episodes.some(({ id }) => id === played);
+    const audio = isEpisode ? episodeSound : more.find(({ id }) => id === played)?.audio;
     if (audio) return sendAudio(route, audio);
     // The one of Night Tide is grey, and twice as high as it is wide.
     if (/\/(cover|image)$/u.test(url.pathname))
@@ -238,7 +273,10 @@ export function routeAudiobookshelf(page: Page, more: ReadonlyArray<MadeUpBook> 
         contentType: "image/bmp",
         headers,
       });
-    return route.fulfill({ json: replyTo(url, request.postData(), more, bookProgress), headers });
+    return route.fulfill({
+      json: replyTo(url, request.postData(), more, episodeSound, allProgress),
+      headers,
+    });
   });
 }
 

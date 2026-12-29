@@ -83,7 +83,7 @@ Episodes match by title only, not by their notes.
 - **When a Show is read again.** When its `updatedAt` or its number of Episodes differs from what the device has. During a scan, Audiobookshelf can save the date before the new Episodes are there, so the number is compared too. A Show's Episodes always arrive together with it.
 - **Edits to an Episode.** Changing its title or date in Audiobookshelf doesn't change the Show's `updatedAt`. The device sees such an edit once the Show changes for another reason. Its notes are always the latest, because they are read each time.
 - **New Episodes** were published in the last 30 days and haven't been started. One without a date isn't known to be new, and one dated in the future isn't new yet. An Episode counts as started once it has any progress, or was marked as finished.
-- **Unfinished Episodes** follow the same rule as unfinished Books. **Unfinished only**, on a Show's page, hides only what is finished, so it also keeps Episodes that weren't started.
+- **Unfinished Episodes** follow the same rule as unfinished Books. New Episodes and **Unfinished only** also go by the [Place](listening.md#places-and-parking) on the device, so all three change as soon as an Episode is played or marked. **Unfinished only**, on a Show's page, hides only what is finished, so it also keeps Episodes that weren't started.
 - **Titles.** An Episode without one goes by its file's name.
 - **Notes** can hold HTML that anybody wrote. `packages/core` turns them into paragraphs, lists, links, bold and italic, and the apps draw only those. They never put a Source's HTML on a page. Only web and email addresses become links, and pictures are left out. Only the first 100,000 characters are read.
 

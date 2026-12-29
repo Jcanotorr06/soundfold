@@ -1,4 +1,4 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { NoteBlock, NoteText, SourceFailure } from "@soundfold/core";
 import { notesError } from "@soundfold/text";
 import * as Result from "effect/Result";
@@ -9,26 +9,65 @@ import { Button } from "#components/ui/button.tsx";
 import { useCommand } from "../use-command.ts";
 import { useRunningLibrary } from "./use-library.ts";
 
-/** An Episode's notes, which are asked for each time that it is opened. */
-export function EpisodeNotes({ id, showId }: { readonly id: string; readonly showId: string }) {
+/**
+ * An Episode's notes, which are asked for each time that it is opened. In the player they fill the height
+ * that they get, and scroll inside it.
+ */
+export function EpisodeNotes({
+  id,
+  showId,
+  inPlayer = false,
+  close,
+}: {
+  readonly id: string;
+  readonly showId: string;
+  readonly inPlayer?: boolean;
+  /** The button that closes them, where they have one of their own. */
+  readonly close?: ReactNode;
+}) {
+  const { t } = useLingui();
   const heading = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(1);
+  const title = (
+    <h2 ref={heading} tabIndex={-1} className={`text-title outline-none ${inPlayer ? "" : "mb-2"}`}>
+      {t`Notes`}
+    </h2>
+  );
+  const notes = (
+    <Notes
+      key={attempt}
+      id={id}
+      showId={showId}
+      onTryAgain={() => {
+        setAttempt(attempt + 1);
+        // The button goes, and focus would go with it.
+        heading.current?.focus();
+      }}
+    />
+  );
+  if (!inPlayer)
+    return (
+      <section>
+        {title}
+        {notes}
+      </section>
+    );
   return (
-    <section>
-      <h2 ref={heading} tabIndex={-1} className="mb-2 text-title outline-none">
-        <Trans>Notes</Trans>
-      </h2>
-      <Notes
-        key={attempt}
-        id={id}
-        showId={showId}
-        onTryAgain={() => {
-          setAttempt(attempt + 1);
-          // The button goes, and focus would go with it.
-          heading.current?.focus();
-        }}
-      />
-    </section>
+    <div className="flex h-full flex-col">
+      <div className="flex min-h-14 items-center justify-between ps-4 pe-2">
+        {title}
+        {close}
+      </div>
+      <section
+        aria-label={t`Notes`}
+        // Without a link in them, the keyboard couldn't scroll them otherwise.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- What scrolls must take focus.
+        tabIndex={0}
+        className="min-h-0 grow overflow-y-auto overscroll-contain px-4 pb-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        {notes}
+      </section>
+    </div>
   );
 }
 

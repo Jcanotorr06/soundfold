@@ -31,7 +31,7 @@ export type Notice =
         | "playlists-damaged"
         | "recent-queues-unreadable"
         | "places-damaged"
-        | "book-completion-unsaved"
+        | "completion-unsaved"
         | "bookmark-refused"
         | "bookmark-unsaved"
         | "bookmarks-damaged"

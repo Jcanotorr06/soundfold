@@ -55,7 +55,7 @@ function NewEpisodes() {
       isEmpty={episodes.length === 0}
       empty={<Trans>No new Episodes in the last 30 days.</Trans>}
     >
-      <EpisodeList episodes={episodes} />
+      <EpisodeList name={`new ${order}`} episodes={episodes} />
     </OneList>
   );
 }

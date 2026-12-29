@@ -10,8 +10,14 @@ import type { LibraryKind } from "../library/use-library.ts";
 import { BookmarkButton } from "./bookmark-editor.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
-import { BookSpeed } from "./speed-select.tsx";
-import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
+import { CurrentSpeed } from "./speed-select.tsx";
+import {
+  useChapterName,
+  useCurrentBook,
+  useCurrentEpisode,
+  useCurrentTrack,
+  useListening,
+} from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
 /** What a browser starts with, in pixels. */
@@ -36,30 +42,42 @@ function useLargerText() {
 
 /**
  * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
- * a bar as wide as the window with every control. It is there once there is a Queue or a Book.
+ * a bar as wide as the window with every control. It is there once there is a Queue, a Book or an Episode.
  */
 export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
   const track = useCurrentTrack();
   const book = useCurrentBook();
+  const episode = useCurrentEpisode();
   const chapter = useChapterName();
   if (track) {
     const { title, artist, coverId } = track;
     return <Bar title={title} secondLine={artist} coverId={coverId} buttons={listButton} />;
   }
-  if (!book) return null;
+  const buttons = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <CurrentSpeed />
+      {book && <BookmarkButton key={book.id} book={book} />}
+      {listButton}
+    </div>
+  );
+  if (book)
+    return (
+      <Bar
+        title={book.title}
+        secondLine={chapter ?? namesText(book.authors)}
+        coverId={book.coverId}
+        library="books"
+        buttons={buttons}
+      />
+    );
+  if (!episode) return null;
   return (
     <Bar
-      title={book.title}
-      secondLine={chapter ?? namesText(book.authors)}
-      coverId={book.coverId}
-      library="books"
-      buttons={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <BookSpeed />
-          <BookmarkButton key={book.id} book={book} />
-          {listButton}
-        </div>
-      }
+      title={episode.title}
+      secondLine={episode.show.title}
+      coverId={episode.show.coverId}
+      library="shows"
+      buttons={buttons}
     />
   );
 }
@@ -80,8 +98,8 @@ function Bar({
 }) {
   const { t } = useLingui();
   const [cover, isTextLarger] = useLargerText();
-  // A Book has more buttons. Until the window is wide enough for them, the bar has two rows.
-  const hasMore = library === "books";
+  // A Book and an Episode have more buttons. Until the window is wide enough for them, the bar has two rows.
+  const hasMore = library !== undefined;
   const columnsClassName = hasMore
     ? "md:max-lg:grid-cols-[minmax(0,1fr)_9rem_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]"
     : "md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]";
@@ -124,7 +142,7 @@ function Bar({
   );
 }
 
-/** How far the Track or the Book is, along the edge of the card. Seeking is in the open player. */
+/** How far the Track, the Book or the Episode is, along the edge of the card. Seeking is in the open player. */
 function ThinLine() {
   const share = useListening(playedShare) ?? 0;
   return (

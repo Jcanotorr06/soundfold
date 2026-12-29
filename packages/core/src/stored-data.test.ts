@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { openSpokenPlaces } from "./spoken-places.ts";
 import { Storage, StorageFailure, type StorageService } from "./storage.ts";
 import { openStoredData, type Upgrade } from "./stored-data.ts";
 
@@ -82,5 +83,25 @@ it.effect("an older app leaves a newer version's data alone", () =>
     const storage = yield* makeOldData;
     yield* open(storage, [splitNames]);
     expect(yield* Effect.flip(open(storage, []))).toMatchObject({ reason: "newer-version" });
+  }),
+);
+
+it.effect("Places in Books that an older version kept are still there", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const places = { area: "places", key: "books/places" } as const;
+    const version = { area: "format", key: "version" } as const;
+    const account = { address: "https://home.example", username: "Ana" };
+    const place = { positionSeconds: 12, finished: false, leftAt: 5 };
+    yield* storage.write([
+      { ...version, value: "3" },
+      { ...places, value: JSON.stringify([{ ...account, ...place, bookId: "tides", speed: 1.2 }]) },
+    ]);
+    const kept = yield* openSpokenPlaces(storage);
+    expect(yield* kept.read).toBe(true);
+    expect(kept.get(account, { kind: "book", id: "tides" })).toMatchObject({
+      ...place,
+      speed: 1.2,
+    });
   }),
 );

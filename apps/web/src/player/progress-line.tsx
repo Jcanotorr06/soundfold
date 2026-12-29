@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useEffectEvent, useId, useRef, useState 
 
 import { useCommand } from "../use-command.ts";
 import { Arches } from "./arches.tsx";
+import { Swells } from "./swells.tsx";
 import { useCore, useListening } from "./use-player.ts";
 import { Wave } from "./wave.tsx";
 
@@ -15,13 +16,14 @@ const arrows: Readonly<Record<string, number>> = {
   ArrowDown: -ARROW_SECONDS,
 };
 
-/** Where the Track or the Book is, as a line in its shape. It is a slider to seek with. */
+/** Where the Track, the Book or the Episode is, as a line in its shape. It is a slider to seek with. */
 export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
   const item = useListening(({ player }) => player.item);
   const book = useListening((state) => state.book);
+  const isEpisode = useListening(({ episode }) => episode !== undefined);
   const isLimited = useListening(({ player }) => player.seekingLimited) ?? false;
   const limits = useId();
   const total = item?.durationSeconds ?? 0;
@@ -72,6 +74,8 @@ export function ProgressLine() {
   const shape = (className: string) =>
     book ? (
       <Arches chapters={book.chapters} total={total} className={className} />
+    ) : isEpisode ? (
+      <Swells className={className} />
     ) : (
       <Wave playing={isMoving} className={className} />
     );

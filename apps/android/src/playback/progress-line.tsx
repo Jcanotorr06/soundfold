@@ -9,7 +9,8 @@ import { Text } from "../components/text.tsx";
 import { useMotion } from "../device-settings.ts";
 import { useCommand } from "../use-command.ts";
 import { Arches } from "./arches.tsx";
-import { useCore, useCurrentBook, useListening } from "./use-player.ts";
+import { Swells } from "./swells.tsx";
+import { useCore, useCurrentBook, useCurrentEpisode, useListening } from "./use-player.ts";
 import { useWave, Wave } from "./wave.tsx";
 
 const STEP_SECONDS = 10;
@@ -29,7 +30,7 @@ function useSpokenPosition(seconds: number, total: number, isMoving: boolean) {
   return spokenPosition(said.seconds, said.total);
 }
 
-/** Where the Track or the Book is, as a line in its shape. It is a slider to seek with. */
+/** Where the Track, the Book or the Episode is, as a line in its shape. It is a slider to seek with. */
 export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
@@ -38,8 +39,9 @@ export function ProgressLine() {
   const position = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
   const book = useCurrentBook();
+  const isEpisode = useCurrentEpisode() !== undefined;
   const isLimited = useListening(({ player }) => player.seekingLimited) ?? false;
-  const wave = useWave(isMoving && !book, useMotion(), useIsFocused());
+  const wave = useWave(isMoving && !book && !isEpisode, useMotion(), useIsFocused());
   const [primary, input] = useCSSVariable(["--primary", "--input"]).map(String);
   const [width, setWidth] = useState(0);
   /** Where the listener is taking it, until the player is there. */
@@ -60,6 +62,8 @@ export function ProgressLine() {
         color={color ?? ""}
         thickness={thickness}
       />
+    ) : isEpisode ? (
+      <Swells width={width} color={color ?? ""} thickness={thickness} />
     ) : (
       <Wave width={width} color={color ?? ""} thickness={thickness} wave={wave} />
     );

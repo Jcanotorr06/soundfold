@@ -1,0 +1,318 @@
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import type { StoreApi } from "zustand/vanilla";
+import type { makeCovers } from "./covers.ts";
+import type { Notice } from "./notices.ts";
+import { type Settings, speedChoices } from "./settings.ts";
+import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import { Book, Episode, type Progress, type SpokenItem, type SpokenMedia } from "./sources.ts";
+import { noStorage, Storage, type StorageService } from "./storage.ts";
+import { openStoredData } from "./stored-data.ts";
+
+export type SpokenSettings = Pick<
+  Settings,
+  | "bookSpeed"
+  | "bookBackSeconds"
+  | "bookForwardSeconds"
+  | "showSpeed"
+  | "showBackSeconds"
+  | "showForwardSeconds"
+  | "goBackOnResume"
+>;
+
+/** An Episode with what the player shows of its Show. */
+export const EpisodeInShow = Schema.Struct({
+  ...Episode.fields,
+  show: Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    coverId: Schema.optionalKey(Schema.String),
+  }),
+});
+export type EpisodeInShow = typeof EpisodeInShow.Type;
+
+/** What has one Place of its own. The same rules apply to both. */
+export type Spoken = Book | EpisodeInShow;
+export const isEpisode = (spoken: Spoken): spoken is EpisodeInShow => "showId" in spoken;
+/** Which one it is, on the server and among the Places. */
+export const mediaOf = (spoken: Spoken): SpokenMedia =>
+  isEpisode(spoken)
+    ? { kind: "episode", id: spoken.id, showId: spoken.showId }
+    : { kind: "book", id: spoken.id };
+
+type SpokenLibrary = {
+  readonly progress: (id: string) => Progress | undefined;
+  readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
+};
+
+export interface BookmarkSpot {
+  readonly bookId: string;
+  readonly positionSeconds: number;
+  readonly chapter?: { readonly title: string; readonly number: number };
+  readonly savedTitle?: string;
+}
+
+/** What the core needs to play Books and Episodes and to keep each one's Place on the device. */
+export interface SpokenOnDeviceService {
+  readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
+  readonly library: {
+    readonly books: SpokenLibrary & { readonly book: (id: string) => Book | undefined };
+    readonly shows: SpokenLibrary & {
+      readonly episode: (id: string) => EpisodeInShow | undefined;
+      /** Hears where the listener is in each Episode, by its ID, whenever that changes. */
+      readonly followPlaces: (places: ReadonlyMap<string, SpokenPlace>) => void;
+    };
+  };
+  readonly storage: StorageService;
+  readonly settings: Pick<StoreApi<SpokenSettings>, "getState" | "subscribe">;
+  readonly refreshProgress?: Effect.Effect<void>;
+  /** A localized title for a bookmark saved from a media control outside the app. */
+  readonly bookmarkTitle?: (spot: BookmarkSpot) => string;
+  readonly notices: {
+    readonly show: (notice: Notice) => Effect.Effect<void>;
+    readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly isHeld?: (type: Notice["type"]) => boolean;
+  };
+}
+
+export const SpokenOnDevice = Context.Service<SpokenOnDeviceService>(
+  "@soundfold/core/SpokenOnDevice",
+);
+
+const SpokenPlace = Schema.Struct({
+  item: Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("book"), id: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("episode"), id: Schema.String, showId: Schema.String }),
+  ]),
+  positionSeconds: Schema.Finite,
+  finished: Schema.Boolean,
+  /** When it was last heard or moved in on this device, or 0 if never. */
+  leftAt: Schema.Finite,
+  /** The last observed server progress. Null means it had never been played. */
+  serverTime: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+  /** Pending progress is saved in the same write as the local Place. */
+  pending: Schema.optionalKey(
+    Schema.Struct({
+      durationSeconds: Schema.Finite,
+      sent: Schema.optionalKey(
+        Schema.Struct({ positionSeconds: Schema.Finite, finished: Schema.Boolean }),
+      ),
+    }),
+  ),
+  /** Missing while the Book has no speed of its own. An Episode has that of its Show. */
+  speed: Schema.optionalKey(Schema.Finite),
+});
+export type SpokenPlace = typeof SpokenPlace.Type;
+
+const Owner = { address: Schema.String, username: Schema.String };
+/**
+ * All in one record, because they are few and small, and the pages need them at once. Those of Episodes
+ * are in it too.
+ */
+const PLACES = { area: "places", key: "books/places" } as const;
+const PlacesRecord = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ ...Owner, ...SpokenPlace.fields })),
+);
+/** The whole Book or Episode, so that playing never waits for the library. */
+const CURRENT = { area: "places", key: "books/current" } as const;
+const CurrentRecord = Schema.fromJsonString(
+  Schema.Struct({
+    ...Owner,
+    book: Schema.optionalKey(Book),
+    episode: Schema.optionalKey(EpisodeInShow),
+  }),
+);
+const SPEEDS = { area: "places", key: "shows/speeds" } as const;
+const SpeedsRecord = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, speed: Schema.Finite })),
+);
+
+type OwnedPlace = (typeof PlacesRecord.Type)[number];
+type CurrentSpoken = typeof CurrentRecord.Type;
+type ShowSpeed = (typeof SpeedsRecord.Type)[number];
+
+export const isSameItem = (one: SpokenItem, other: SpokenItem) =>
+  one.kind === other.kind && one.id === other.id;
+const withPlace = (places: ReadonlyArray<OwnedPlace>, place: OwnedPlace) => [
+  place,
+  ...places.filter((other) => !isSameItem(other.item, place.item) || !isSameAccount(other, place)),
+];
+const withSpeed = (speeds: ReadonlyArray<ShowSpeed>, speed: ShowSpeed) => [
+  speed,
+  ...speeds.filter((other) => other.showId !== speed.showId || !isSameAccount(other, speed)),
+];
+
+/**
+ * Saves where the listener is in each Book and Episode, which one is current and how fast each Show
+ * plays, and finds them again.
+ */
+export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageService) {
+  const storage = yield* openStoredData().pipe(
+    Effect.provideService(Storage, device),
+    Effect.orElseSucceed(() => noStorage),
+  );
+  const turn = yield* Semaphore.make(1);
+  /** Of every account. */
+  let places: ReadonlyArray<OwnedPlace> = [];
+  let savedPlaces = places;
+  let current: CurrentSpoken | undefined;
+  let savedCurrent = current;
+  let speeds: ReadonlyArray<ShowSpeed> = [];
+  let savedSpeeds = speeds;
+  let isRead = false;
+
+  const readPlaces = Effect.gen(function* () {
+    const stored = yield* storage.read(PLACES);
+    const found = Schema.decodeUnknownOption(PlacesRecord)(stored);
+    const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(yield* storage.read(SPEEDS));
+    savedPlaces = Option.getOrElse(found, () => []);
+    // Usually there are none yet. After a failed read, there can be newer ones.
+    places = places.reduce(withPlace, savedPlaces);
+    savedSpeeds = Option.getOrElse(foundSpeeds, () => []);
+    speeds = speeds.reduce(withSpeed, savedSpeeds);
+    isRead = true;
+    return stored === undefined || Option.isSome(found);
+  });
+
+  const write = Effect.suspend(() => {
+    const [saving, savingCurrent, savingSpeeds] = [places, current, speeds];
+    const changes = [
+      ...(saving === savedPlaces ? [] : [{ ...PLACES, value: JSON.stringify(saving) }]),
+      ...(savingCurrent === savedCurrent
+        ? []
+        : [{ ...CURRENT, value: savingCurrent && JSON.stringify(savingCurrent) }]),
+      ...(savingSpeeds === savedSpeeds ? [] : [{ ...SPEEDS, value: JSON.stringify(savingSpeeds) }]),
+    ];
+    if (changes.length === 0) return Effect.void;
+    return storage.write(changes).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          savedPlaces = saving;
+          savedCurrent = savingCurrent;
+          savedSpeeds = savingSpeeds;
+        }),
+      ),
+    );
+  });
+
+  return {
+    /** Reads what was kept, whoever it belongs to. Says whether it was in order. */
+    read: Effect.gen(function* () {
+      const isInOrder = yield* Effect.catch(readPlaces, () =>
+        Effect.as(Effect.logError("spoken-places.read"), true),
+      );
+      const found = Schema.decodeUnknownOption(CurrentRecord)(
+        Option.getOrUndefined(yield* Effect.option(storage.read(CURRENT))),
+      );
+      if (Option.isSome(found)) savedCurrent = current = found.value;
+      return isInOrder;
+    }),
+    /** What was played last, if it was a Book or an Episode of this account. */
+    current: (owner: SourceDetails): Spoken | undefined =>
+      current && isSameAccount(current, owner) ? (current.book ?? current.episode) : undefined,
+    setCurrent: ({ address, username }: SourceDetails, spoken: Spoken) => {
+      if (current?.book === spoken && isSameAccount(current, { address, username })) return;
+      current = isEpisode(spoken)
+        ? { address, username, episode: spoken }
+        : { address, username, book: spoken };
+    },
+    leaveCurrent: () => {
+      current = undefined;
+    },
+    get: (owner: SourceDetails, item: SpokenItem): SpokenPlace | undefined =>
+      places.find((place) => isSameItem(place.item, item) && isSameAccount(place, owner)),
+    /** Those of one kind, by the ID of the Book or the Episode. */
+    of: (owner: SourceDetails, kind: SpokenItem["kind"]): ReadonlyMap<string, SpokenPlace> =>
+      new Map(
+        places
+          .filter((place) => place.item.kind === kind && isSameAccount(place, owner))
+          .map((place) => [place.item.id, place]),
+      ),
+    unsent: (owner: SourceDetails): ReadonlyArray<SpokenPlace> =>
+      places.filter((place) => place.pending && isSameAccount(place, owner)),
+    put: ({ address, username }: SourceDetails, place: SpokenPlace) => {
+      places = withPlace(places, { address, username, ...place });
+    },
+    /** How fast each Show plays that has a speed of its own, by its ID. */
+    speeds: (owner: SourceDetails): ReadonlyMap<string, number> =>
+      new Map(
+        speeds
+          .filter((one) => isSameAccount(one, owner))
+          .map(({ showId, speed }) => [showId, speed]),
+      ),
+    putSpeed: ({ address, username }: SourceDetails, showId: string, speed: number) => {
+      speeds = withSpeed(speeds, { address, username, showId, speed });
+    },
+    /**
+     * Saves one at a time, and always the latest. Places that couldn't be read are read first, because
+     * they would be overwritten.
+     */
+    save: turn.withPermit(
+      Effect.andThen(
+        Effect.suspend(() => (isRead ? Effect.void : readPlaces)),
+        write,
+      ),
+    ),
+  };
+});
+
+/** Nothing is over by its Place while nobody knows how long it is. */
+export const isAtEnd = (durationSeconds: number, positionSeconds: number) =>
+  durationSeconds > 0 && positionSeconds >= durationSeconds;
+
+/** Where a Book or an Episode goes on, by what the device and the server know about it. */
+export function whereItGoesOn(
+  { durationSeconds }: Pick<Spoken, "durationSeconds">,
+  place: SpokenPlace | undefined,
+  progress: Progress | undefined,
+) {
+  // Only what the server hadn't said before can be newer, however wrong its clock is.
+  const isElsewhere =
+    progress !== undefined &&
+    (!place ||
+      (progress.updatedAt > (place.serverTime ?? -Infinity) &&
+        (progress.finished || progress.updatedAt > place.leftAt)));
+  const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
+  const isOver = finished || isAtEnd(durationSeconds, positionSeconds);
+  return {
+    positionSeconds: isOver ? 0 : Math.max(0, positionSeconds),
+    isElsewhere,
+    finished: isOver,
+  };
+}
+
+/** Whether it was begun on any device and not finished, so that playing it resumes it. */
+export const isBegun = (...known: Parameters<typeof whereItGoesOn>) =>
+  whereItGoesOn(...known).positionSeconds > 0;
+
+/** Whether the latest known Place marks it as finished. */
+export const isFinished = (...known: Parameters<typeof whereItGoesOn>) =>
+  whereItGoesOn(...known).finished;
+
+const MINUTE = 60_000;
+
+/** How far resuming goes back. docs/listening.md#resuming */
+export function secondsBack(awayMillis: number, isElsewhere = false) {
+  if (isElsewhere || awayMillis >= 60 * MINUTE) return 30;
+  return awayMillis >= MINUTE ? 10 : 0;
+}
+
+/** The choice that comes closest. */
+export const toSpeed = (speed: number) =>
+  speedChoices.reduce((closest, choice) =>
+    Math.abs(choice - speed) < Math.abs(closest - speed) ? choice : closest,
+  );
+
+/** The speeds that one press goes through. docs/android-auto.md#playing */
+const speedSteps = [1, 1.2, 1.5, 1.8, 2];
+export const nextSpeed = (speed: number) => speedSteps.find((step) => step > speed) ?? 1;
+
+/** A player can land this far from the place that it was asked for. */
+export const LANDING_SECONDS = 0.5;
+
+/** The Chapter at a position, or -1 before the first one. */
+export const chapterAt = ({ chapters }: Pick<Book, "chapters">, positionSeconds: number) =>
+  chapters.findLastIndex(({ startSeconds }) => startSeconds <= positionSeconds + LANDING_SECONDS);

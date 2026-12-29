@@ -1,10 +1,10 @@
 import { it } from "@effect/vitest";
 import {
   checkBookBookmarks,
-  checkBookProgress,
   checkBooksLibrary,
   checkShowsLibrary,
   checkSourceConnection,
+  checkSpokenProgress,
   makeFetchNetwork,
   makePretendCovers,
   makePretendSecureStorage,
@@ -53,12 +53,14 @@ fixture("Audiobookshelf satisfies the shared Source connection checks", () =>
   }),
 );
 
-fixture("Audiobookshelf saves Book progress, completion and replay", () =>
+fixture("Audiobookshelf saves progress, completion and replay of Books and Episodes", () =>
   Effect.gen(function* () {
     const source = yield* makeAudiobookshelf(network);
     yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
     const book = yield* checkBooksLibrary(source);
-    yield* checkBookProgress(source, book);
+    yield* checkSpokenProgress(source, { kind: "book", id: book.id }, book.durationSeconds);
+    const { id, showId, durationSeconds } = yield* checkShowsLibrary(source);
+    yield* checkSpokenProgress(source, { kind: "episode", id, showId }, durationSeconds);
   }),
 );
 

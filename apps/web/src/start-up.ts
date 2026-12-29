@@ -1,6 +1,6 @@
 import {
   BooksAndShowsSource,
-  BooksOnDevice,
+  SpokenOnDevice,
   makeFetchNetwork,
   makeNotices,
   makeSettings,
@@ -75,20 +75,20 @@ export const activeTab = Effect.runSync(
           openCovers: openBrowserCovers("book-covers"),
         });
         const runLibrary = yield* FiberSet.makeRuntime();
-        let retryBookProgress = Effect.void;
+        let retryProgress = Effect.void;
         let bookmarks: RunningCore["bookmarks"];
         // Side by side, so that neither waits for the other.
         const visibility = () => {
           void runLibrary(musicLibrary.setForeground(!document.hidden));
           void runLibrary(booksAndShows.setForeground(!document.hidden));
           if (bookmarks) void runLibrary(bookmarks.setForeground(!document.hidden));
-          if (!document.hidden) void runLibrary(retryBookProgress);
+          if (!document.hidden) void runLibrary(retryProgress);
         };
         const refresh = () => {
           void runLibrary(musicLibrary.refreshEdits);
           void runLibrary(booksAndShows.refresh);
           if (bookmarks) void runLibrary(bookmarks.refresh);
-          void runLibrary(retryBookProgress);
+          void runLibrary(retryProgress);
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
@@ -125,16 +125,16 @@ export const activeTab = Effect.runSync(
             notices,
             ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
           }),
-          Effect.provideService(BooksOnDevice, {
+          Effect.provideService(SpokenOnDevice, {
             connection: spoken.state,
-            library: booksAndShows.books,
+            library: booksAndShows,
             refreshProgress: booksAndShows.refresh,
             storage,
             settings: settings.state,
             notices,
           }),
         );
-        retryBookProgress = core.commands.booksAndShows.retryProgress;
+        retryProgress = core.commands.booksAndShows.retryProgress;
         bookmarks = core.bookmarks;
         if (bookmarks) yield* bookmarks.setForeground(!document.hidden);
         return {

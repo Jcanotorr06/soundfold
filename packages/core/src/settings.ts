@@ -19,7 +19,11 @@ export interface Settings {
   readonly bookSpeed: number;
   readonly bookBackSeconds: number;
   readonly bookForwardSeconds: number;
-  /** Whether resuming a Book goes back a little. docs/listening.md#resuming */
+  /** For each Show that hasn't been given a speed of its own. */
+  readonly showSpeed: number;
+  readonly showBackSeconds: number;
+  readonly showForwardSeconds: number;
+  /** Whether resuming a Book or an Episode goes back a little. docs/listening.md#resuming */
   readonly goBackOnResume: boolean;
 }
 
@@ -56,6 +60,9 @@ export const makeSettings = Effect.gen(function* () {
       bookSpeed: 1,
       bookBackSeconds: defaultSkips.backSeconds,
       bookForwardSeconds: defaultSkips.forwardSeconds,
+      showSpeed: 1,
+      showBackSeconds: defaultSkips.backSeconds,
+      showForwardSeconds: defaultSkips.forwardSeconds,
       goBackOnResume: true,
       saved: true,
     }),
@@ -96,9 +103,25 @@ export const makeSettings = Effect.gen(function* () {
       const medium = yield* opened.read(record("libraryMedium"));
       const volume = Number((yield* opened.read(record("volume"))) ?? 1);
       const replayGain = yield* opened.read(record("replayGain"));
-      const speed = Number(yield* opened.read(record("bookSpeed")));
-      const back = Number(yield* opened.read(record("bookBackSeconds")));
-      const forward = Number(yield* opened.read(record("bookForwardSeconds")));
+      const readChoice = (key: keyof Settings, choices: ReadonlyArray<number>, otherwise: number) =>
+        Effect.map(opened.read(record(key)), (stored) =>
+          choices.includes(Number(stored)) ? Number(stored) : otherwise,
+        );
+      const { backSeconds, forwardSeconds } = defaultSkips;
+      const bookSpeed = yield* readChoice("bookSpeed", speedChoices, 1);
+      const bookBackSeconds = yield* readChoice("bookBackSeconds", skipChoices, backSeconds);
+      const bookForwardSeconds = yield* readChoice(
+        "bookForwardSeconds",
+        skipChoices,
+        forwardSeconds,
+      );
+      const showSpeed = yield* readChoice("showSpeed", speedChoices, 1);
+      const showBackSeconds = yield* readChoice("showBackSeconds", skipChoices, backSeconds);
+      const showForwardSeconds = yield* readChoice(
+        "showForwardSeconds",
+        skipChoices,
+        forwardSeconds,
+      );
       const goBack = yield* opened.read(record("goBackOnResume"));
       storage = opened;
       store.setState({
@@ -107,9 +130,12 @@ export const makeSettings = Effect.gen(function* () {
         libraryMedium: mediums.find((known) => known === medium) ?? "music",
         volume: volume >= 0 && volume <= 1 ? volume : 1,
         replayGain: replayGains.find((known) => known === replayGain) ?? "automatic",
-        bookSpeed: speedChoices.includes(speed) ? speed : 1,
-        bookBackSeconds: skipChoices.includes(back) ? back : defaultSkips.backSeconds,
-        bookForwardSeconds: skipChoices.includes(forward) ? forward : defaultSkips.forwardSeconds,
+        bookSpeed,
+        bookBackSeconds,
+        bookForwardSeconds,
+        showSpeed,
+        showBackSeconds,
+        showForwardSeconds,
         goBackOnResume: goBack !== "false",
         saved: true,
         // Made while this was reading. They are about to be saved.

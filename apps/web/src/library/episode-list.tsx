@@ -1,13 +1,18 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { EpisodeOfShow } from "@soundfold/core";
 import { dateText, lengthText, spokenLength } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
 
+import { Icon } from "#components/icon.tsx";
+import { Button } from "#components/ui/button.tsx";
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { useCore } from "../player/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { GoToShowItem } from "./go-to-show-item.tsx";
 import { HeardLine, TimeLeft } from "./how-far.tsx";
 import { keepHeights, keptHeights } from "./kept-heights.ts";
@@ -16,9 +21,12 @@ import { usePlace } from "./use-place.ts";
 
 /** Episodes below each other. Only the rows near the window are drawn, because a Show can have thousands. */
 export function EpisodeList({
+  name,
   episodes,
   isOfOneShow = false,
 }: {
+  /** Tells the list from others, so that going back finds the same place in it. */
+  readonly name: string;
   readonly episodes: ReadonlyArray<EpisodeOfShow>;
   /** Where the page already says which Show they are of. */
   readonly isOfOneShow?: boolean;
@@ -31,7 +39,8 @@ export function EpisodeList({
   const list = useRef<HTMLUListElement>(null);
   const { top, width } = usePlace(list);
   const shape = `${width}`;
-  const known = keptHeights(episodes, shape);
+  // By a name, because the list changes every few seconds while one of its Episodes plays.
+  const known = keptHeights(name, shape);
   // oxlint-disable-next-line react/incompatible-library -- The directive above deals with this.
   const virtualizer = useWindowVirtualizer({
     count: width === 0 ? 0 : episodes.length,
@@ -42,7 +51,7 @@ export function EpisodeList({
     initialOffset: () => scrollY,
     getItemKey: (index) => episodes[index]?.id ?? index,
   });
-  useEffect(() => () => keepHeights(episodes, shape, virtualizer), [virtualizer, episodes, shape]);
+  useEffect(() => () => keepHeights(name, shape, virtualizer), [virtualizer, name, shape]);
   const rows = virtualizer.getVirtualItems();
   const [first, last] = [rows[0], rows.at(-1)];
   return (
@@ -66,17 +75,19 @@ export function EpisodeList({
               aria-posinset={index + 1}
               className="border-b"
             >
-              {isOfOneShow ? (
-                <EpisodeLink episode={episode} now={now} />
-              ) : (
-                <WithMenu
-                  name={episode.title}
-                  className="flex items-center"
-                  items={<GoToShowItem showId={episode.showId} />}
-                >
-                  <EpisodeLink episode={episode} now={now} withShow />
-                </WithMenu>
-              )}
+              <WithMenu
+                name={episode.title}
+                className="flex items-center"
+                items={
+                  <>
+                    <EpisodeCompletionItem id={episode.id} />
+                    {!isOfOneShow && <GoToShowItem showId={episode.showId} />}
+                  </>
+                }
+              >
+                <EpisodeLink episode={episode} now={now} withShow={!isOfOneShow} />
+                <PlayEpisode episode={episode} />
+              </WithMenu>
             </li>
           )
         );
@@ -88,11 +99,11 @@ export function EpisodeList({
 function EpisodeLink({
   episode,
   now,
-  withShow = false,
+  withShow,
 }: {
   readonly episode: EpisodeOfShow;
   readonly now: number;
-  readonly withShow?: boolean;
+  readonly withShow: boolean;
 }) {
   const { id, title, show } = episode;
   return (
@@ -114,6 +125,28 @@ function EpisodeLink({
         </span>
       </span>
     </Link>
+  );
+}
+
+/** Whether playing it resumes it. */
+export const isEpisodeBegun = ({ heard }: EpisodeOfShow) => heard !== undefined && !heard.finished;
+
+function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const { id, title } = episode;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={isEpisodeBegun(episode) ? t`Resume ${title}` : t`Play ${title}`}
+      onClick={() => {
+        if (core) void run(core.commands.player.playEpisode(id));
+      }}
+    >
+      <Icon name="playFill" />
+    </Button>
   );
 }
 

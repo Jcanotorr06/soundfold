@@ -3,10 +3,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { createStore } from "zustand/vanilla";
 
-import type { BooksOnDeviceService } from "./book-places.ts";
 import { isRefusal, startEditSync } from "./edit-sync.ts";
 import { logOperation } from "./observability.ts";
 import type { BookBookmark, BooksAndShowsSourceService } from "./sources.ts";
+import type { SpokenOnDeviceService } from "./spoken-places.ts";
 
 const Position = Schema.Struct({
   bookId: Schema.NonEmptyString,
@@ -60,7 +60,7 @@ const unchanged = (before: Snapshot["confirmed"], remote: Map<string, BookBookma
 
 export const startBookmarks = Effect.fnUntraced(function* (
   source: Pick<BooksAndShowsSourceService, "readAllBookmarks" | "saveBookmark" | "removeBookmark">,
-  { connection, storage, notices: { show, clear } }: BooksOnDeviceService,
+  { connection, storage, notices: { show, clear } }: SpokenOnDeviceService,
 ) {
   const state = createStore<ReadonlyMap<string, ReadonlyArray<BookBookmark>> | undefined>(
     () => undefined,

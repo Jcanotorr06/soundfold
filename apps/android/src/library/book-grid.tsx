@@ -8,7 +8,7 @@ import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
-import { useBookCompletion } from "./use-book-completion.ts";
+import { useBookCompletion } from "./use-completion.ts";
 import { useGoToAuthor, useGoToBook } from "./use-go-to.ts";
 
 /** Books side by side, on a screen of their own or on that of an author, a series or a collection. */

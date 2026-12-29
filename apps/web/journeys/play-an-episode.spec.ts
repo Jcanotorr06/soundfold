@@ -1,0 +1,139 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { expectNoAxeViolations } from "./axe.ts";
+import { madeUpFlac } from "./made-up-audio.ts";
+import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { followAddress } from "./signed-in-shell.ts";
+import { waitUntilSaved } from "./wait-until-saved.ts";
+
+// Playwright's WebKit for Windows has no FLAC.
+test.skip(
+  ({ browserName }) => browserName === "webkit" && process.platform === "win32",
+  "This WebKit has no FLAC.",
+);
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const bar = (page: Page) => page.getByRole("region", { name: "Player" });
+const main = (page: Page) => page.getByRole("main");
+const speed = (page: Page) => page.getByRole("combobox", { name: "Speed" });
+const row = (page: Page, title: string) =>
+  main(page).locator("li[aria-setsize]").filter({ hasText: title });
+const position = async (page: Page) =>
+  Number(await page.getByRole("slider", { name: "Position" }).inputValue());
+/** Waits until it plays there, within a few seconds. */
+const untilPlaysFrom = (page: Page, seconds: number) =>
+  expect
+    .poll(async () => (await position(page)) - seconds, { intervals: [100] })
+    .toBeGreaterThanOrEqual(1);
+const choose = async (page: Page, menu: string, item: string) => {
+  await button(page, `More for ${menu}`).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+
+/** Opens the page of a Show that can be played. */
+async function openShow(page: Page) {
+  await routeAudiobookshelf(page, [], {
+    file: madeUpFlac(440, 120),
+    contentType: "audio/flac",
+  });
+  await page.goto("/");
+  await button(page, "Connect Audiobookshelf").click();
+  await signInForBooks(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Soundfold" })).toBeVisible();
+  await followAddress(page, "/library/shows/harbour");
+  await expect(row(page, "Fog Signal")).toContainText("55 s left");
+}
+
+test("Episodes play from the row and the page, each from its own Place", async ({ page }) => {
+  await openShow(page);
+  await button(page, "Play Ferry Bell").click();
+  await expect(bar(page)).toContainText("Ferry BellThe Harbour");
+  await untilPlaysFrom(page, 0);
+  await button(page, "Resume Fog Signal").press("Enter");
+  // It was heard on another device, so it goes back 30 seconds.
+  await untilPlaysFrom(page, 35);
+  expect(await position(page)).toBeLessThan(45);
+  await expect(bar(page)).toContainText("Fog SignalThe Harbour");
+  await expect(page.locator("[data-slot=swells] path").first()).toBeAttached();
+
+  await button(page, "Notes").click();
+  const notes = page.getByRole("complementary", { name: "Notes" });
+  await expect(notes).toContainText("Ana meets Ben.");
+  await expectNoAxeViolations(page);
+  await button(page, "Close the notes").click();
+  await expect(button(page, "Notes")).toBeFocused();
+
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await expect(main(page)).toContainText("Fog SignalThe Harbour");
+  await button(page, "Notes").press("Enter");
+  await expect(main(page)).toContainText("Ana meets Ben.");
+  await expectNoAxeViolations(page);
+  // Space pauses, because no control has the focus.
+  await page.getByRole("heading", { level: 1, name: "Player" }).focus();
+  await page.keyboard.press("Space");
+  await expect(button(page, "Play")).toBeVisible();
+  const before = await position(page);
+  await button(page, "Forward 30 seconds").click();
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(before + 29);
+  await button(page, "Back 15 seconds").click();
+  await expect.poll(() => position(page)).toBeLessThan(before + 17);
+  const left = await position(page);
+
+  await waitUntilSaved(page);
+  await page.reload();
+  await signInForBooks(page);
+  // Paused where it was, before anything is loaded.
+  await expect(main(page)).toContainText("Fog Signal");
+  expect(Math.abs((await position(page)) - left)).toBeLessThanOrEqual(1);
+  await choose(page, "Fog Signal", "Go to Show");
+  await row(page, "Fog Signal").getByRole("link").click();
+  await main(page).getByRole("button", { name: "Resume", exact: true }).click();
+  await untilPlaysFrom(page, left);
+});
+
+test("a Show keeps its speed, and Settings have that of the others", async ({ page }) => {
+  await openShow(page);
+  await speed(page).selectOption("1.5×");
+  await button(page, "Play Ferry Bell").click();
+  await expect(bar(page).getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
+  await untilPlaysFrom(page, 0);
+  await bar(page).getByRole("combobox", { name: "Speed" }).selectOption("1.2×");
+  await expect(main(page).getByRole("combobox", { name: "Speed" })).toHaveValue("1.2");
+
+  await followAddress(page, "/settings");
+  const shows = page.getByRole("region", { name: "Shows" });
+  await shows.getByRole("combobox", { name: "Speed" }).selectOption("2×");
+  await shows.getByRole("combobox", { name: "Skip forward" }).selectOption("1 minute");
+  await expectNoAxeViolations(page);
+  await expect(bar(page).getByRole("combobox", { name: "Speed" })).toHaveValue("1.2");
+  await bar(page).getByRole("button", { name: "Forward 60 seconds" }).click();
+  await untilPlaysFrom(page, 60);
+  await followAddress(page, "/library/shows/tide");
+  await expect(main(page).getByRole("combobox", { name: "Speed" })).toHaveValue("2");
+});
+
+test("marking an Episode as finished changes every list at once", async ({ page }) => {
+  await openShow(page);
+  await page.getByRole("checkbox", { name: "Unfinished only" }).check();
+  await choose(page, "Fog Signal", "Mark as finished");
+  await expect(row(page, "Fog Signal")).toHaveCount(0);
+  // The button that had it has gone.
+  await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeFocused();
+  await expect(row(page, "Ferry Bell")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Unfinished only" }).uncheck();
+  await expect(row(page, "Fog Signal")).toContainText("Finished");
+  await expectNoAxeViolations(page);
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library" })
+    .click();
+  await page.getByRole("tab", { name: "Shows", exact: true }).first().click();
+  const unfinished = page
+    .getByRole("region", { name: "Unfinished Episodes" })
+    .getByRole("listitem");
+  await expect(unfinished).toHaveText([/^Slack Water/u, /^Episode 9/u]);
+  await followAddress(page, "/library/episodes/fog");
+  await choose(page, "Fog Signal", "Mark as unfinished");
+  await expect(main(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+});

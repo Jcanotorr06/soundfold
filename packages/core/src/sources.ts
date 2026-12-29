@@ -329,7 +329,7 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   ) => SourceEffect<string | undefined>;
   /** Of every Book and Episode that was begun. */
   readonly readAllProgress: SourceEffect<AllProgress>;
-  readonly readProgress: (item: SpokenItem) => SourceEffect<Progress | undefined>;
+  readonly readProgress: (item: SpokenMedia) => SourceEffect<Progress | undefined>;
   readonly saveProgress: (
     item: SpokenMedia,
     progress: Omit<Progress, "updatedAt"> & { readonly durationSeconds: number },

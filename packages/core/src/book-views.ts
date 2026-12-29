@@ -1,4 +1,4 @@
-import { type BookPlace, whereBookGoesOn } from "./book-places.ts";
+import { type SpokenPlace, whereItGoesOn } from "./spoken-places.ts";
 import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
@@ -81,7 +81,7 @@ export function makeBookViews(kept: {
   const credited = makeMemo<string, ReadonlyArray<BookGroup>>();
   const inSeries = makeMemo<string, ReadonlyArray<InSeries>>();
   const unfinished = makeMemo<"all", ReadonlyArray<UnfinishedBook>>();
-  let lastPlaces: ReadonlyMap<string, BookPlace> | undefined;
+  let lastPlaces: ReadonlyMap<string, SpokenPlace> | undefined;
 
   const progressOf = ({ id }: Pick<Book, "id">) =>
     kept.progress.get(progressId({ kind: "book", id }));
@@ -179,7 +179,7 @@ export function makeBookViews(kept: {
         book.series.map((series) => ({ ...series, id: idOf(series.title) })),
       ),
     /** What was begun and not Dismissed, including Places saved on this device. */
-    unfinished: (places?: ReadonlyMap<string, BookPlace>) => {
+    unfinished: (places?: ReadonlyMap<string, SpokenPlace>) => {
       if (places !== lastPlaces) unfinished.forget();
       lastPlaces = places;
       return unfinished.get("all", () => {
@@ -189,7 +189,7 @@ export function makeBookViews(kept: {
         for (const book of books) {
           const progress = progressOf(book);
           const place = places?.get(book.id);
-          const { positionSeconds, isElsewhere } = whereBookGoesOn(book, place, progress);
+          const { positionSeconds, isElsewhere } = whereItGoesOn(book, place, progress);
           if (positionSeconds <= 0 || (progress?.dismissed && (isElsewhere || !place?.pending)))
             continue;
           const share = book.durationSeconds > 0 ? positionSeconds / book.durationSeconds : 0;

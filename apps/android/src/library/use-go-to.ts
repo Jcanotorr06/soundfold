@@ -54,9 +54,9 @@ export function useGoToBook(from: From = "library") {
   });
 }
 
-export function useGoToShow() {
+export function useGoToShow(from: From = "library") {
   const { t } = useLingui();
-  const open = useOpen("library");
+  const open = useOpen(from);
   return (id: string): MenuItem => ({
     name: t`Go to Show`,
     onPress: () => open({ pathname: "/library/shows/[id]", params: { id } }),

@@ -10,14 +10,14 @@ import {
   sortItems,
 } from "./sorting.ts";
 import type { Episode, Show } from "./sources.ts";
+import { type EpisodeInShow, type SpokenPlace, whereItGoesOn } from "./spoken-places.ts";
 
 const HOUR = 3_600_000;
 /** An Episode is new for 30 days after it was published. */
 const NEW = 30 * 24 * HOUR;
 
 /** An Episode with what a screen shows of its Show, and how much of it was heard. */
-export type EpisodeOfShow = Episode & {
-  readonly show: Pick<Show, "id" | "title" | "coverId">;
+export type EpisodeOfShow = EpisodeInShow & {
   /** Missing while it wasn't started. */
   readonly heard?: {
     readonly finished: boolean;
@@ -51,6 +51,9 @@ export function makeShowViews(
   const fresh = makeMemo<EpisodeOrder, ReadonlyArray<EpisodeOfShow>>();
   const unfinished = makeMemo<"all", ReadonlyArray<EpisodeOfShow>>();
 
+  /** Where the listener is in each Episode that was played on this device, by its ID. */
+  let places: ReadonlyMap<string, SpokenPlace> = new Map();
+
   const progressOf = (id: string) => kept.progress.get(progressId({ kind: "episode", id }));
 
   const episodes = () =>
@@ -62,13 +65,14 @@ export function makeShowViews(
         ),
     );
 
-  function heardOf({ id, durationSeconds }: Episode): EpisodeOfShow["heard"] {
-    const progress = progressOf(id);
-    if (!progress || (progress.positionSeconds <= 0 && !progress.finished)) return undefined;
-    const { finished, positionSeconds } = progress;
+  function heardOf(one: Episode): EpisodeOfShow["heard"] {
+    const { id, durationSeconds } = one;
+    const { finished, positionSeconds } = whereItGoesOn(one, places.get(id), progressOf(id));
+    if (finished) return { finished, share: 1, secondsLeft: 0 };
+    if (positionSeconds <= 0) return undefined;
     return {
       finished,
-      share: durationSeconds > 0 ? Math.min(1, positionSeconds / durationSeconds) : 0,
+      share: durationSeconds > 0 ? positionSeconds / durationSeconds : 0,
       secondsLeft: Math.max(0, durationSeconds - positionSeconds),
     };
   }
@@ -133,20 +137,46 @@ export function makeShowViews(
     /** What was begun and not Dismissed, the latest first. */
     unfinished: () =>
       unfinished.get("all", () => {
-        const begun = kept.progress
-          .all()
-          .flatMap(({ id: key, dismissed, updatedAt }) => {
-            const id = episodeIdOf(key);
-            return dismissed || id === undefined ? [] : [{ id, updatedAt }];
+        const known = kept.progress.all().flatMap(({ id }) => episodeIdOf(id) ?? []);
+        const begun = Array.from(new Set([...known, ...places.keys()]))
+          .flatMap((id) => {
+            const [one, place, progress] = [episodes().get(id), places.get(id), progressOf(id)];
+            if (!one) return [];
+            const { isElsewhere } = whereItGoesOn(one, place, progress);
+            // Playing it here again brings a Dismissed one back.
+            if (progress?.dismissed && (isElsewhere || !place?.pending)) return [];
+            return [{ id, at: (isElsewhere ? progress?.updatedAt : place?.leftAt) ?? 0 }];
           })
-          .sort((one, other) => other.updatedAt - one.updatedAt);
+          .sort((one, other) => other.at - one.at);
         const listed = withShows(begun).filter(({ heard }) => heard && !heard.finished);
         return listed.length === 0 ? noEpisodes : listed;
       }),
 
+    /** How far the server says an Episode was heard, on any device. */
+    progress: progressOf,
+
     /** Call this when something changes, so that the lists are worked out again. */
     forget: () => {
       for (const memo of [lists, byId, shown, ofShows, others, fresh, unfinished]) memo.forget();
+    },
+    /**
+     * Says where the listener is in each Episode. The one that plays changes every few seconds, so lists
+     * of other Shows stay as they are. Gives whether anything changed.
+     */
+    setPlaces: (next: typeof places) => {
+      const showIds = new Map<string, string>();
+      for (const [id, place] of [...places, ...next])
+        if (places.get(id) !== next.get(id) && place.item.kind === "episode")
+          showIds.set(id, place.item.showId);
+      places = next;
+      if (showIds.size === 0) return false;
+      const changed = new Set(showIds.values());
+      shown.forget((id) => showIds.has(id));
+      ofShows.forget((key) => changed.has(key.slice(0, key.lastIndexOf(" "))));
+      others.forget((id) => changed.has(episodes().get(id)?.showId ?? ""));
+      fresh.forget();
+      unfinished.forget();
+      return true;
     },
   };
 }

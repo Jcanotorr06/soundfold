@@ -12,19 +12,6 @@ import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { toMusicItem } from "./album-items.ts";
 import {
-  type BookPlace,
-  BooksOnDevice,
-  type BookSettings,
-  chapterAt,
-  LANDING_SECONDS,
-  nextSpeed,
-  openBookPlaces,
-  secondsBack,
-  toSpeed,
-  whereBookGoesOn,
-} from "./book-places.ts";
-import { startBookProgress } from "./book-progress.ts";
-import {
   type KeptQueue,
   makeId,
   MusicOnDevice,
@@ -55,8 +42,26 @@ import {
   unshuffleTracks,
 } from "./queue-order.ts";
 import { queueGainsDb, type ReplayGain } from "./replay-gain.ts";
-import type { Book, Progress, Track } from "./sources.ts";
-import { toBookItem } from "./spoken-items.ts";
+import type { Book, Progress, SpokenItem, SpokenMedia, Track } from "./sources.ts";
+import { episodeCoverId, toBookItem, toEpisodeItem } from "./spoken-items.ts";
+import {
+  chapterAt,
+  type EpisodeInShow,
+  isAtEnd,
+  isEpisode,
+  isSameItem,
+  LANDING_SECONDS,
+  mediaOf,
+  nextSpeed,
+  openSpokenPlaces,
+  secondsBack,
+  type Spoken,
+  SpokenOnDevice,
+  type SpokenPlace,
+  toSpeed,
+  whereItGoesOn,
+} from "./spoken-places.ts";
+import { startSpokenProgress } from "./spoken-progress.ts";
 
 export interface LastListeningService {
   /**
@@ -80,15 +85,20 @@ export type ListeningState = {
   readonly repeat: Repeat;
   /** What other Queues replaced, the latest first. */
   readonly recentQueues: ReadonlyArray<RecentQueue>;
-  /** The Book that is played instead of a Queue. */
+  /** The Book or the Episode that is played instead of a Queue. Never both. */
   readonly book: Book | undefined;
+  readonly episode: EpisodeInShow | undefined;
   /** Where the listener is in each Book that was played on this device, by its ID. */
-  readonly bookPlaces: ReadonlyMap<string, BookPlace>;
+  readonly bookPlaces: ReadonlyMap<string, SpokenPlace>;
+  /** How fast each Show plays that has a speed of its own, by its ID. */
+  readonly showSpeeds: ReadonlyMap<string, number>;
   readonly playbackFailure: PlayerFailure | undefined;
 };
 
 /** The current Track of the Queue, or nothing while there is no Queue. */
 export const currentTrack = ({ queue, player }: ListeningState) => queue?.[player.index];
+
+const currentSpoken = ({ book, episode }: ListeningState) => book ?? episode;
 
 /** Which Chapter of the current Book its Place is in. It is -1 when there is none. */
 export const currentChapter = ({ book, player }: ListeningState) =>
@@ -119,6 +129,8 @@ const DOUBLE_TAP_MILLIS = 500;
 /** The way back from a Chapter is offered until this much was listened to. docs/screens.md#notices */
 const WAY_BACK_SECONDS = 60;
 
+const coverIdOf = (spoken: Spoken) => (isEpisode(spoken) ? episodeCoverId(spoken) : spoken.coverId);
+
 const beginning: PlaybackStart = { index: 0, positionSeconds: 0 };
 
 const nextRepeat: Record<Repeat, Repeat> = { off: "queue", queue: "track", track: "off" };
@@ -146,18 +158,18 @@ const changesOf = <State, Value>(
     ),
   );
 
-/** Plays the Queue, a Book or another list, and keeps the Queue and every Place. docs/listening.md */
+/** Plays the Queue, a Book, an Episode or another list, and keeps the Queue and every Place. docs/listening.md */
 export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan["resolve"]) {
   const scope = yield* Effect.scope;
   const player = yield* Player;
   const lastListening = Option.getOrUndefined(yield* Effect.serviceOption(LastListening));
   const device = Option.getOrUndefined(yield* Effect.serviceOption(MusicOnDevice));
   const kept = device && (yield* openKeptQueue(device.storage));
-  const books = Option.getOrUndefined(yield* Effect.serviceOption(BooksOnDevice));
-  const places = books && (yield* openBookPlaces(books.storage));
+  const spokenDevice = Option.getOrUndefined(yield* Effect.serviceOption(SpokenOnDevice));
+  const places = spokenDevice && (yield* openSpokenPlaces(spokenDevice.storage));
   /** Gets ready to play, until a pause or another list. */
   const starting = yield* FiberHandle.make<void, PlayerFailure>();
-  /** Looks for the Queue and the Book that an earlier run kept. */
+  /** Looks for the Queue, and the Book or the Episode, that an earlier run kept. */
   const finding = yield* FiberHandle.make<void, never>();
   const initial = yield* player.snapshot;
   const store = createStore<ListeningState>(() => ({
@@ -167,11 +179,13 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     repeat: "off",
     recentQueues: [],
     book: undefined,
+    episode: undefined,
     bookPlaces: new Map(),
+    showSpeeds: new Map(),
     playbackFailure: undefined,
   }));
 
-  /** The Queue's items, or the current Book. Undefined while the player has a list that is neither. */
+  /** The Queue's items, or the current Book or Episode. Undefined while the player has a list that is neither. */
   let items: ReadonlyArray<PlaybackItem> | undefined;
   /** Whether the player has them already. Until then, their Place is only in the state. */
   let isLoaded = false;
@@ -181,20 +195,20 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   let owner: SourceDetails | undefined;
   let account: SourceDetails | undefined;
   /**
-   * The Queue that is still kept as the device's own while it isn't the current one: because a Book is,
-   * or because it is another account's.
+   * The Queue that is still kept as the device's own while it isn't the current one: because a Book or an
+   * Episode is, or because it is another account's.
    */
   let heldBack: KeptQueue | undefined;
   /** Whether what an earlier run kept was looked for. */
   let soughtQueue = false;
-  let soughtBook = false;
-  let bookOwner: SourceDetails | undefined;
+  let soughtSpoken = false;
+  let spokenOwner: SourceDetails | undefined;
   /** The server revision read for this start, until something is heard. */
-  let bookStart:
-    | { readonly serverTime: BookPlace["serverTime"]; readonly before: BookPlace["serverTime"] }
+  let spokenStart:
+    | { readonly serverTime: SpokenPlace["serverTime"]; readonly before: SpokenPlace["serverTime"] }
     | undefined;
   /**
-   * Where the listener left the current Book and where it goes on, until something is heard. Its Place
+   * Where the listener left the current Book or Episode and where it goes on, until something is heard. Its Place
    * stays as it was until then, so that failed tries don't move it.
    */
   let unheard: { readonly from: number; readonly to: number } | undefined;
@@ -230,52 +244,62 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     };
   }
 
-  function showPlaces(forAccount: SourceDetails) {
-    if (places && bookOwner && isSameAccount(forAccount, bookOwner)) {
-      store.setState({ bookPlaces: places.of(bookOwner) });
-    }
+  /** Shows the Places of an account that is signed in, or only those of the kind that changed. */
+  function showPlaces(forAccount: SourceDetails, kind?: SpokenItem["kind"]) {
+    if (!places || !spokenOwner || !isSameAccount(forAccount, spokenOwner)) return;
+    if (kind !== "episode") store.setState({ bookPlaces: places.of(spokenOwner, "book") });
+    if (kind !== "book") spokenDevice.library.shows.followPlaces(places.of(spokenOwner, "episode"));
   }
-  const bookProgress = books && places && (yield* startBookProgress(books, places, showPlaces));
-  const placeFor = (id: string) => bookOwner && places?.get(bookOwner, id);
+  const progressSync =
+    spokenDevice && places && (yield* startSpokenProgress(spokenDevice, places, showPlaces));
+  const placeFor = (item: SpokenItem) => spokenOwner && places?.get(spokenOwner, item);
 
-  /** Notes something about a Book. */
-  function putPlace(
-    change: Partial<BookPlace>,
-    id = store.getState().book?.id,
-    durationSeconds?: number,
-  ) {
-    if (!places || !id || !bookOwner) return;
-    const none: BookPlace = { bookId: id, positionSeconds: 0, finished: false, leftAt: 0 };
-    const last = placeFor(id);
-    places.put(bookOwner, {
-      ...none,
+  /** What the library has of it, which is newer than what was kept. */
+  function findSpoken({ kind, id }: SpokenItem): Spoken | undefined {
+    if (kind === "book") return spokenDevice?.library.books.book(id);
+    return spokenDevice?.library.shows.episode(id);
+  }
+  const serverProgress = ({ kind, id }: SpokenItem) =>
+    spokenDevice?.library[kind === "book" ? "books" : "shows"].progress(id);
+
+  /** Notes something about a Book or an Episode. */
+  function putPlace(item: SpokenMedia, change: Partial<SpokenPlace>, durationSeconds?: number) {
+    if (!places || !spokenOwner) return;
+    const last = placeFor(item);
+    places.put(spokenOwner, {
+      positionSeconds: 0,
+      finished: false,
+      leftAt: 0,
       ...last,
       ...change,
-      ...(bookProgress && durationSeconds !== undefined
+      item,
+      ...(progressSync && durationSeconds !== undefined
         ? { pending: { ...last?.pending, durationSeconds } }
         : {}),
     });
-    showPlaces(bookOwner);
+    showPlaces(spokenOwner, item.kind);
   }
 
-  /** Saves the Places in the Books, without making anyone wait. */
+  /** Saves the Places in Books and Episodes, without making anyone wait. */
   const savePlaces = Effect.suspend(() => {
     if (!places) return Effect.void;
     const saving = places.save.pipe(
-      Effect.catch(() => Effect.logError("book-places.save")),
-      Effect.andThen(bookProgress?.signal ?? Effect.void),
+      Effect.catch(() => Effect.logError("spoken-places.save")),
+      Effect.andThen(progressSync?.signal ?? Effect.void),
     );
     return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
   });
 
-  /** Saves the Place in the current Book if it has changed enough. */
-  const keepBook = (afterSeek = false) =>
+  /** Saves the Place in the current Book or Episode if it has changed enough. */
+  const keepSpoken = (afterSeek = false) =>
     Effect.gen(function* () {
-      const { book, player: now } = store.getState();
-      if (!book) return;
-      const last = placeFor(book.id);
-      const finished = now.status === "ended" || now.positionSeconds >= book.durationSeconds;
-      const positionSeconds = finished ? book.durationSeconds : now.positionSeconds;
+      const { player: now } = store.getState();
+      const spoken = currentSpoken(store.getState());
+      if (!spoken) return;
+      const { durationSeconds } = spoken;
+      const last = placeFor(mediaOf(spoken));
+      const finished = now.status === "ended" || isAtEnd(durationSeconds, now.positionSeconds);
+      const positionSeconds = finished ? durationSeconds : now.positionSeconds;
       const isAt = (place: number) => Math.abs(place - positionSeconds) <= LANDING_SECONDS;
       if (unheard && !finished && (isAt(unheard.from) || isAt(unheard.to))) return;
       unheard = undefined;
@@ -284,19 +308,19 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       if (last?.finished === finished && (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0))
         return;
       const serverTime =
-        bookStart && bookStart.before === last?.serverTime
-          ? bookStart.serverTime
+        spokenStart && spokenStart.before === last?.serverTime
+          ? spokenStart.serverTime
           : last?.serverTime;
-      bookStart = undefined;
+      spokenStart = undefined;
       putPlace(
+        mediaOf(spoken),
         {
           positionSeconds,
           finished,
           leftAt: yield* Clock.currentTimeMillis,
           ...(serverTime === undefined ? {} : { serverTime }),
         },
-        book.id,
-        book.durationSeconds,
+        durationSeconds,
       );
       yield* savePlaces;
     });
@@ -313,10 +337,10 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
     });
 
-  /** Saves the Queue, or the Place in the current Book, if enough has changed. Nobody waits for it. */
+  /** Saves the Queue, or the Place in the current Book or Episode, if enough has changed. Nobody waits for it. */
   const keep = (afterSeek = false) =>
     Effect.suspend(() => {
-      if (store.getState().book) return keepBook(afterSeek);
+      if (currentSpoken(store.getState())) return keepSpoken(afterSeek);
       const next = toKeep();
       if (!next) return Effect.void;
       if (
@@ -375,35 +399,44 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     store.setState({
       repeat,
       book: undefined,
+      episode: undefined,
       player: { ...idlePlayer, status, index, item, positionSeconds },
       playbackFailure: undefined,
     });
   }
 
-  const bookItemOf = (book: Book, speed: number) => {
-    const settings = books?.settings.getState();
-    const cover =
-      book.coverId === undefined ? undefined : books?.library.covers.shown(book.coverId);
-    return toBookItem(
-      book,
-      {
-        speed,
-        ...(settings && {
-          skips: {
-            backSeconds: settings.bookBackSeconds,
-            forwardSeconds: settings.bookForwardSeconds,
-          },
-        }),
-      },
-      cover === undefined ? {} : { cover: Redacted.make(cover) },
-    );
-  };
+  /** The speed that the listener chose for the Book or for the Episode's Show, or that of its Medium. */
+  function speedOf(spoken: Spoken) {
+    const settings = spokenDevice?.settings.getState();
+    return isEpisode(spoken)
+      ? (store.getState().showSpeeds.get(spoken.showId) ?? settings?.showSpeed ?? 1)
+      : (placeFor(mediaOf(spoken))?.speed ?? settings?.bookSpeed ?? 1);
+  }
+  function skipsOf(spoken: Spoken): Pick<PlaybackItem, "skips"> {
+    const settings = spokenDevice?.settings.getState();
+    if (!settings) return {};
+    const [backSeconds, forwardSeconds] = isEpisode(spoken)
+      ? [settings.showBackSeconds, settings.showForwardSeconds]
+      : [settings.bookBackSeconds, settings.bookForwardSeconds];
+    return { skips: { backSeconds, forwardSeconds } };
+  }
 
-  /** Shows a Book that the player doesn't have yet. */
-  function chooseBook(book: Book, status: "paused" | "playing" | "ended", positionSeconds: number) {
-    const own = store.getState().bookPlaces.get(book.id)?.speed;
-    const speed = own ?? books?.settings.getState().bookSpeed ?? 1;
-    const item = bookItemOf(book, speed);
+  function spokenItemOf(spoken: Spoken, speed: number) {
+    const coverId = coverIdOf(spoken);
+    const address = coverId && spokenDevice?.library.books.covers.shown(coverId);
+    const cover = address ? { cover: Redacted.make(address) } : {};
+    const how = { speed, ...skipsOf(spoken) };
+    return isEpisode(spoken) ? toEpisodeItem(spoken, how, cover) : toBookItem(spoken, how, cover);
+  }
+
+  /** Shows a Book or an Episode that the player doesn't have yet. */
+  function chooseSpoken(
+    spoken: Spoken,
+    status: "paused" | "playing" | "ended",
+    positionSeconds: number,
+  ) {
+    const speed = speedOf(spoken);
+    const item = spokenItemOf(spoken, speed);
     items = [item];
     pass = undefined;
     outdated = undefined;
@@ -413,7 +446,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       queue: undefined,
       shuffled: false,
       repeat: "off",
-      book,
+      book: isEpisode(spoken) ? undefined : spoken,
+      episode: isEpisode(spoken) ? spoken : undefined,
       player: { ...idlePlayer, status, index: 0, item, positionSeconds, speed },
       playbackFailure: undefined,
     });
@@ -443,12 +477,13 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* together(loadQueue, player.play);
   });
 
-  /** Hands the current Book to the player at its Place. */
-  const loadBook = Effect.suspend(() => {
-    const { book, player: now } = store.getState();
-    if (!book) return Effect.void;
+  /** Hands the current Book or Episode to the player at its Place. */
+  const loadSpoken = Effect.suspend(() => {
+    const { player: now } = store.getState();
+    const spoken = currentSpoken(store.getState());
+    if (!spoken) return Effect.void;
     const { positionSeconds, speed } = now;
-    const item = bookItemOf(book, speed);
+    const item = spokenItemOf(spoken, speed);
     items = [item];
     isLoaded = true;
     previous = { ...idlePlayer, index: 0, positionSeconds, item };
@@ -459,64 +494,72 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     );
   });
 
-  const playLoadedBook = Effect.gen(function* () {
-    yield* awaitCover(books?.library.covers, store.getState().book?.coverId);
-    yield* together(loadBook, player.play);
+  const playLoadedSpoken = Effect.gen(function* () {
+    const spoken = currentSpoken(store.getState());
+    yield* awaitCover(spokenDevice?.library.books.covers, spoken && coverIdOf(spoken));
+    yield* together(loadSpoken, player.play);
   });
 
-  /** Where a Book resumes that was left there, a little before it. */
-  const resumesAt = Effect.fnUntraced(function* (book: Book, from: number, isElsewhere: boolean) {
-    const leftAt = store.getState().bookPlaces.get(book.id)?.leftAt ?? 0;
+  /** Where a Book or an Episode resumes that was left there, a little before it. */
+  const resumesAt = Effect.fnUntraced(function* (
+    item: SpokenItem,
+    from: number,
+    isElsewhere: boolean,
+  ) {
+    const leftAt = placeFor(item)?.leftAt ?? 0;
     const away = (yield* Clock.currentTimeMillis) - leftAt;
-    const back = books?.settings.getState().goBackOnResume ? secondsBack(away, isElsewhere) : 0;
+    const back = spokenDevice?.settings.getState().goBackOnResume
+      ? secondsBack(away, isElsewhere)
+      : 0;
     return Math.max(0, from - back);
   });
 
-  /** Plays a Book that the player doesn't have, from its Place. */
-  const startBook = Effect.fnUntraced(function* (
-    book: Book,
+  /** Plays a Book or an Episode that the player doesn't have, from its Place. */
+  const startSpoken = Effect.fnUntraced(function* (
+    spoken: Spoken,
     known?: Option.Option<Progress | undefined>,
   ) {
-    const read = known ?? (yield* readBookProgress(book.id));
-    const place = placeFor(book.id);
-    const progress = Option.getOrElse(read, () => books?.library.progress(book.id));
-    const { positionSeconds: from, isElsewhere, finished } = whereBookGoesOn(book, place, progress);
-    const to = yield* resumesAt(book, from, isElsewhere);
-    chooseBook(book, "playing", to);
+    const item = mediaOf(spoken);
+    const read = known ?? (yield* readProgressOf(item));
+    const place = placeFor(item);
+    const progress = Option.getOrElse(read, () => serverProgress(item));
+    const { positionSeconds: from, isElsewhere, finished } = whereItGoesOn(spoken, place, progress);
+    const to = yield* resumesAt(item, from, isElsewhere);
+    chooseSpoken(spoken, "playing", to);
     unheard = { from, to };
     const serverTime = Option.isSome(read)
       ? (progress?.updatedAt ?? null)
       : (place?.serverTime ?? progress?.updatedAt);
-    bookStart = { serverTime, before: place?.serverTime };
-    if (bookOwner) places?.setCurrent(bookOwner, book);
-    if (!place) putPlace({ positionSeconds: from, finished });
+    spokenStart = { serverTime, before: place?.serverTime };
+    if (spokenOwner) places?.setCurrent(spokenOwner, spoken);
+    if (!place) putPlace(item, { positionSeconds: from, finished });
     yield* savePlaces;
-    yield* playLoadedBook;
+    yield* playLoadedSpoken;
   });
 
-  const readBookProgress = (id: string) =>
-    bookProgress
-      ? bookProgress
-          .read(id)
+  const readProgressOf = (item: SpokenMedia) =>
+    progressSync
+      ? progressSync
+          .read(item)
           .pipe(Effect.timeoutOption("1 second"), Effect.orElseSucceed(Option.none))
       : Effect.succeedNone;
 
   const forgetWayBack = Effect.suspend(() => {
     if (!wayBack) return Effect.void;
     wayBack = undefined;
-    return books?.notices.clear("jumped") ?? Effect.void;
+    return spokenDevice?.notices.clear("jumped") ?? Effect.void;
   });
 
-  /** Keeps the exact Place in the current Book, which stays the one to find after a restart. */
-  const leaveBook = Effect.andThen(
+  /** Keeps the exact Place in the current Book or Episode, which stays the one to find after a restart. */
+  const leaveSpoken = Effect.andThen(
     forgetWayBack,
-    Effect.suspend(() => keepBook(true)),
+    Effect.suspend(() => keepSpoken(true)),
   );
 
   /** The same, but after a restart the Queue is the current one again. */
-  const leaveBookForMusic = Effect.gen(function* () {
-    yield* leaveBook;
-    bookStart = undefined;
+  const leaveSpokenForMusic = Effect.gen(function* () {
+    yield* leaveSpoken;
+    spokenStart = undefined;
     places?.leaveCurrent();
     yield* savePlaces;
   });
@@ -539,6 +582,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       shuffled: false,
       repeat: "off",
       book: undefined,
+      episode: undefined,
       player: idlePlayer,
       playbackFailure: undefined,
     });
@@ -584,9 +628,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       kept?.takeOut(broughtBack);
     }
     const replaced = yield* setAside;
-    // While a Book plays, the Queue doesn't.
+    // While a Book or an Episode plays, the Queue doesn't.
     const before = store.getState().queue && isPlaying(store.getState()) ? "playing" : "paused";
-    yield* leaveBookForMusic;
+    yield* leaveSpokenForMusic;
     owner = device?.connection.getState().source;
     choose(queue, status, {
       repeat: broughtBack?.repeat ?? "off",
@@ -708,13 +752,19 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   ) =>
     Effect.gen(function* () {
       yield* refreshPlace;
-      yield* leaveBookForMusic;
+      yield* leaveSpokenForMusic;
       owner = device?.connection.getState().source;
       pass = undefined;
       items = undefined;
       isLoaded = false;
       unshuffled = undefined;
-      store.setState({ queue: undefined, shuffled: false, repeat: "off", book: undefined });
+      store.setState({
+        queue: undefined,
+        shuffled: false,
+        repeat: "off",
+        book: undefined,
+        episode: undefined,
+      });
       yield* together(player.setRepeat("off"), player.prepare({ ...list, resolve: resolveFiles }));
     });
 
@@ -727,15 +777,17 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   const carryOn = Effect.gen(function* () {
     yield* FiberHandle.awaitEmpty(finding);
-    const { queue, book } = store.getState();
+    const { queue } = store.getState();
+    const spoken = currentSpoken(store.getState());
     if (queue && (yield* here).status === "ended") {
       choose(orderAt(0), "playing");
       return yield* playQueue;
     }
-    if (queue || book) showPlayer({ status: "playing" });
+    if (queue || spoken) showPlayer({ status: "playing" });
     const last = lastListening && (yield* lastListening.find);
     // The library can have a newer one than was kept.
-    if (!last) return yield* book ? startBook(books?.library.book(book.id) ?? book) : playQueue;
+    if (!last)
+      return yield* spoken ? startSpoken(findSpoken(mediaOf(spoken)) ?? spoken) : playQueue;
     yield* playList(last);
     yield* player.play;
   });
@@ -749,23 +801,23 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     pass = found.listening;
   }
 
-  const findBook = Effect.gen(function* () {
-    if (!books || !places || !bookOwner || soughtBook) return;
+  const findKeptSpoken = Effect.gen(function* () {
+    if (!spokenDevice || !places || !spokenOwner || soughtSpoken) return;
     const isInOrder = yield* places.read;
-    soughtBook = true;
-    store.setState({ bookPlaces: places.of(bookOwner) });
-    yield* bookProgress?.signal ?? Effect.void;
-    if (!isInOrder) yield* books.notices.show({ type: "places-damaged" });
-    const current = places.current();
+    soughtSpoken = true;
+    store.setState({ showSpeeds: places.speeds(spokenOwner) });
+    showPlaces(spokenOwner);
+    yield* progressSync?.signal ?? Effect.void;
+    if (!isInOrder) yield* spokenDevice.notices.show({ type: "places-damaged" });
+    const spoken = places.current(spokenOwner);
     // What was played since the app opened is newer.
-    if (!current || !isSameAccount(current, bookOwner) || store.getState().book || isLoaded) return;
-    const { book } = current;
-    const place = store.getState().bookPlaces.get(book.id);
+    if (!spoken || currentSpoken(store.getState()) || isLoaded) return;
+    const place = placeFor(mediaOf(spoken));
     // Its Place was damaged. Shown at the beginning, it would seem to have been left there.
     if (!place) return;
     heldBack = toKeep() ?? heldBack;
-    const { positionSeconds } = whereBookGoesOn(book, place, undefined);
-    chooseBook(book, "paused", positionSeconds);
+    const { positionSeconds } = whereItGoesOn(spoken, place, undefined);
+    chooseSpoken(spoken, "paused", positionSeconds);
     unheard = { from: positionSeconds, to: positionSeconds };
   });
 
@@ -779,7 +831,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!found) return;
     const isOurs = isSameAccount(found.owner, account);
     if (isOurs) lastKept = found;
-    if (!isOurs || store.getState().book) heldBack = found;
+    if (!isOurs || currentSpoken(store.getState())) heldBack = found;
     else showKept(found);
     const track = found.tracks[found.place.index];
     const { listening } = found;
@@ -791,8 +843,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     }
   });
 
-  // The Book first, because the Queue is Parked when there is a current one.
-  const find = Effect.andThen(findBook, findQueue);
+  // The Book or the Episode first, because the Queue is Parked when there is a current one.
+  const find = Effect.andThen(findKeptSpoken, findQueue);
 
   /** Another account's Queue can't be played. */
   const forget = Effect.gen(function* () {
@@ -800,7 +852,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     soughtQueue = false;
     store.setState({ recentQueues: [] });
     yield* device?.notices.clear("queue-replaced") ?? Effect.void;
-    if (!store.getState().book) yield* drop;
+    if (!currentSpoken(store.getState())) yield* drop;
   });
 
   const followAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
@@ -810,20 +862,22 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* FiberHandle.run(finding, find);
   });
 
-  const followBookAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
-    if (!next || (bookOwner && isSameAccount(bookOwner, next))) return;
-    if (store.getState().book) {
+  const followSpokenAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
+    if (!next || (spokenOwner && isSameAccount(spokenOwner, next))) return;
+    if (currentSpoken(store.getState())) {
       yield* refreshPlace;
-      yield* leaveBook;
+      yield* leaveSpoken;
       yield* drop;
       if (heldBack && account && isSameAccount(heldBack.owner, account)) {
         showKept(heldBack);
         heldBack = undefined;
       }
     }
-    bookOwner = next;
-    if (soughtBook && places) store.setState({ bookPlaces: places.of(next) });
-    else yield* FiberHandle.run(finding, find);
+    spokenOwner = next;
+    if (soughtSpoken && places) {
+      store.setState({ showSpeeds: places.speeds(next) });
+      showPlaces(next);
+    } else yield* FiberHandle.run(finding, find);
   });
 
   yield* Effect.addFinalizer(() =>
@@ -835,16 +889,16 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       if (isLoaded) showPlayer(yield* player.snapshot);
       const last = toKeep();
       if (kept && last) yield* Effect.ignore(kept.save(last));
-      if (!store.getState().book) return;
-      yield* keepBook(true);
+      if (!currentSpoken(store.getState())) return;
+      yield* keepSpoken(true);
       if (places) yield* Effect.ignore(places.save);
     }),
   );
-  // At once, because a headset may have started the app, and before the Queue, because the Book was current.
-  if (books) {
-    yield* followBookAccount(books.connection.getState().source);
-    yield* accountsOf(books.connection).pipe(
-      Stream.runForEach(followBookAccount),
+  // At once, because a headset may have started the app, and before the Queue, because it can be Parked.
+  if (spokenDevice) {
+    yield* followSpokenAccount(spokenDevice.connection.getState().source);
+    yield* accountsOf(spokenDevice.connection).pipe(
+      Stream.runForEach(followSpokenAccount),
       Effect.forkScoped,
     );
   }
@@ -867,29 +921,30 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     );
   if (device) yield* Effect.forkScoped(followReplayGain(device), { startImmediately: true });
 
-  /** The current Book takes new skip lengths, and a new speed unless it has its own. */
-  const followBookSettings = Effect.fnUntraced(function* (settings: BookSettings) {
-    const { book, bookPlaces, player: now } = store.getState();
-    if (!book) return;
-    const speed = bookPlaces.get(book.id)?.speed ?? settings.bookSpeed;
-    const [item] = items ?? [];
-    const { backSeconds, forwardSeconds } = item?.skips ?? {};
+  /** The current Book or Episode takes new skip lengths, and a new speed unless it has its own. */
+  const followSpokenSettings = Effect.gen(function* () {
+    const spoken = currentSpoken(store.getState());
+    if (!spoken) return;
+    const { speed: before } = store.getState().player;
+    const last = items?.[0]?.skips;
+    const { skips } = skipsOf(spoken);
     if (
-      backSeconds !== settings.bookBackSeconds ||
-      forwardSeconds !== settings.bookForwardSeconds
+      last?.backSeconds !== skips?.backSeconds ||
+      last?.forwardSeconds !== skips?.forwardSeconds
     ) {
-      const next = bookItemOf(book, now.speed);
+      const next = spokenItemOf(spoken, before);
       items = [next];
       showPlayer({ item: next });
       if (isLoaded) yield* player.changeList(items, 0);
     }
-    if (speed === now.speed) return;
+    const speed = speedOf(spoken);
+    if (speed === before) return;
     showPlayer({ speed });
     if (isLoaded) yield* player.setSpeed(speed);
   });
-  if (books) {
-    yield* changesOf(books.settings, (settings) => settings).pipe(
-      Stream.runForEach((settings) => Effect.ignore(followBookSettings(settings))),
+  if (spokenDevice) {
+    yield* changesOf(spokenDevice.settings, (settings) => settings).pipe(
+      Stream.runForEach(() => Effect.ignore(followSpokenSettings)),
       Effect.forkScoped({ startImmediately: true }),
     );
   }
@@ -908,11 +963,11 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* keep(true);
   });
 
-  /** The listener's own Queue while a Book is current. */
+  /** The listener's own Queue while a Book or an Episode is current. */
   const parkedQueue = () =>
     heldBack && account && isSameAccount(heldBack.owner, account) ? heldBack : undefined;
 
-  /** The Book plays on. Without a Parked Queue, this makes one. */
+  /** The Book or the Episode plays on. Without a Parked Queue, this makes one. */
   const addToParked = Effect.fnUntraced(function* (added: ReadonlyArray<Track>, where: AddedWhere) {
     const signedIn = device?.connection.getState().source;
     if (!signedIn) return;
@@ -948,7 +1003,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (bookmarkBookId !== undefined && now.status === "ended" && isWaiting())
       showPlayer({ status: "paused" });
     yield* seek(positionSeconds);
-    if (!books || (now.status === "ended" && bookmarkBookId === undefined)) return;
+    if (!spokenDevice || (now.status === "ended" && bookmarkBookId === undefined)) return;
     if (bookmarkBookId !== undefined && store.getState().book?.id !== bookmarkBookId) return;
     wayBack = { from, heardSeconds: 0 };
     const goBack = Effect.suspend(() => {
@@ -958,7 +1013,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const onDismiss = Effect.sync(() => {
       wayBack = undefined;
     });
-    yield* books.notices.show({
+    yield* spokenDevice.notices.show({
       type: "jumped",
       ...(bookmarkBookId === undefined ? {} : { to: "bookmark" }),
       action: goBack,
@@ -972,7 +1027,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       const elapsed = now.positionSeconds - previous.positionSeconds;
       if (!wayBack || now.positionRevision !== previous.positionRevision || elapsed <= 0)
         return Effect.void;
-      if (books?.notices.isHeld?.("jumped")) return Effect.void;
+      if (spokenDevice?.notices.isHeld?.("jumped")) return Effect.void;
       wayBack.heardSeconds += elapsed / now.speed;
       return wayBack.heardSeconds < WAY_BACK_SECONDS ? Effect.void : forgetWayBack;
     });
@@ -983,29 +1038,45 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* goTo(chapter.startSeconds);
   });
 
-  /** For a Book, it is kept as that Book's own. */
+  /** Kept for all Episodes of a Show. The one that plays takes it at once. */
+  const setShowSpeed = Effect.fnUntraced(function* (showId: string, wanted: number) {
+    if (!Number.isFinite(wanted)) return yield* invalidPosition;
+    if (!places || !spokenOwner) return yield* new PlayerFailure({ reason: "unavailable" });
+    const speed = toSpeed(wanted);
+    places.putSpeed(spokenOwner, showId, speed);
+    store.setState({ showSpeeds: places.speeds(spokenOwner) });
+    const isCurrent = store.getState().episode?.showId === showId;
+    if (isCurrent) showPlayer({ speed });
+    yield* savePlaces;
+    if (isCurrent && isLoaded) yield* player.setSpeed(speed);
+  });
+
+  /** For a Book, it is kept as that Book's own, and for an Episode as its Show's. */
   const setSpeed = Effect.fnUntraced(function* (wanted: number) {
-    if (!store.getState().book) return yield* player.setSpeed(wanted);
+    const { book, episode } = store.getState();
+    if (episode) return yield* setShowSpeed(episode.showId, wanted);
+    if (!book) return yield* player.setSpeed(wanted);
     if (!Number.isFinite(wanted)) return yield* invalidPosition;
     const speed = toSpeed(wanted);
     showPlayer({ speed });
-    putPlace({ speed });
+    putPlace(mediaOf(book), { speed });
     yield* savePlaces;
     if (isLoaded) yield* player.setSpeed(speed);
   });
 
-  /** Goes on with the current Book, which the player already has. */
-  const resumeLoadedBook = Effect.fnUntraced(function* (book: Book, now: PlayerSnapshot) {
-    const place = store.getState().bookPlaces.get(book.id);
-    const cached = books?.library.progress(book.id);
+  /** Goes on with the current Book or Episode, which the player already has. */
+  const resumeLoadedSpoken = Effect.fnUntraced(function* (spoken: Spoken, now: PlayerSnapshot) {
+    const item = mediaOf(spoken);
+    const place = placeFor(item);
+    const cached = serverProgress(item);
     const away = (yield* Clock.currentTimeMillis) - (place?.leftAt ?? 0);
-    const read = away >= 60_000 ? yield* readBookProgress(book.id) : Option.none();
+    const read = away >= 60_000 ? yield* readProgressOf(item) : Option.none();
     const progress = Option.getOrElse(read, () => cached);
-    if (whereBookGoesOn(book, place, progress).finished) {
-      return yield* startBook(book, read);
+    if (whereItGoesOn(spoken, place, progress).finished) {
+      return yield* startSpoken(spoken, read);
     }
     const from = unheard?.from ?? now.positionSeconds;
-    const to = Math.min(now.positionSeconds, yield* resumesAt(book, from, false));
+    const to = Math.min(now.positionSeconds, yield* resumesAt(item, from, false));
     unheard = { from, to };
     if (to === now.positionSeconds) return yield* player.play;
     showPlayer({ positionSeconds: to });
@@ -1014,58 +1085,62 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   const play = Effect.gen(function* () {
     const now = yield* here;
-    const { queue, book } = store.getState();
-    const isOver = now.status === "ended" && (queue !== undefined || book !== undefined);
+    const spoken = currentSpoken(store.getState());
+    const isOver =
+      now.status === "ended" && (spoken !== undefined || store.getState().queue !== undefined);
     if (isWaiting() || isOver || now.status === "idle") yield* start(carryOn, true);
-    else if (book && !isPlaying({ player: now })) yield* start(resumeLoadedBook(book, now), true);
+    else if (spoken && !isPlaying({ player: now }))
+      yield* start(resumeLoadedSpoken(spoken, now), true);
     else yield* player.play;
   });
 
-  /** Notices a completion elsewhere while the Book is paused, so a short resume can stay instant. */
-  const checkPausedBook = Effect.fnUntraced(function* (book: Book) {
-    const forAccount = bookOwner;
-    const progress = Option.getOrUndefined(yield* readBookProgress(book.id));
-    if (!progress?.finished || !forAccount || !bookOwner || !isSameAccount(forAccount, bookOwner))
-      return;
-    const { book: current, player: now } = store.getState();
+  /** Notices a completion elsewhere while it is paused, so a short resume can stay instant. */
+  const checkPausedSpoken = Effect.fnUntraced(function* (spoken: Spoken) {
+    const item = mediaOf(spoken);
+    const forAccount = spokenOwner;
+    const progress = Option.getOrUndefined(yield* readProgressOf(item));
     if (
-      current !== book ||
-      now.status !== "paused" ||
+      !progress?.finished ||
+      !forAccount ||
+      !spokenOwner ||
+      !isSameAccount(forAccount, spokenOwner)
+    )
+      return;
+    if (
+      currentSpoken(store.getState()) !== spoken ||
+      store.getState().player.status !== "paused" ||
       Option.isSome(FiberHandle.getUnsafe(starting))
     )
       return;
-    const place = placeFor(book.id);
-    if (!whereBookGoesOn(book, place, progress).finished) return;
+    const place = placeFor(item);
+    if (!whereItGoesOn(spoken, place, progress).finished) return;
     // An unsent Place stays available on the device for recovery.
-    if (place?.pending) return yield* books?.refreshProgress ?? Effect.void;
-    bookStart = undefined;
+    if (place?.pending) return yield* spokenDevice?.refreshProgress ?? Effect.void;
+    spokenStart = undefined;
     unheard = undefined;
-    putPlace({
-      positionSeconds: book.durationSeconds,
+    putPlace(item, {
+      positionSeconds: spoken.durationSeconds,
       finished: true,
       serverTime: progress.updatedAt,
     });
     yield* savePlaces;
     if (
-      store.getState().book === book &&
+      currentSpoken(store.getState()) === spoken &&
       store.getState().player.status === "paused" &&
       Option.isNone(FiberHandle.getUnsafe(starting))
     )
-      chooseBook(book, "ended", book.durationSeconds);
+      chooseSpoken(spoken, "ended", spoken.durationSeconds);
   });
 
-  if (bookProgress) {
-    const pausedBook = ({ book, player: now }: ListeningState) =>
-      now.status === "paused" ? book : undefined;
-    yield* Stream.concat(
-      Stream.succeed(pausedBook(store.getState())),
-      changesOf(store, pausedBook),
-    ).pipe(
+  if (progressSync) {
+    const paused = (state: ListeningState) =>
+      state.player.status === "paused" ? currentSpoken(state) : undefined;
+    yield* Stream.concat(Stream.succeed(paused(store.getState())), changesOf(store, paused)).pipe(
       Stream.changes,
-      Stream.switchMap((book) =>
-        book
+      Stream.switchMap((spoken) =>
+        spoken
           ? Stream.fromEffectDrain(
-              Effect.forever(Effect.andThen(checkPausedBook(book), Effect.sleep("15 seconds"))),
+              Effect.forever(Effect.andThen(checkPausedSpoken(spoken), Effect.sleep("15 seconds"))),
             )
           : Stream.empty,
       ),
@@ -1141,7 +1216,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
-    retryBookProgress: bookProgress?.signal ?? Effect.void,
+    retryProgress: progressSync?.signal ?? Effect.void,
     fail,
     /** Hears what the player says it does. */
     follow: (state: PlayerSnapshot) =>
@@ -1197,12 +1272,13 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         testFiles?: PlaybackPlan["resolve"],
       ) => Effect.andThen(stopStarting, playList({ items: list, start: from }, testFiles)),
       play,
-      /** Plays a Book from its Place. */
-      playBook: Effect.fnUntraced(function* (id: string) {
+      /** Plays a Book or an Episode from its Place. */
+      playSpoken: Effect.fnUntraced(function* (item: SpokenItem) {
         yield* FiberHandle.awaitEmpty(finding);
-        if (store.getState().book?.id === id) return yield* play;
-        const book = books?.library.book(id);
-        if (!book) return yield* new PlayerFailure({ reason: "unavailable" });
+        const current = currentSpoken(store.getState());
+        if (current && isSameItem(mediaOf(current), item)) return yield* play;
+        const spoken = findSpoken(item);
+        if (!spoken) return yield* new PlayerFailure({ reason: "unavailable" });
         yield* refreshPlace;
         // The Queue stays the device's own, at its Place.
         const queue = toKeep();
@@ -1210,62 +1286,68 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           yield* save(queue);
           heldBack = queue;
         }
-        yield* leaveBook;
+        yield* leaveSpoken;
         if (device) yield* device.notices.clear("queue-replaced");
-        yield* start(startBook(book));
+        yield* start(startSpoken(spoken));
       }),
-      markBookFinished: Effect.fnUntraced(
-        function* (id: string, finished: boolean) {
+      markFinished: Effect.fnUntraced(
+        function* (item: SpokenItem, finished: boolean) {
           yield* FiberHandle.awaitEmpty(finding);
-          const forAccount = bookOwner;
-          const current = store.getState().book;
-          const book = books?.library.book(id) ?? (current?.id === id ? current : undefined);
-          if (!book || !forAccount || !places)
+          const forAccount = spokenOwner;
+          const isCurrent = () => {
+            const now = currentSpoken(store.getState());
+            return now !== undefined && isSameItem(mediaOf(now), item);
+          };
+          const spoken =
+            findSpoken(item) ?? (isCurrent() ? currentSpoken(store.getState()) : undefined);
+          if (!spoken || !forAccount || !places)
             return yield* new PlayerFailure({ reason: "unavailable" });
-          const before = placeFor(id)?.serverTime;
-          const read = yield* readBookProgress(id);
-          if (!bookOwner || !isSameAccount(bookOwner, forAccount))
+          const media = mediaOf(spoken);
+          const before = placeFor(item)?.serverTime;
+          const read = yield* readProgressOf(media);
+          if (!spokenOwner || !isSameAccount(spokenOwner, forAccount))
             return yield* new PlayerFailure({ reason: "unavailable" });
-          const positionSeconds = finished ? book.durationSeconds : 0;
+          const positionSeconds = finished ? spoken.durationSeconds : 0;
           const leftAt = yield* Clock.currentTimeMillis;
-          if (store.getState().book?.id === id) {
+          if (isCurrent()) {
             yield* FiberHandle.clear(starting);
             yield* player.pause;
           }
-          if (!bookOwner || !isSameAccount(bookOwner, forAccount))
+          if (!spokenOwner || !isSameAccount(spokenOwner, forAccount))
             return yield* new PlayerFailure({ reason: "unavailable" });
-          if (store.getState().book?.id === id) {
-            chooseBook(book, finished ? "ended" : "paused", positionSeconds);
+          if (isCurrent()) {
+            chooseSpoken(spoken, finished ? "ended" : "paused", positionSeconds);
             unheard = { from: positionSeconds, to: positionSeconds };
-            bookStart = undefined;
+            spokenStart = undefined;
             yield* forgetWayBack;
           }
-          const confirmed = placeFor(id)?.serverTime;
-          const progress = Option.getOrElse(read, () => books?.library.progress(id));
+          const confirmed = placeFor(item)?.serverTime;
+          const progress = Option.getOrElse(read, () => serverProgress(item));
           const serverTime =
             confirmed !== before
               ? confirmed
               : (progress?.updatedAt ?? (Option.isSome(read) ? null : confirmed));
           putPlace(
+            media,
             {
               finished,
               positionSeconds,
               leftAt,
               ...(serverTime === undefined ? {} : { serverTime }),
             },
-            id,
-            book.durationSeconds,
+            spoken.durationSeconds,
           );
           yield* places.save.pipe(
             Effect.mapError(() => new PlayerFailure({ reason: "unavailable" })),
-            Effect.ensuring(bookProgress?.signal ?? Effect.void),
+            Effect.ensuring(progressSync?.signal ?? Effect.void),
           );
-          yield* books?.notices.clear("book-completion-unsaved") ?? Effect.void;
+          yield* spokenDevice?.notices.clear("completion-unsaved") ?? Effect.void;
         },
         Effect.tapError(
-          () => books?.notices.show({ type: "book-completion-unsaved" }) ?? Effect.void,
+          () => spokenDevice?.notices.show({ type: "completion-unsaved" }) ?? Effect.void,
         ),
       ),
+      setShowSpeed,
       goToChapter,
       /** Captures the spot before the listener types a title or playback moves on. */
       bookmarkPosition: Effect.gen(function* () {
@@ -1314,13 +1396,13 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       add: Effect.fnUntraced(function* (added: ReadonlyArray<Track>, where: AddedWhere) {
         yield* FiberHandle.awaitEmpty(finding);
         if (added.length === 0) return 0;
-        const { book } = store.getState();
-        const queue = book ? parkedQueue()?.tracks : store.getState().queue;
+        const spoken = currentSpoken(store.getState());
+        const queue = spoken ? parkedQueue()?.tracks : store.getState().queue;
         const fitting = added.slice(0, MOST_TRACKS - (queue?.length ?? 0));
         const leftOut = added.length - fitting.length;
         if (device && leftOut > 0) yield* device.notices.show({ type: "queue-full", leftOut });
         if (fitting.length === 0) return 0;
-        if (book) {
+        if (spoken) {
           yield* addToParked(fitting, where);
           return fitting.length;
         }
@@ -1377,8 +1459,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       /** Goes to the start of the first Track from there, and nowhere from the last, unless it repeats. */
       skip: Effect.fnUntraced(function* (step: -1 | 1) {
         const now = yield* here;
-        const { queue, repeat, book } = store.getState();
-        if (book) return;
+        const { queue, repeat } = store.getState();
+        if (currentSpoken(store.getState())) return;
         const isWrapping = repeat === "queue" && now.index + step === queue?.length;
         const index = isWrapping ? 0 : now.index + step;
         if (!now.item || (queue && index >= queue.length)) return;

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type Book, isPlaying, type Track } from "@soundfold/core";
+import { type Book, type EpisodeInShow, isPlaying, type Track } from "@soundfold/core";
 import { basePalette } from "@soundfold/design";
 import { namesText } from "@soundfold/text";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
@@ -13,10 +13,12 @@ import { Colors } from "../cover-light/colors.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
-import { BookCompletionItem } from "../library/book-completion-item.tsx";
+import { BookCompletionItem, EpisodeCompletionItem } from "../library/completion-items.tsx";
+import { EpisodeNotes } from "../library/episode-notes.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { GoToAuthorItems } from "../library/go-to-author-items.tsx";
 import { GoToBookItem } from "../library/go-to-book-item.tsx";
+import { GoToShowItem } from "../library/go-to-show-item.tsx";
 import { GoToArtistItems } from "../library/go-to-artist-items.tsx";
 import { GoToAlbumItem } from "../library/track-menu-items.tsx";
 import { type LibraryKind, useCoverSource } from "../library/use-library.ts";
@@ -27,8 +29,14 @@ import { ChaptersList } from "./chapters-list.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
-import { BookSpeed } from "./speed-select.tsx";
-import { useChapterName, useCurrentBook, useCurrentTrack, useListening } from "./use-player.ts";
+import { CurrentSpeed } from "./speed-select.tsx";
+import {
+  useChapterName,
+  useCurrentBook,
+  useCurrentEpisode,
+  useCurrentTrack,
+  useListening,
+} from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
 /** The full-screen player. It fills the window by itself, without the navigation and the bottom bar. */
@@ -38,6 +46,7 @@ export function PlayerPage() {
   const canGoBack = useCanGoBack();
   const track = useCurrentTrack();
   const book = useCurrentBook();
+  const episode = useCurrentEpisode();
   const playing = useListening(isPlaying) ?? false;
   const name = t`Player`;
   return (
@@ -85,19 +94,32 @@ export function PlayerPage() {
               }
             />
           )}
+          {episode && (
+            <MenuButton
+              name={episode.title}
+              items={
+                <>
+                  <EpisodeCompletionItem id={episode.id} />
+                  <GoToShowItem showId={episode.showId} />
+                </>
+              }
+            />
+          )}
         </div>
         <div className="mx-auto max-w-xl">
           {track && <PlayingTrack track={track} />}
           {/* By its ID, so that another Book's list opens at its own Chapter. */}
           {book && <PlayingBook key={book.id} book={book} />}
-          {!track && !book && <NothingYet />}
+          {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
+          {episode && <PlayingEpisode key={episode.id} episode={episode} />}
+          {!track && !book && !episode && <NothingYet />}
         </div>
       </main>
     </Lit>
   );
 }
 
-/** What the player shows of a Track or a Book. The list is always last. */
+/** What the player shows of a Track, a Book or an Episode. The list, or the notes, are always last. */
 function Playing({
   title,
   secondLine,
@@ -117,10 +139,10 @@ function Playing({
   readonly besideTitle?: ReactNode;
   /** Between the second line and the progress line. */
   readonly children?: ReactNode;
-  /** Before the button that opens the list. */
+  /** Before the button that opens the list or the notes. */
   readonly buttons?: ReactNode;
   readonly listName: string;
-  readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple";
+  readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple" | "article";
   /** Without one, nothing opens it. */
   readonly list: ReactNode;
 }) {
@@ -220,7 +242,7 @@ function PlayingBook({ book }: { readonly book: Book }) {
       library="books"
       buttons={
         <>
-          <BookSpeed />
+          <CurrentSpeed />
           <BookmarkButton book={book} />
         </>
       }
@@ -230,6 +252,26 @@ function PlayingBook({ book }: { readonly book: Book }) {
     >
       {chapter !== undefined && <p className="mt-2 text-body">{chapter}</p>}
     </Playing>
+  );
+}
+
+function PlayingEpisode({
+  episode: { id, showId, title, show },
+}: {
+  readonly episode: EpisodeInShow;
+}) {
+  const { t } = useLingui();
+  return (
+    <Playing
+      title={title}
+      secondLine={show.title}
+      coverId={show.coverId}
+      library="shows"
+      buttons={<CurrentSpeed />}
+      listName={t`Notes`}
+      listIcon="article"
+      list={<EpisodeNotes id={id} showId={showId} inPlayer />}
+    />
   );
 }
 

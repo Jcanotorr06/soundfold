@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { tileClassName } from "./cover-grid.tsx";
 import { GoToShowItem } from "./go-to-show-item.tsx";
 import { HowFar } from "./how-far.tsx";
@@ -24,7 +25,12 @@ export function UnfinishedEpisodesRow() {
           className="relative"
           // Beside the text. The margin is as large as the item is wide, and so is the cover.
           buttonClassName="absolute -end-3 top-1 mt-[100%]"
-          items={<GoToShowItem showId={show.id} />}
+          items={
+            <>
+              <EpisodeCompletionItem id={id} />
+              <GoToShowItem showId={show.id} />
+            </>
+          }
         >
           <Link
             to="/library/episodes/$episodeId"

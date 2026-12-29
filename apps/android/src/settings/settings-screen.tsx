@@ -55,48 +55,50 @@ export function SettingsScreen() {
         ]}
         onChange={(value) => change({ replayGain: value })}
       />
-      <BookSettings change={change} />
+      <SpokenSettings change={change} />
       <SourceSettings />
       {!saved && <NotSaved />}
     </Screen>
   );
 }
 
-function BookSettings({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
+function SpokenSettings({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
   const { t } = useLingui();
-  const speed = useSetting((state) => state.bookSpeed);
-  const backSeconds = useSetting((state) => state.bookBackSeconds);
-  const forwardSeconds = useSetting((state) => state.bookForwardSeconds);
+  const [bookSpeed, bookBack, bookForward] = [
+    useSetting((state) => state.bookSpeed),
+    useSetting((state) => state.bookBackSeconds),
+    useSetting((state) => state.bookForwardSeconds),
+  ];
+  const [showSpeed, showBack, showForward] = [
+    useSetting((state) => state.showSpeed),
+    useSetting((state) => state.showBackSeconds),
+    useSetting((state) => state.showForwardSeconds),
+  ];
   const goesBack = useSetting((state) => state.goBackOnResume);
-  const lengths = skipChoices.map((seconds) => ({ value: seconds, label: spokenClock(seconds) }));
   return (
     <>
-      <View className="mt-section">
-        <Text accessibilityRole="header" className="text-heading text-foreground">
-          {t`Books`}
-        </Text>
-        <Row name={t`Speed`} intro={t`For each Book that you haven't given a speed of its own.`}>
-          <SpeedSelect value={speed} onChange={(bookSpeed) => change({ bookSpeed })} />
-        </Row>
-        <Row name={t`Skip back`}>
-          <Select
-            name={t`Skip back`}
-            value={backSeconds}
-            options={lengths}
-            onChange={(bookBackSeconds) => change({ bookBackSeconds })}
-          />
-        </Row>
-        <Row name={t`Skip forward`}>
-          <Select
-            name={t`Skip forward`}
-            value={forwardSeconds}
-            options={lengths}
-            onChange={(bookForwardSeconds) => change({ bookForwardSeconds })}
-          />
-        </Row>
-      </View>
+      <HowToPlay
+        name={t`Books`}
+        speedIntro={t`For each Book that you haven't given a speed of its own.`}
+        speed={bookSpeed}
+        backSeconds={bookBack}
+        forwardSeconds={bookForward}
+        onSpeed={(speed) => change({ bookSpeed: speed })}
+        onBack={(seconds) => change({ bookBackSeconds: seconds })}
+        onForward={(seconds) => change({ bookForwardSeconds: seconds })}
+      />
+      <HowToPlay
+        name={t`Shows`}
+        speedIntro={t`For each Show that you haven't given a speed of its own.`}
+        speed={showSpeed}
+        backSeconds={showBack}
+        forwardSeconds={showForward}
+        onSpeed={(speed) => change({ showSpeed: speed })}
+        onBack={(seconds) => change({ showBackSeconds: seconds })}
+        onForward={(seconds) => change({ showForwardSeconds: seconds })}
+      />
       <Choice
-        name={t`Resuming a Book`}
+        name={t`Resuming Books and Episodes`}
         intro={t`Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour.`}
         value={goesBack ? "back" : "exact"}
         options={[
@@ -106,6 +108,51 @@ function BookSettings({ change }: { readonly change: (setting: Partial<Settings>
         onChange={(value) => change({ goBackOnResume: value === "back" })}
       />
     </>
+  );
+}
+
+/** How fast a Medium with speech plays, and how far its buttons skip. */
+function HowToPlay({
+  name,
+  speedIntro,
+  speed,
+  backSeconds,
+  forwardSeconds,
+  onSpeed,
+  onBack,
+  onForward,
+}: {
+  readonly name: string;
+  readonly speedIntro: string;
+  readonly speed: number;
+  readonly backSeconds: number;
+  readonly forwardSeconds: number;
+  readonly onSpeed: (speed: number) => void;
+  readonly onBack: (seconds: number) => void;
+  readonly onForward: (seconds: number) => void;
+}) {
+  const { t } = useLingui();
+  const lengths = skipChoices.map((seconds) => ({ value: seconds, label: spokenClock(seconds) }));
+  return (
+    <View className="mt-section">
+      <Text accessibilityRole="header" className="text-heading text-foreground">
+        {name}
+      </Text>
+      <Row name={t`Speed`} intro={speedIntro}>
+        <SpeedSelect value={speed} onChange={onSpeed} />
+      </Row>
+      <Row name={t`Skip back`}>
+        <Select name={t`Skip back`} value={backSeconds} options={lengths} onChange={onBack} />
+      </Row>
+      <Row name={t`Skip forward`}>
+        <Select
+          name={t`Skip forward`}
+          value={forwardSeconds}
+          options={lengths}
+          onChange={onForward}
+        />
+      </Row>
+    </View>
   );
 }
 

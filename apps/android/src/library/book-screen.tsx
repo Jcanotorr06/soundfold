@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type Book, chaptersOf, isBookBegun } from "@soundfold/core";
+import { type Book, chaptersOf, isBegun } from "@soundfold/core";
 import {
   chapterText,
   clockText,
@@ -21,7 +21,7 @@ import { ItemScreen } from "./item-screen.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
 import { PlayButton } from "./play-buttons.tsx";
-import { useBookCompletion } from "./use-book-completion.ts";
+import { useBookCompletion } from "./use-completion.ts";
 import { useBooksLibrary } from "./use-books-library.ts";
 import { useGoToAuthor } from "./use-go-to.ts";
 
@@ -41,10 +41,9 @@ function PlayBook({ book }: { readonly book: Book }) {
   const core = useCore();
   const place = useListening(({ bookPlaces }) => bookPlaces.get(book.id));
   const progress = useBooksLibrary((library) => library.progress(book.id));
-  const isBegun = isBookBegun(book, place, progress);
   return (
     <PlayButton
-      name={isBegun ? t`Resume` : t`Play`}
+      name={isBegun(book, place, progress) ? t`Resume` : t`Play`}
       onPlay={() => {
         if (core) void run(core.commands.player.playBook(book.id));
       }}
