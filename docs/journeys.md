@@ -14,15 +14,15 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ## Android app
 
-An agent runs a few Maestro journeys on an emulator and puts the result in the PR. The journeys connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, an eleventh does the same with Shows and Episodes, and reads an Episode's notes, and a twelfth resumes a Book, goes to a Chapter and back, changes its speed, and finds both the Place and the speed there after a restart.
+An agent runs [the Maestro journeys that a PR affects](#which-journeys-to-run) on an emulator and puts the result in the PR. The journeys connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, an eleventh does the same with Shows and Episodes, and reads an Episode's notes, and a twelfth resumes a Book, goes to a Chapter and back, changes its speed, and finds both the Place and the speed there after a restart.
 
 With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. Journeys clear Soundfold's data on that device so they connect only to the fixtures. Keep Docker running for the [Source fixtures](testing.md#sources), which the command refreshes before each round.
 
-With no options the command generates the native project, builds and installs a release APK for the device's processor, and runs the journeys in light and dark at standard text size and in dark at 200% text. A failed round leaves the command with a failing exit status after the remaining rounds run. The command restores the device's theme, text size and port forwarding even when it stops early. It prints the folder for the results and screenshots. Look at both, since a journey can pass on a screen with no colors.
+With no options, for a release, the command generates the native project, builds and installs a release APK for the device's processor, and runs the journeys in light and dark at standard text size and in dark at 200% text. A failed round leaves the command with a failing exit status after the remaining rounds run. The command restores the device's theme, text size and port forwarding even when it stops early. It prints the folder for the results and screenshots. Look at both, since a journey can pass on a screen with no colors.
 
 If the device has a temporary override of its scheduled theme, the command stops before changing the theme. Select a fixed theme on the test device before running the command.
 
-To try one journey in the app already on the device, run:
+To run one journey in the app already on the device:
 
 ```sh
 pnpm --filter @soundfold/android journeys --journey open-the-app --look dark --skip-build
@@ -35,6 +35,24 @@ pnpm --filter @soundfold/android journeys --journey open-the-app --look dark --s
 | `--skip-build` | Uses the installed app. Set any `EXPO_PUBLIC_…` journey flags to match that build. |
 | `--skip-prebuild` | Builds and installs an APK using the native project from an earlier run of this command. If native inputs or settings such as `EXPO_PUBLIC_CORE_CHECKS` have changed, run again without this option. |
 | `--help` | Shows the available options. |
+
+### Which journeys to run
+
+For a PR, run only the journeys it affects. All of them in every look take over an hour, so run them all only [before a release](testing.md#before-a-release).
+
+1. List the journeys whose own steps or screens the PR changes. Run each in every look.
+2. Add the journeys that use shared code the PR changes, such as the player, the Queue, a menu or stored data. Run each in one look. If the change is to shared styling or layout, choose the look it is most likely to break.
+3. Build once, with the first journey. Run the others with `--skip-build`. After a fix, build again and rerun only the journeys that the fix affects.
+4. In the PR, name the journeys and looks that ran and those left out.
+
+If a change could affect every journey, such as a new React Native version, choose one journey for each part of the app it touches. Tell the owner what that leaves untested, and let them decide whether to run the rest.
+
+For example, for a PR that adds a button to the Book page and changes the player it shares with music:
+
+```sh
+pnpm --filter @soundfold/android journeys --journey resume-a-book
+pnpm --filter @soundfold/android journeys --journey play-an-album --look dark --skip-build
+```
 
 ### Temporary emulator
 
