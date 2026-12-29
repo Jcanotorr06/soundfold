@@ -99,16 +99,6 @@ export const appOpened = Effect.runPromise(
       openCovers: openDeviceCovers("book-covers"),
     });
     const run = yield* FiberSet.makeRuntime();
-    yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        AppState.addEventListener("change", (state) => {
-          // Side by side, so that neither waits for the other.
-          void run(musicLibrary.setForeground(state === "active"));
-          void run(booksAndShows.setForeground(state === "active"));
-        }),
-      ),
-      (listener) => Effect.sync(() => listener.remove()),
-    );
     yield* musicLibrary.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
@@ -136,6 +126,18 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        AppState.addEventListener("change", (state) => {
+          const visible = state === "active";
+          // Side by side, so that neither waits for the other.
+          void run(musicLibrary.setForeground(visible));
+          void run(booksAndShows.setForeground(visible));
+          if (visible) void run(core.commands.booksAndShows.retryProgress);
+        }),
+      ),
+      (listener) => Effect.sync(() => listener.remove()),
+    );
     yield* Effect.acquireRelease(
       Effect.sync(() => showExtraButtons(core.state)),
       (stop) => Effect.sync(stop),

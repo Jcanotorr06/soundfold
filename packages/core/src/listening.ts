@@ -982,14 +982,13 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   /** Goes on with the current Book, which the player already has. */
   const resumeLoadedBook = Effect.fnUntraced(function* (book: Book, now: PlayerSnapshot) {
-    if (isPlaying({ player: now })) return yield* player.play;
     const place = store.getState().bookPlaces.get(book.id);
     const cached = books?.library.progress(book.id);
     const away = (yield* Clock.currentTimeMillis) - (place?.leftAt ?? 0);
     const read = away >= 60_000 ? yield* readBookProgress(book.id) : Option.none();
     const progress = Option.getOrElse(read, () => cached);
     if (whereBookGoesOn(book, place, progress).finished) {
-      return yield* start(startBook(book, read));
+      return yield* startBook(book, read);
     }
     const from = unheard?.from ?? now.positionSeconds;
     const to = Math.min(now.positionSeconds, yield* resumesAt(book, from, false));
@@ -1004,9 +1003,62 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const { queue, book } = store.getState();
     const isOver = now.status === "ended" && (queue !== undefined || book !== undefined);
     if (isWaiting() || isOver || now.status === "idle") yield* start(carryOn, true);
-    else if (book) yield* resumeLoadedBook(book, now);
+    else if (book && !isPlaying({ player: now })) yield* start(resumeLoadedBook(book, now), true);
     else yield* player.play;
   });
+
+  /** Notices a completion elsewhere while the Book is paused, so a short resume can stay instant. */
+  const checkPausedBook = Effect.fnUntraced(function* (book: Book) {
+    const forAccount = bookOwner;
+    const progress = Option.getOrUndefined(yield* readBookProgress(book.id));
+    if (!progress?.finished || !forAccount || !bookOwner || !isSameAccount(forAccount, bookOwner))
+      return;
+    const { book: current, player: now } = store.getState();
+    if (
+      current !== book ||
+      now.status !== "paused" ||
+      Option.isSome(FiberHandle.getUnsafe(starting))
+    )
+      return;
+    const place = placeFor(book.id);
+    if (!whereBookGoesOn(book, place, progress).finished) return;
+    // An unsent Place stays available on the device for recovery.
+    if (place?.pending) return yield* books?.refreshProgress ?? Effect.void;
+    bookStart = undefined;
+    unheard = undefined;
+    putPlace({
+      positionSeconds: book.durationSeconds,
+      finished: true,
+      serverTime: progress.updatedAt,
+    });
+    yield* savePlaces;
+    if (
+      store.getState().book === book &&
+      store.getState().player.status === "paused" &&
+      Option.isNone(FiberHandle.getUnsafe(starting))
+    )
+      chooseBook(book, "ended", book.durationSeconds);
+  });
+
+  if (bookProgress) {
+    const pausedBook = ({ book, player: now }: ListeningState) =>
+      now.status === "paused" ? book : undefined;
+    yield* Stream.concat(
+      Stream.succeed(pausedBook(store.getState())),
+      changesOf(store, pausedBook),
+    ).pipe(
+      Stream.changes,
+      Stream.switchMap((book) =>
+        book
+          ? Stream.fromEffectDrain(
+              Effect.forever(Effect.andThen(checkPausedBook(book), Effect.sleep("15 seconds"))),
+            )
+          : Stream.empty,
+      ),
+      Stream.runDrain,
+      Effect.forkScoped,
+    );
+  }
 
   /** A new Queue, which plays at once. */
   const playNew = Effect.fnUntraced(function* (
@@ -1075,6 +1127,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
+    retryBookProgress: bookProgress?.signal ?? Effect.void,
     fail,
     /** Hears what the player says it does. */
     follow: (state: PlayerSnapshot) =>
@@ -1147,39 +1200,58 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         if (device) yield* device.notices.clear("queue-replaced");
         yield* start(startBook(book));
       }),
-      markBookFinished: Effect.fnUntraced(function* (id: string, finished: boolean) {
-        yield* FiberHandle.awaitEmpty(finding);
-        const forAccount = bookOwner;
-        const current = store.getState().book;
-        const book = books?.library.book(id) ?? (current?.id === id ? current : undefined);
-        if (!book || !forAccount) return yield* new PlayerFailure({ reason: "unavailable" });
-        const read = yield* readBookProgress(id);
-        if (!bookOwner || !isSameAccount(bookOwner, forAccount)) return;
-        const last = placeFor(id);
-        const progress = Option.getOrElse(read, () => books?.library.progress(id));
-        const serverTime = progress?.updatedAt ?? (Option.isSome(read) ? null : last?.serverTime);
-        const positionSeconds = finished ? book.durationSeconds : 0;
-        const leftAt = yield* Clock.currentTimeMillis;
-        if (store.getState().book?.id === id) {
-          yield* FiberHandle.clear(starting);
-          chooseBook(book, finished ? "ended" : "paused", positionSeconds);
-          unheard = { from: positionSeconds, to: positionSeconds };
-          bookStart = undefined;
-          yield* forgetWayBack;
-          yield* Effect.ignore(player.pause);
-        }
-        putPlace(
-          {
-            finished,
-            positionSeconds,
-            leftAt,
-            ...(serverTime === undefined ? {} : { serverTime }),
-          },
-          id,
-          book.durationSeconds,
-        );
-        yield* savePlaces;
-      }),
+      markBookFinished: Effect.fnUntraced(
+        function* (id: string, finished: boolean) {
+          yield* FiberHandle.awaitEmpty(finding);
+          const forAccount = bookOwner;
+          const current = store.getState().book;
+          const book = books?.library.book(id) ?? (current?.id === id ? current : undefined);
+          if (!book || !forAccount || !places)
+            return yield* new PlayerFailure({ reason: "unavailable" });
+          const before = placeFor(id)?.serverTime;
+          const read = yield* readBookProgress(id);
+          if (!bookOwner || !isSameAccount(bookOwner, forAccount))
+            return yield* new PlayerFailure({ reason: "unavailable" });
+          const positionSeconds = finished ? book.durationSeconds : 0;
+          const leftAt = yield* Clock.currentTimeMillis;
+          if (store.getState().book?.id === id) {
+            yield* FiberHandle.clear(starting);
+            yield* player.pause;
+          }
+          if (!bookOwner || !isSameAccount(bookOwner, forAccount))
+            return yield* new PlayerFailure({ reason: "unavailable" });
+          if (store.getState().book?.id === id) {
+            chooseBook(book, finished ? "ended" : "paused", positionSeconds);
+            unheard = { from: positionSeconds, to: positionSeconds };
+            bookStart = undefined;
+            yield* forgetWayBack;
+          }
+          const confirmed = placeFor(id)?.serverTime;
+          const progress = Option.getOrElse(read, () => books?.library.progress(id));
+          const serverTime =
+            confirmed !== before
+              ? confirmed
+              : (progress?.updatedAt ?? (Option.isSome(read) ? null : confirmed));
+          putPlace(
+            {
+              finished,
+              positionSeconds,
+              leftAt,
+              ...(serverTime === undefined ? {} : { serverTime }),
+            },
+            id,
+            book.durationSeconds,
+          );
+          yield* places.save.pipe(
+            Effect.mapError(() => new PlayerFailure({ reason: "unavailable" })),
+            Effect.ensuring(bookProgress?.signal ?? Effect.void),
+          );
+          yield* books?.notices.clear("book-completion-unsaved") ?? Effect.void;
+        },
+        Effect.tapError(
+          () => books?.notices.show({ type: "book-completion-unsaved" }) ?? Effect.void,
+        ),
+      ),
       goToChapter,
       /** Goes to the start of the Chapter before or after the current one. */
       skipChapter: Effect.fnUntraced(function* (step: -1 | 1) {

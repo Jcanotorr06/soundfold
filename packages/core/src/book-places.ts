@@ -171,9 +171,8 @@ export function whereBookGoesOn(
   const isElsewhere =
     progress !== undefined &&
     (!place ||
-      (progress.updatedAt !== place.serverTime &&
-        (progress.updatedAt > place.leftAt ||
-          (progress.finished && progress.updatedAt > (place.serverTime ?? -Infinity)))));
+      (progress.updatedAt > (place.serverTime ?? -Infinity) &&
+        (progress.finished || progress.updatedAt > place.leftAt)));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
   const isOver = finished || positionSeconds >= durationSeconds;
   return {

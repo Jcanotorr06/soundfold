@@ -14,6 +14,9 @@ export function loadText(): void {
 export const bookCompletionAction = (finished: boolean) =>
   finished ? t`Mark as unfinished` : t`Mark as finished`;
 
+export const bookCompletionDone = (finished: boolean) =>
+  finished ? t`Marked as finished` : t`Marked as unfinished`;
+
 /** Names a whole Medium, as in a heading. One item says what it is instead: "Book · Jane Austen". */
 export function mediumHeading(medium: Medium): string {
   switch (medium) {
@@ -149,6 +152,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return {
         message: t`Where you were in your Books was damaged on this device. Some Places may have been lost.`,
       };
+    case "book-completion-unsaved":
+      return { message: t`Soundfold couldn't save the change to this Book's completion.` };
     case "favourite-refused":
       return { message: t`Your server refused the favourite change.` };
     case "favourite-unsaved":

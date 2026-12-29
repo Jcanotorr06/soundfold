@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import {
+  checkBookProgress,
   checkBooksLibrary,
   checkShowsLibrary,
   checkSourceConnection,
@@ -56,22 +57,7 @@ fixture("Audiobookshelf saves Book progress, completion and replay", () =>
     const source = yield* makeAudiobookshelf(network);
     yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
     const book = yield* checkBooksLibrary(source);
-    const durationSeconds = book.durationSeconds;
-    const item = { kind: "book", id: book.id } as const;
-    const read = source.readProgress(item);
-    const save = (positionSeconds: number, finished = false) =>
-      source.saveProgress(item, { durationSeconds, positionSeconds, finished, dismissed: false });
-
-    yield* save(0);
-    yield* save(durationSeconds - 1);
-    expect(yield* read).toMatchObject({ positionSeconds: durationSeconds - 1, finished: false });
-    yield* save(durationSeconds, true);
-    expect(yield* read).toMatchObject({ finished: true });
-    yield* save(5);
-    expect(yield* read).toMatchObject({ positionSeconds: 5, finished: false });
-    yield* save(durationSeconds, true);
-    yield* save(0);
-    expect(yield* read).toMatchObject({ positionSeconds: 0, finished: false });
+    yield* checkBookProgress(source, book);
   }),
 );
 

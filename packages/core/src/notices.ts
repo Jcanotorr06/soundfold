@@ -31,6 +31,7 @@ export type Notice =
         | "playlists-damaged"
         | "recent-queues-unreadable"
         | "places-damaged"
+        | "book-completion-unsaved"
         | "link-unopened";
     }
   /** So many Tracks couldn't be added. */

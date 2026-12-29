@@ -141,6 +141,7 @@ export const startCore = Effect.gen(function* () {
         ),
     },
     booksAndShows: {
+      retryProgress: listening.retryBookProgress,
       readProgress: (item: SpokenItem) =>
         logOperation(
           "command.books-and-shows.read-progress",

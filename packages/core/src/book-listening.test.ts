@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -242,6 +243,60 @@ it.effect(
     }),
 );
 
+for (const [lastWrite, why] of [
+  [2, "the Place was saved on the device"],
+  [3, "the next server write was recorded"],
+  [4, "the server write was verified"],
+] as const) {
+  it.effect(`a Book's Place survives a kill just after ${why}`, () =>
+    Effect.gen(function* () {
+      const source = (yield* makePretendServer).booksAndShows();
+      yield* signIn(source);
+      const storage = yield* makePretendStorage;
+      const killed = yield* Deferred.make<void>();
+      let writes = 0;
+      const before = yield* openToKill(
+        {
+          ...storage,
+          write: (changes) =>
+            Effect.suspend(() => {
+              if (++writes < lastWrite) return storage.write(changes);
+              if (writes > lastWrite) return Effect.never;
+              return storage
+                .write(changes)
+                .pipe(
+                  Effect.andThen(Deferred.succeed(killed, undefined)),
+                  Effect.andThen(Effect.never),
+                );
+            }),
+        },
+        { progressSource: source },
+      );
+      yield* before.playBook("tides");
+      yield* before.listen(5);
+      yield* Deferred.await(killed);
+
+      const sent = yield* Deferred.make<void>();
+      const after = yield* openApp(storage, {
+        progressSource: {
+          readProgress: source.readProgress,
+          saveProgress: (item, progress) =>
+            source
+              .saveProgress(item, progress)
+              .pipe(Effect.andThen(Deferred.succeed(sent, undefined)), Effect.asVoid),
+        },
+      });
+      if (lastWrite < 4) yield* Deferred.await(sent);
+      else yield* after.settle;
+      expect(yield* source.readProgress({ kind: "book", id: "tides" })).toMatchObject({
+        positionSeconds: 5,
+      });
+      expect(after.state().player).toMatchObject({ status: "paused", positionSeconds: 5 });
+      expect(yield* Deferred.isDone(sent)).toBe(lastWrite < 4);
+    }),
+  );
+}
+
 it.effect("the end and the menu finish a Book, and the menu can make it unfinished", () =>
   Effect.gen(function* () {
     const progressSource = (yield* makePretendServer).booksAndShows();
@@ -270,7 +325,7 @@ it.effect("the end and the menu finish a Book, and the menu can make it unfinish
   }),
 );
 
-it.effect("a Book that Audiobookshelf finished while paused plays again from the beginning", () =>
+it.effect("a Book that Audiobookshelf finishes while paused can be replayed within a minute", () =>
   Effect.gen(function* () {
     const progressSource = (yield* makePretendServer).booksAndShows();
     yield* signIn(progressSource);
@@ -280,7 +335,7 @@ it.effect("a Book that Audiobookshelf finished while paused plays again from the
     yield* app.listen(7);
     yield* app.pause;
     yield* app.settle;
-    yield* TestClock.adjust(MINUTE);
+    yield* TestClock.adjust(1000);
     yield* progressSource.saveProgress(
       { kind: "book", id: "tides" },
       {
@@ -290,8 +345,46 @@ it.effect("a Book that Audiobookshelf finished while paused plays again from the
         dismissed: false,
       },
     );
+    yield* TestClock.adjust(15_000);
+    expect(app.state().player.status).toBe("ended");
     yield* app.playBook("tides");
     expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 0 });
+  }),
+);
+
+it.effect("Pause cancels a Book resume while it waits for Audiobookshelf", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const answered = yield* Deferred.make<void>();
+    const asked = yield* Deferred.make<void>();
+    let slow = false;
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage, {
+      progressSource: {
+        saveProgress: source.saveProgress,
+        readProgress: (item) =>
+          Effect.suspend(() =>
+            slow
+              ? Deferred.succeed(asked, undefined).pipe(
+                  Effect.andThen(Deferred.await(answered)),
+                  Effect.andThen(source.readProgress(item)),
+                )
+              : source.readProgress(item),
+          ),
+      },
+    });
+    yield* app.playBook("tides");
+    yield* app.listen(7);
+    yield* app.pause;
+    yield* TestClock.adjust(MINUTE + 1000);
+    slow = true;
+    const resuming = yield* Effect.forkScoped(app.play, { startImmediately: true });
+    yield* Deferred.await(asked);
+    yield* app.pause;
+    yield* Deferred.succeed(answered, undefined);
+    yield* Fiber.join(resuming);
+    expect(app.state().player).toMatchObject({ status: "paused", positionSeconds: 7 });
   }),
 );
 

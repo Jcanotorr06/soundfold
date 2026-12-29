@@ -74,14 +74,17 @@ export const activeTab = Effect.runSync(
           openCovers: openBrowserCovers("book-covers"),
         });
         const runLibrary = yield* FiberSet.makeRuntime();
+        let retryBookProgress = Effect.void;
         // Side by side, so that neither waits for the other.
         const visibility = () => {
           void runLibrary(musicLibrary.setForeground(!document.hidden));
           void runLibrary(booksAndShows.setForeground(!document.hidden));
+          if (!document.hidden) void runLibrary(retryBookProgress);
         };
         const refresh = () => {
           void runLibrary(musicLibrary.refreshEdits);
           void runLibrary(booksAndShows.refresh);
+          void runLibrary(retryBookProgress);
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
@@ -106,28 +109,30 @@ export const activeTab = Effect.runSync(
           Effect.sync(() => settings.state.subscribe(setVolume)),
           (unsubscribe) => Effect.sync(unsubscribe),
         );
+        const core = yield* startCore.pipe(
+          Effect.provideService(Player, player),
+          Effect.provideService(MusicSource, navidrome),
+          Effect.provideService(BooksAndShowsSource, audiobookshelf),
+          Effect.provideService(MusicOnDevice, {
+            connection: music.state,
+            covers: musicLibrary.covers,
+            storage,
+            settings: settings.state,
+            notices,
+            ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
+          }),
+          Effect.provideService(BooksOnDevice, {
+            connection: spoken.state,
+            library: booksAndShows.books,
+            refreshProgress: booksAndShows.refresh,
+            storage,
+            settings: settings.state,
+            notices,
+          }),
+        );
+        retryBookProgress = core.commands.booksAndShows.retryProgress;
         return {
-          core: yield* startCore.pipe(
-            Effect.provideService(Player, player),
-            Effect.provideService(MusicSource, navidrome),
-            Effect.provideService(BooksAndShowsSource, audiobookshelf),
-            Effect.provideService(MusicOnDevice, {
-              connection: music.state,
-              covers: musicLibrary.covers,
-              storage,
-              settings: settings.state,
-              notices,
-              ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
-            }),
-            Effect.provideService(BooksOnDevice, {
-              connection: spoken.state,
-              library: booksAndShows.books,
-              refreshProgress: booksAndShows.refresh,
-              storage,
-              settings: settings.state,
-              notices,
-            }),
-          ),
+          core,
           libraries: {
             music: musicLibrary,
             books: booksAndShows.books,

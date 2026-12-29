@@ -68,7 +68,7 @@ On the phone, additions, removals and moves work offline. On reconnect, read the
 | Book | Mark it finished, stop, and offer the next Book in the series, or else what is Parked |
 | Sleep timer | Pause. No auto-play and no offers, and the Medium stays current |
 
-A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. The Book menu can also mark it unfinished, leaving it at the beginning.
+A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book while it is paused, so a short pause can still resume right away. The Book menu can also mark it unfinished, leaving it at the beginning.
 
 How the offers look is in [Screens](screens.md#when-playback-ends).
 
