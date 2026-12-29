@@ -124,10 +124,6 @@ export const activeTab = Effect.runSync(
           },
           sources: { music, "books-and-shows": spoken },
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
-          developmentPlayer:
-            import.meta.env.DEV || import.meta.env.MODE === "development-pages"
-              ? player
-              : undefined,
         };
       }),
   ).pipe(Scope.provide(page)),

@@ -1,5 +1,5 @@
 import { makeFlacReader, type FlacFormat, type FlacFrame } from "./flac.ts";
-import { failure, type OpenFile } from "./media-file.ts";
+import { failure, type OpenFile, readFileBytes } from "./media-file.ts";
 
 export interface FlacPart {
   readonly format: FlacFormat;
@@ -29,44 +29,13 @@ export async function* readFlacTrack(
   reach: <A>(work: () => Promise<A>) => Promise<A>,
   positionSeconds: number,
 ): AsyncGenerator<FlacPart, void> {
-  let file: OpenFile | undefined;
-  let size: number | undefined;
-  /** The next byte to read, and the byte that the open file is at. */
-  let at = 0;
-  let passed = 0;
-
-  function moveTo(byte: number) {
-    file?.close();
-    file = undefined;
-    at = byte;
-  }
-
-  const readBytes = () =>
-    reach(async () => {
-      try {
-        if (!file) {
-          file = await open(at);
-          // A server that can't start at a byte starts from the beginning.
-          passed = file.start;
-        }
-        const bytes = await file.read();
-        size ??= file.size;
-        if (!bytes) return undefined;
-        const unread = bytes.subarray(Math.max(0, at - passed));
-        passed += bytes.length;
-        at += unread.length;
-        return unread;
-      } catch (error) {
-        moveTo(at);
-        throw error;
-      }
-    });
+  const file = readFileBytes(open, reach);
 
   /** The rest of the file. Stopping early leaves it where it is. */
   async function* rest() {
     for (;;) {
       // oxlint-disable-next-line no-await-in-loop -- The bytes of a file arrive one after another.
-      const bytes = await readBytes();
+      const bytes = await file.read();
       if (!bytes) return;
       yield bytes;
     }
@@ -84,10 +53,10 @@ export async function* readFlacTrack(
     const byte = Math.floor(low.byte + Math.max(0, share) * (high.byte - low.byte));
     const reader = makeFlacReader(format);
     if (tries === 0 || byte <= low.byte) {
-      moveTo(low.byte);
+      file.moveTo(low.byte);
       return { reader, frames: [] };
     }
-    moveTo(byte);
+    file.moveTo(byte);
     let frames: ReadonlyArray<FlacFrame> = [];
     for await (const bytes of rest()) {
       frames = reader.push(bytes);
@@ -115,6 +84,7 @@ export async function* readFlacTrack(
     const target = length > 0 ? Math.min(positionSeconds, length - 0.1) : positionSeconds;
     const read = frames.at(-1);
     const isNear = target - (read?.firstSample ?? 0) / format.sampleRate <= CLOSE_ENOUGH;
+    const { size } = file;
     if (size !== undefined && length > 0 && !isNear) {
       const low = { byte: reader.audioStart, seconds: 0 };
       const high = { byte: size, seconds: length };
@@ -128,6 +98,6 @@ export async function* readFlacTrack(
       yield* partOf(format, reader.push(bytes).filter(isAfterTarget));
     yield* partOf(format, reader.end());
   } finally {
-    file?.close();
+    file.close();
   }
 }

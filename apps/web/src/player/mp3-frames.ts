@@ -1,4 +1,4 @@
-﻿import { type Bytes, joinBytes } from "./bytes.ts";
+import { type Bytes, joinBytes } from "./bytes.ts";
 import { failure } from "./media-file.ts";
 
 const MPEG1_RATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -40,7 +40,7 @@ interface Mp3Frame {
 }
 
 /** Reads complete Layer III frames and counts samples through the bitrate changes. */
-export async function* readMp3Track(
+export async function* readMp3Frames(
   read: () => Promise<Bytes | undefined>,
   positionSeconds: number,
 ) {

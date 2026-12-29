@@ -87,3 +87,49 @@ export async function openFile(
     close,
   };
 }
+
+/** Keeps the byte cursor through a failed request, including on servers that ignore ranges. */
+export function readFileBytes(
+  open: (from: number) => Promise<OpenFile>,
+  reach: <A>(work: () => Promise<A>) => Promise<A>,
+) {
+  let file: OpenFile | undefined;
+  let size: number | undefined;
+  let at = 0;
+  let passed = 0;
+
+  function moveTo(byte: number) {
+    file?.close();
+    file = undefined;
+    at = byte;
+  }
+
+  const read = () =>
+    reach(async () => {
+      try {
+        if (!file) {
+          file = await open(at);
+          passed = file.start;
+        }
+        const bytes = await file.read();
+        size ??= file.size;
+        if (!bytes) return undefined;
+        const unread = bytes.subarray(Math.max(0, at - passed));
+        passed += bytes.length;
+        at += unread.length;
+        return unread;
+      } catch (error) {
+        moveTo(at);
+        throw error;
+      }
+    });
+
+  return {
+    read,
+    moveTo,
+    get size() {
+      return size;
+    },
+    close: () => moveTo(at),
+  };
+}

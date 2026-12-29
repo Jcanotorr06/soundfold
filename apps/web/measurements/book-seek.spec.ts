@@ -158,6 +158,7 @@ for (const target of [605, 125, 336, 46]) {
 
 declare global {
   var bookBytes: number;
+  var bookSeekTiming: { elapsed: number; bytes: number } | undefined;
 }
 
 /** Count bytes the browser delivers to the engine, without counting HTTP headers or bytes buffered below the response stream. */
@@ -190,18 +191,34 @@ test("Seek: cold jump near the end of a three-hour VBR MP3", async ({ page }) =>
   try {
     await openBook(page, audio.address, THREE_HOURS);
     const target = 10_405;
-    const metrics = await page.evaluate(() => ({
-      started: performance.now(),
-      before: globalThis.bookBytes,
-    }));
-    await seek(page, target);
-    const { elapsed, bytes } = await page.evaluate(
-      ({ started, before }) => ({
-        elapsed: (performance.now() - started) / 1000,
-        bytes: globalThis.bookBytes - before,
-      }),
-      metrics,
-    );
+    await page.getByLabel("seconds").fill(String(target));
+    const button = page.getByRole("button", { name: "seek", exact: true });
+    await button.evaluate((control, seconds) => {
+      const ready = document.querySelector('[data-testid="ready-position"]');
+      if (!ready) throw new Error("The Book controls are missing.");
+      control.addEventListener(
+        "click",
+        () => {
+          const started = performance.now();
+          const before = globalThis.bookBytes;
+          const observe = new MutationObserver(() => {
+            if (ready.textContent !== String(seconds)) return;
+            globalThis.bookSeekTiming = {
+              elapsed: (performance.now() - started) / 1000,
+              bytes: globalThis.bookBytes - before,
+            };
+            observe.disconnect();
+          });
+          observe.observe(ready, { childList: true, characterData: true, subtree: true });
+        },
+        { once: true, capture: true },
+      );
+    }, target);
+    await button.click();
+    await expect(page.getByTestId("ready-position")).toHaveText(String(target));
+    const timing = await page.evaluate(() => globalThis.bookSeekTiming);
+    if (!timing) throw new Error("The seek time wasn't recorded.");
+    const { elapsed, bytes } = timing;
     report(
       `${(bytes / MEBIBYTE).toFixed(2)} of ${(file.length / MEBIBYTE).toFixed(2)} MiB read in ${milliseconds(elapsed)}`,
     );
@@ -234,18 +251,32 @@ test("Seek: resume a VBR MP3 at its saved position", async ({ page }) => {
   }
 });
 
-for (const limitation of ["a rejected MP3 header", "no supported MP3 buffer"]) {
+for (const limitation of [
+  "a rejected MP3 header",
+  "no supported MP3 buffer",
+  "an exhausted MP3 buffer quota",
+]) {
   test(`Seek: playback still works with ${limitation}`, async ({ page }) => {
     const recording = await recordOutput(page);
     const book = await fixtureBook();
     const rejectedHeader = limitation === "a rejected MP3 header";
     // Browsers tolerate leading junk. The frame reader can't assign a timeline to an unknown header.
     const file = rejectedHeader ? Buffer.concat([Buffer.alloc(32), book]) : book;
-    if (!rejectedHeader) {
+    if (limitation === "no supported MP3 buffer") {
       await page.addInitScript(() => {
         const supports = MediaSource.isTypeSupported.bind(MediaSource);
         MediaSource.isTypeSupported = (type) =>
           type !== "audio/mpeg" && !type.includes('"mp3"') && supports(type);
+      });
+    }
+    if (limitation === "an exhausted MP3 buffer quota") {
+      await page.addInitScript(() => {
+        MediaSource.prototype.addSourceBuffer = () => {
+          throw new DOMException(
+            "The browser has no room for a SourceBuffer.",
+            "QuotaExceededError",
+          );
+        };
       });
     }
     const audio = await startAudioServer({ "book.mpeg": file });

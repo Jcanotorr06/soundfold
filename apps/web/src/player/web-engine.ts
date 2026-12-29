@@ -21,8 +21,8 @@ import {
   openGaplessBuffer,
   openMediaBuffer,
 } from "./gapless-buffer.ts";
-import { failure, openFile, type OpenFile } from "./media-file.ts";
-import { readMp3Track } from "./mp3-track.ts";
+import { failure, openFile, readFileBytes } from "./media-file.ts";
+import { readMp3Frames } from "./mp3-frames.ts";
 import { makeOutput } from "./output.ts";
 
 // Plays a list of music through two audio elements. FLAC Tracks that follow each other share one
@@ -87,6 +87,7 @@ interface Loader {
   readonly onLost: () => void;
   turn: number;
   item: PlaybackItem | undefined;
+  scanningMp3Since?: number;
 }
 
 function makeDeck(): Deck {
@@ -170,7 +171,9 @@ export function startWebEngine(
     if (index < 0) return "idle";
     if (finished) return finished;
     if (!wanted) return "paused";
-    const silent = silentSince === undefined ? 0 : performance.now() - silentSince;
+    const scan = loader?.turn === turn ? loader.scanningMp3Since : undefined;
+    const waitingSince = Math.min(silentSince ?? Infinity, scan ?? Infinity);
+    const silent = performance.now() - waitingSince;
     return (lost && !isMoving()) || silent > silenceLimits.noticeable ? "reconnecting" : "playing";
   }
 
@@ -517,19 +520,23 @@ export function startWebEngine(
     bytes: ReadonlyArray<Bytes>,
     startSeconds: number | undefined,
     signal: AbortSignal,
+    canWaitForRoom = true,
   ): Promise<void> {
     try {
       await buffer.append(bytes, startSeconds);
       return;
     } catch (error) {
       signal.throwIfAborted();
-      if (!(error instanceof DOMException && error.name === "QuotaExceededError"))
+      if (
+        !canWaitForRoom ||
+        !(error instanceof DOMException && error.name === "QuotaExceededError")
+      )
         throw failure("unsupported-media");
     }
     // The browser's memory for this is full. It makes room as it plays.
     const { currentTime } = element;
     await until(() => Math.abs(element.currentTime - currentTime) > 1, signal);
-    return append({ buffer, element }, bytes, startSeconds, signal);
+    return append({ buffer, element }, bytes, startSeconds, signal, canWaitForRoom);
   }
 
   /** Adds a FLAC Track behind the one before it, or answers that it needs an element of its own. */
@@ -588,36 +595,22 @@ export function startWebEngine(
     self: Loader,
   ) {
     const { signal } = self.stop;
-    let reply: OpenFile | undefined;
-    let byte = 0;
-    let passed = 0;
-    const read = () =>
-      reach(self, async () => {
-        try {
-          if (!reply) {
-            if (lost) file = await lookUp(section.item, signal);
-            reply = await open(file, byte, signal);
-            passed = reply.start;
-          }
-          const chunk = await reply.read();
-          if (!chunk) return undefined;
-          const unread = chunk.subarray(Math.max(0, byte - passed));
-          passed += chunk.length;
-          byte += unread.length;
-          return unread;
-        } catch (error) {
-          reply?.close();
-          reply = undefined;
-          throw error;
-        }
-      });
+    const input = readFileBytes(
+      async (byte) => {
+        if (lost) file = await lookUp(section.item, signal);
+        return open(file, byte, signal);
+      },
+      (work) => reach(self, work),
+    );
 
     const { element } = deck;
     const target = Math.min(from, Math.max(0, section.item.durationSeconds - 0.1));
     let end = 0;
     let buffer: GaplessBuffer | undefined;
+    // Useful bytes extend the connection deadline, but the listener is still waiting for sound.
+    self.scanningMp3Since = performance.now();
     try {
-      for await (const { sampleRate, channels, frames } of readMp3Track(read, target)) {
+      for await (const { sampleRate, channels, frames } of readMp3Frames(input.read, target)) {
         const first = frames[0].firstSample / sampleRate;
         const start = buffer === undefined;
         if (!buffer) {
@@ -629,11 +622,18 @@ export function startWebEngine(
           type === MP3
             ? frames.map((frame) => frame.bytes)
             : [...(start ? [mp3Start(sampleRate, channels)] : []), audioFragment(frames)];
-        await append({ element, buffer }, bytes, start && type === MP3 ? first : undefined, signal);
+        await append(
+          { element, buffer },
+          bytes,
+          start && type === MP3 ? first : undefined,
+          signal,
+          section.ready,
+        );
         signal.throwIfAborted();
         const last = frames.at(-1) ?? frames[0];
         end = (last.firstSample + last.samples) / sampleRate;
         if (!section.ready && end > target + 0.05) {
+          delete self.scanningMp3Since;
           element.currentTime = target;
           arrive(deck, section);
         }
@@ -642,12 +642,14 @@ export function startWebEngine(
       if (!section.ready) {
         // The Source's duration can be rounded up, leaving no frame after the requested time.
         if (end === 0 || target > end + 1) throw failure("unsupported-media");
+        delete self.scanningMp3Since;
         element.currentTime = Math.min(target, Math.max(0, end - 0.05));
         arrive(deck, section);
       }
       section.end = end;
     } finally {
-      reply?.close();
+      delete self.scanningMp3Since;
+      input.close();
     }
   }
 
@@ -712,18 +714,21 @@ export function startWebEngine(
       return other;
     }
     if (type) {
+      const section = hold(deck);
       try {
-        await loadMp3(deck, hold(deck), file, seconds, type, self);
+        await loadMp3(deck, section, file, seconds, type, self);
         return deck;
       } catch (error) {
         signal.throwIfAborted();
         if (!(error instanceof PlayerFailure) || error.reason !== "unsupported-media") throw error;
         approximateMp3.add(next.id);
         if (deck === active) {
+          if (section.ready) positionRevision += 1;
           seconds = position();
           resting = seconds;
         }
         empty(deck);
+        file = await find();
       }
     }
     const section = hold(deck);

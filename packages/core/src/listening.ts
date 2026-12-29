@@ -444,7 +444,10 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       return queue;
     });
 
-  const playList = (list: Pick<PlaybackPlan, "items" | "start">) =>
+  const playList = (
+    list: Pick<PlaybackPlan, "items" | "start">,
+    resolveFiles: PlaybackPlan["resolve"] = resolve,
+  ) =>
     Effect.suspend(() => {
       owner = device?.connection.getState().source;
       pass = undefined;
@@ -452,7 +455,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       isLoaded = false;
       unshuffled = undefined;
       store.setState({ queue: undefined, shuffled: false, repeat: "off" });
-      return together(player.setRepeat("off"), player.prepare({ ...list, resolve }));
+      return together(player.setRepeat("off"), player.prepare({ ...list, resolve: resolveFiles }));
     });
 
   /** Ends when the work does, or when a pause or another list takes its place. */
@@ -676,9 +679,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         yield* noteTap("recent-queue");
         yield* bringBack(recent);
       }),
-      /** Loads a list that isn't the Queue and isn't kept. */
-      prepare: (list: ReadonlyArray<PlaybackItem>, from: PlaybackStart) =>
-        Effect.andThen(stopStarting, playList({ items: list, start: from })),
+      /** Loads a list that isn't kept. Development pages can supply their own test files. */
+      prepare: (
+        list: ReadonlyArray<PlaybackItem>,
+        from: PlaybackStart,
+        testFiles?: PlaybackPlan["resolve"],
+      ) => Effect.andThen(stopStarting, playList({ items: list, start: from }, testFiles)),
       play: Effect.gen(function* () {
         const { status } = yield* here;
         const isOver = status === "ended" && store.getState().queue !== undefined;

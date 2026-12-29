@@ -8,9 +8,10 @@ import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.t
 
 import { useMusicLibrary } from "../library/use-music-library.ts";
 import { Page } from "../shell/page.tsx";
-import { activeTab, settings } from "../start-up.ts";
+import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { BookDevelopmentControls } from "./book-development-controls.tsx";
+import { useCore } from "./use-player.ts";
 
 // Plays albums of the connected Navidrome with the real player, at /player-development. The journeys
 // and the measuring tool use it, and it isn't part of the app.
@@ -25,7 +26,7 @@ const texts = {
 const noAlbums: ReadonlyArray<Album> = [];
 
 export function PlayerDevelopmentPage() {
-  const tab = useSyncExternalStore(activeTab.state.subscribe, activeTab.state.getState);
+  const core = useCore();
   const search = useLocation({ select: (location) => location.searchStr });
   const query = new URLSearchParams(search);
   const book = query.get("book");
@@ -33,14 +34,13 @@ export function PlayerDevelopmentPage() {
   const resume = Number(query.get("resume"));
   const bookIsValid =
     book && /^https?:\/\//u.test(book) && Number.isFinite(duration) && duration > 0;
-  if (tab.status !== "active") return null;
-  const { core, developmentPlayer } = tab.running;
+  if (!core) return null;
   return (
     <Page name={texts.name}>
-      {bookIsValid && developmentPlayer ? (
+      {bookIsValid ? (
         <BookDevelopmentControls
           key={search}
-          player={developmentPlayer}
+          commands={core.commands.player}
           address={book}
           duration={duration}
           resume={resume}

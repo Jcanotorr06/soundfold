@@ -1,17 +1,12 @@
-﻿import {
-  idlePlayer,
-  type PlaybackPlan,
-  type PlayerService,
-  type PlayerSnapshot,
-} from "@soundfold/core";
+import type { PlaybackPlan, RunningCore } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import * as Stream from "effect/Stream";
 import { useEffect, useState } from "react";
 
 import { Button } from "#components/ui/button.tsx";
 
 import { useCommand } from "../use-command.ts";
+import { useListening } from "./use-player.ts";
 
 const secondsLabel = "seconds";
 
@@ -40,79 +35,71 @@ function bookPlan(address: string, duration: number, resume: number): PlaybackPl
 
 // Supplies one original file until the Audiobookshelf playback resolver is connected.
 export function BookDevelopmentControls({
-  player,
+  commands,
   address,
   duration,
   resume,
 }: {
-  readonly player: PlayerService;
+  readonly commands: RunningCore["commands"]["player"];
   readonly address: string;
   readonly duration: number;
   readonly resume: number;
 }) {
   const run = useCommand();
   const [target, setTarget] = useState("");
-  const [state, setState] = useState<PlayerSnapshot>(idlePlayer);
+  const state = useListening((listening) => listening.player);
+  const failure = useListening((listening) => listening.playbackFailure?.reason);
   const [readyAt, setReadyAt] = useState<number>();
-  const [failure, setFailure] = useState<string>();
+  const [commandFailure, setCommandFailure] = useState<string>();
 
   useEffect(() => {
     const scope = new AbortController();
     const plan = bookPlan(address, duration, resume);
-    const session = Effect.gen(function* () {
-      const events = yield* player.observe;
-      yield* Stream.runForEach(events, (event) =>
-        Effect.sync(() => {
-          if (event.type === "state") setState(event.state);
-          if (event.type === "failure") setFailure(event.error.reason);
-        }),
-      ).pipe(Effect.forkScoped);
-      yield* player.prepare(plan);
-      setReadyAt(resume);
-      return yield* Effect.never;
-    }).pipe(
-      Effect.catch((error) => Effect.sync(() => setFailure(error.reason))),
-      Effect.scoped,
-      Effect.ensuring(Effect.ignore(player.pause)),
+    const load = commands.prepare(plan.items, plan.start, plan.resolve).pipe(
+      Effect.tap(() => Effect.sync(() => setReadyAt(resume))),
+      Effect.catch((error) => Effect.sync(() => setCommandFailure(error.reason))),
     );
-    void run(session, scope.signal);
+    void run(load, scope.signal);
     return () => scope.abort();
-  }, [address, duration, player, resume, run]);
+  }, [address, commands, duration, resume, run]);
 
   return (
     <>
       <dl className="mt-4">
-        <dd data-testid="title">{state.item?.title}</dd>
-        <dd data-testid="status">{state.status}</dd>
-        <dd data-testid="position">{state.positionSeconds.toFixed(1)}</dd>
+        <dd data-testid="title">{state?.item?.title}</dd>
+        <dd data-testid="status">{state?.status}</dd>
+        <dd data-testid="position">{state?.positionSeconds.toFixed(1)}</dd>
         <dd data-testid="ready-position">{readyAt}</dd>
-        <dd data-testid="seeking-limited">{String(state.seekingLimited)}</dd>
-        <dd data-testid="failure">{failure}</dd>
+        <dd data-testid="seeking-limited">{String(state?.seekingLimited ?? false)}</dd>
+        <dd data-testid="failure">{commandFailure ?? failure}</dd>
       </dl>
       <div className="mt-4 flex flex-wrap gap-4">
-        <Button disabled={readyAt === undefined} onClick={() => void run(player.play)}>
+        <Button disabled={readyAt === undefined} onClick={() => void run(commands.play)}>
           {"play"}
         </Button>
-        <Button disabled={readyAt === undefined} onClick={() => void run(player.pause)}>
+        <Button disabled={readyAt === undefined} onClick={() => void run(commands.pause)}>
           {"pause"}
         </Button>
-        <input
-          aria-label={secondsLabel}
-          type="number"
-          min={0}
-          max={duration}
-          step="any"
-          value={target}
-          onChange={({ target: input }) => setTarget(input.value)}
-        />
+        <label className="flex items-center gap-2">
+          {secondsLabel}
+          <input
+            className="w-24 rounded-xl border border-input bg-background px-2 py-1 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            type="number"
+            min={0}
+            max={duration}
+            step="any"
+            value={target}
+            onChange={({ target: input }) => setTarget(input.value)}
+          />
+        </label>
         <Button
           disabled={readyAt === undefined || target === ""}
           onClick={() => {
             const seconds = Number(target);
             void run(
-              player.seek(seconds).pipe(
+              commands.seek(seconds).pipe(
                 Effect.tap(() => Effect.sync(() => setReadyAt(seconds))),
-                Effect.catch((error) => Effect.sync(() => setFailure(error.reason))),
+                Effect.catch((error) => Effect.sync(() => setCommandFailure(error.reason))),
               ),
             );
           }}
