@@ -124,6 +124,9 @@ Sorting all of them took 0.12 to 0.28 seconds.
 - It does four jobs: ReplayGain, multi-file Books, exact places in MP3 Books and car buttons. Anything new in Kotlin needs the owner's approval first.
 - Decisions stay in TypeScript, and Kotlin carries them out.
 - ktlint checks our Kotlin, and compiler warnings in our native module are errors.
+- After changing the library patch, or anything else that moves a package, run `pnpm --filter @soundfold/android prebuild` before Gradle. Otherwise Gradle still builds the library from its old folder, and our module fails with errors such as "overrides nothing".
+- `prebuild` replaces the generated `android` folder. On Windows it can't while a terminal is open in that folder, so close the terminal or move it elsewhere.
+- `pnpm patch-commit` needs Git to accept long paths on Windows. `pnpm install` turns that on for this repo.
 - The owner doesn't read Kotlin. A PR that touches it says in plain words what changed and how it was tried on a phone.
 
 ## Accessibility and text

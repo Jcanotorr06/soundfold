@@ -4,7 +4,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks",
+    "prepare": "git config core.hooksPath .githooks && git config core.longpaths true",
     "check": "effect-tsgo vp check",
     "check:docs": "node tools/check-docs.ts",
     "check:repo": "node tools/check-repo.ts",
