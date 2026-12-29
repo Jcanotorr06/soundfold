@@ -1,8 +1,7 @@
 appId: io.github.jcanotorr06.soundfold
 name: Runs the shared interface checks on the device
 ---
-- launchApp:
-    clearState: true
+- clearState
 - openLink: soundfold://core-checks
 - tapOn: Run interface checks
 - extendedWaitUntil:

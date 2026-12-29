@@ -1,8 +1,7 @@
 appId: io.github.jcanotorr06.soundfold
 name: Shows made-up notices one at a time
 ---
-- launchApp:
-    clearState: true
+- clearState
 - openLink: soundfold://notices
 - tapOn: skip
 - assertVisible: Skipped “halogen”.*
