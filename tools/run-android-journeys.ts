@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
+import * as ExpoEnv from "@expo/env";
+import { isScalar, isSeq, parseAllDocuments } from "yaml";
 
 import { fail, requireAndroidSdk, requireJava, windows } from "./android-sdk.ts";
 
@@ -41,24 +43,47 @@ const nativeSettings = [
   "EXPO_PUBLIC_CORE_CHECKS",
   "EXPO_PUBLIC_PLAYER_DEVELOPMENT",
   "EXPO_NO_DOTENV",
-  "NODE_ENV",
+  "EXPO_USE_COMMUNITY_AUTOLINKING",
+  "__EXPO_CONFIG_MODE",
+  "EAS_BUILD",
 ] as const;
 const nativeStamp = "android/.soundfold-journey-prebuild";
+const optionalJourneys = {
+  "cover-light": "EXPO_PUBLIC_COVER_LIGHT",
+  notices: "EXPO_PUBLIC_NOTICES",
+  "core-checks": "EXPO_PUBLIC_CORE_CHECKS",
+} as const;
 
-function nativeConfiguration() {
+function journeyBuildEnvironment() {
+  const original = ExpoEnv.getOriginalEnv();
+  const release = { ...original };
+  ExpoEnv.loadProjectEnv(process.cwd(), { mode: "production", systemEnv: release, silent: true });
+  // Prebuild and release bundling load different dotenv modes. Give both the release flags so the
+  // bundle, the native assets and the journeys agree.
+  const flags = [...Object.values(optionalJourneys), "EXPO_PUBLIC_PLAYER_DEVELOPMENT"];
+  for (const name of flags) original[name] = release[name] === "1" ? "1" : "0";
+  return original;
+}
+
+function nativeConfiguration(env: NodeJS.ProcessEnv) {
   const inputs = [
     "app.json",
     "package.json",
     "../../pnpm-lock.yaml",
     "../../pnpm-workspace.yaml",
     "../../packages/design/src/LICENSE.phosphor",
+    "../../packages/design/src/tokens.ts",
     "src/playback/check-tone.ts",
     ...["plugins", "fonts", "icons"].flatMap((folder) =>
       readdirSync(folder, { withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => path.join(folder, entry.name)),
     ),
-    ...readdirSync(".").filter((file) => file === ".env" || file.startsWith(".env.")),
+    ...readdirSync(".", { withFileTypes: true })
+      .filter(
+        (file) => !file.isDirectory() && (file.name === ".env" || file.name.startsWith(".env.")),
+      )
+      .map((file) => file.name),
   ];
   const hash = createHash("sha256");
   for (const input of inputs.toSorted()) {
@@ -68,7 +93,7 @@ function nativeConfiguration() {
       .update(createHash("sha256").update(readFileSync(input)).digest());
   }
   return JSON.stringify({
-    settings: nativeSettings.map((name) => [name, process.env[name] ?? ""]),
+    settings: nativeSettings.map((name) => [name, env[name]]),
     inputs: hash.digest("hex"),
   });
 }
@@ -76,7 +101,7 @@ function nativeConfiguration() {
 function run(
   command: string,
   args: ReadonlyArray<string>,
-  options: { cwd?: string; signal?: AbortSignal } = {},
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {},
 ) {
   // The Windows batch entry points need cmd. Arguments are fixed, generated locally or validated below.
   const child = windows
@@ -91,28 +116,26 @@ function run(
   });
 }
 
-const checks = {
-  "cover-light": process.env.EXPO_PUBLIC_COVER_LIGHT === "1",
-  notices: process.env.EXPO_PUBLIC_NOTICES === "1",
-  "core-checks": process.env.EXPO_PUBLIC_CORE_CHECKS === "1",
-};
-
-function namedJourney(name: string) {
+function namedJourney(name: string, env: NodeJS.ProcessEnv) {
   if (/^[a-z0-9-]+$/u.test(name)) {
     const flow = `journeys/${name}.yaml`;
     if (existsSync(flow)) {
-      if (name === "play-an-album" && checks["core-checks"]) {
+      const tags: unknown = parseAllDocuments(readFileSync(flow, "utf8"))[0]?.get("tags");
+      if (
+        env.EXPO_PUBLIC_CORE_CHECKS === "1" &&
+        isSeq(tags) &&
+        tags.items.some((tag) => isScalar(tag) && tag.value === "real-player")
+      ) {
         throw new Error(
-          "play-an-album needs the real player. Run it with EXPO_PUBLIC_CORE_CHECKS unset.",
+          `The ${name} journey needs an app built with the real player. Set EXPO_PUBLIC_CORE_CHECKS=0.`,
         );
       }
       return flow;
     }
-    for (const [check, enabled] of Object.entries(checks)) {
+    for (const [check, setting] of Object.entries(optionalJourneys)) {
       if (name !== check) continue;
-      if (!enabled) {
-        const setting = check.toUpperCase().replaceAll("-", "_");
-        throw new Error(`The ${name} journey needs EXPO_PUBLIC_${setting}=1 in the app build.`);
+      if (env[setting] !== "1") {
+        throw new Error(`The ${name} journey needs ${setting}=1 in the app build.`);
       }
       return `${check}-journeys/${name}.yaml`;
     }
@@ -136,9 +159,11 @@ async function main() {
   if (rounds.length === 0) {
     throw new Error(`Unknown look "${values.look}". Choose light, dark or text-200-percent.`);
   }
-  const journey = values.journey === undefined ? undefined : namedJourney(values.journey);
+  const env = journeyBuildEnvironment();
+  const journey = values.journey === undefined ? undefined : namedJourney(values.journey, env);
+  const hasPretendPlayer = env.EXPO_PUBLIC_CORE_CHECKS === "1";
 
-  const configuration = values["skip-build"] ? undefined : nativeConfiguration();
+  const configuration = values["skip-build"] ? undefined : nativeConfiguration(env);
   if (values["skip-prebuild"]) {
     if (!existsSync(nativeStamp)) {
       throw new Error(
@@ -153,7 +178,8 @@ async function main() {
   }
 
   requireJava();
-  const { adb } = requireAndroidSdk();
+  const { adb, sdk } = requireAndroidSdk();
+  env.ANDROID_HOME = sdk;
   const serial = execFileSync(adb, ["get-serialno"], { encoding: "utf8" }).trim();
   if (!/^[\w.:[\]-]+$/u.test(serial)) throw new Error(`Unexpected ADB device serial: ${serial}`);
   const device = (...args: ReadonlyArray<string>) =>
@@ -166,13 +192,13 @@ async function main() {
     }
     if (!values["skip-prebuild"]) {
       rmSync(nativeStamp, { force: true });
-      await run("pnpm", ["prebuild"]);
+      await run("pnpm", ["prebuild"], { env });
       writeFileSync(nativeStamp, configuration);
     }
     await run(
       windows ? ".\\gradlew.bat" : "./gradlew",
       ["--no-daemon", ":app:assembleRelease", `-PreactNativeArchitectures=${abi}`],
-      { cwd: "android" },
+      { cwd: "android", env },
     );
     console.log(
       device("install", "-r", "android/app/build/outputs/apk/release/app-release.apk")
@@ -185,6 +211,14 @@ async function main() {
     device("shell", "cmd", "uimode", "night").toString().trim(),
   )?.[1];
   if (nightMode === undefined) throw new Error("Could not read the device's night mode.");
+  if (nightMode !== "yes" && nightMode !== "no") {
+    const uiMode = device("shell", "dumpsys", "uimode").toString();
+    if (/\bmOverrideOn\/Off=(?:true\/\w+|false\/true)\b/u.test(uiMode)) {
+      throw new Error(
+        "The device has a temporary night mode override. Switch to a fixed theme before running journeys.",
+      );
+    }
+  }
   const fontScale = device("shell", "settings", "--user", "current", "get", "system", "font_scale")
     .toString()
     .trim();
@@ -211,7 +245,7 @@ async function main() {
         "test",
         "--test-output-dir",
         path.join(output, results),
-        ...(checks["core-checks"] ? ["--exclude-tags", "real-player"] : []),
+        ...(hasPretendPlayer ? ["--exclude-tags", "real-player"] : []),
         flow,
       ],
       { signal },
@@ -219,9 +253,19 @@ async function main() {
 
   async function runRound({ name, night, scale }: (typeof looks)[number]) {
     console.log(`Running Android journeys in ${name}.`);
+    device("shell", "am", "force-stop", "io.github.jcanotorr06.soundfold");
     await run(
       "docker",
-      ["compose", "-f", "../../tools/source-fixtures/compose.yaml", "run", "--rm", "ready"],
+      [
+        "compose",
+        "-f",
+        "../../tools/source-fixtures/compose.yaml",
+        "run",
+        "--rm",
+        "-e",
+        "SOUNDFOLD_RESET_JOURNEY_DATA=1",
+        "ready",
+      ],
       { signal },
     );
     signal.throwIfAborted();
@@ -230,9 +274,10 @@ async function main() {
     await runJourneys(journey ?? "journeys", name);
     writeFileSync(path.join(output, `${name}.png`), device("exec-out", "screencap", "-p"));
     if (journey !== undefined) return;
-    if (checks["cover-light"]) await runJourneys("cover-light-journeys", `cover-light-${name}`);
-    if (checks.notices) await runJourneys("notices-journeys", `notices-${name}`);
-    if (name === "light" && checks["core-checks"])
+    if (env.EXPO_PUBLIC_COVER_LIGHT === "1")
+      await runJourneys("cover-light-journeys", `cover-light-${name}`);
+    if (env.EXPO_PUBLIC_NOTICES === "1") await runJourneys("notices-journeys", `notices-${name}`);
+    if (name === "light" && hasPretendPlayer)
       await runJourneys("core-checks-journeys", "core-checks");
   }
 

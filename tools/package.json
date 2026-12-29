@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@expo/env": "2.6.0",
     "@playwright/test": "catalog:",
     "@soundfold/core": "workspace:*",
     "@soundfold/design": "workspace:*",

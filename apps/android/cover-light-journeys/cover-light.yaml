@@ -2,7 +2,8 @@ appId: io.github.jcanotorr06.soundfold
 name: Lights the screen from made-up covers
 ---
 # The screen shows its text color. These two are the base palette's, in light and in dark.
-- stopApp
+- launchApp:
+    clearState: true
 - openLink: soundfold://cover-light
 - assertVisible: busy
 - extendedWaitUntil:

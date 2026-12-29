@@ -69,7 +69,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 The Navidrome fixture tests also read play counts after dropping a submission reply and after an "ok" for a missing Track. They check that the next play still goes through and that Soundfold sends each submission only once.
 
-Navidrome's fixtures have a playlist of the listener's own, a smart one, and a public one by `fixture-admin`. The tests make other playlists and delete them again. They add 12,000 Tracks in parts, losing one of the replies, and check that a request over Navidrome's limit changes nothing.
+Navidrome's fixtures have a playlist of the listener's own, a smart one, and a public one by `fixture-admin`. Before each Android journey round, the fixtures clear the test account's favourites and restore its own playlist to the original Tracks. The tests make other playlists and delete them again. They add 12,000 Tracks in parts, losing one of the replies, and check that a request over Navidrome's limit changes nothing.
 
 Audiobookshelf's fixtures have two libraries of Books and two of Shows. The tests expect to find each two as one. They also have a collection, a series, and a Book and an Episode that `fixture` has begun. Each run of `ready` sets the date of one Episode to the day before, so that it is new, and gives it notes.
 

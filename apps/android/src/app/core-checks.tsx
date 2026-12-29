@@ -28,21 +28,24 @@ const entries = Object.entries(checks);
 const TIME_LIMIT_SECONDS = 60;
 
 function describeFailure(cause: Cause.Cause<unknown>): string {
+  const reasons = cause.reasons.filter((reason) => !Cause.isInterruptReason(reason));
+  return reasons.length === 0
+    ? String(Cause.squash(cause))
+    : reasons.map((reason) => describeReason(Cause.fromReasons([reason]))).join("\n");
+}
+
+function describeReason(cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
   if (error instanceof ContractViolation) {
     const step = error.check;
     return error.timedOut ? t`Timed out during ${step}.` : t`Assertion ${step} failed.`;
   }
   if (Cause.isTimeoutError(error)) return t`Timed out after ${TIME_LIMIT_SECONDS} seconds.`;
-  return (
-    Cause.prettyErrors(cause)
-      .map((failure) =>
-        "reason" in failure && typeof failure.reason === "string"
-          ? `${String(failure)} (${failure.reason})`
-          : String(failure),
-      )
-      .join("\n") || String(error)
-  );
+  const [failure] = Cause.prettyErrors(cause);
+  if (failure && "reason" in failure && typeof failure.reason === "string") {
+    return `${String(failure)} (${failure.reason})`;
+  }
+  return String(failure ?? error);
 }
 
 const runChecks = Effect.suspend(() => {
