@@ -16,6 +16,11 @@ import { onOnlineChanged } from "react-native-audio-browser";
 
 import { startAndroidEngine } from "./android-engine.ts";
 
+// The native player also observes device connectivity for its own reconnection.
+export { getOnline as isDeviceOnline } from "react-native-audio-browser";
+export const observeDeviceNetwork = (changed: (online: boolean) => void) =>
+  onOnlineChanged.addListener(changed);
+
 /**
  * What Soundfold plays as it is. A Source converts anything else. Every phone has these decoders:
  * https://developer.android.com/media/platform/supported-formats
@@ -45,7 +50,6 @@ const command = (work: () => Promise<void> | void) =>
 export const makeAndroidPlayer = Effect.fnUntraced(function* (
   car: Parameters<typeof startAndroidEngine>[3],
   favourites?: RunningMusicLibrary["favourites"],
-  refreshEdits?: Effect.Effect<void>,
 ) {
   const events = yield* PubSub.unbounded<PlayerEvent>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -100,17 +104,6 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
       (unsubscribe) => Effect.sync(unsubscribe),
     );
   }
-  if (refreshEdits) {
-    yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        onOnlineChanged.addListener((online) => {
-          if (online) void run(refreshEdits);
-        }),
-      ),
-      (unsubscribe) => Effect.sync(unsubscribe),
-    );
-  }
-
   const player: PlayerService = {
     capabilities: androidCapabilities,
     prepare: (plan) =>

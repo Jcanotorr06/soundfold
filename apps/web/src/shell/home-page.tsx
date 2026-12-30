@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "#components/ui/button.tsx";
 
 import { useListening } from "../player/use-player.ts";
+import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { HomeSections } from "./home-sections.tsx";
 import { ListeningLines } from "./listening-lines.tsx";
@@ -46,6 +47,8 @@ export function HomePage() {
           ))}
         </ul>
       )}
+      <SourceLibraryStatus kind="music" onHome />
+      <SourceLibraryStatus kind="books-and-shows" onHome />
       {(isListening || isWelcome) && <HomeSections />}
       {(isListening || isWelcome) && settings}
     </Page>

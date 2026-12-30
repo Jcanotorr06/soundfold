@@ -60,6 +60,7 @@ export type { NoteBlock, NoteText } from "./notes.ts";
 export { type EpisodeOfShow, isEpisodeBegun } from "./show-views.ts";
 export * from "./network.ts";
 export * from "./source-connection.ts";
+export { followSourceRetries } from "./source-recovery.ts";
 export * from "./notices.ts";
 export { logOperation } from "./observability.ts";
 export * from "./player.ts";

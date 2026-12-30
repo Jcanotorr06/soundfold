@@ -32,10 +32,12 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 The [library copy](library-data.md#the-copy-on-each-device) keeps working, so this is a status.
 
 - **On Home and in that Source's Libraries:** after about 10 seconds of failed attempts, one quiet line, such as "Can't reach Audiobookshelf. Showing your saved library."
-- **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**.
-- **Retrying:** continue while the app is open, less and less often, and at once when the network returns. The line clears by itself.
+- **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**. The last successful check is saved on the device. Waiting favourites, playlist changes, bookmarks, Up Next changes and Dismissals count as edits. Each Book or Episode with a position still to send counts once.
+- **Retrying:** continue while the app is open, less and less often up to five minutes apart, and at once when the network returns. **Try again** checks that Source immediately. When it answers with a working sign-in, the line clears and that Source's waiting work can continue.
 
 The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](connecting-sources.md#recovering-or-removing-a-source).
+
+The server error status also covers a server that answers a connection check while its Library requests keep failing. It clears once the Library check succeeds.
 
 A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](connecting-sources.md#server-access-from-the-browser-app).
 

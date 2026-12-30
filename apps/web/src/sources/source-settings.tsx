@@ -1,9 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SourceKind } from "@soundfold/core";
+import { sourceSettingsStatus } from "@soundfold/text";
 import { useState } from "react";
 
 import { Button } from "#components/ui/button.tsx";
 import { focusPage } from "../shell/page.tsx";
+import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-page.tsx";
 import { useSource } from "./use-source.ts";
 
@@ -21,6 +23,7 @@ export function SourceSettings() {
 
 function Source({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
+  const run = useCommand();
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -29,6 +32,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { source, remembered, storageUnavailable } = state;
   const name = kind === "music" ? t`Navidrome` : t`Audiobookshelf`;
   const account = source ?? remembered;
+  const status = account && sourceSettingsStatus(kind, state, window.location.origin);
   const button = remembered ? t`Sign in again to ${name}` : t`Connect ${name}`;
   return (
     <div className="mt-4">
@@ -42,32 +46,37 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           <p className="text-body text-muted-foreground">{account.address}</p>
         </>
       )}
-      {!source && (
-        <>
-          <Button
-            variant="secondary"
-            className="mt-2"
-            aria-expanded={editing}
-            onClick={() => setEditing(!editing)}
-            disabled={pending}
-          >
-            {editing ? t`Cancel ${name} sign-in` : button}
-          </Button>
-          {editing && (
-            <ConnectForm
-              kind={kind}
-              connection={connection}
-              remembered={remembered}
-              pending={pending}
-              setPending={setPending}
-              onConnected={() => {
-                setPending(false);
-                setEditing(false);
-                focusPage();
-              }}
-            />
-          )}
-        </>
+      {status && (
+        <div className="mt-2 text-body text-muted-foreground">
+          <p aria-live="polite">{status.message}</p>
+          <p>{status.last}</p>
+          {status.edits && <p>{status.edits}</p>}
+          {status.positions && <p>{status.positions}</p>}
+        </div>
+      )}
+      <Button
+        variant="secondary"
+        className="mt-2"
+        aria-label={source ? status?.retryLabel : undefined}
+        aria-expanded={source ? undefined : editing}
+        onClick={() => (source ? void run(connection.retry) : setEditing(!editing))}
+        disabled={!source && pending}
+      >
+        {source ? t`Try again` : editing ? t`Cancel ${name} sign-in` : button}
+      </Button>
+      {!source && editing && (
+        <ConnectForm
+          kind={kind}
+          connection={connection}
+          remembered={remembered}
+          pending={pending}
+          setPending={setPending}
+          onConnected={() => {
+            setPending(false);
+            setEditing(false);
+            focusPage();
+          }}
+        />
       )}
       {source && storageUnavailable && (
         <p className="text-body text-muted-foreground">

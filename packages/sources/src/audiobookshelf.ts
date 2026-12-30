@@ -168,6 +168,16 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       Effect.asVoid,
     );
 
+  const checkVersion = Effect.fnUntraced(function* (address: string) {
+    const status = yield* send(address, { name: "status", path: "/status", method: "GET" });
+    const { serverVersion } = yield* Schema.decodeUnknownEffect(Status)(status).pipe(
+      Effect.mapError(invalidReply),
+    );
+    const version = /^(\d+)\.\d+\.\d+(?:$|[-+])/u.exec(serverVersion);
+    if (!version) return yield* invalidReply();
+    if (Number(version[1]) < 3) return yield* fail("unsupported-version");
+  });
+
   const refresh = Effect.fnUntraced(
     function* (current: NonNullable<typeof account>) {
       const { address, session, save, deviceId } = current;
@@ -302,13 +312,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
           const password = Redacted.value(credentials.password);
           if (!username || !password) return yield* fail("sign-in-required");
 
-          const status = yield* send(address, { name: "status", path: "/status", method: "GET" });
-          const { serverVersion } = yield* Schema.decodeUnknownEffect(Status)(status).pipe(
-            Effect.mapError(invalidReply),
-          );
-          const version = /^(\d+)\.\d+\.\d+(?:$|[-+])/u.exec(serverVersion);
-          if (!version) return yield* invalidReply();
-          if (Number(version[1]) < 3) return yield* fail("unsupported-version");
+          yield* checkVersion(address);
 
           const body = yield* send(address, {
             name: "login",
@@ -344,6 +348,13 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
         const decoded = readSession(current.session);
         if (Option.isNone(decoded)) return yield* fail("sign-in-required");
 
+        // The public status endpoint can require a proxy sign-in. Only the authenticated check
+        // below can tell whether Audiobookshelf rejected this account.
+        yield* checkVersion(current.address).pipe(
+          Effect.mapError((error) =>
+            error.reason === "sign-in-required" ? fail("refused") : error,
+          ),
+        );
         yield* authorize(current.address, decoded.value.accessToken).pipe(
           Effect.catchIf(
             ({ reason }) => reason === "sign-in-required",

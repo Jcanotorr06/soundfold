@@ -7,6 +7,7 @@ import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
   SpokenOnDevice,
+  followSourceRetries,
   LastListening,
   makeHome,
   makeNotices,
@@ -33,7 +34,11 @@ import { AppState } from "react-native";
 import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
-import { makeAndroidPlayer } from "./playback/android-player.ts";
+import {
+  isDeviceOnline,
+  makeAndroidPlayer,
+  observeDeviceNetwork,
+} from "./playback/android-player.ts";
 import { showExtraButtons } from "./playback/extra-buttons.ts";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
@@ -58,10 +63,7 @@ settings.state.subscribe(({ theme }, before) => {
 });
 
 /** The player, and in development builds also what they look for before they carry on. */
-const openPlayer = Effect.fnUntraced(function* (
-  library: RunningMusicLibrary,
-  refreshEdits: Effect.Effect<void>,
-) {
+const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
   // These checks set up Android's one player themselves.
   if (process.env.EXPO_PUBLIC_CORE_CHECKS === "1") {
     return { player: yield* makePretendPlayer.pipe(Effect.map((pretend) => pretend.player)) };
@@ -73,7 +75,7 @@ const openPlayer = Effect.fnUntraced(function* (
     const { player } = yield* makeAndroidPlayer(developmentCar);
     return { player, lastListening: { find: findPlace(library) } };
   }
-  const { player } = yield* makeAndroidPlayer({}, library.favourites, refreshEdits);
+  const { player } = yield* makeAndroidPlayer({}, library.favourites);
   return { player };
 });
 
@@ -84,32 +86,37 @@ export const appOpened = Effect.runPromise(
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
     const navidrome = yield* makeNavidrome(deviceNetwork);
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
-    const persistence = { device: makeDeviceCredentials("source") };
-    const music = yield* startSourceConnection("music", navidrome, parse, persistence);
+    const persistence = { device: makeDeviceCredentials("source"), localStatus: storage };
+    const music = yield* startSourceConnection(
+      "music",
+      navidrome,
+      parse,
+      persistence,
+      isDeviceOnline,
+    );
     const spoken = yield* startSourceConnection(
       "books-and-shows",
       audiobookshelf,
       parse,
       persistence,
+      isDeviceOnline,
     );
     const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
       storage,
       openCovers: openDeviceCovers("covers"),
       tell: notices.show,
       clearNotice: notices.clear,
+      reportPending: music.reportPending,
+      reportProblem: music.reportLibraryProblem,
     });
     const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
       storage,
       openCovers: openDeviceCovers("book-covers"),
+      reportProblem: spoken.reportLibraryProblem,
     });
     const run = yield* FiberSet.makeRuntime();
     yield* musicLibrary.setForeground(AppState.currentState === "active");
-    let refreshSpokenEdits = Effect.void;
-    const refreshEdits = Effect.andThen(
-      musicLibrary.refreshEdits,
-      Effect.suspend(() => refreshSpokenEdits),
-    );
-    const { player, lastListening } = yield* openPlayer(musicLibrary, refreshEdits);
+    const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, navidrome),
@@ -126,6 +133,7 @@ export const appOpened = Effect.runPromise(
         connection: spoken.state,
         library: booksAndShows,
         refreshProgress: booksAndShows.refresh,
+        reportPending: spoken.reportPending,
         storage,
         settings: settings.state,
         notices,
@@ -137,9 +145,18 @@ export const appOpened = Effect.runPromise(
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
     const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
-    refreshSpokenEdits = Effect.forEach(spokenEdits, (edits) => edits.refresh, { discard: true });
+    const sources = { music, "books-and-shows": spoken };
+    yield* followSourceRetries(sources, musicLibrary, booksAndShows, core);
     yield* Effect.forEach(spokenEdits, (edits) =>
       edits.setForeground(AppState.currentState === "active"),
+    );
+    const connectionChanged = () => {
+      void run(music.checkAgain);
+      void run(spoken.checkAgain);
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => observeDeviceNetwork(connectionChanged)),
+      (stop) => Effect.sync(stop),
     );
     yield* Effect.acquireRelease(
       Effect.sync(() =>
@@ -149,7 +166,7 @@ export const appOpened = Effect.runPromise(
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
           for (const edits of spokenEdits) void run(edits.setForeground(visible));
-          if (visible) void run(core.commands.booksAndShows.retryProgress);
+          if (visible) connectionChanged();
         }),
       ),
       (listener) => Effect.sync(() => listener.remove()),
@@ -167,7 +184,7 @@ export const appOpened = Effect.runPromise(
       core,
       libraries,
       home: makeHome(libraries, core.state, { music: music.state, spoken: spoken.state }),
-      sources: { music, "books-and-shows": spoken },
+      sources,
     };
   }).pipe(Scope.provide(app)),
 );

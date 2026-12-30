@@ -9,7 +9,12 @@ import type { StoreApi } from "zustand/vanilla";
 import { type EditJournal, type JournalSnapshot, openEditJournal } from "./edit-journal.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
-import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import {
+  accountsOf,
+  type ReportSourceWork,
+  type SourceDetails,
+  type SourceStatus,
+} from "./source-connection.ts";
 import type { SourceFailure } from "./sources.ts";
 import { noStorage, Storage, type StorageFailure, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -33,6 +38,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     tellDamaged,
     publish,
     synchronise,
+    reportPending,
   }: {
     /** Also where it is stored. */
     readonly name: "favourites" | "playlists" | "bookmarks" | "up-next";
@@ -43,6 +49,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     readonly tellDamaged: Effect.Effect<void>;
     /** Gets nothing while no account is open. */
     readonly publish: (snapshot: JournalSnapshot<Confirmed, Edit> | undefined) => void;
+    readonly reportPending?: ReportSourceWork | undefined;
     /** Reads what the server has, then sends what is pending. It must stop once the account has changed. */
     readonly synchronise: (
       journal: EditJournal<Confirmed, Edit>,
@@ -61,10 +68,24 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     | { readonly owner: SourceDetails; readonly journal: EditJournal<Confirmed, Edit> }
     | undefined;
 
+  const keyFor = (owner: SourceDetails) =>
+    ({
+      area: "pending-edits",
+      key: JSON.stringify([name, owner.address, owner.username]),
+    }) as const;
+  const { source, remembered } = connection.getState();
+  if (!source && remembered && reportPending) {
+    const stored = yield* Effect.option(storage.read(keyFor(remembered)));
+    if (Option.isSome(stored)) {
+      const snapshot = Schema.decodeUnknownOption(saved)(stored.value);
+      reportPending(remembered, name, Option.getOrElse(snapshot, () => empty).pending.length);
+    }
+  }
+
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     const journal = yield* openEditJournal(
       storage,
-      { area: "pending-edits", key: JSON.stringify([name, owner.address, owner.username]) },
+      keyFor(owner),
       (stored) => {
         if (stored === undefined) return Effect.succeed(empty);
         const decoded = Schema.decodeOption(saved)(stored);
@@ -72,7 +93,11 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
           ? Effect.succeed(decoded.value)
           : Effect.as(tellDamaged, empty);
       },
-      publish,
+      (snapshot) => {
+        if (connection.getState().source !== owner) return;
+        publish(snapshot);
+        reportPending?.(owner, name, snapshot.pending.length);
+      },
     );
     active = { owner, journal };
     const isCurrent = () => connection.getState().source === owner;

@@ -60,13 +60,14 @@ const unchanged = (before: Snapshot["confirmed"], remote: Map<string, BookBookma
 
 export const startBookmarks = Effect.fnUntraced(function* (
   source: Pick<BooksAndShowsSourceService, "readAllBookmarks" | "saveBookmark" | "removeBookmark">,
-  { connection, storage, notices: { show, clear } }: SpokenOnDeviceService,
+  { connection, storage, reportPending, notices: { show, clear } }: SpokenOnDeviceService,
 ) {
   const state = createStore<ReadonlyMap<string, ReadonlyArray<BookBookmark>> | undefined>(
     () => undefined,
   );
   const sync = yield* startEditSync<Snapshot["confirmed"], Edit>(connection, storage, {
     name: "bookmarks",
+    reportPending,
     saved: Saved,
     empty: { confirmed: [], pending: [] },
     tellDamaged: show({ type: "bookmarks-damaged" }),

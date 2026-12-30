@@ -8,7 +8,12 @@ import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
 import { type Medium, mediums } from "./player.ts";
 import { type Settings, speedChoices } from "./settings.ts";
-import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import {
+  isSameAccount,
+  type ReportSourceWork,
+  type SourceDetails,
+  type SourceStatus,
+} from "./source-connection.ts";
 import { Book, Episode, type Progress, type SpokenItem, type SpokenMedia } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -76,6 +81,7 @@ export interface SpokenOnDeviceService {
   readonly storage: StorageService;
   readonly settings: Pick<StoreApi<SpokenSettings>, "getState" | "subscribe">;
   readonly refreshProgress?: Effect.Effect<void>;
+  readonly reportPending?: ReportSourceWork;
   /** A localized title for a bookmark saved from a media control outside the app. */
   readonly bookmarkTitle?: (spot: BookmarkSpot) => string;
   readonly notices: {
@@ -280,6 +286,16 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
         (place) =>
           (place.pending !== undefined || isUnsentDismissal(place)) && isSameAccount(place, owner),
       ),
+    waiting: (owner: SourceDetails) => {
+      let positions = 0;
+      let dismissals = 0;
+      for (const place of places) {
+        if (!isSameAccount(place, owner)) continue;
+        if (place.pending !== undefined) positions += 1;
+        if (isUnsentDismissal(place)) dismissals += 1;
+      }
+      return { positions, dismissals };
+    },
     put: ({ address, username }: SourceDetails, place: SpokenPlace) => {
       places = withPlace(places, { address, username, ...place });
     },

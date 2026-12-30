@@ -1,6 +1,7 @@
 import {
   BooksAndShowsSource,
   SpokenOnDevice,
+  followSourceRetries,
   makeFetchNetwork,
   makeHome,
   makeNotices,
@@ -28,6 +29,7 @@ import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance } from "./settings/show-appearance.ts";
 
 const parse = (address: string) => new URL(address);
+const isOnline = () => navigator.onLine;
 
 /** Lasts as long as the page. */
 const page = Scope.makeUnsafe();
@@ -61,19 +63,33 @@ export const activeTab = Effect.runSync(
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
-        const music = yield* startSourceConnection("music", navidrome, parse, { local: storage });
-        const spoken = yield* startSourceConnection("books-and-shows", audiobookshelf, parse, {
-          local: storage,
-        });
+        const persistence = { local: storage };
+        const music = yield* startSourceConnection(
+          "music",
+          navidrome,
+          parse,
+          persistence,
+          isOnline,
+        );
+        const spoken = yield* startSourceConnection(
+          "books-and-shows",
+          audiobookshelf,
+          parse,
+          persistence,
+          isOnline,
+        );
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,
           openCovers: openBrowserCovers("covers"),
           tell: notices.show,
           clearNotice: notices.clear,
+          reportPending: music.reportPending,
+          reportProblem: music.reportLibraryProblem,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
           openCovers: openBrowserCovers("book-covers"),
+          reportProblem: spoken.reportLibraryProblem,
         });
         const runLibrary = yield* FiberSet.makeRuntime();
         let retryProgress = Effect.void;
@@ -94,18 +110,24 @@ export const activeTab = Effect.runSync(
           if (upNext) void runLibrary(upNext.refresh);
           void runLibrary(retryProgress);
         };
+        const connectionChanged = () => {
+          void runLibrary(music.checkAgain);
+          void runLibrary(spoken.checkAgain);
+        };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             document.addEventListener("visibilitychange", visibility);
-            window.addEventListener("online", refresh);
+            window.addEventListener("online", connectionChanged);
+            window.addEventListener("offline", connectionChanged);
             window.addEventListener("focus", refresh);
-          }),
-          () =>
-            Effect.sync(() => {
+            return () => {
               document.removeEventListener("visibilitychange", visibility);
-              window.removeEventListener("online", refresh);
+              window.removeEventListener("online", connectionChanged);
+              window.removeEventListener("offline", connectionChanged);
               window.removeEventListener("focus", refresh);
-            }),
+            };
+          }),
+          (stop) => Effect.sync(stop),
         );
         yield* musicLibrary.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
@@ -133,6 +155,7 @@ export const activeTab = Effect.runSync(
             connection: spoken.state,
             library: booksAndShows,
             refreshProgress: booksAndShows.refresh,
+            reportPending: spoken.reportPending,
             storage,
             settings: settings.state,
             notices,
@@ -143,6 +166,8 @@ export const activeTab = Effect.runSync(
         upNext = core.upNext;
         if (bookmarks) yield* bookmarks.setForeground(!document.hidden);
         if (upNext) yield* upNext.setForeground(!document.hidden);
+        const sources = { music, "books-and-shows": spoken };
+        yield* followSourceRetries(sources, musicLibrary, booksAndShows, core);
         return {
           core,
           libraries: {
@@ -155,7 +180,7 @@ export const activeTab = Effect.runSync(
             core.state,
             { music: music.state, spoken: spoken.state },
           ),
-          sources: { music, "books-and-shows": spoken },
+          sources,
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

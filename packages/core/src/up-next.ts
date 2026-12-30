@@ -15,11 +15,12 @@ const Saved = Schema.fromJsonString(
 
 export const startUpNext = Effect.fnUntraced(function* (
   source: Pick<BooksAndShowsSourceService, "readUpNext" | "changeUpNext">,
-  { connection, storage, notices: { show, clear } }: SpokenOnDeviceService,
+  { connection, storage, reportPending, notices: { show, clear } }: SpokenOnDeviceService,
 ) {
   const state = createStore<ReadonlyArray<UpNextEpisode> | undefined>(() => undefined);
   const sync = yield* startEditSync(connection, storage, {
     name: "up-next",
+    reportPending,
     saved: Saved,
     empty: { confirmed: [], pending: [] },
     tellDamaged: show({ type: "up-next-damaged" }),

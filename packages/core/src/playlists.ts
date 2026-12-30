@@ -6,7 +6,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { isRefusal, startEditSync } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
 import { logOperation } from "./observability.ts";
-import type { SourceStatus } from "./source-connection.ts";
+import type { ReportSourceWork, SourceStatus } from "./source-connection.ts";
 import {
   type MusicPlaylistService,
   Playlist,
@@ -81,6 +81,7 @@ export const startPlaylists = Effect.fnUntraced(function* (
   deviceStorage: StorageService,
   tell: (notice: Notice) => Effect.Effect<void> = () => Effect.void,
   clearNotice: (cause: string) => Effect.Effect<void> = () => Effect.void,
+  reportPending?: ReportSourceWork,
 ) {
   const state = createStore<{ readonly all: ReadonlyArray<Playlist> | undefined }>(() => ({
     all: undefined,
@@ -128,6 +129,7 @@ export const startPlaylists = Effect.fnUntraced(function* (
 
   const sync = yield* startEditSync<Snapshot["confirmed"], Edit>(connection, deviceStorage, {
     name: "playlists",
+    reportPending,
     saved: Saved,
     empty: { confirmed: null, pending: [] },
     tellDamaged: tell({ type: "playlists-damaged" }),
