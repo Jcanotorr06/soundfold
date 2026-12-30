@@ -706,3 +706,25 @@ it.effect("a Book of several files and an Episode of a Show are each one item to
     expect(yield* bookItem(library, "gone", { speed: 1 })).toBeUndefined();
   }),
 );
+
+it.effect(
+  "tells which Episodes were finished since, but not all that ever were on a new device",
+  () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      const finished = (id: string) => listenedTo(id, { kind: "episode", finished: true });
+      server.progress = [finished("long ago"), listenedTo("begun", { kind: "episode" })];
+      const library = yield* start(source, yield* makePretendStorage);
+      const told: Array<string> = [];
+      yield* library.shows.finished.pipe(
+        Stream.runForEach((id) => Effect.sync(() => told.push(id))),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* until(() => library.shows.progress("begun") !== undefined);
+      expect(told).toEqual([]);
+      server.progress = [finished("long ago"), finished("begun"), finished("new"), listenedTo("1")];
+      yield* library.refresh;
+      yield* until(() => told.length > 1);
+      expect(told).toEqual(["begun", "new"]);
+    }),
+);

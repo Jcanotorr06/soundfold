@@ -66,6 +66,7 @@ import {
   whereItGoesOn,
 } from "./spoken-places.ts";
 import { startSpokenProgress } from "./spoken-progress.ts";
+import type { startUpNext } from "./up-next.ts";
 
 export interface LastListeningService {
   /**
@@ -86,6 +87,14 @@ export type Parked = { readonly positionSeconds: number } & (
   | { readonly medium: "podcast"; readonly episode: EpisodeInShow }
 );
 
+/** Something to carry on with once something else has ended. At most one of each Medium. */
+export type Offer = Parked & {
+  /** It comes after what ended, and may not have been begun. The others were Parked. */
+  readonly isNext?: true;
+  /** What a next Book is in the series that both are in. */
+  readonly series?: Book["series"][number];
+};
+
 export type ListeningState = {
   /** What is played and where. A Queue that was found again shows as paused before a player has it. */
   readonly player: PlayerSnapshot;
@@ -101,10 +110,17 @@ export type ListeningState = {
   readonly episode: EpisodeInShow | undefined;
   /** The other Mediums that can be resumed, the latest first. At most one of each, and two in all. */
   readonly parked: ReadonlyArray<Parked>;
+  /**
+   * What to carry on with in place of what is current, because that has ended. Empty when nothing has, and
+   * when nothing is left to offer. `resume` goes on with one. docs/screens.md#when-playback-ends
+   */
+  readonly offers: ReadonlyArray<Offer>;
   /** Where the listener is in each Book that was played on this device, by its ID. */
   readonly bookPlaces: ReadonlyMap<string, SpokenPlace>;
   /** How fast each Show plays that has a speed of its own, by its ID. */
   readonly showSpeeds: ReadonlyMap<string, number>;
+  /** The Shows whose next Episode doesn't play by itself, by their IDs. */
+  readonly showsWithoutAutoPlay: ReadonlySet<string>;
   /** Whether what was played before is still being looked for, so nobody knows yet that there is nothing. */
   readonly isLooking: boolean;
   readonly playbackFailure: PlayerFailure | undefined;
@@ -209,6 +225,8 @@ const isSameParked = (one: Parked, other: Parked | undefined) =>
   parkedItem(one) === parkedItem(other) &&
   one.positionSeconds === other.positionSeconds;
 
+const noOffers: ReadonlyArray<Offer> = [];
+
 const coverIdOf = (spoken: Spoken) => (isEpisode(spoken) ? episodeCoverId(spoken) : spoken.coverId);
 
 const beginning: PlaybackStart = { index: 0, positionSeconds: 0 };
@@ -255,7 +273,10 @@ const changesOf = <State, Value>(
   );
 
 /** Plays the Queue, a Book, an Episode or another list, and keeps the Queue and every Place. docs/listening.md */
-export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan["resolve"]) {
+export const startListening = Effect.fnUntraced(function* (
+  resolve: PlaybackPlan["resolve"],
+  upNext?: Pick<Effect.Success<ReturnType<typeof startUpNext>>, "state" | "edit">,
+) {
   const scope = yield* Effect.scope;
   const player = yield* Player;
   const lastListening = Option.getOrUndefined(yield* Effect.serviceOption(LastListening));
@@ -277,8 +298,10 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     book: undefined,
     episode: undefined,
     parked: [],
+    offers: noOffers,
     bookPlaces: new Map(),
     showSpeeds: new Map(),
+    showsWithoutAutoPlay: new Set(),
     isLooking: false,
     playbackFailure: undefined,
   }));
@@ -321,6 +344,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   let previous = initial;
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
+
+  /** The finished Episodes that couldn't be taken out of Up Next. It would go round them forever. */
+  const stuckInUpNext = new Set<string>();
+
+  /** Whether an Episode has ended and the next one is about to play. */
+  let isCarryingOn = false;
 
   const isWaiting = () => items !== undefined && !isLoaded;
   const showPlayer = (change: Partial<PlayerSnapshot>) =>
@@ -408,7 +437,58 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const spoken = currentSpoken(store.getState());
     const parked = parkedBeside(spoken ? mediumOf(spoken) : queue && "music");
     if (parked !== before) store.setState({ parked });
+    showOffers();
   }
+
+  /** Something that comes after what ended, at its Place. Nothing if the listener Dismissed it. */
+  function offerNext(spoken: Spoken): Offer | undefined {
+    const item = mediaOf(spoken);
+    const [place, progress] = [placeFor(item), serverProgress(item)];
+    if (isDismissed(place, progress)) return undefined;
+    const { positionSeconds } = whereItGoesOn(spoken, place, progress);
+    return isEpisode(spoken)
+      ? { medium: "podcast", episode: spoken, positionSeconds, isNext: true }
+      : { medium: "audiobook", book: spoken, positionSeconds, isNext: true };
+  }
+  function nextAfter({ book, episode }: ListeningState): Offer | undefined {
+    if (episode) {
+      const next = episodeAfter(episode);
+      return next && offerNext(next);
+    }
+    const books = spokenDevice?.library.books;
+    const found =
+      book &&
+      books?.nextInSeries(books.book(book.id) ?? book, (other) => {
+        const item = mediaOf(other);
+        return whereItGoesOn(other, placeFor(item), serverProgress(item)).finished;
+      });
+    const next = found && offerNext(found.book);
+    return next && { ...next, series: found.series };
+  }
+  /** Works out again what to carry on with. Nothing plays by itself from there. */
+  function showOffers() {
+    const state = store.getState();
+    const { offers: before, parked, player: now } = state;
+    const hasEnded = now.status === "ended" && currentItem(state) !== undefined;
+    if (!hasEnded || isCarryingOn) {
+      if (before.length > 0) store.setState({ offers: noOffers });
+      return;
+    }
+    const next = nextAfter(state);
+    const offers = next ? [next, ...parked] : parked;
+    // An unchanged list stays the same one, so that screens can compare it.
+    const isSame =
+      before.length === offers.length && offers.every((one, at) => isSameParked(one, before[at]));
+    if (!isSame) store.setState({ offers });
+  }
+  // Before anyone else can hear of a change.
+  yield* Effect.acquireRelease(
+    Effect.sync(() => [store.subscribe(showOffers), upNext?.state.subscribe(showOffers)]),
+    (stops) =>
+      Effect.sync(() => {
+        for (const stop of stops) stop?.();
+      }),
+  );
 
   /** What the library has of it, which is newer than what was kept. */
   function findSpoken({ kind, id }: SpokenItem): Spoken | undefined {
@@ -440,6 +520,30 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         : {}),
     });
     showPlaces(spokenOwner, item.kind);
+  }
+
+  /** Takes a finished Episode out of Up Next, without making anyone wait. */
+  const leaveUpNext = ({ kind, id }: SpokenItem) =>
+    Effect.suspend(() => {
+      if (kind !== "episode" || !upNext?.state.getState()?.some((lined) => lined.id === id))
+        return Effect.void;
+      const leaving = Effect.map(upNext.edit({ kind: "remove", episodeId: id }), (hasLeft) => {
+        if (!hasLeft) stuckInUpNext.add(id);
+      });
+      return Effect.asVoid(Effect.forkIn(leaving, scope, { startImmediately: true }));
+    });
+
+  /** What follows an Episode by itself, if anything does. docs/listening.md#when-something-ends */
+  function episodeAfter(ended: EpisodeInShow): EpisodeInShow | undefined {
+    const shows = spokenDevice?.library.shows;
+    for (const { id } of upNext?.state.getState() ?? []) {
+      if (id === ended.id || stuckInUpNext.has(id)) continue;
+      // The library may not have it yet, or not any more.
+      const episode = shows?.episode(id);
+      if (episode) return episode;
+    }
+    if (store.getState().showsWithoutAutoPlay.has(ended.showId)) return undefined;
+    return shows?.nextInShow(shows.episode(ended.id) ?? ended);
   }
 
   /** Saves the Places in Books and Episodes, without making anyone wait. */
@@ -509,6 +613,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       if (
         lastKept?.tracks === next.tracks &&
         lastKept.repeat === next.repeat &&
+        lastKept.ended === next.ended &&
         lastKept.place.index === next.place.index
       ) {
         const moved = Math.abs(next.place.positionSeconds - lastKept.place.positionSeconds);
@@ -549,7 +654,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Shows a Queue that the player doesn't have yet. */
   function choose(
     queue: QueueOrder,
-    status: "paused" | "playing",
+    status: "paused" | "playing" | "ended",
     {
       positionSeconds = 0,
       repeat = store.getState().repeat,
@@ -877,7 +982,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** What to resume or Dismiss, unless the tap belongs to the one before. */
   const tapParked = Effect.fnUntraced(function* (on: "resume" | "dismiss", medium: Medium) {
     yield* FiberHandle.awaitEmpty(finding);
-    const parked = store.getState().parked.find((one) => one.medium === medium);
+    const state = store.getState();
+    const shown = on === "resume" && state.offers.length > 0 ? state.offers : state.parked;
+    const parked = shown.find((one) => one.medium === medium);
     if (!parked || (yield* isSecondTap(on))) return undefined;
     yield* noteTap(on);
     return parked;
@@ -992,21 +1099,28 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* player.play;
   });
 
-  /** Shows a kept Queue as the current one, paused. */
+  /** Shows a kept Queue as the current one, paused, or as it ended. */
   function showKept(found: KeptQueue) {
     owner = found.owner;
-    const { tracks, place, repeat } = found;
+    const { tracks, place, repeat, ended } = found;
     const queue = { tracks, index: place.index, unshuffled: found.unshuffled };
-    choose(queue, "paused", { positionSeconds: place.positionSeconds, repeat });
+    choose(queue, ended ? "ended" : "paused", { positionSeconds: place.positionSeconds, repeat });
     pass = found.listening;
     queueLeftAt = found.leftAt;
   }
+
+  /** What the listener set for each Show. */
+  const showShowSettings = (saved: NonNullable<typeof places>, forAccount: SourceDetails) =>
+    store.setState({
+      showSpeeds: saved.speeds(forAccount),
+      showsWithoutAutoPlay: saved.showsWithoutAutoPlay(forAccount),
+    });
 
   const findKeptSpoken = Effect.gen(function* () {
     if (!spokenDevice || !places || !spokenOwner || soughtSpoken) return;
     const isInOrder = yield* places.read;
     soughtSpoken = true;
-    store.setState({ showSpeeds: places.speeds(spokenOwner) });
+    showShowSettings(places, spokenOwner);
     showPlaces(spokenOwner);
     yield* progressSync?.signal ?? Effect.void;
     if (!isInOrder) yield* spokenDevice.notices.show({ type: "places-damaged" });
@@ -1018,8 +1132,9 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     // Its Place was damaged. Shown at the beginning, it would seem to have been left there.
     if (!place) return;
     heldBack = toKeep() ?? heldBack;
-    const { positionSeconds } = whereItGoesOn(spoken, place, undefined);
-    chooseSpoken(spoken, "paused", positionSeconds);
+    const { finished, ...goesOn } = whereItGoesOn(spoken, place, undefined);
+    const positionSeconds = finished ? spoken.durationSeconds : goesOn.positionSeconds;
+    chooseSpoken(spoken, finished ? "ended" : "paused", positionSeconds);
     unheard = { from: positionSeconds, to: positionSeconds };
   });
 
@@ -1090,7 +1205,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     }
     spokenOwner = next;
     if (soughtSpoken && places) {
-      store.setState({ showSpeeds: places.speeds(next) });
+      showShowSettings(places, next);
       showPlaces(next);
     } else yield* look;
   });
@@ -1169,6 +1284,14 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     );
     // What is Parked can go on or be finished on another device.
     const { books, shows } = spokenDevice.library;
+    yield* shows.finished.pipe(
+      Stream.runForEach((id) => {
+        const item = { kind: "episode", id } as const;
+        // It is there again if it was lined up after it was finished here.
+        return placeFor(item)?.finished ? Effect.void : leaveUpNext(item);
+      }),
+      Effect.forkScoped({ startImmediately: true }),
+    );
     for (const { state } of [books, shows]) {
       yield* changesOf(state, () => undefined).pipe(
         Stream.runForEach(() => Effect.sync(showParked)),
@@ -1187,7 +1310,11 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       return yield* invalidPosition;
     unheard = undefined;
     // The player soon says so too, but only this knows that it was a seek.
-    if (items) showPlayer({ positionSeconds });
+    if (items) {
+      // One that has ended and isn't loaded has to be brought back here.
+      const isBack = isWaiting() && store.getState().player.status === "ended";
+      showPlayer({ positionSeconds, ...(isBack ? { status: "paused" } : {}) });
+    }
     yield* keep(true);
   });
 
@@ -1225,8 +1352,6 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       return;
     // The first place is the one worth going back to, also after trying several Chapters or bookmarks.
     const from = wayBack?.from ?? now.positionSeconds;
-    if (bookmarkBookId !== undefined && now.status === "ended" && isWaiting())
-      showPlayer({ status: "paused" });
     yield* seek(positionSeconds);
     if (!spokenDevice || (now.status === "ended" && bookmarkBookId === undefined)) return;
     if (bookmarkBookId !== undefined && store.getState().book?.id !== bookmarkBookId) return;
@@ -1274,6 +1399,14 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (isCurrent) showPlayer({ speed });
     yield* savePlaces;
     if (isCurrent && isLoaded) yield* player.setSpeed(speed);
+  });
+
+  /** Whether the next Episode of a Show plays by itself. */
+  const setAutoPlay = Effect.fnUntraced(function* (showId: string, on: boolean) {
+    if (!places || !spokenOwner) return yield* new PlayerFailure({ reason: "unavailable" });
+    places.putAutoPlay(spokenOwner, showId, on);
+    showShowSettings(places, spokenOwner);
+    yield* savePlaces;
   });
 
   /** For a Book, it is kept as that Book's own, and for an Episode as its Show's. */
@@ -1348,13 +1481,26 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       }),
     );
 
+  const stopCarryingOn = Effect.sync(() => {
+    isCarryingOn = false;
+    showOffers();
+  });
+  /** Goes on with the next Episode by itself. The player must be heard meanwhile, so nobody waits for it. */
+  const playFollowing = (episode: EpisodeInShow) =>
+    switchToSpoken(episode).pipe(
+      Effect.catch((error) => Effect.sync(() => fail(error))),
+      Effect.ensuring(stopCarryingOn),
+      Effect.forkIn(scope, { startImmediately: true }),
+      Effect.asVoid,
+    );
+
   const resumeParkedQueue = Effect.gen(function* () {
     yield* refreshPlace;
     const queue = parkedQueue();
     if (!queue) return;
     yield* leaveSpokenForMusic;
     heldBack = undefined;
-    showKept(queue);
+    showKept({ ...queue, ended: false });
     yield* start(playQueue);
   });
 
@@ -1388,6 +1534,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       return;
     const place = placeFor(item);
     if (!whereItGoesOn(spoken, place, progress).finished) return;
+    yield* leaveUpNext(item);
     // An unsent Place stays available on the device for recovery.
     if (place?.pending) return yield* spokenDevice?.refreshProgress ?? Effect.void;
     spokenStart = undefined;
@@ -1497,6 +1644,14 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       Effect.gen(function* () {
         // The player may still talk about the list before.
         if (items && (!state.item || items[state.index] !== state.item)) return;
+        const { episode, player: before } = store.getState();
+        const hasEnded = state.status === "ended" && before.status !== "ended";
+        // Moved to its end while it was paused, nothing plays by itself.
+        const next =
+          hasEnded && episode && isPlaying({ player: before }) ? episodeAfter(episode) : undefined;
+        // Before its Place is saved. If the app is killed in between, it only ends once more.
+        if (hasEnded && episode) yield* leaveUpNext(mediaOf(episode));
+        if (hasEnded) isCarryingOn = next !== undefined;
         store.setState({
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
@@ -1506,6 +1661,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         yield* countWayBack(state);
         yield* countPlay(state);
         yield* keep();
+        if (next) yield* playFollowing(next);
         if (!items || !outdated || state.item === outdated || state.status === "ended") return;
         // It gets its new gain now, for when it comes again.
         outdated = undefined;
@@ -1566,7 +1722,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         const recent = store.getState().recentQueues.find((queue) => queue.id === id);
         if (recent) yield* bringBack(recent);
       }),
-      /** Goes on with a Parked Medium, at its Place and speed. Whatever is current is Parked. */
+      /** Goes on with a Parked Medium or an offer, at its Place and speed. Whatever is current is Parked. */
       resume: Effect.fnUntraced(function* (medium: Medium) {
         const parked = yield* tapParked("resume", medium);
         if (!parked) return;
@@ -1607,7 +1763,11 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
             return yield* new PlayerFailure({ reason: "unavailable" });
           const positionSeconds = finished ? spoken.durationSeconds : 0;
           const leftAt = yield* Clock.currentTimeMillis;
+          let next: EpisodeInShow | undefined;
           if (isCurrent()) {
+            const { episode } = store.getState();
+            if (finished && episode && isPlaying(store.getState())) next = episodeAfter(episode);
+            isCarryingOn = next !== undefined;
             yield* FiberHandle.clear(starting);
             yield* player.pause;
           }
@@ -1621,6 +1781,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           }
           const place = placeFor(item);
           const progress = Option.getOrElse(read, () => serverProgress(item));
+          if (finished) yield* leaveUpNext(item);
           putPlace(
             media,
             {
@@ -1638,12 +1799,18 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
             Effect.ensuring(progressSync?.signal ?? Effect.void),
           );
           yield* spokenDevice?.notices.clear("completion-unsaved") ?? Effect.void;
+          // Unless something else was played, or the same one again.
+          if (next && isCurrent() && store.getState().player.status === "ended")
+            yield* playFollowing(next);
+          else if (next) yield* stopCarryingOn;
         },
+        Effect.tapError(() => stopCarryingOn),
         Effect.tapError(
           () => spokenDevice?.notices.show({ type: "completion-unsaved" }) ?? Effect.void,
         ),
       ),
       setShowSpeed,
+      setAutoPlay,
       goToChapter,
       /** Captures the spot before the listener types a title or playback moves on. */
       bookmarkPosition: Effect.gen(function* () {
@@ -1764,7 +1931,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         if (index < 0) return yield* seek(0);
         if (!isWaiting()) return yield* player.skipTo(index);
         pass = undefined;
-        showPlayer({ index, item: items?.[index], positionSeconds: 0 });
+        const status = now.status === "ended" ? "paused" : now.status;
+        showPlayer({ status, index, item: items?.[index], positionSeconds: 0 });
         yield* keep();
       }),
       seek,

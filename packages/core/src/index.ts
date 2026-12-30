@@ -33,6 +33,7 @@ export {
   type ListeningLine,
   listeningLine,
   type ListeningState,
+  type Offer,
   type Parked,
   parkedLine,
   playedShare,

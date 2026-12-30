@@ -197,16 +197,19 @@ export const sortEpisodes = (
     ? sortBy(byName, { value: ({ publishedAt }) => publishedAt, highestFirst: true })
     : sortItems(byName, order);
 
-/** By number, such as "2" or "1.5". Those without one come last. */
+/** Where a Book comes in its series, by a number such as "2" or "1.5". */
+export function sequenceNumber(sequence: string | undefined) {
+  const number = Number.parseFloat(sequence ?? "");
+  return Number.isNaN(number) ? undefined : number;
+}
+
+/** By number. Those without one come last. */
 export const sortBySequence = <Item>(
   byName: ReadonlyArray<Item>,
   sequenceOf: (item: Item) => string | undefined,
 ): ReadonlyArray<Item> =>
   sortBy(byName, {
-    value: (item) => {
-      const number = Number.parseFloat(sequenceOf(item) ?? "");
-      return Number.isNaN(number) ? undefined : number;
-    },
+    value: (item) => sequenceNumber(sequenceOf(item)),
     highestFirst: false,
   });
 

@@ -1,10 +1,11 @@
-import { howFar, type SpokenPlace } from "./spoken-places.ts";
+import { howFar, type NextInSeries, type SpokenPlace } from "./spoken-places.ts";
 import { addTo, type Group, makeGroup, makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
 import {
   later,
   type LibraryOrder,
   noteTime,
+  sequenceNumber,
   sortByName,
   sortBySequence,
   sortItems,
@@ -180,6 +181,19 @@ export function makeBookViews(kept: {
       inSeries.get(book.id, () =>
         book.series.map((series) => ({ ...series, id: idOf(series.title) })),
       ),
+    /** The next Book by number that isn't finished, and what it is in the series that both are in. */
+    nextInSeries: (book: Book, isFinished: (other: Book) => boolean): NextInSeries | undefined => {
+      for (const { title, sequence } of book.series) {
+        const number = sequenceNumber(sequence);
+        if (number === undefined) continue;
+        for (const other of all("series").get(idOf(title))?.books ?? []) {
+          const series = other.series.find((one) => idOf(one.title) === idOf(title));
+          if (series && (sequenceNumber(series.sequence) ?? 0) > number && !isFinished(other))
+            return { book: other, series };
+        }
+      }
+      return undefined;
+    },
     /** What was begun and not Dismissed, including Places saved on this device. */
     unfinished: (places?: ReadonlyMap<string, SpokenPlace>) => {
       if (places !== lastPlaces) unfinished.forget();

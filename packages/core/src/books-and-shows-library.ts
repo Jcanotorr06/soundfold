@@ -1,5 +1,6 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -129,13 +130,19 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     showsLibrary.changed();
   });
 
+  const finishedEpisodes = yield* PubSub.unbounded<string>();
+
   const readProgress = Effect.gen(function* () {
+    // On a new device, everything that was ever finished arrives at once.
+    const isFirst = progress.all().length === 0;
     const { items, unreadable } = yield* source.readAllProgress;
     const seen = new Set(unreadable.map((item) => item && progressId(item)));
     let changed = false;
     for (const { kind, id, positionSeconds, updatedAt, finished, dismissed } of items) {
       const key = progressId({ kind, id });
       seen.add(key);
+      if (kind === "episode" && finished && !isFirst && !progress.get(key)?.finished)
+        yield* PubSub.publish(finishedEpisodes, id);
       if (progress.put({ id: key, positionSeconds, updatedAt, finished, dismissed }))
         changed = true;
     }
@@ -195,6 +202,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       followPlaces: (places: Parameters<typeof setPlaces>[0]) => {
         if (setPlaces(places)) showsLibrary.changed(false);
       },
+      /** The ID of each Episode that turns out to be finished on the server. It was heard here or elsewhere. */
+      finished: Stream.fromPubSub(finishedEpisodes),
       /** An Episode's notes, which aren't kept. Without any, there are none in it. */
       readNotes: (episode: Pick<Episode, "id" | "showId">) =>
         logOperation(

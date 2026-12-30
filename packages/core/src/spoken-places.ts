@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import type * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
@@ -63,17 +64,29 @@ export interface BookmarkSpot {
   readonly savedTitle?: string;
 }
 
+/** A Book that comes after another in a series, and what it is in there. */
+export type NextInSeries = { readonly book: Book; readonly series: Book["series"][number] };
+
 /** What the core needs to play Books and Episodes and to keep each one's Place on the device. */
 export interface SpokenOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly library: {
     readonly books: SpokenLibrary & {
       readonly book: (id: string) => Book | undefined;
+      /** The next one by number in a series that the Book is in, leaving out those that are finished. */
+      readonly nextInSeries: (
+        book: Book,
+        isFinished: (other: Book) => boolean,
+      ) => NextInSeries | undefined;
       /** Those of Shows too. */
       readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
     };
     readonly shows: SpokenLibrary & {
       readonly episode: (id: string) => EpisodeInShow | undefined;
+      /** The next newer Episode of the same Show that isn't finished. */
+      readonly nextInShow: (episode: EpisodeInShow) => EpisodeInShow | undefined;
+      /** The ID of each Episode that turns out to be finished on the server. */
+      readonly finished: Stream.Stream<string>;
       /** Hears where the listener is in each Episode, by its ID, whenever that changes. */
       readonly followPlaces: (places: ReadonlyMap<string, SpokenPlace>) => void;
     };
@@ -159,10 +172,16 @@ const SPEEDS = { area: "places", key: "shows/speeds" } as const;
 const SpeedsRecord = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, speed: Schema.Finite })),
 );
+/** The Shows whose next Episode doesn't play by itself. */
+const NO_AUTO_PLAY = { area: "places", key: "shows/no-auto-play" } as const;
+const NoAutoPlayRecord = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String })),
+);
 
 type OwnedPlace = (typeof PlacesRecord.Type)[number];
 type LastSpoken = typeof LastRecord.Type;
 type ShowSpeed = (typeof SpeedsRecord.Type)[number];
+type OwnedShow = (typeof NoAutoPlayRecord.Type)[number];
 
 export const isSameItem = (one: SpokenItem, other: SpokenItem) =>
   one.kind === other.kind && one.id === other.id;
@@ -170,9 +189,11 @@ const withPlace = (places: ReadonlyArray<OwnedPlace>, place: OwnedPlace) => [
   place,
   ...places.filter((other) => !isSameItem(other.item, place.item) || !isSameAccount(other, place)),
 ];
-const withSpeed = (speeds: ReadonlyArray<ShowSpeed>, speed: ShowSpeed) => [
-  speed,
-  ...speeds.filter((other) => other.showId !== speed.showId || !isSameAccount(other, speed)),
+const withoutShow = <Kept extends OwnedShow>(shows: ReadonlyArray<Kept>, show: OwnedShow) =>
+  shows.filter((other) => other.showId !== show.showId || !isSameAccount(other, show));
+const withShow = <Kept extends OwnedShow>(shows: ReadonlyArray<Kept>, show: Kept) => [
+  show,
+  ...withoutShow(shows, show),
 ];
 
 const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
@@ -181,8 +202,8 @@ const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
 ];
 
 /**
- * Saves where the listener is in each Book and Episode, which one is current, which are Parked and how
- * fast each Show plays, and finds them again.
+ * Saves where the listener is in each Book and Episode, which one is current, which are Parked, how fast
+ * each Show plays and whether its next Episode plays by itself, and finds them again.
  */
 export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageService) {
   const storage = yield* openStoredData().pipe(
@@ -197,7 +218,16 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   let savedLast = last;
   let speeds: ReadonlyArray<ShowSpeed> = [];
   let savedSpeeds = speeds;
+  let noAutoPlay: ReadonlyArray<OwnedShow> = [];
+  let savedNoAutoPlay = noAutoPlay;
+  /** Those that were changed before what is stored could be read. */
+  let autoPlayChanges: ReadonlyArray<OwnedShow & { readonly on: boolean }> = [];
   let isRead = false;
+
+  const changeAutoPlay = (
+    shows: typeof noAutoPlay,
+    { on, ...show }: (typeof autoPlayChanges)[number],
+  ) => (on ? withoutShow(shows, show) : withShow(shows, show));
 
   const readPlaces = Effect.gen(function* () {
     const stored = yield* storage.read(PLACES);
@@ -206,21 +236,32 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(storedSpeeds);
     if (storedSpeeds !== undefined && Option.isNone(foundSpeeds))
       yield* Effect.logError("show-speeds.read");
+    const storedNoAutoPlay = yield* storage.read(NO_AUTO_PLAY);
+    const foundNoAutoPlay = Schema.decodeUnknownOption(NoAutoPlayRecord)(storedNoAutoPlay);
+    if (storedNoAutoPlay !== undefined && Option.isNone(foundNoAutoPlay))
+      yield* Effect.logError("show-auto-play.read");
     savedPlaces = Option.getOrElse(found, () => []);
     // Usually there are none yet. After a failed read, there can be newer ones.
     places = places.reduce(withPlace, savedPlaces);
     savedSpeeds = Option.getOrElse(foundSpeeds, () => []);
-    speeds = speeds.reduce(withSpeed, savedSpeeds);
+    speeds = speeds.reduce(withShow, savedSpeeds);
+    savedNoAutoPlay = Option.getOrElse(foundNoAutoPlay, () => []);
+    noAutoPlay = autoPlayChanges.reduce(changeAutoPlay, savedNoAutoPlay);
+    autoPlayChanges = [];
     isRead = true;
     return stored === undefined || Option.isSome(found);
   });
 
   const write = Effect.suspend(() => {
     const [saving, savingLast, savingSpeeds] = [places, last, speeds];
+    const savingNoAutoPlay = noAutoPlay;
     const changes = [
       ...(saving === savedPlaces ? [] : [{ ...PLACES, value: JSON.stringify(saving) }]),
       ...(savingLast === savedLast ? [] : [{ ...LAST, value: JSON.stringify(savingLast) }]),
       ...(savingSpeeds === savedSpeeds ? [] : [{ ...SPEEDS, value: JSON.stringify(savingSpeeds) }]),
+      ...(savingNoAutoPlay === savedNoAutoPlay
+        ? []
+        : [{ ...NO_AUTO_PLAY, value: JSON.stringify(savingNoAutoPlay) }]),
     ];
     if (changes.length === 0) return Effect.void;
     return storage.write(changes).pipe(
@@ -229,6 +270,7 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           savedPlaces = saving;
           savedLast = savingLast;
           savedSpeeds = savingSpeeds;
+          savedNoAutoPlay = savingNoAutoPlay;
         }),
       ),
     );
@@ -307,7 +349,15 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           .map(({ showId, speed }) => [showId, speed]),
       ),
     putSpeed: ({ address, username }: SourceDetails, showId: string, speed: number) => {
-      speeds = withSpeed(speeds, { address, username, showId, speed });
+      speeds = withShow(speeds, { address, username, showId, speed });
+    },
+    /** The Shows whose next Episode doesn't play by itself, by their IDs. */
+    showsWithoutAutoPlay: (owner: SourceDetails): ReadonlySet<string> =>
+      new Set(noAutoPlay.filter((one) => isSameAccount(one, owner)).map(({ showId }) => showId)),
+    putAutoPlay: ({ address, username }: SourceDetails, showId: string, on: boolean) => {
+      const change = { address, username, showId, on };
+      noAutoPlay = changeAutoPlay(noAutoPlay, change);
+      if (!isRead) autoPlayChanges = [...autoPlayChanges, change];
     },
     /**
      * Saves one at a time, and always the latest. Places that couldn't be read are read first, because

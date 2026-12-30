@@ -101,12 +101,15 @@ export function makeHome(
     (
       current: ReturnType<typeof currentItem>,
       parked: ListeningState["parked"],
+      offers: ListeningState["offers"],
       queues: ListeningState["recentQueues"],
       begunBooks: ReadonlyArray<UnfinishedBook>,
       begunEpisodes: ReadonlyArray<EpisodeOfShow>,
     ): ReadonlyArray<PickUpItem> => {
       // They have lines of their own.
-      const onLines = new Set([current, ...parked.map(parkedItem)].map((item) => item?.id));
+      const onLines = new Set(
+        [current, ...[...parked, ...offers].map(parkedItem)].map((item) => item?.id),
+      );
       const unfinished: ReadonlyArray<PickUpItem> = [
         ...queues.map((queue) => ({
           kind: "queue" as const,
@@ -162,10 +165,11 @@ export function makeHome(
       const state = listening.getState();
       // Until what is current was found, it could seem to be one of these.
       if (state.isLooking) return pickUpAgain;
-      const { parked, recentQueues, bookPlaces } = state;
+      const { parked, offers, recentQueues, bookPlaces } = state;
       pickUpAgain = mixUnfinished(
         currentItem(state),
         parked,
+        offers,
         isConnected("music") ? recentQueues : none,
         isConnected("spoken") ? books.unfinished(bookPlaces) : none,
         isConnected("spoken") ? shows.unfinished() : none,

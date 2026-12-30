@@ -103,21 +103,24 @@ export const startCore = Effect.gen(function* () {
     withSource(booksAndShows, "books-and-shows", (source) =>
       source.resolveSpoken(media, capabilities),
     );
-  const listening = yield* startListening(({ id, medium, showId }) =>
-    Effect.mapError(
-      medium === "music"
-        ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
-        : medium === "audiobook"
-          ? resolveSpoken({ kind: "book", id })
-          : showId === undefined
-            ? Effect.die("An Episode came without its Show.")
-            : resolveSpoken({ kind: "episode", id, showId }),
-      mediaFailure,
-    ),
+  const listening = yield* startListening(
+    ({ id, medium, showId }) =>
+      Effect.mapError(
+        medium === "music"
+          ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
+          : medium === "audiobook"
+            ? resolveSpoken({ kind: "book", id })
+            : showId === undefined
+              ? Effect.die("An Episode came without its Show.")
+              : resolveSpoken({ kind: "episode", id, showId }),
+        mediaFailure,
+      ),
+    upNext,
   );
   const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
-  const { playSpoken, markFinished, setShowSpeed, goToChapter, skipChapter } = listening.commands;
+  const { playSpoken, markFinished, goToChapter, skipChapter } = listening.commands;
+  const { setShowSpeed, setAutoPlay } = listening.commands;
   const { goToBookmark, resume, dismiss, pickUp } = listening.commands;
   const bookmarkPosition = logOperation(
     "command.player.bookmark-position",
@@ -165,6 +168,8 @@ export const startCore = Effect.gen(function* () {
         playerAction("mark-finished", markFinished(item, finished)),
       setShowSpeed: (showId: string, speed: number) =>
         playerAction("set-show-speed", setShowSpeed(showId, speed)),
+      setAutoPlay: (showId: string, on: boolean) =>
+        playerAction("set-auto-play", setAutoPlay(showId, on)),
       goToChapter: (index: number) => playerAction("go-to-chapter", goToChapter(index)),
       bookmarkPosition,
       saveBookmark: (bookmark: BookBookmark) => saveBookmark(bookmark),
