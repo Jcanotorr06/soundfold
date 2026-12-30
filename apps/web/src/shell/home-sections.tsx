@@ -1,7 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { EpisodeOfShow, JustAddedItem, PickUpItem, PlaylistWithTracks } from "@soundfold/core";
-import { mediumOfKind } from "@soundfold/core";
-import { kindText, namesText, resumeText } from "@soundfold/text";
+import { namesText, resumeText } from "@soundfold/text";
 import type { ReactNode } from "react";
 
 import { WithMenu } from "#components/with-menu.tsx";
@@ -17,7 +16,7 @@ import { LibraryCover } from "../library/library-cover.tsx";
 import { LoadingShare } from "../library/loading-line.tsx";
 import { PlaylistTile } from "../library/playlist-grid.tsx";
 import type { LibraryKind } from "../library/use-library.ts";
-import { MediumMark } from "../player/medium-mark.tsx";
+import { KindLine } from "../player/medium-mark.tsx";
 import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -59,11 +58,14 @@ export function HomeSections() {
       <CoverRow name={t`Just added`} items={added} idOf={idOf} className="mt-section">
         {(item) =>
           item.kind === "album" ? (
-            <AlbumTile album={item.album} caption={<Kind kind="album" by={item.album.artist} />} />
+            <AlbumTile
+              album={item.album}
+              caption={<KindLine kind="album" more={item.album.artist} />}
+            />
           ) : (
             <BookTile
               book={item.book}
-              caption={<Kind kind="book" by={namesText(item.book.authors)} />}
+              caption={<KindLine kind="book" more={namesText(item.book.authors)} />}
             />
           )
         }
@@ -71,24 +73,6 @@ export function HomeSections() {
       <CoverRow name={t`Playlists`} items={playlists} idOf={idOf} className="mt-section">
         {(playlist) => <PlaylistTile playlist={playlist} />}
       </CoverRow>
-    </>
-  );
-}
-
-/** What an item is, in words, after the small shape of its Medium. */
-function Kind({
-  kind,
-  by,
-  share = 0,
-}: {
-  readonly kind: keyof typeof mediumOfKind;
-  readonly by: string;
-  readonly share?: number;
-}) {
-  return (
-    <>
-      <MediumMark medium={mediumOfKind[kind]} share={share} />
-      {kindText(kind, by)}
     </>
   );
 }
@@ -104,7 +88,7 @@ function PickUpTile({ item }: { readonly item: PickUpItem }) {
           item={item}
           title={track.title}
           coverId={track.coverId}
-          kind={<Kind kind="queue" by={track.artist} share={item.share} />}
+          kind={<KindLine kind="queue" more={track.artist} share={item.share} />}
         >
           <Trans>
             Track {position} of {trackCount}
@@ -121,7 +105,7 @@ function PickUpTile({ item }: { readonly item: PickUpItem }) {
           coverId={book.coverId}
           library="books"
           menuItems={<BookMenuItems book={book} />}
-          kind={<Kind kind="book" by={namesText(book.authors)} share={share} />}
+          kind={<KindLine kind="book" more={namesText(book.authors)} share={share} />}
         >
           <TimeLeft seconds={secondsLeft} />
         </PickUpButton>
@@ -136,7 +120,9 @@ function PickUpTile({ item }: { readonly item: PickUpItem }) {
           coverId={episode.show.coverId}
           library="shows"
           menuItems={<EpisodeMenuItems episode={episode} />}
-          kind={<Kind kind="episode" by={episode.show.title} share={episode.heard?.share ?? 0} />}
+          kind={
+            <KindLine kind="episode" more={episode.show.title} share={episode.heard?.share ?? 0} />
+          }
         >
           {episode.heard && <TimeLeft seconds={episode.heard.secondsLeft} />}
         </PickUpButton>

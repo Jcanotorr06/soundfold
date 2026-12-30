@@ -30,6 +30,7 @@ import { NotesPanel } from "../player/notes-panel.tsx";
 import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
 import { SidePanel, SidePanelButton } from "../player/side-panel.tsx";
 import { useCore, useCurrentBook, useCurrentEpisode, useListening } from "../player/use-player.ts";
+import { focusSearchBox } from "../search/search-page.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
@@ -227,6 +228,8 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
   const hasOffers = useOffers().length > 0;
+  /** Set while Ctrl+K opens the page. A link to it leaves focus to the heading, as on any other page. */
+  const opensForTyping = useRef(false);
   // It comes back with what is played next.
   const isListShown = isListOpen && !isPlayer && !hasOffers;
   const listButton = book ? (
@@ -270,9 +273,12 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
 
   useEffect(
     () =>
-      router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+      router.subscribe("onRendered", ({ fromLocation, toLocation, pathChanged }) => {
         // When the app opens, focus stays where the browser puts it.
-        if (fromLocation && pathChanged) focusPage();
+        if (!fromLocation || !pathChanged) return;
+        if (opensForTyping.current && toLocation.pathname === "/search") focusSearchBox();
+        else focusPage();
+        opensForTyping.current = false;
       }),
     [router],
   );
@@ -290,8 +296,12 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
       }
       if (!opensSearch(event)) return;
       event.preventDefault();
-      if (router.state.location.pathname === "/search") focusPage();
-      else void router.navigate({ to: "/search" });
+      if (router.state.location.pathname === "/search") {
+        focusSearchBox();
+        return;
+      }
+      opensForTyping.current = true;
+      void router.navigate({ to: "/search" });
     }
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);

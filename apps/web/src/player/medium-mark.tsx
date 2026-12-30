@@ -1,17 +1,37 @@
-import type { Medium } from "@soundfold/core";
+import { type Medium, mediumOfKind } from "@soundfold/core";
 import { MARK_WIDTH, markPaths } from "@soundfold/design";
+import { kindText } from "@soundfold/text";
+
+/** What an item of a mixed list is, in words, after the small shape of its Medium. */
+export function KindLine({
+  kind,
+  more,
+  share,
+}: {
+  readonly kind: keyof typeof mediumOfKind;
+  /** What comes after the kind, such as who made it. */
+  readonly more: string;
+  readonly share?: number;
+}) {
+  return (
+    <>
+      <MediumMark medium={mediumOfKind[kind]} share={share} />
+      {kindText(kind, more)}
+    </>
+  );
+}
 
 /**
  * The shape of a Medium, small enough for a line of text. What was heard is in the main color. The words
  * beside it say which Medium it is, so a screen reader leaves it out.
  */
-export function MediumMark({
+function MediumMark({
   medium,
   share = 0,
 }: {
   readonly medium: Medium;
   /** How much of it was heard, from 0 to 1. */
-  readonly share?: number;
+  readonly share?: number | undefined;
 }) {
   return (
     <span

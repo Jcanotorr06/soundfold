@@ -1,4 +1,5 @@
 import type {
+  Medium,
   RunningBooksLibrary,
   RunningMusicLibrary,
   RunningShowsLibrary,
@@ -19,6 +20,12 @@ interface Libraries {
   readonly shows: RunningShowsLibrary;
 }
 export type LibraryKind = keyof Libraries;
+/** Which library has the items of a Medium. */
+export const libraryOf = {
+  music: "music",
+  audiobook: "books",
+  podcast: "shows",
+} as const satisfies Readonly<Record<Medium, LibraryKind>>;
 
 export function useRunningLibrary<Kind extends LibraryKind>(
   kind: Kind,

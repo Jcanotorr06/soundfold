@@ -5,6 +5,7 @@ import {
   makeFetchNetwork,
   makeHome,
   makeNotices,
+  makeSearch,
   makeSettings,
   MusicOnDevice,
   MusicSource,
@@ -168,18 +169,17 @@ export const activeTab = Effect.runSync(
         if (upNext) yield* upNext.setForeground(!document.hidden);
         const sources = { music, "books-and-shows": spoken };
         yield* followSourceRetries(sources, musicLibrary, booksAndShows, core);
+        const libraries = {
+          music: musicLibrary,
+          books: booksAndShows.books,
+          shows: booksAndShows.shows,
+        };
+        const connections = { music: music.state, spoken: spoken.state };
         return {
           core,
-          libraries: {
-            music: musicLibrary,
-            books: booksAndShows.books,
-            shows: booksAndShows.shows,
-          },
-          home: makeHome(
-            { music: musicLibrary, books: booksAndShows.books, shows: booksAndShows.shows },
-            core.state,
-            { music: music.state, spoken: spoken.state },
-          ),
+          libraries,
+          home: makeHome(libraries, core.state, connections),
+          search: yield* makeSearch(libraries, connections),
           sources,
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };

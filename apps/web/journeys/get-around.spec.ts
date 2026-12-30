@@ -79,7 +79,8 @@ test("Ctrl+K opens Search, and only the keyboard gets around", async ({ browserN
   await expect(heading(page, "Library")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page).toHaveURL("/search");
-  await expect(heading(page, "Search")).toBeFocused();
+  // Ready to type.
+  await expect(page.getByRole("searchbox")).toBeFocused();
 
   const home = navigation(page).getByRole("link", { name: "Home" });
   // Safari reaches links with Option+Tab, but no key does in Playwright's WebKit on Windows.
