@@ -1,4 +1,5 @@
 import {
+  MOST_ADDED,
   SourceFailure,
   type Album,
   type LibraryName,
@@ -31,6 +32,10 @@ export const libraryReply = {
       song: Schema.optional(Schema.Array(Schema.Unknown)),
     }),
   ),
+  albumList2: Schema.optional(
+    Schema.Struct({ album: Schema.optional(Schema.Array(Schema.Unknown)) }),
+  ),
+  album: Schema.optional(Schema.Struct({ song: Schema.optional(Schema.Array(Schema.Unknown)) })),
 };
 const Reply = Schema.Struct(libraryReply);
 
@@ -117,8 +122,9 @@ const readArtists = reader("artist", RawArtist, nameOf);
 const readAlbums = reader("album", RawAlbum, toAlbum);
 const readTracks = reader("track", RawSong, toTrack);
 
+export type LibraryEndpoint = "search3" | "getScanStatus" | "getAlbumList2" | "getAlbum";
 type Send = (
-  endpoint: "search3" | "getScanStatus",
+  endpoint: LibraryEndpoint,
   params?: Readonly<Record<string, string>>,
 ) => SourceEffect<typeof Reply.Type>;
 
@@ -198,5 +204,32 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
       };
       return [[part], Object.keys(next).length > 0 ? Option.some(next) : Option.none()] as const;
     }),
+  );
+}
+
+/** The newest albums from one request, and then the Tracks of each from another. */
+export function readMusicForHome(send: Send): Stream.Stream<MusicLibraryPart, SourceFailure> {
+  const nothing: MusicLibraryPart = { artists: [], albums: [], tracks: [], unreadable: [] };
+  const newest = Effect.gen(function* () {
+    const { albumList2 } = yield* send("getAlbumList2", {
+      type: "newest",
+      size: String(MOST_ADDED),
+    });
+    if (!albumList2) return yield* invalidReply;
+    const { items: albums, unreadable } = yield* readAlbums(albumList2.album ?? []);
+    return { ...nothing, albums, unreadable };
+  });
+  const tracksOf = Effect.fnUntraced(function* ({ id }: Album) {
+    const { album } = yield* send("getAlbum", { id });
+    const { items: tracks, unreadable } = yield* readTracks(album?.song ?? []);
+    return { ...nothing, tracks, unreadable };
+  });
+  return Stream.unwrap(
+    Effect.map(newest, (part) =>
+      Stream.concat(
+        Stream.succeed(part),
+        Stream.fromIterable(part.albums).pipe(Stream.mapEffect(tracksOf, { concurrency: 4 })),
+      ),
+    ),
   );
 }

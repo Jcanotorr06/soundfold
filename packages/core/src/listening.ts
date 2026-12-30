@@ -149,7 +149,7 @@ const DOUBLE_TAP_MILLIS = 500;
 const WAY_BACK_SECONDS = 60;
 
 /** The Track, the Book or the Episode that a Parked Medium goes on with. */
-function parkedItem(parked: Parked) {
+export function parkedItem(parked: Parked) {
   return parked.medium === "music" ? parked.track : parkedSpoken(parked);
 }
 
@@ -316,6 +316,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Where the listener was before a jump, and how long they listened since. */
   let wayBack: { readonly from: number; heardSeconds: number } | undefined;
   let pass: TrackListening | undefined;
+  /** When the Queue was last heard. */
+  let queueLeftAt: number | undefined;
   let previous = initial;
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
@@ -342,6 +344,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       repeat,
       place: now.status === "ended" ? beginning : { index, positionSeconds },
       ...(now.status === "ended" ? { ended: true } : pass && { listening: pass }),
+      ...(queueLeftAt === undefined ? {} : { leftAt: queueLeftAt }),
     };
   }
 
@@ -738,6 +741,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     yield* FiberHandle.clear(starting);
     items = [];
     pass = undefined;
+    queueLeftAt = undefined;
     isLoaded = false;
     unshuffled = undefined;
     store.setState({
@@ -801,6 +805,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
       positionSeconds: broughtBack?.place.positionSeconds ?? 0,
     });
     pass = broughtBack?.listening;
+    queueLeftAt = broughtBack?.leftAt;
     showRecent();
     // The same Tracks at the same Place are still another Queue.
     lastKept = undefined;
@@ -868,6 +873,15 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     if (!parked || (yield* isSecondTap(on))) return undefined;
     yield* noteTap(on);
     return parked;
+  });
+
+  /** Plays a Book or an Episode from its Place. */
+  const playSpoken = Effect.fnUntraced(function* (item: SpokenItem) {
+    yield* FiberHandle.awaitEmpty(finding);
+    if (isCurrentSpoken(item)) return yield* play;
+    const spoken = findSpoken(item);
+    if (!spoken) return yield* new PlayerFailure({ reason: "unavailable" });
+    yield* switchToSpoken(spoken);
   });
 
   const orderAt = (index: number): QueueOrder => ({
@@ -977,6 +991,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     const queue = { tracks, index: place.index, unshuffled: found.unshuffled };
     choose(queue, "paused", { positionSeconds: place.positionSeconds, repeat });
     pass = found.listening;
+    queueLeftAt = found.leftAt;
   }
 
   const findKeptSpoken = Effect.gen(function* () {
@@ -1473,6 +1488,8 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
         });
+        if (store.getState().queue && isPlaying({ player: state }))
+          queueLeftAt = yield* Clock.currentTimeMillis;
         yield* countWayBack(state);
         yield* countPlay(state);
         yield* keep();
@@ -1518,13 +1535,23 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         testFiles?: PlaybackPlan["resolve"],
       ) => Effect.andThen(stopStarting, playList({ items: list, start: from }, testFiles)),
       play,
-      /** Plays a Book or an Episode from its Place. */
-      playSpoken: Effect.fnUntraced(function* (item: SpokenItem) {
-        yield* FiberHandle.awaitEmpty(finding);
-        if (isCurrentSpoken(item)) return yield* play;
-        const spoken = findSpoken(item);
-        if (!spoken) return yield* new PlayerFailure({ reason: "unavailable" });
-        yield* switchToSpoken(spoken);
+      playSpoken,
+      /**
+       * Goes on with something from a row that mixes them. It leaves the row, so a double tap would hit the
+       * next one, or a Parked Medium that has come.
+       */
+      pickUp: Effect.fnUntraced(function* ({
+        kind,
+        id,
+      }: {
+        readonly kind: "queue" | SpokenItem["kind"];
+        readonly id: string;
+      }) {
+        if (yield* isSecondTap("resume")) return;
+        yield* noteTap("resume");
+        if (kind !== "queue") return yield* playSpoken({ kind, id });
+        const recent = store.getState().recentQueues.find((queue) => queue.id === id);
+        if (recent) yield* bringBack(recent);
       }),
       /** Goes on with a Parked Medium, at its Place and speed. Whatever is current is Parked. */
       resume: Effect.fnUntraced(function* (medium: Medium) {
@@ -1668,6 +1695,7 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
         }
         yield* setAside;
         owner = device?.connection.getState().source;
+        queueLeftAt = undefined;
         choose({ tracks: fitting, index: 0, unshuffled: undefined }, "paused", { repeat: "off" });
         yield* keep();
         return fitting.length;

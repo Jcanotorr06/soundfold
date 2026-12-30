@@ -49,6 +49,10 @@ function makeServer() {
     /** Happens while the library is being read. */
     whileReading: Effect.void,
     reads: 0,
+    /** What a new device gets first, and what happens after it. */
+    forHome: [] as ReadonlyArray<MusicLibraryPart>,
+    home: Effect.void as Effect.Effect<void, SourceFailure>,
+    homeReads: 0,
   };
   const source = {
     readScan: Effect.suspend(() => Effect.succeed(server.scan)),
@@ -61,6 +65,13 @@ function makeServer() {
       return Stream.concat(Stream.fromIterable(server.parts), end);
     }),
     resolveCover: (id: string) => Effect.succeed(Redacted.make(`fixture://${id}`)),
+    readMusicForHome: Stream.suspend(() => {
+      server.homeReads += 1;
+      return Stream.concat(
+        Stream.fromIterable(server.forHome),
+        Stream.fromEffectDrain(server.home),
+      );
+    }),
   };
   return { server, source };
 }
@@ -120,6 +131,52 @@ it.effect("albums and their Tracks arrive, and are there after a restart without
     expect(server.reads).toBe(1);
   }),
 );
+
+it.effect("a new device can play the newest albums before the library arrives", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makePretendStorage;
+    const newest = { ...album("9"), addedAt: 9 };
+    server.forHome = [part({ albums: [newest] }), part({ tracks: [track("z", "9", 1)] })];
+    server.parts = [];
+    server.whileReading = Effect.never;
+    const running = yield* Scope.make();
+    const library = yield* start(source, storage).pipe(Scope.provide(running));
+    yield* until(() => server.reads > 0);
+    expect(tracksOf(library, "9")).toEqual(["z"]);
+    expect(library.state.getState()).toMatchObject({ status: "loading", share: 0 });
+    yield* Scope.close(running, Exit.void);
+
+    // What the whole library no longer has doesn't stay because it came first.
+    server.parts = [first, second];
+    server.whileReading = Effect.void;
+    const again = yield* start(source, storage);
+    yield* whole(again);
+    expect(shown(again)).toEqual(["Album 1", "Album 2"]);
+
+    const { homeReads } = server;
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    const later = yield* start(source, storage);
+    yield* until(() => server.reads > 2);
+    yield* whole(later);
+    expect(server.homeReads).toBe(homeReads);
+  }),
+);
+
+for (const [mishap, home] of [
+  ["fail", Effect.fail(new SourceFailure({ reason: "server-error" }))],
+  ["never end", Effect.never],
+] as const) {
+  it.effect(`the library arrives also when the newest albums ${mishap}`, () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      server.home = home;
+      const library = yield* start(source, yield* makePretendStorage);
+      yield* whole(library);
+      expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    }),
+  );
+}
 
 it.effect("what has arrived can be used while the rest is on its way, also after a restart", () =>
   Effect.gen(function* () {

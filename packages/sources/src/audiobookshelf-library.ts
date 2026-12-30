@@ -1,4 +1,5 @@
 import {
+  MOST_ADDED,
   type Book,
   type BookCollection,
   type BooksAndShowsSourceService,
@@ -14,17 +15,22 @@ import * as Stream from "effect/Stream";
 import {
   type Ask,
   changedItems,
+  chunksOf,
   coverIdOf,
   decode,
   everyLibrary,
+  itemsInFull,
+  librariesOf,
+  libraryPath,
   list,
   pages,
+  readBegun,
+  readMe,
   text,
 } from "./audiobookshelf-lists.ts";
 import { reader } from "./read-items.ts";
 
 const Authors = Schema.Struct({ authors: list });
-const Me = Schema.Struct({ mediaProgress: list });
 
 /** A Book as the server lists it, which is only enough to tell whether it changed. */
 const ListedBook = Schema.Struct({
@@ -35,6 +41,8 @@ const ListedBook = Schema.Struct({
     metadata: Schema.Struct({ authorName: text, narratorName: text, seriesName: text }),
   }),
 });
+const Newest = Schema.Struct({ results: list });
+const NewestBook = Schema.Struct({ ...ListedBook.fields, addedAt: Schema.Finite });
 const RawBook = Schema.Struct({
   id: Schema.NonEmptyString,
   libraryId: Schema.NonEmptyString,
@@ -141,6 +149,7 @@ function isUnchanged(book: Book | undefined, { updatedAt, media }: typeof Listed
 }
 
 const readListed = reader("listed book", ListedBook, (listed) => listed);
+const readNewest = reader("listed book", NewestBook, (listed) => listed);
 const readDetails = reader("book", RawBook, toBook);
 const readAuthors = reader("author", RawAuthor, toAuthor);
 const readSeries = reader("series", RawSeries, toSeries);
@@ -201,6 +210,44 @@ export const readBooks =
     return everyLibrary(ask, "book", (path) => Stream.concat(booksOf(path), groupsOf(path)));
   };
 
+/** The Books that were begun, and the newest of every library together. */
+export const readBooksForHome = (ask: Ask): BooksAndShowsSourceService["readBooksForHome"] => {
+  const newestIn = ({ id }: { readonly id: string }) =>
+    ask(
+      "api.libraries.items",
+      `${libraryPath(id)}/items?minified=1&sort=addedAt&desc=1&limit=${MOST_ADDED}&page=0`,
+    ).pipe(
+      Effect.flatMap(decode(Newest)),
+      Effect.flatMap(({ results }) => readNewest(results)),
+    );
+  const newest = librariesOf(ask, "book").pipe(
+    Effect.flatMap((libraries) => Effect.forEach(libraries, newestIn, { concurrency: 4 })),
+    Effect.map((lists) =>
+      lists
+        .flatMap(({ items }) => items)
+        .filter(({ media }) => media.numTracks > 0)
+        .sort((one, other) => other.addedAt - one.addedAt)
+        .slice(0, MOST_ADDED)
+        .map(({ id }) => id),
+    ),
+  );
+  return Stream.unwrap(
+    Effect.map(
+      Effect.all([readBegun(ask, "book"), newest], { concurrency: "unbounded" }),
+      ([begun, added]) =>
+        Stream.fromIterable(chunksOf(Array.from(new Set([...begun, ...added])), DETAILED)).pipe(
+          Stream.mapEffect((ids) =>
+            Effect.map(itemsInFull(ask, readDetails, ids), ({ items, unreadable }) => ({
+              ...nothing,
+              books: items.filter(({ durationSeconds }) => durationSeconds > 0),
+              unreadable,
+            })),
+          ),
+        ),
+    ),
+  );
+};
+
 const ProgressItem = Schema.Struct({ libraryItemId: text, episodeId: text });
 function progressItem({ libraryItemId, episodeId }: typeof ProgressItem.Type) {
   if (episodeId) return { kind: "episode" as const, id: episodeId };
@@ -222,7 +269,7 @@ const readProgressList = reader("progress", RawProgress, (raw) => {
 
 export const readAllProgress = (ask: Ask): BooksAndShowsSourceService["readAllProgress"] =>
   Effect.gen(function* () {
-    const { mediaProgress } = yield* ask("api.me", "/api/me").pipe(Effect.flatMap(decode(Me)));
+    const { mediaProgress } = yield* readMe(ask);
     const { items } = yield* readProgressList(mediaProgress);
     // By what the progress is of, because its own ID says nothing about that.
     const unreadable = mediaProgress

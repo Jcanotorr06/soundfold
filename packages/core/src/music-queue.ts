@@ -45,6 +45,8 @@ export interface KeptQueue {
   readonly repeat: Repeat;
   readonly place: PlaybackStart;
   readonly listening?: TrackListening;
+  /** When it was last heard on this device. Missing until it is. */
+  readonly leftAt?: number;
   /** Its last Track was heard to the end. Only known until the app closes, and then it is at its start. */
   readonly ended?: boolean;
 }
@@ -90,6 +92,7 @@ const PlaceRecord = Schema.fromJsonString(
     ...Place.fields,
     repeat: Schema.optionalKey(RepeatWay),
     listening: Schema.optionalKey(TrackListening),
+    leftAt: Schema.optionalKey(Schema.Finite),
   }),
 );
 
@@ -103,6 +106,8 @@ const RecentQueue = Schema.Struct({
   repeat: RepeatWay,
   place: Place,
   listening: Schema.optionalKey(TrackListening),
+  /** When it was last heard, or replaced if it never was. Missing for one from an older app. */
+  leftAt: Schema.optionalKey(Schema.Finite),
 });
 export type RecentQueue = typeof RecentQueue.Type;
 const RecentRecord = Schema.fromJsonString(Schema.Array(RecentQueue));
@@ -163,12 +168,13 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     place,
     repeat,
     listening,
+    leftAt,
   }: KeptQueue): ReadonlyArray<StorageChange> {
     const queue = { address, username, tracks, unshuffled };
     return [
       // A Place without its Queue would be one in another Queue, so a new one takes both.
       ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening }) },
+      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt }) },
     ];
   }
 
@@ -221,6 +227,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         repeat,
         place: placeIn(track, place.value),
         ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
+        ...(place.value.leftAt === undefined ? {} : { leftAt: place.value.leftAt }),
       };
       return saved;
     }),
@@ -236,6 +243,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       const track = tracks[rest.place.index];
       if (!track) return undefined;
       const replaced: RecentQueue = {
+        leftAt: yield* Clock.currentTimeMillis,
         ...rest,
         id: yield* makeId,
         owner,

@@ -60,6 +60,28 @@ for (const credentials of signIns) {
   );
 }
 
+const byId = (one: { readonly id: string }, other: { readonly id: string }) =>
+  one.id < other.id ? -1 : 1;
+
+fixture("the newest albums and their Tracks are the same as in the whole library", () =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome(network);
+    yield* source.signIn(address, password, () => Effect.void);
+    const whole = yield* Stream.runCollect(source.readLibrary);
+    const [first, ...others] = yield* Stream.runCollect(source.readMusicForHome);
+    const albums = whole.flatMap((part) => part.albums);
+    expect(first?.albums).toEqual(
+      albums.toSorted((one, other) => (other.addedAt ?? 0) - (one.addedAt ?? 0)).slice(0, 20),
+    );
+    expect(others.flatMap((part) => part.tracks).toSorted(byId)).toEqual(
+      whole
+        .flatMap((part) => part.tracks)
+        .filter(({ albumId }) => first?.albums.some(({ id }) => id === albumId))
+        .toSorted(byId),
+    );
+  }),
+);
+
 fixture(
   "requires confirmation for the exact address and remembers only the account in the browser",
   () =>

@@ -28,13 +28,14 @@ import {
 import {
   readAllProgress,
   readBooks,
+  readBooksForHome,
   readProgress,
   saveProgress,
   dismiss,
 } from "./audiobookshelf-library.ts";
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
 import { resolveSpoken } from "./audiobookshelf-playback.ts";
-import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
+import { readEpisodeNotes, readShows, readShowsForHome } from "./audiobookshelf-shows.ts";
 import { audiobookshelfUpNext } from "./audiobookshelf-up-next.ts";
 
 const Status = Schema.Struct({
@@ -269,6 +270,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     readUpNext: Effect.flatMap(upNext, (list) => list.readUpNext),
     changeUpNext: (...args) => Effect.flatMap(upNext, (list) => list.changeUpNext(...args)),
     readShows: readShows(ask),
+    readBooksForHome: readBooksForHome(ask),
+    readShowsForHome: readShowsForHome(ask),
     readEpisodeNotes: readEpisodeNotes(ask),
     readAllProgress: readAllProgress(ask),
     readProgress: readProgress(ask),
@@ -361,6 +364,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       BooksAndShowsSourceService,
       | "readBooks"
       | "readShows"
+      | "readBooksForHome"
+      | "readShowsForHome"
       | "readEpisodeNotes"
       | "readAllProgress"
       | "readProgress"

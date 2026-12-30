@@ -192,6 +192,12 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
       readLibrary: Stream.fromEffect(
         request("read-library", Effect.succeed({ tracks, albums, artists, unreadable: [] })),
       ),
+      readMusicForHome: Stream.fromEffect(
+        request(
+          "read-music-for-home",
+          Effect.succeed({ tracks, albums, artists: [], unreadable: [] }),
+        ),
+      ),
       readScan: request("read-scan", Effect.succeed({ finishedAt: 1, trackCount: tracks.length })),
       resolveCover: (id) =>
         request(
@@ -308,6 +314,38 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
               unchanged: shows.flatMap(({ id }) => (known(id) ? [id] : [])),
               unreadable: [],
               share: 1,
+            })),
+          ),
+        ),
+      readBooksForHome: Stream.fromEffect(
+        request(
+          "read-books-for-home",
+          Effect.succeed({
+            books,
+            unchanged: [],
+            authors: [],
+            series: [],
+            collections: [],
+            unreadable: [],
+            share: 0,
+          }),
+        ),
+      ),
+      readShowsForHome: (publishedSince) =>
+        Stream.fromEffect(
+          request(
+            "read-shows-for-home",
+            Effect.sync(() => ({
+              shows: shows.filter(({ episodes }) =>
+                episodes.some(
+                  ({ id, publishedAt = 0 }) =>
+                    publishedAt >= publishedSince ||
+                    progress.get(`episode/${id}`)?.finished === false,
+                ),
+              ),
+              unchanged: [],
+              unreadable: [],
+              share: 0,
             })),
           ),
         ),

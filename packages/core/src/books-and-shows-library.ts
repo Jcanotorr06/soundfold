@@ -11,7 +11,7 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
-import { makeShowViews } from "./show-views.ts";
+import { makeShowViews, NEW } from "./show-views.ts";
 import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import {
   Book,
@@ -45,7 +45,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
   source: Pick<
     BooksAndShowsSourceService,
     "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
-  >,
+  > &
+    Partial<Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome">>,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   device: { readonly storage: StorageService; readonly openCovers: OpenCovers },
 ) {
@@ -54,6 +55,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     Effect.orElseSucceed(() => noStorage),
   );
   const covers = yield* makeCovers(source.resolveCover);
+  const { readBooksForHome, readShowsForHome } = source;
 
   const names = Schema.fromJsonString(Schema.Array(LibraryName));
   const bookKinds = {
@@ -78,6 +80,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     storage,
     kinds: bookKinds,
     listed: [bookKinds.books, bookKinds.authors, bookKinds.series, bookKinds.collections],
+    readFirst: readBooksForHome && (() => readBooksForHome),
     read: () => source.readBooks(bookKinds.books.get),
     put(part: BooksLibraryPart, put) {
       put(bookKinds.books, part.books);
@@ -102,6 +105,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     storage,
     kinds: { shows },
     listed: [shows],
+    readFirst: readShowsForHome && (() => readShowsForHome(now - NEW)),
     read: () => source.readShows(shows.get),
     put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
     forget: forgetShows,

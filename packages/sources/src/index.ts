@@ -17,7 +17,13 @@ import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { libraryReply, readLibrary, readScan } from "./navidrome-library.ts";
+import {
+  type LibraryEndpoint,
+  libraryReply,
+  readLibrary,
+  readMusicForHome,
+  readScan,
+} from "./navidrome-library.ts";
 import { makePlaylists, type PlaylistEndpoint, playlistReply } from "./navidrome-playlists.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
@@ -30,13 +36,12 @@ const Starred2 = Schema.Struct({
 const favouriteId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }));
 const favouriteParameter = { track: "id", album: "albumId", artist: "artistId" } as const;
 /** What needs the listener to be signed in. */
-type LibraryEndpoint =
-  | "search3"
-  | "getScanStatus"
+type SignedInEndpoint =
   | "scrobble"
   | "getStarred2"
   | "star"
   | "unstar"
+  | LibraryEndpoint
   | StreamEndpoint
   | PlaylistEndpoint;
 
@@ -125,7 +130,7 @@ const authenticate = (credentials: Credentials) =>
 
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | LibraryEndpoint,
+  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | SignedInEndpoint,
   credentials?: Credentials,
   params: Params = {},
   body?: string,
@@ -189,7 +194,7 @@ export const makeNavidrome = (network: NetworkService) => {
         ? Effect.succeed({ address: connected.address, ...session })
         : Effect.fail(fail("sign-in-required"));
     });
-    const ask = (endpoint: LibraryEndpoint, params?: Params, body?: string) =>
+    const ask = (endpoint: SignedInEndpoint, params?: Params, body?: string) =>
       Effect.flatMap(signedIn, ({ address, credentials }) =>
         send(address, endpoint, credentials, params, body),
       );
@@ -229,6 +234,7 @@ export const makeNavidrome = (network: NetworkService) => {
     });
     return {
       readLibrary: readLibrary(ask),
+      readMusicForHome: readMusicForHome(ask),
       readScan: readScan(ask),
       reportPlay: (trackId, playedAt) =>
         Effect.asVoid(ask("scrobble", { id: trackId, time: String(playedAt), submission: "true" })),
@@ -307,6 +313,7 @@ export const makeNavidrome = (network: NetworkService) => {
       Pick<
         MusicSourceService,
         | "readLibrary"
+        | "readMusicForHome"
         | "readScan"
         | "resolveCover"
         | "resolveTrack"

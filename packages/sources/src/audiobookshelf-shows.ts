@@ -9,7 +9,11 @@ import {
   coverIdOf,
   decode,
   everyLibrary,
+  itemsInFull,
+  librariesOf,
+  libraryPath,
   list,
+  readBegun,
   text,
 } from "./audiobookshelf-lists.ts";
 import { reader } from "./read-items.ts";
@@ -43,11 +47,18 @@ const RawEpisode = Schema.Struct({
   duration: Schema.Finite,
   audioFile: Schema.Struct({ metadata: Schema.Struct({ filename: Schema.String }) }),
 });
+const Recent = Schema.Struct({ episodes: list });
+const RecentEpisode = Schema.Struct({
+  id: Schema.NonEmptyString,
+  libraryItemId: Schema.NonEmptyString,
+  publishedAt: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+});
 const Notes = Schema.Struct({ description: text });
 
 const withoutExtension = (filename: string) => filename.replace(/\.[^.]+$/u, "");
 
 const readListed = reader("listed show", ListedShow, (listed) => listed);
+const readRecent = reader("new episode", RecentEpisode, (raw) => raw);
 const readRawShows = reader("show", RawShow, (raw) => raw);
 const readRawEpisodes = reader("episode", RawEpisode, (raw) => raw);
 
@@ -67,36 +78,43 @@ const toEpisode = (
 /** With the notes of every Episode, a Show can be megabytes, so each is asked for on its own. */
 const DETAILED = 1;
 
+const toShow = (known: (showId: string) => Show | undefined) =>
+  Effect.fnUntraced(function* (raw: typeof RawShow.Type) {
+    const { id, libraryId, addedAt, updatedAt, media } = raw;
+    const { title, titleIgnorePrefix, author } = media.metadata;
+    const { items, unreadable } = yield* readRawEpisodes(media.episodes);
+    // One that can't be read now stays as it was.
+    const arrived = new Set(items.map((episode) => episode.id));
+    // Without an ID, it could be any of those that didn't arrive.
+    const isAny = unreadable.includes(undefined);
+    const kept = (known(id)?.episodes ?? []).filter(
+      (episode) => !arrived.has(episode.id) && (isAny || unreadable.includes(episode.id)),
+    );
+    const show: Show = {
+      id,
+      title,
+      ...(titleIgnorePrefix ? { sortTitle: titleIgnorePrefix } : {}),
+      ...(media.coverPath ? { coverId: coverIdOf("items", id, updatedAt) } : {}),
+      libraryId,
+      addedAt,
+      ...(author ? { author } : {}),
+      episodes: [...items.map((episode) => toEpisode(raw, episode)), ...kept],
+      episodeCount: media.episodes.length,
+      updatedAt,
+    };
+    return show;
+  });
+
+const readDetails = (known: (showId: string) => Show | undefined) =>
+  Effect.fnUntraced(function* (raws: ReadonlyArray<unknown>) {
+    const { items, unreadable } = yield* readRawShows(raws);
+    return { items: yield* Effect.forEach(items, toShow(known)), unreadable };
+  });
+
 /** Reads every library of Shows that the server has as if they were one. */
 export const readShows =
   (ask: Ask): BooksAndShowsSourceService["readShows"] =>
   (known) => {
-    const toShow = Effect.fnUntraced(function* (raw: typeof RawShow.Type) {
-      const { id, libraryId, addedAt, updatedAt, media } = raw;
-      const { title, titleIgnorePrefix, author } = media.metadata;
-      const { items, unreadable } = yield* readRawEpisodes(media.episodes);
-      // One that can't be read now stays as it was.
-      const arrived = new Set(items.map((episode) => episode.id));
-      // Without an ID, it could be any of those that didn't arrive.
-      const isAny = unreadable.includes(undefined);
-      const kept = (known(id)?.episodes ?? []).filter(
-        (episode) => !arrived.has(episode.id) && (isAny || unreadable.includes(episode.id)),
-      );
-      const show: Show = {
-        id,
-        title,
-        ...(titleIgnorePrefix ? { sortTitle: titleIgnorePrefix } : {}),
-        ...(media.coverPath ? { coverId: coverIdOf("items", id, updatedAt) } : {}),
-        libraryId,
-        addedAt,
-        ...(author ? { author } : {}),
-        episodes: [...items.map((episode) => toEpisode(raw, episode)), ...kept],
-        episodeCount: media.episodes.length,
-        updatedAt,
-      };
-      return show;
-    });
-
     return everyLibrary(ask, "podcast", (path) =>
       changedItems(ask, path, {
         readListed,
@@ -105,11 +123,7 @@ export const readShows =
           const show = known(id);
           return show?.updatedAt === updatedAt && show.episodeCount === media.numEpisodes;
         },
-        readDetails: (raws) =>
-          Effect.gen(function* () {
-            const { items, unreadable } = yield* readRawShows(raws);
-            return { items: yield* Effect.forEach(items, toShow), unreadable };
-          }),
+        readDetails: readDetails(known),
         atOnce: DETAILED,
       }).pipe(
         Stream.map(({ items: shows, unchanged, unreadable, share }) => ({
@@ -118,6 +132,57 @@ export const readShows =
           unreadable,
           share,
         })),
+      ),
+    );
+  };
+
+/** How many of a library's new Episodes a new device looks at first. */
+const NEWEST = 20;
+
+/** The server leaves finished Episodes out of its newest ones. */
+export const readShowsForHome =
+  (ask: Ask): BooksAndShowsSourceService["readShowsForHome"] =>
+  (publishedSince) => {
+    const newIn = ({ id }: { readonly id: string }) =>
+      ask(
+        "api.libraries.recent-episodes",
+        `${libraryPath(id)}/recent-episodes?limit=${NEWEST}&page=0`,
+      ).pipe(
+        Effect.flatMap(decode(Recent)),
+        Effect.flatMap(({ episodes }) => readRecent(episodes)),
+      );
+    const withNew = librariesOf(ask, "podcast").pipe(
+      Effect.flatMap((libraries) => Effect.forEach(libraries, newIn, { concurrency: 4 })),
+      Effect.map((lists) =>
+        lists
+          .flatMap(({ items }) => items)
+          .filter(({ publishedAt }) => (publishedAt ?? 0) >= publishedSince)
+          .map(({ libraryItemId }) => libraryItemId),
+      ),
+    );
+    return Stream.unwrap(
+      Effect.map(
+        Effect.all([readBegun(ask, "podcast"), withNew], { concurrency: "unbounded" }),
+        ([begun, recent]) =>
+          Stream.fromIterable(new Set([...begun, ...recent])).pipe(
+            Stream.mapEffect(
+              (id) =>
+                itemsInFull(
+                  ask,
+                  readDetails(() => undefined),
+                  [id],
+                ),
+              {
+                concurrency: 4,
+              },
+            ),
+            Stream.map(({ items: shows, unreadable }) => ({
+              shows,
+              unchanged: [],
+              unreadable,
+              share: 0,
+            })),
+          ),
       ),
     );
   };

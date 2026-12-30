@@ -8,7 +8,7 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
 import { makeKeptItems } from "./kept-items.ts";
-import { type LibraryState, makeLibraryCopy } from "./library-copy.ts";
+import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
@@ -38,6 +38,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     Partial<
       Pick<
         MusicSourceService,
+        | "readMusicForHome"
         | "readFavourites"
         | "setFavourite"
         | "reportPlay"
@@ -118,10 +119,21 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     store.setState(({ version }) => ({ version: version + 1, status, share }));
   }
 
+  /** Keeps what arrived, and gives which kinds changed. */
+  function put(part: MusicLibraryPart) {
+    const changed = { albums: false, tracks: false, artists: false };
+    for (const album of part.albums) if (albums.put(album)) changed.albums = true;
+    for (const track of part.tracks) if (tracks.put(track)) changed.tracks = true;
+    for (const artist of part.artists) if (artists.put(artist)) changed.artists = true;
+    return changed;
+  }
+
   /** Whether this run has read everything once, even if a scan made it miss something. */
   let readOnce = false;
 
   const check = Effect.gen(function* () {
+    if (source.readMusicForHome && copy.scannedAt() === undefined && !readOnce)
+      yield* readForHome("music", source.readMusicForHome, (part) => publish(put(part)));
     const before = yield* source.readScan;
     const scannedAt = copy.scannedAt();
     if (scannedAt !== undefined && scannedAt === before.finishedAt) return;
@@ -137,25 +149,11 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     const unreadable = new Set<string | undefined>();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: MusicLibraryPart) {
-      let [newAlbums, newTracks, newArtists] = [false, false, false];
-      for (const album of part.albums) {
-        seen.albums.add(album.id);
-        if (albums.put(album)) newAlbums = true;
-      }
-      for (const track of part.tracks) {
-        seen.tracks.add(track.id);
-        if (tracks.put(track)) newTracks = true;
-      }
-      for (const artist of part.artists) {
-        seen.artists.add(artist.id);
-        if (artists.put(artist)) newArtists = true;
-      }
+      for (const { id } of part.albums) seen.albums.add(id);
+      for (const { id } of part.tracks) seen.tracks.add(id);
+      for (const { id } of part.artists) seen.artists.add(id);
       for (const id of part.unreadable) unreadable.add(id);
-      publish(
-        { albums: newAlbums, tracks: newTracks, artists: newArtists },
-        undefined,
-        Math.min(1, seen.tracks.size / Math.max(1, before.trackCount)),
-      );
+      publish(put(part), undefined, Math.min(1, seen.tracks.size / Math.max(1, before.trackCount)));
       // When storage is full, trying again with ever more would only slow down the rest.
       if (saves) saves = Option.isSome(yield* Effect.option(copy.save));
     });

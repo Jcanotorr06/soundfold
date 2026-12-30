@@ -95,6 +95,14 @@ function makeServer() {
     progress: [] as ReadonlyArray<Progress & SpokenItem>,
     progressFailure: undefined as SourceFailure["reason"] | undefined,
     progressReads: 0,
+    /** What a new device gets first. */
+    booksForHome: [] as ReadonlyArray<BooksLibraryPart>,
+    showsForHome: [] as ReadonlyArray<ShowsLibraryPart>,
+    homeReads: 0,
+    /** Since when an Episode had to be published. */
+    since: undefined as number | undefined,
+    /** Happens before the whole library arrives. */
+    beforeReading: Effect.void,
   };
   const source = {
     readBooks: (known: (id: string) => Book | undefined) =>
@@ -102,15 +110,29 @@ function makeServer() {
         server.reads += 1;
         server.known.push(["1", "2", "3"].filter((id) => known(id)));
         const { failure } = server;
-        return Stream.concat(
-          Stream.fromIterable(server.parts),
-          failure ? Stream.fail(new SourceFailure({ reason: failure })) : Stream.empty,
+        return Stream.fromEffectDrain(server.beforeReading).pipe(
+          Stream.concat(Stream.fromIterable(server.parts)),
+          Stream.concat(
+            failure ? Stream.fail(new SourceFailure({ reason: failure })) : Stream.empty,
+          ),
         );
       }),
     readShows: (_known: (id: string) => Show | undefined) =>
       Stream.suspend(() => {
         server.showReads += 1;
-        return Stream.fromIterable(server.shows);
+        return Stream.concat(
+          Stream.fromEffectDrain(server.beforeReading),
+          Stream.fromIterable(server.shows),
+        );
+      }),
+    readBooksForHome: Stream.suspend(() => {
+      server.homeReads += 1;
+      return Stream.fromIterable(server.booksForHome);
+    }),
+    readShowsForHome: (publishedSince: number) =>
+      Stream.suspend(() => {
+        server.since = publishedSince;
+        return Stream.fromIterable(server.showsForHome);
       }),
     readEpisodeNotes: () => Effect.sync(() => server.notes),
     readAllProgress: Effect.suspend(() => {
@@ -170,6 +192,35 @@ it.effect("Books arrive, and are there after a restart without asking again with
     yield* whole(again);
     expect(shown(again)).toEqual(["Book 1", "Book 2"]);
     expect(server.reads).toBe(1);
+  }),
+);
+
+it.effect("a new device has the Books and Shows for Home before the libraries arrive", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    yield* TestClock.setTime(100 * DAY);
+    server.booksForHome = [part({ books: [book("2"), book("gone")], share: 0 })];
+    server.showsForHome = [
+      showsPart({ shows: [show("signal", [episode("a", { publishedAt: 99 * DAY })])], share: 0 }),
+    ];
+    server.progress = [listenedTo("2")];
+    server.beforeReading = Effect.sleep("1 minute");
+    const storage = yield* makePretendStorage;
+    const library = yield* start(source, storage);
+    yield* until(() => server.reads > 0 && server.showReads > 0);
+    expect(library.unfinished().map(({ book: { title } }) => title)).toEqual(["Book 2"]);
+    expect(idsOf(library.shows.newEpisodes("published"))).toEqual(["a"]);
+    expect(server.since).toBe(70 * DAY);
+    expect(library.state.getState()).toMatchObject({ status: "loading", share: 0 });
+
+    yield* whole(library);
+    // What the whole library doesn't have was only there because it came first.
+    expect(shown(library)).toEqual(["Book 1", "Book 2"]);
+
+    yield* TestClock.adjust("61 minutes");
+    yield* whole(yield* start(source, storage));
+    yield* until(() => server.reads > 1);
+    expect(server.homeReads).toBe(1);
   }),
 );
 
