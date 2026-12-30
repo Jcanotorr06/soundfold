@@ -88,6 +88,10 @@ How the offers look is in [Screens](screens.md#when-playback-ends).
 
 It works for all three Mediums, for a number of minutes or to the end of the chapter, Episode or Track. It is used up once it fires. A timer in minutes fades out over its last 30 seconds. A timer set to the end of a chapter, Episode or Track stops exactly there, at full volume.
 
+The minute timer counts elapsed time from when it is set. It stays set through seeks, pauses and changes of Medium. A timer set to an end is for the current Chapter, Episode or Track. Choosing another item or seeking to or past the chosen end turns it off. A Book without a Chapter at the current Place only offers minutes.
+
+The volume comes back for the next play. A sleep pause keeps its Place, including at the end of a Chapter, Episode or Track. It does not finish a Book or Episode or remove an Episode from Up Next. An armed timer lasts only while the app is running.
+
 ## Resuming
 
 Music resumes exactly where it was. Books and Episodes go back a little, and this can be switched off:

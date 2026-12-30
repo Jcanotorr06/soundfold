@@ -45,6 +45,7 @@ import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
 import { CurrentSpeed } from "./speed-select.tsx";
+import { SleepTimerButton } from "./sleep-timer.tsx";
 import {
   useChapterName,
   useCurrentBook,
@@ -245,6 +246,7 @@ function Playing({
         className={`mt-2 flex-row items-center justify-end gap-2 ${library === undefined ? "" : "flex-wrap"}`}
       >
         {buttons}
+        <SleepTimerButton />
         {Boolean(list) && (
           <Pressable
             accessibilityRole="button"

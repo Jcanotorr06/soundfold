@@ -165,7 +165,7 @@ export const finishItem = (player: PlayerService) =>
     yield* events.pipe(
       Stream.filter((event) => event.type === "state"),
       Stream.takeUntil(({ state }) => {
-        if (state.status === "ended" || state.status === "failed") return true;
+        if (state.status === "ended" || state.status === "failed" || state.sleepPaused) return true;
         wasNearEnd ||= state.positionSeconds >= nearEnd;
         return wasNearEnd && state.positionSeconds > 0 && state.positionSeconds < nearEnd;
       }),
@@ -307,6 +307,20 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
 
       const resolve = (item: PlaybackItem) => Effect.succeed(fixture.media(item.id));
       const beginning = { index: 0, positionSeconds: 0 };
+      step = "sleep-at-the-end-before-the-next-track";
+      yield* player.prepare({ items: [first, next], start: beginning, resolve });
+      yield* player.setSleepTimer({ kind: "track", item: first, positionSeconds: 60 });
+      yield* player.play;
+      yield* fixture.finishItem;
+      const slept = yield* player.snapshot;
+      yield* check(
+        slept.status === "paused" &&
+          slept.sleepPaused === true &&
+          slept.item?.id === first.id &&
+          slept.positionSeconds === 60,
+        step,
+      );
+
       step = "end-a-list-that-got-shorter";
       yield* player.prepare({ items: [first, next], start: beginning, resolve });
       yield* player.play;
@@ -491,6 +505,19 @@ export function checkSpokenAudio(
     yield* fixture.finishItem;
     const music = yield* player.snapshot;
     yield* check(music.item?.id === track.id && music.speed === 1, step);
+
+    step = "sleep-at-a-chapter-boundary-in-a-later-file";
+    yield* prepare(0, 60.5);
+    const bedtime = yield* player.observe;
+    yield* player.setSleepTimer({ kind: "chapter", item: book, positionSeconds: 62 });
+    yield* player.play;
+    yield* bedtime.pipe(
+      Stream.filter((event) => event.type === "state" && event.state.sleepPaused === true),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    const slept = yield* player.snapshot;
+    yield* check(slept.status === "paused" && isAt(slept, 62, 1.2), step);
   }).pipe(Effect.scoped, (checks) => withinLimit(checks, () => step));
 }
 

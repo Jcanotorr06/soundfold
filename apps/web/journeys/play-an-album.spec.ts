@@ -171,6 +171,44 @@ test("a screen reader isn't told of each second", async ({ page }) => {
   await expect(line(page)).toHaveAttribute("aria-valuetext", /^0 seconds of /u);
 });
 
+test("a sleep timer can be changed or turned off and stops before the next Track", async ({
+  page,
+}) => {
+  await openAlbum(page);
+  await row(page, "Undertow").click();
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await button(page, "Pause").click();
+  const timer = button(page, "Sleep timer");
+  await timer.press("Enter");
+  const choices = page.getByRole("dialog", { name: "Sleep timer" });
+  await expect(choices.getByRole("button", { name: "End of chapter" })).toHaveCount(0);
+  await expect(choices.getByRole("button", { name: "End of Episode" })).toHaveCount(0);
+  await choices.getByRole("button", { name: "15 minutes" }).click();
+  await expect(timer).toHaveAccessibleDescription(/(?:minutes?|seconds?) left$/u);
+  await expect(timer).toBeFocused();
+
+  await timer.click();
+  await choices.getByLabel("Custom time in minutes").fill("2");
+  await choices.getByRole("button", { name: "Set timer" }).click();
+  await expect(timer).toHaveAccessibleDescription(/(?:1 minute .+|2 minutes) left/u);
+  await timer.click();
+  await choices.getByRole("button", { name: "Off", exact: true }).click();
+  await expect(timer).not.toHaveAttribute("aria-describedby");
+
+  // The third Track is another item in the same gapless FLAC buffer.
+  await line(page).press("Home");
+  await pressTimes(page, "ArrowRight", 7);
+  await expect(line(page)).toHaveValue("35");
+  await timer.click();
+  await choices.getByRole("button", { name: "End of Track" }).click();
+  await button(page, "Play").click();
+  await expect(button(page, "Pause")).toBeVisible();
+  await expect(button(page, "Play")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Undertow", { exact: true })).toBeVisible();
+  await expect(line(page)).toHaveValue("40");
+  await expect(timer).not.toHaveAttribute("aria-describedby");
+});
+
 test("the Queue, its Place and the volume are there after a restart, paused", async ({ page }) => {
   await openAlbum(page);
   await row(page, "Undertow").click();

@@ -35,6 +35,7 @@ import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
 import { CurrentSpeed } from "./speed-select.tsx";
+import { SleepTimerButton } from "./sleep-timer.tsx";
 import {
   useChapterName,
   useCurrentBook,
@@ -223,13 +224,12 @@ function Playing({
       <div className="mt-4">
         <PlayerControls />
       </div>
-      <div
-        className={`mx-auto mt-6 flex items-center gap-2 ${library === undefined ? "max-w-72" : "max-w-80 flex-wrap justify-end"}`}
-      >
+      <div className="mx-auto mt-6 flex max-w-96 flex-wrap items-center justify-end gap-2">
         <div className="grow">
           <Volume />
         </div>
         {buttons}
+        <SleepTimerButton />
         {Boolean(list) && (
           <Button
             variant="ghost"

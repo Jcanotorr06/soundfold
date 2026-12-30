@@ -31,6 +31,8 @@ import {
   PlayerFailure,
   type PlayerSnapshot,
   type Repeat,
+  type SleepTimer,
+  type SleepTimerEnd,
 } from "./player.ts";
 import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
 import {
@@ -97,6 +99,8 @@ export type Offer = Parked & {
 };
 
 export type ListeningState = {
+  readonly sleepTimer: SleepTimer | undefined;
+  readonly sleepTimeLeft: number | undefined;
   /** What is played and where. A Queue that was found again shows as paused before a player has it. */
   readonly player: PlayerSnapshot;
   /** The Tracks of the Queue. `player.index` is the current one. */
@@ -136,6 +140,29 @@ export const currentSpoken = ({ book, episode }: ListeningState) => book ?? epis
 /** Which Chapter of the current Book its Place is in. It is -1 when there is none. */
 export const currentChapter = ({ book, player }: ListeningState) =>
   book ? chapterAt(book, player.positionSeconds) : -1;
+
+export const sleepTimerMinutes = [15, 30, 45, 60] as const;
+export const sleepMinutesAllowed = (minutes: number) =>
+  Number.isSafeInteger(minutes) && minutes > 0 && Number.isSafeInteger(minutes * 60_000);
+
+export function sleepSecondsLeft({ sleepTimer, sleepTimeLeft, player }: ListeningState) {
+  if (!sleepTimer) return undefined;
+  if (sleepTimer.kind === "time") return sleepTimeLeft;
+  return Math.ceil(Math.max(0, sleepTimer.positionSeconds - player.positionSeconds) / player.speed);
+}
+
+/** The end that can be chosen for the current Medium and Place. */
+export function sleepTimerEnd(
+  book: Book | undefined,
+  { item, positionSeconds }: PlayerSnapshot,
+): SleepTimerEnd | undefined {
+  if (!item || !(positionSeconds < item.durationSeconds)) return undefined;
+  if (item.medium === "music") return "track";
+  if (item.medium === "podcast") return "episode";
+  return book?.chapters.some((chapter) => chapter.startSeconds <= positionSeconds)
+    ? "chapter"
+    : undefined;
+}
 
 /** Whether Next has nowhere to go. */
 export const isLastTrack = ({ queue, player, repeat }: ListeningState) =>
@@ -305,11 +332,14 @@ export const startListening = Effect.fnUntraced(function* (
   const places = spokenDevice && (yield* openSpokenPlaces(spokenDevice.storage));
   /** Gets ready to play, until a pause or another list. */
   const starting = yield* FiberHandle.make<void, PlayerFailure>();
+  const sleepCountdown = yield* FiberHandle.make<void, never>();
   /** Looks for the Queue, and the Book or the Episode, that an earlier run kept. */
   const finding = yield* FiberHandle.make<void, never>();
   const initial = yield* player.snapshot;
   const store = createStore<ListeningState>(() => ({
     player: initial,
+    sleepTimer: undefined,
+    sleepTimeLeft: undefined,
     queue: undefined,
     shuffled: false,
     repeat: "off",
@@ -584,14 +614,26 @@ export const startListening = Effect.fnUntraced(function* (
       if (!spoken) return;
       const { durationSeconds } = spoken;
       const last = placeFor(mediaOf(spoken));
-      const finished = now.status === "ended" || isAtEnd(durationSeconds, now.positionSeconds);
+      const slept = now.sleepPaused === true;
+      const finished =
+        !slept && (now.status === "ended" || isAtEnd(durationSeconds, now.positionSeconds));
       const positionSeconds = finished ? durationSeconds : now.positionSeconds;
       const isAt = (place: number) => Math.abs(place - positionSeconds) <= LANDING_SECONDS;
-      if (unheard && !finished && (isAt(unheard.from) || isAt(unheard.to))) return;
+      if (
+        unheard &&
+        !slept &&
+        (!finished || (last?.slept && now.status !== "ended")) &&
+        (isAt(unheard.from) || isAt(unheard.to))
+      )
+        return;
       unheard = undefined;
       const moved = Math.abs(positionSeconds - (last?.positionSeconds ?? 0));
       const isProgress = isPlaying({ player: now }) && !afterSeek;
-      if (last?.finished === finished && (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0))
+      if (
+        last?.finished === finished &&
+        (last.slept === true) === slept &&
+        (isProgress ? moved < SAVE_EVERY_SECONDS : moved === 0)
+      )
         return;
       const known = spokenStart?.before === last?.serverTime ? spokenStart?.known : undefined;
       spokenStart = undefined;
@@ -600,6 +642,7 @@ export const startListening = Effect.fnUntraced(function* (
         {
           positionSeconds,
           finished,
+          slept,
           leftAt: yield* Clock.currentTimeMillis,
           ...known,
         },
@@ -805,10 +848,11 @@ export const startListening = Effect.fnUntraced(function* (
     from: number,
     isElsewhere: boolean,
   ) {
-    const leftAt = placeFor(item)?.leftAt ?? 0;
+    const place = placeFor(item);
+    const leftAt = place?.leftAt ?? 0;
     const away = (yield* Clock.currentTimeMillis) - leftAt;
     const back = spokenDevice?.settings.getState().goBackOnResume
-      ? secondsBack(away, isElsewhere)
+      ? secondsBack(away, isElsewhere || place?.slept === true)
       : 0;
     return Math.max(0, from - back);
   });
@@ -1353,11 +1397,16 @@ export const startListening = Effect.fnUntraced(function* (
       const { status } = store.getState().player;
       // A player would say whether it has ended. One that isn't loaded has to be told here.
       const hasEnded = spoken && isAtEnd(spoken.durationSeconds, positionSeconds);
-      if (!isWaiting()) showPlayer({ positionSeconds });
+      if (!isWaiting()) showPlayer({ positionSeconds, sleepPaused: false });
       else if (hasEnded) {
         yield* leaveUpNext(mediaOf(spoken));
         showPlayer({ positionSeconds, status: "ended" });
-      } else showPlayer({ positionSeconds, ...(status === "ended" && { status: "paused" }) });
+      } else
+        showPlayer({
+          positionSeconds,
+          sleepPaused: false,
+          ...(status === "ended" && { status: "paused" }),
+        });
     }
     yield* keep(true);
   });
@@ -1482,7 +1531,9 @@ export const startListening = Effect.fnUntraced(function* (
     unheard = { from, to };
     if (to === now.positionSeconds) return yield* player.play;
     showPlayer({ positionSeconds: to });
-    yield* together(player.seek(to), player.play);
+    // The player can be at the very end after a sleep pause. Land before asking it to start.
+    if (now.sleepPaused) yield* Effect.andThen(player.seek(to), player.play);
+    else yield* together(player.seek(to), player.play);
   });
 
   const play = Effect.gen(function* () {
@@ -1494,6 +1545,49 @@ export const startListening = Effect.fnUntraced(function* (
     else if (spoken && !isPlaying({ player: now }))
       yield* start(resumeLoadedSpoken(spoken, now), true);
     else yield* player.play;
+  });
+
+  const setSleepTimer = Effect.fnUntraced(function* (choice: number | SleepTimerEnd | "off") {
+    if (choice === "off") return yield* player.setSleepTimer(undefined);
+    const now = yield* here;
+    const { item } = now;
+    if (!item || now.status === "ended") return yield* invalidPosition;
+    if (typeof choice === "number") {
+      if (!sleepMinutesAllowed(choice)) return yield* invalidPosition;
+      const deadline = (yield* Clock.currentTimeMillis) + choice * 60_000;
+      return yield* player.setSleepTimer({ kind: "time", deadline });
+    }
+    const { book } = store.getState();
+    if (sleepTimerEnd(book, now) !== choice) return yield* invalidPosition;
+    const nextChapter =
+      choice === "chapter"
+        ? book?.chapters.find(({ startSeconds }) => startSeconds > now.positionSeconds)
+        : undefined;
+    yield* player.setSleepTimer({
+      kind: choice,
+      item,
+      positionSeconds: nextChapter?.startSeconds ?? item.durationSeconds,
+    });
+  });
+
+  const showSleepTimer = Effect.fnUntraced(function* (sleepTimer: SleepTimer | undefined) {
+    yield* FiberHandle.clear(sleepCountdown);
+    if (sleepTimer?.kind !== "time") {
+      store.setState({ sleepTimer, sleepTimeLeft: undefined });
+      return;
+    }
+    yield* FiberHandle.run(
+      sleepCountdown,
+      Effect.gen(function* () {
+        while (true) {
+          const left = Math.max(0, sleepTimer.deadline - (yield* Clock.currentTimeMillis));
+          store.setState({ sleepTimer, sleepTimeLeft: Math.ceil(left / 1000) });
+          if (left === 0) return;
+          yield* Effect.sleep(left % 1000 || 1000);
+        }
+      }),
+      { startImmediately: true },
+    );
   });
 
   const isCurrentSpoken = (item: SpokenItem) => {
@@ -1586,6 +1680,7 @@ export const startListening = Effect.fnUntraced(function* (
     putPlace(item, {
       positionSeconds: spoken.durationSeconds,
       finished: true,
+      slept: false,
       serverTime: progress.updatedAt,
     });
     yield* savePlaces;
@@ -1683,6 +1778,7 @@ export const startListening = Effect.fnUntraced(function* (
     state: { getState: store.getState, subscribe: store.subscribe },
     retryProgress: progressSync?.signal ?? Effect.void,
     fail,
+    showSleepTimer,
     /** Hears what the player says it does. */
     follow: (state: PlayerSnapshot) =>
       Effect.gen(function* () {
@@ -1748,6 +1844,7 @@ export const startListening = Effect.fnUntraced(function* (
         testFiles?: PlaybackPlan["resolve"],
       ) => Effect.andThen(stopStarting, playList({ items: list, start: from }, testFiles)),
       play,
+      setSleepTimer,
       playSpoken,
       /**
        * Goes on with something from a row that mixes them. It leaves the row, so a double tap would hit the
@@ -1832,6 +1929,7 @@ export const startListening = Effect.fnUntraced(function* (
             media,
             {
               finished,
+              slept: false,
               positionSeconds,
               leftAt,
               ...(place?.serverTime === before ? knownOf(progress, read) : {}),

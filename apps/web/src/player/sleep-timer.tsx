@@ -1,0 +1,120 @@
+import { Dialog } from "@base-ui/react/dialog";
+import { useLingui } from "@lingui/react/macro";
+import {
+  sleepMinutesAllowed,
+  sleepSecondsLeft,
+  sleepTimerEnd,
+  sleepTimerMinutes,
+  type SleepTimerEnd,
+} from "@soundfold/core";
+import { backdrop } from "@soundfold/design";
+import { clockText, sleepEndText, sleepMinutesText, sleepRemainingText } from "@soundfold/text";
+import * as Result from "effect/Result";
+import { useId, useState } from "react";
+
+import { Button } from "#components/ui/button.tsx";
+import { useCommand } from "../use-command.ts";
+import { useCore, useListening } from "./use-player.ts";
+
+export function SleepTimerButton() {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState("");
+  const description = useId();
+  const end = useListening(({ book, player }) => sleepTimerEnd(book, player));
+  const left = useListening(sleepSecondsLeft);
+  if (!core) return null;
+
+  const choose = async (choice: number | SleepTimerEnd | "off") => {
+    const result = await run(core.commands.player.setSleepTimer(choice));
+    if (Result.isSuccess(result)) setOpen(false);
+  };
+  const name = t`Sleep timer`;
+  const minutes = Number(custom);
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(shown) => {
+        setOpen(shown);
+        if (shown) setCustom("");
+      }}
+    >
+      <Dialog.Trigger
+        render={<Button variant={left === undefined ? "ghost" : "secondary"} />}
+        aria-label={name}
+        aria-describedby={left === undefined ? undefined : description}
+      >
+        {name}
+        {left !== undefined && (
+          <>
+            <span aria-hidden className="tabular-nums">
+              {clockText(left)}
+            </span>
+            <span id={description} className="sr-only">
+              {sleepRemainingText(left)}
+            </span>
+          </>
+        )}
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Backdrop
+          className="fixed inset-0 z-50 bg-(--sleep-backdrop)"
+          style={{ "--sleep-backdrop": backdrop }}
+        />
+        <Dialog.Popup className="fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border bg-card p-6 text-card-foreground shadow-lg">
+          <Dialog.Title className="text-title">{name}</Dialog.Title>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {sleepTimerMinutes.map((preset) => (
+              <Button
+                key={preset}
+                variant="secondary"
+                className="min-h-11"
+                onClick={() => void choose(preset)}
+              >
+                {sleepMinutesText(preset)}
+              </Button>
+            ))}
+            {end && (
+              <Button
+                variant="secondary"
+                className="col-span-2 min-h-11"
+                onClick={() => void choose(end)}
+              >
+                {sleepEndText(end)}
+              </Button>
+            )}
+          </div>
+          <form
+            className="mt-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (sleepMinutesAllowed(minutes)) void choose(minutes);
+            }}
+          >
+            <label className="block text-body">
+              {t`Custom time in minutes`}
+              <input
+                type="number"
+                value={custom}
+                required
+                min={1}
+                onChange={(event) => setCustom(event.target.value)}
+                className="mt-2 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              />
+            </label>
+            <div className="mt-6 flex flex-wrap justify-between gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void choose("off")}
+              >{t`Off`}</Button>
+              <Button type="submit" disabled={!sleepMinutesAllowed(minutes)}>{t`Set timer`}</Button>
+            </div>
+          </form>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

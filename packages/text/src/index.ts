@@ -8,6 +8,7 @@ import type {
   Offer,
   SearchResult,
   SearchState,
+  SleepTimerEnd,
   SourceFailure,
   SourceKind,
   SourceStatus,
@@ -182,6 +183,22 @@ export function clockText(seconds: number): string {
   const { hours, minutes, rest } = clockParts(seconds);
   return hours === 0 ? `${minutes}:${pad(rest)}` : `${hours}:${pad(minutes)}:${pad(rest)}`;
 }
+
+export function sleepEndText(end: SleepTimerEnd): string {
+  switch (end) {
+    case "chapter":
+      return t`End of chapter`;
+    case "episode":
+      return t`End of Episode`;
+    case "track":
+      return t`End of Track`;
+  }
+}
+
+export const sleepMinutesText = (minutes: number): string =>
+  plural(minutes, { one: "# minute", other: "# minutes" });
+
+export const sleepRemainingText = (seconds: number): string => t`${spokenClock(seconds)} left`;
 
 /** The suggested title for a bookmark, using the Chapter and its position in the Book. */
 export function bookmarkTitle({ positionSeconds, chapter, savedTitle }: BookmarkSpot): string {

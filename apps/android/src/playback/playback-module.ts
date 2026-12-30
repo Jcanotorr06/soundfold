@@ -29,6 +29,9 @@ interface PlaybackModule {
   ) => { readonly remove: () => void };
   /** The buttons beside the main ones, on the notification and in a car. */
   readonly showButtons: (buttons: ReadonlyArray<ExtraButton>) => void;
+  /** A null position means the end of the Media3 item. A null ID disarms it. */
+  readonly sleepAt: (mediaId: string | null, positionMs: number | null, token: number) => void;
+  readonly sleepBoundaryFired: () => number | null;
 }
 
 export const playbackModule = () =>

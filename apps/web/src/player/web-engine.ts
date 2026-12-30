@@ -1,6 +1,7 @@
 import {
   HLS,
   idlePlayer,
+  isSleepItem,
   isSpoken,
   type PlaybackFile,
   type PlaybackItem,
@@ -11,6 +12,8 @@ import {
   type PlayerSnapshot,
   type Repeat,
   silenceLimits,
+  sleepFadeSeconds,
+  type SleepTimer,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
@@ -163,6 +166,8 @@ export function startWebEngine(
   let loader: Loader | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let published = idlePlayer;
+  let sleepTimer: SleepTimer | undefined;
+  let sleepPaused = false;
   let positionRevision = 0;
   /** Where the element last had to load its file again. */
   let brokenOff: { readonly index: number; readonly from: number } | undefined;
@@ -232,6 +237,7 @@ export function startWebEngine(
       seekingLimited:
         direct !== null && (direct.seekingLimited === true || reachable < direct.seconds - 1),
       speed,
+      sleepPaused,
     };
   }
 
@@ -244,7 +250,8 @@ export function startWebEngine(
       state.positionSeconds === published.positionSeconds &&
       state.positionRevision === published.positionRevision &&
       state.seekingLimited === published.seekingLimited &&
-      state.speed === published.speed;
+      state.speed === published.speed &&
+      state.sleepPaused === published.sleepPaused;
     if (same) return;
     published = state;
     emit({ type: "state", state });
@@ -332,6 +339,47 @@ export function startWebEngine(
     output.follow(active.element, levelsOf(active));
   }
 
+  function armSleep(next: SleepTimer | undefined) {
+    if (next === sleepTimer) return;
+    sleepTimer = next;
+    emit({ type: "sleep-timer", timer: next });
+  }
+
+  /** Maps the chosen Place to the element's own timeline, including a gapless join. */
+  function sleepBoundary() {
+    if (!sleepTimer || sleepTimer.kind === "time" || !isSleepItem(sleepTimer.item, item()))
+      return undefined;
+    const { positionSeconds } = sleepTimer;
+    const section = active.sections.find(
+      (candidate) =>
+        candidate.turn === turn &&
+        candidate.offset < positionSeconds &&
+        (candidate.isLast || positionSeconds <= endOf(candidate)),
+    );
+    if (!section) return undefined;
+    if (section.isLast && positionSeconds === section.item.durationSeconds) {
+      return section.end ?? active.sections.find((next) => next.turn > turn)?.start;
+    }
+    return section.start + positionSeconds - section.offset;
+  }
+
+  function stopForSleep(at?: number, boundary?: number) {
+    armSleep(undefined);
+    if (!wanted || finished) return false;
+    wanted = false;
+    sleepPaused = true;
+    answerPlay?.();
+    const { element } = active;
+    const section = sectionAt(active, element.currentTime);
+    const positionSeconds =
+      at ?? (section && section.turn > turn ? item()?.durationSeconds : position());
+    element.pause();
+    if (boundary !== undefined && element.currentTime !== boundary) element.currentTime = boundary;
+    resting = positionSeconds;
+    output.rest();
+    return true;
+  }
+
   async function playElement() {
     opening = true;
     await output.opened();
@@ -371,6 +419,20 @@ export function startWebEngine(
   function look() {
     const now = performance.now();
     const time = active.element.currentTime;
+    const boundary = sleepBoundary();
+    if (sleepTimer?.kind === "time" && Date.now() >= sleepTimer.deadline) {
+      if (stopForSleep()) return;
+    } else if (
+      sleepTimer &&
+      sleepTimer.kind !== "time" &&
+      wanted &&
+      boundary !== undefined &&
+      time >= boundary
+    ) {
+      stopForSleep(sleepTimer.positionSeconds, boundary);
+      return;
+    }
+    if (sleepPaused) return;
     if (time !== lastTime && !active.element.paused && !active.element.seeking) {
       movedAt = now;
       resting = undefined;
@@ -378,7 +440,18 @@ export function startWebEngine(
     lastTime = time;
     const section = sectionAt(active, time);
     if (section && isLater(section)) {
-      if (section.turn > turn) publishEndOfTrack();
+      if (section.turn > turn) {
+        if (
+          sleepTimer &&
+          sleepTimer.kind !== "time" &&
+          isSleepItem(sleepTimer.item, item()) &&
+          wanted
+        ) {
+          stopForSleep(sleepTimer.positionSeconds, section.start);
+          return;
+        }
+        publishEndOfTrack();
+      }
       moveTo(section, section.index);
       resting = undefined;
       // A list that repeats would otherwise add to them forever.
@@ -397,6 +470,15 @@ export function startWebEngine(
     const following = section && stepAfter(section);
     const next = following && indexAt(following.turn);
     if (isAtEnd && !isMoving() && following && next !== undefined) {
+      if (
+        sleepTimer &&
+        sleepTimer.kind !== "time" &&
+        isSleepItem(sleepTimer.item, item()) &&
+        section.isLast
+      ) {
+        stopForSleep(sleepTimer.positionSeconds);
+        return;
+      }
       // Heard to the end, and what follows hasn't arrived.
       publish();
       moveTo(following, next);
@@ -415,12 +497,25 @@ export function startWebEngine(
   function tick() {
     clearTimeout(timer);
     if (list && !finished) look();
+    const left =
+      sleepTimer?.kind === "time" ? (sleepTimer.deadline - Date.now()) / 1000 : undefined;
+    if (left !== undefined && left <= 0) stopForSleep();
+    const boundary = wanted ? sleepBoundary() : undefined;
+    output.followSleep(
+      left !== undefined && left > 0 ? { left, duration: sleepFadeSeconds } : undefined,
+      boundary === undefined ? undefined : { element: active.element, position: boundary },
+      sleepPaused,
+    );
     if (active.sections.length > 0) followGain();
     publish();
     for (const check of waiting) check();
-    if (!wanted) return;
+    if (!wanted && !(left !== undefined && left > 0)) return;
     const { currentTime, playbackRate } = active.element;
-    const joins = active.sections.map(({ start }) => ((start - currentTime) * 1000) / playbackRate);
+    const joins = wanted
+      ? active.sections.map(({ start }) => ((start - currentTime) * 1000) / playbackRate)
+      : [];
+    if (boundary !== undefined) joins.push(((boundary - currentTime) * 1000) / playbackRate);
+    if (left !== undefined) joins.push(left * 1000);
     // Just after the next join, so that the Track shown changes with the sound.
     timer = setTimeout(tick, Math.min(TICK, ...joins.filter((join) => join > 0)) + 1);
   }
@@ -980,6 +1075,22 @@ export function startWebEngine(
     if (deck !== active || !list) return;
     const last = deck.sections.at(-1);
     if (!last) return;
+    if (sleepPaused) return;
+    if (sleepTimer?.kind === "time" && sleepTimer.deadline <= Date.now() && stopForSleep()) {
+      tick();
+      return;
+    }
+    if (
+      sleepTimer &&
+      sleepTimer.kind !== "time" &&
+      isSleepItem(sleepTimer.item, item()) &&
+      last.turn === turn &&
+      (last.isLast || sleepTimer.positionSeconds <= endOf(last)) &&
+      stopForSleep(sleepTimer.positionSeconds)
+    ) {
+      tick();
+      return;
+    }
     const following = stepAfter(last);
     const next = indexAt(following.turn);
     if (next === undefined) {
@@ -1074,6 +1185,13 @@ export function startWebEngine(
   async function jump(next: number, seconds: number): Promise<void> {
     if (!isPosition(next, seconds)) throw failure("invalid-position");
     publish();
+    if (
+      sleepTimer &&
+      sleepTimer.kind !== "time" &&
+      (next !== index || seconds >= sleepTimer.positionSeconds)
+    )
+      armSleep(undefined);
+    sleepPaused = false;
     if (finished) {
       if (finished === "ended") wanted = false;
       return openAt(next, seconds);
@@ -1157,6 +1275,13 @@ export function startWebEngine(
         list = before;
         throw failure("invalid-position");
       }
+      if (
+        sleepTimer &&
+        sleepTimer.kind !== "time" &&
+        !isSleepItem(sleepTimer.item, plan.items[plan.start.index])
+      )
+        armSleep(undefined);
+      sleepPaused = false;
       approximateMp3.clear();
       book = undefined;
       // So that it counts as another item, with its own speed.
@@ -1181,6 +1306,8 @@ export function startWebEngine(
     },
     play: async (): Promise<void> => {
       if (!list) throw failure("invalid-position");
+      if (sleepTimer?.kind === "time" && sleepTimer.deadline <= Date.now() && !wanted)
+        armSleep(undefined);
       output.open();
       if (wanted && isMoving()) return;
       answerPlay?.();
@@ -1191,17 +1318,26 @@ export function startWebEngine(
         else done();
       };
       answerPlay = answer;
+      const atSleepEnd = sleepPaused && active.element.ended;
+      sleepPaused = false;
       wanted = true;
       silentSince = undefined;
       if (finished === "ended") startAgain(list.start.index, list.start.positionSeconds);
       else if (finished) startAgain(index, position());
-      else {
+      else if (atSleepEnd) {
+        onEnded(active);
+        if (status() === "ended") answer();
+      } else {
         void playElement();
         tick();
       }
       return promise;
     },
     pause,
+    setSleepTimer: (next: SleepTimer | undefined) => {
+      armSleep(next);
+      tick();
+    },
     seek: (seconds: number) => jump(index, seconds),
     skipTo: (next: number) => jump(next, 0),
     setSpeed: (value: number) => {
