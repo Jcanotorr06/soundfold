@@ -114,6 +114,9 @@ export function makeLibraryViews(
   const pages = makeMemo<string, AlbumWithTracks | undefined>();
   let tracksByName: ReadonlyArray<Track> = [];
   let playedHere: Played | undefined;
+  let everything:
+    | { readonly albums: ReadonlyArray<Album>; readonly tracks: ReadonlyArray<Track> }
+    | undefined;
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
   let artistGroups: ReadonlyMap<string, AlbumGroup> | undefined;
   let genreGroups: ReadonlyMap<string, AlbumGroup> | undefined;
@@ -233,6 +236,11 @@ export function makeLibraryViews(
 
   return {
     albums: albumsIn,
+    /** All albums and Tracks in no order, which takes no time. It is another one once an item has changed. */
+    everything: () => (everything ??= { albums: albums.all(), tracks: tracks.all() }),
+    /** When this device last played each album and Track. It is another one once something was played. */
+    playTimes,
+    playedGroups,
     /** Every column's usual way is A to Z, the shortest or the newest first. */
     tracks: tracksIn,
     /** When a Track was last played, as far as the server or this device knows. */
@@ -323,6 +331,7 @@ export function makeLibraryViews(
       }) {
         if (!changed.albums && !changed.tracks && !changed.artists) return;
         playedHere = undefined;
+        everything = undefined;
         if (changed.albums) albumLists.forget();
         if (changed.tracks) {
           trackLists.forget();

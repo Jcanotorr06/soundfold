@@ -32,8 +32,8 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
   // The other screens have no tab of their own, such as Settings.
   const tabs = new Map<string, Tab>([
     ["index", { label: t`Home`, icon: "house", current: "houseFill" }],
-    ["library", { label: t`Library`, icon: "stack", current: "stackFill" }],
-    ["search", { label: t`Search`, icon: "magnifyingGlass", current: "magnifyingGlassFill" }],
+    ["(library)", { label: t`Library`, icon: "stack", current: "stackFill" }],
+    ["(search)", { label: t`Search`, icon: "magnifyingGlass", current: "magnifyingGlassFill" }],
   ]);
   return (
     // A touch beside the card goes to the screen.

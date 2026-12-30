@@ -43,7 +43,7 @@ const SPECIAL = new RegExp(`[${Object.keys(PLAIN).join("")}]`, "gu");
 const ASCII = /^[\0-\x7f]*$/u;
 
 /** Without capitals and accents. */
-function plain(name: string) {
+export function plain(name: string) {
   const lower = name.toLowerCase();
   if (ASCII.test(lower)) return lower;
   return lower
@@ -86,6 +86,10 @@ const compareNames = (one: Keyed<LibraryName>, other: Keyed<LibraryName>) =>
   compare(one.key, other.key) ||
   compare(one.item.title, other.item.title) ||
   compare(one.item.id, other.item.id);
+
+/** Which of two items comes first in order of name. */
+export const compareItemNames = (one: LibraryName, other: LibraryName) =>
+  compareNames(withKey(one), withKey(other));
 
 export const sortByName = <Item extends LibraryName>(items: Iterable<Item>): ReadonlyArray<Item> =>
   Array.from(items, withKey)

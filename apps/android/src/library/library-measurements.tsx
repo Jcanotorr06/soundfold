@@ -7,6 +7,7 @@ import { useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { SearchMeasurementsScreen } from "../search/search-measurements.tsx";
 import { appOpened, startedAt } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumLink } from "./album-grid.tsx";
@@ -15,7 +16,7 @@ import { useMusicLibrary } from "./use-music-library.ts";
 
 // Measures the library copy on a real device, at soundfold://library-measurements in builds made with
 // EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1. It isn't part of the app. Add ?list= and one of the lists below
-// to scroll through it while measuring frames.
+// to scroll through it while measuring frames, or ?list=search to measure search.
 
 let albumsAfter: number | undefined;
 let readyAfter: number | undefined;
@@ -31,12 +32,6 @@ export const watchLibrary = async () => {
 };
 
 const Tracks = Schema.fromJsonString(Schema.Array(Track));
-const plain = (text: string) =>
-  text
-    // oxlint-disable-next-line lingui/no-unlocalized-strings -- The name of a Unicode form.
-    .normalize("NFD")
-    .replace(/[\u0300-\u036F]/gu, "")
-    .toLowerCase();
 
 function timed<A>(work: () => A) {
   const start = performance.now();
@@ -61,19 +56,12 @@ function measure(tracks: ReadonlyArray<Track>) {
   const records = Array.from({ length: Math.ceil(tracks.length / 500) }, (_, index) =>
     JSON.stringify(tracks.slice(index * 500, (index + 1) * 500)),
   );
-  const [prepare, texts] = timed(() =>
-    tracks.map(({ title, artist }) => plain(`${title}\n${artist}`)),
-  );
-  const search = (words: string) => usually(() => texts.filter((text) => text.includes(words)));
   return {
     tracks: tracks.length,
     albumsReadyMs: Math.round(albumsAfter ?? -1),
     libraryReadyMs: Math.round(readyAfter ?? -1),
     parseMs: usually(() => records.map((record) => JSON.parse(record) as unknown)),
     parseAndCheckMs: usually(() => records.map((record) => Schema.decodeSync(Tracks)(record))),
-    prepareSearchMs: prepare,
-    searchCommonMs: search("track"),
-    searchAbsentMs: search("zzzz"),
   };
 }
 
@@ -86,6 +74,7 @@ export function LibraryMeasurementsScreen() {
   const albums = useMusicLibrary((running) => running.albums("name")) ?? [];
   const [results, setResults] = useState("");
   const allTracks = () => albums.flatMap(({ id }) => library?.album(id)?.tracks ?? []);
+  if (list === "search") return <SearchMeasurementsScreen />;
   if (list?.endsWith("tracks")) return <TrackList list={list} tracks={allTracks()} />;
   if (list === "flat-albums") {
     return (

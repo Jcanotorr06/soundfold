@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable } from "react-native";
 
-import { WithMenu } from "../components/menu.tsx";
+import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -29,17 +29,32 @@ export function PlaylistGrid({
   );
 }
 
-export function PlaylistTile({
-  playlist: { id, title, owner, coverId, trackCount, tracks },
-}: {
-  readonly playlist: PlaylistWithTracks;
-}) {
+/** What the menu of a playlist holds, once it opens. Nothing can be done with an empty one. */
+export function usePlaylistMenu() {
   const { t } = useLingui();
-  const router = useRouter();
   const run = useCommand();
   const core = useCore();
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
+  return ({ id, tracks }: PlaylistWithTracks): ReadonlyArray<MenuItem> => [
+    {
+      name: t`Play`,
+      onPress: () => core && void run(core.commands.player.playTracks(tracks, 0)),
+    },
+    {
+      name: t`Shuffle`,
+      onPress: () => core && void run(core.commands.player.playShuffled(tracks)),
+    },
+    ...addToQueue(() => tracks),
+    ...addToPlaylist(() => tracks, id),
+  ];
+}
+
+export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
+  const { id, title, owner, coverId, trackCount, tracks } = playlist;
+  const { t } = useLingui();
+  const router = useRouter();
+  const menu = usePlaylistMenu();
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   const facts = [
     // Its Tracks may still arrive with the library.
@@ -63,26 +78,9 @@ export function PlaylistTile({
       ))}
     </Pressable>
   );
-  // Nothing can be done with an empty one.
   if (tracks.length === 0) return link();
   return (
-    <WithMenu
-      name={title}
-      items={() => [
-        {
-          name: t`Play`,
-          onPress: () => core && void run(core.commands.player.playTracks(tracks, 0)),
-        },
-        {
-          name: t`Shuffle`,
-          onPress: () => core && void run(core.commands.player.playShuffled(tracks)),
-        },
-        ...addToQueue(() => tracks),
-        ...addToPlaylist(() => tracks, id),
-      ]}
-      className="relative"
-      belowCover
-    >
+    <WithMenu name={title} items={() => menu(playlist)} className="relative" belowCover>
       {link}
     </WithMenu>
   );

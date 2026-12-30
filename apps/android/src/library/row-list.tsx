@@ -42,6 +42,9 @@ export function RowList<Item extends { readonly id: string }>({
         data={items}
         keyExtractor={({ id }, index) => keys?.[index] ?? id}
         recycleItems
+        // Search has a text box in its header. A tap on a row counts at once, and scrolling makes room.
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         estimatedItemSize={rowHeight(fontScale, smallLines, 0)}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: covered + 32 }}

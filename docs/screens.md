@@ -121,7 +121,12 @@ On Android phone, a **Downloaded** filter works in all three.
 
 ## Search
 
-One [ranked list](library-data.md#search), best match first whatever its Medium. Each result [names its Medium](accessibility-and-text.md#design-rules), and filters narrow the list to Music, Books or Shows.
+One [ranked list](library-data.md#search), best match first whatever its Medium. Each result [names its Medium](accessibility-and-text.md#design-rules), and filters narrow the list to Music, Books or Shows. With only one Medium there are no filters.
+
+- **A tap** plays a Track and queues the rest of its album from there. Anything else opens its page. Each result has the heart, the buttons and the menu that it has elsewhere.
+- **How much was found** is above the results, and a screen reader says it. While a library is still loading, it also says that search covers what has arrived so far.
+- **Going back** finds the same words, filter and results, until the app closes. On the phone, a page opened from a result stays in Search, so the back button returns there.
+- **Ctrl+K** puts focus in the search box and selects its words, so that typing replaces them. A link to Search puts focus on the heading, like any other page.
 
 ## Player
 

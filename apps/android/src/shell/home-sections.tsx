@@ -183,7 +183,7 @@ function PickUpButton({
     >
       <LibraryCover coverId={coverId} library={library} />
       <Text className={`mt-3 text-body text-foreground ${besideMenu}`}>{title}</Text>
-      <KindLine kind={item.kind} by={by} share={share} className={besideMenu} />
+      <KindLine kind={item.kind} more={by} share={share} className={besideMenu} />
       <Text className="text-caption text-muted-foreground">{shown}</Text>
     </Pressable>
   );

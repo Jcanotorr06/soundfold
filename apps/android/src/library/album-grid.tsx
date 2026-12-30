@@ -40,28 +40,32 @@ export const AlbumTile = (props: ComponentProps<typeof AlbumLink>) => (
   </>
 );
 
+/** What the menu of an album holds, once it opens. */
+export function useAlbumMenu() {
+  const library = useMusicLibrary((running) => running);
+  const addToQueue = useAddToQueue();
+  const addToPlaylist = useAddToPlaylist();
+  const goToArtist = useGoToArtist();
+  return ({ id, artistIds }: Album) => {
+    const tracks = () => library?.album(id)?.tracks ?? [];
+    return [...addToQueue(tracks), ...addToPlaylist(tracks), ...goToArtist(artistIds)];
+  };
+}
+
 export function AlbumLink({
-  album: { id, title, artist, artistIds, coverId },
+  album,
   isMixed = false,
 }: {
   readonly album: Album;
   /** Among other Mediums, it says that it is an album. */
   readonly isMixed?: boolean;
 }) {
+  const { id, title, artist, coverId } = album;
   const router = useRouter();
-  const library = useMusicLibrary((running) => running);
-  const addToQueue = useAddToQueue();
-  const addToPlaylist = useAddToPlaylist();
-  const goToArtist = useGoToArtist();
+  const menu = useAlbumMenu();
   const by = isMixed ? kindText("album", artist) : artist;
-  const tracks = () => library?.album(id)?.tracks ?? [];
   return (
-    <WithMenu
-      name={title}
-      items={() => [...addToQueue(tracks), ...addToPlaylist(tracks), ...goToArtist(artistIds)]}
-      className="relative"
-      belowCover
-    >
+    <WithMenu name={title} items={() => menu(album)} className="relative" belowCover>
       {(openMenu) => (
         <Pressable
           accessibilityRole="link"
@@ -73,7 +77,7 @@ export function AlbumLink({
           <LibraryCover coverId={coverId} />
           <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
           {isMixed ? (
-            <KindLine kind="album" by={artist} className="pe-9" />
+            <KindLine kind="album" more={artist} className="pe-9" />
           ) : (
             <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
           )}

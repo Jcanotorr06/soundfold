@@ -12,7 +12,7 @@ name: Gets around with the bottom bar, links and the back button
     text: Library
     selected: true
 - tapOn: Search
-- assertVisible: There is nothing to search yet.
+- assertVisible: What do you want to hear?
 - back
 - assertVisible: Welcome to Soundfold
 

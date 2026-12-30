@@ -22,12 +22,12 @@ import {
 import { PlaylistPage } from "./library/playlist-page.tsx";
 import { ShowPage } from "./library/show-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
+import { SearchPage } from "./search/search-page.tsx";
 import { AboutPage } from "./settings/about-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
-import { SearchPage } from "./shell/search-page.tsx";
 
 const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
 const getParentRoute = () => rootRoute;

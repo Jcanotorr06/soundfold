@@ -23,10 +23,32 @@ export function PlaylistGrid({
   );
 }
 
-export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
+/** Not for an empty one, because nothing can be done with that. */
+export function PlaylistMenuItems({
+  playlist: { id, tracks },
+}: {
+  readonly playlist: PlaylistWithTracks;
+}) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
+  return (
+    <>
+      <DropdownMenuItem
+        onClick={() => core && void run(core.commands.player.playTracks(tracks, 0))}
+      >
+        {t`Play`}
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => core && void run(core.commands.player.playShuffled(tracks))}>
+        {t`Shuffle`}
+      </DropdownMenuItem>
+      <AddToQueueItems tracks={() => tracks} />
+      <AddToPlaylistItem tracks={() => tracks} except={id} />
+    </>
+  );
+}
+
+export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
   const { id, title, owner, coverId, trackCount, tracks } = playlist;
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   const link = (
@@ -44,29 +66,13 @@ export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTrac
       )}
     </Link>
   );
-  // Nothing can be done with an empty one.
   if (tracks.length === 0) return link;
   return (
     <WithMenu
       name={title}
       className="relative"
       belowCover
-      items={
-        <>
-          <DropdownMenuItem
-            onClick={() => core && void run(core.commands.player.playTracks(tracks, 0))}
-          >
-            {t`Play`}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => core && void run(core.commands.player.playShuffled(tracks))}
-          >
-            {t`Shuffle`}
-          </DropdownMenuItem>
-          <AddToQueueItems tracks={() => tracks} />
-          <AddToPlaylistItem tracks={() => tracks} except={id} />
-        </>
-      }
+      items={<PlaylistMenuItems playlist={playlist} />}
     >
       {link}
     </WithMenu>
