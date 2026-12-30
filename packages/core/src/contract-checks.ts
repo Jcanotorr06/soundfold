@@ -719,9 +719,15 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
   return episode;
 });
 
-/** Writes the Place in a Book or an Episode, also finishing it, replaying it and marking it unfinished. */
+/**
+ * Writes the Place in a Book or an Episode, also finishing it, replaying it, marking it unfinished and
+ * Dismissing it.
+ */
 export const checkSpokenProgress = Effect.fnUntraced(function* (
-  source: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress" | "readAllProgress">,
+  source: Pick<
+    BooksAndShowsSourceService,
+    "readProgress" | "saveProgress" | "readAllProgress" | "dismiss"
+  >,
   item: SpokenMedia,
   durationSeconds: number,
 ) {
@@ -733,10 +739,20 @@ export const checkSpokenProgress = Effect.fnUntraced(function* (
   yield* save(nearEnd);
   const almost = yield* read;
   yield* check(almost?.positionSeconds === nearEnd && !almost.finished, "save-near-the-end");
+  yield* source.dismiss(item);
+  const dismissed = yield* read;
+  yield* check(
+    dismissed?.dismissed === true &&
+      dismissed.positionSeconds === nearEnd &&
+      !dismissed.finished &&
+      dismissed.updatedAt >= (almost?.updatedAt ?? 0),
+    "dismiss-and-keep-the-place",
+  );
   yield* save(durationSeconds, true);
   yield* check((yield* read)?.finished === true, "mark-finished");
   yield* save(5);
   const replay = yield* read;
+  yield* check(replay?.dismissed === false, "bring-back-dismissed");
   yield* check(replay?.positionSeconds === 5 && !replay.finished, "replay-finished");
   yield* save(durationSeconds, true);
   yield* save(0);

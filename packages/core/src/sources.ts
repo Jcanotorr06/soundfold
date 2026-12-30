@@ -334,6 +334,8 @@ export interface BooksAndShowsSourceService extends SourceConnection<
     item: SpokenMedia,
     progress: Omit<Progress, "updatedAt"> & { readonly durationSeconds: number },
   ) => SourceEffect<void>;
+  /** Stops offering to resume it, on every device. Whatever Place the server has stays as it is. */
+  readonly dismiss: (item: SpokenMedia) => SourceEffect<void>;
   readonly readBookmarks: (bookId: string) => SourceEffect<ReadonlyArray<Bookmark>>;
   readonly readAllBookmarks: SourceEffect<AllBookmarks>;
   readonly saveBookmark: (bookId: string, bookmark: Bookmark) => SourceEffect<void>;
@@ -356,7 +358,12 @@ type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
   Partial<
     Pick<
       BooksAndShowsSourceService,
-      "readProgress" | "saveProgress" | "readAllBookmarks" | "saveBookmark" | "removeBookmark"
+      | "readProgress"
+      | "saveProgress"
+      | "dismiss"
+      | "readAllBookmarks"
+      | "saveBookmark"
+      | "removeBookmark"
     >
   >;
 export const BooksAndShowsSource = Context.Service<PlayableSpokenSource>(

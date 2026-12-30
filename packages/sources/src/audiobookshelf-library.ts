@@ -274,3 +274,17 @@ export const saveProgress =
         "PATCH",
       ),
     );
+
+/** Changes nothing else, because another device can have moved the Place meanwhile. */
+export const dismiss =
+  (ask: Ask): BooksAndShowsSourceService["dismiss"] =>
+  (item) =>
+    Effect.asVoid(
+      ask(
+        "api.me.progress.dismiss",
+        progressPath(item),
+        // Without the second one, the server finishes what has less than 10 seconds left.
+        { hideFromContinueListening: true, markAsFinishedTimeRemaining: 0 },
+        "PATCH",
+      ),
+    );

@@ -338,6 +338,15 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
             progress.set(spokenKey(item), { ...item, ...value, updatedAt });
           }),
         ),
+      dismiss: (item) =>
+        request(
+          "dismiss",
+          Effect.map(Clock.currentTimeMillis, (updatedAt) => {
+            const known = progress.get(spokenKey(item));
+            // It counts as a change of the progress, as it does for Audiobookshelf.
+            if (known) progress.set(spokenKey(item), { ...known, dismissed: true, updatedAt });
+          }),
+        ),
       readBookmarks: (id) =>
         request(
           "read-bookmarks",
