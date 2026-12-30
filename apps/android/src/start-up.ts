@@ -8,6 +8,7 @@ import {
   BooksAndShowsSource,
   SpokenOnDevice,
   LastListening,
+  makeHome,
   makeNotices,
   makePretendPlayer,
   makeSettings,
@@ -157,9 +158,15 @@ export const appOpened = Effect.runPromise(
       Effect.sync(() => showExtraButtons(core.state)),
       (stop) => Effect.sync(stop),
     );
+    const libraries = {
+      music: musicLibrary,
+      books: booksAndShows.books,
+      shows: booksAndShows.shows,
+    };
     return {
       core,
-      libraries: { music: musicLibrary, books: booksAndShows.books, shows: booksAndShows.shows },
+      libraries,
+      home: makeHome(libraries, core.state, { music: music.state, spoken: spoken.state }),
       sources: { music, "books-and-shows": spoken },
     };
   }).pipe(Scope.provide(app)),

@@ -173,7 +173,11 @@ tags:
 - tapOn:
     text: Dismiss The Départ .*
     waitToSettleTimeoutMs: 500
-- assertNotVisible: Resume The Départ .*
+- assertNotVisible: Dismiss The Départ .*
+# Its Queue is the latest to pick up again.
+- scrollUntilVisible:
+    element: Resume The Départ .*, Queue · Les Étincelles, Track . of 2
+    centerElement: true
 - openLink: soundfold://library
 - scrollUntilVisible:
     element: ^Music$

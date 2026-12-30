@@ -29,7 +29,7 @@ export function PlaylistGrid({
   );
 }
 
-function PlaylistTile({
+export function PlaylistTile({
   playlist: { id, title, owner, coverId, trackCount, tracks },
 }: {
   readonly playlist: PlaylistWithTracks;

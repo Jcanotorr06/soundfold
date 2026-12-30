@@ -5,8 +5,8 @@ import { lengthText, spokenLength } from "@soundfold/text";
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { BookLink } from "./book-grid.tsx";
+import { CoverRow } from "./cover-row.tsx";
 import { HeardLine } from "./heard-line.tsx";
-import { UnfinishedRow } from "./unfinished-row.tsx";
 import { useBooksLibrary } from "./use-books-library.ts";
 
 const nothing: ReadonlyArray<UnfinishedBook> = [];
@@ -16,9 +16,9 @@ export function UnfinishedBooksRow() {
   const places = useListening(({ bookPlaces }) => bookPlaces);
   const unfinished = useBooksLibrary((library) => library.unfinished(places)) ?? nothing;
   return (
-    <UnfinishedRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
+    <CoverRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
       {(one) => <Unfinished {...one} />}
-    </UnfinishedRow>
+    </CoverRow>
   );
 }
 

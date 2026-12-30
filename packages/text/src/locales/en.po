@@ -74,6 +74,7 @@ msgstr "{hours} h {rest} min"
 
 #: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
 msgstr "{length} left"
@@ -144,6 +145,7 @@ msgstr "{server} returned a server error. Try again when the server is ready."
 
 #: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/how-far.tsx
 msgid "{spoken} left"
 msgstr "{spoken} left"
@@ -690,6 +692,7 @@ msgstr "It can run in only one tab at a time."
 msgid "Jumps are limited here, and may not land exactly."
 msgstr "Jumps are limited here, and may not land exactly."
 
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "Just added"
 msgstr "Just added"
@@ -812,6 +815,7 @@ msgid "Navidrome rejected the sign-in. Check your API key or username and passwo
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
 
 #: apps/android/src/library/shows.tsx
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/shows-view.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "New Episodes"
@@ -938,6 +942,7 @@ msgstr "Pause"
 msgid "Paused"
 msgstr "Paused"
 
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "Pick up again"
 msgstr "Pick up again"
@@ -992,6 +997,7 @@ msgid "Playlist order"
 msgstr "Playlist order"
 
 #: apps/android/src/library/library-screen.tsx
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/library-page.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "Playlists"
@@ -1540,6 +1546,7 @@ msgid "Today"
 msgstr "Today"
 
 #: apps/android/src/playback/recent-queues.tsx
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/player/recent-queues.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "Track {position} of {trackCount}"

@@ -10,6 +10,7 @@ import { Uniwind } from "uniwind";
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
 import { CoreContext, useCurrentTrack, useListening } from "../playback/use-player.ts";
+import { HomeContext } from "../shell/use-home.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
 
@@ -25,11 +26,13 @@ export default function RootLayout() {
         <SourceContext.Provider value={running.sources}>
           <LibrariesContext.Provider value={running.libraries}>
             <CoreContext.Provider value={running.core}>
-              <PlayerLight>
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="player" options={{ animation: "slide_from_bottom" }} />
-                </Stack>
-              </PlayerLight>
+              <HomeContext.Provider value={running.home}>
+                <PlayerLight>
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="player" options={{ animation: "slide_from_bottom" }} />
+                  </Stack>
+                </PlayerLight>
+              </HomeContext.Provider>
             </CoreContext.Provider>
           </LibrariesContext.Provider>
         </SourceContext.Provider>

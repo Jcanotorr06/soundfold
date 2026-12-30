@@ -1,11 +1,12 @@
 import type { Book } from "@soundfold/core";
-import { namesText } from "@soundfold/text";
+import { kindText, namesText } from "@soundfold/text";
 import { useRouter } from "expo-router";
 import type { ReactElement, ReactNode } from "react";
 import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { KindLine } from "../playback/medium-mark.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useBookCompletion } from "./use-completion.ts";
@@ -26,12 +27,23 @@ export function BookGrid({
   );
 }
 
+/** What the menu of a Book holds, once it opens. */
+export function useBookMenu(book: Book) {
+  const goToBook = useGoToBook();
+  const goToAuthor = useGoToAuthor();
+  const completion = useBookCompletion(book);
+  return () => [...completion, goToBook(book.id), ...goToAuthor(book.authors)];
+}
+
 export function BookLink({
   book,
+  isMixed = false,
   spoken = "",
   children,
 }: {
   readonly book: Book;
+  /** Among other Mediums, it says that it is a Book. */
+  readonly isMixed?: boolean;
   /** What a screen reader says for `children`. */
   readonly spoken?: string;
   /** More about it, below its author. */
@@ -39,28 +51,26 @@ export function BookLink({
 }) {
   const { id, title, authors, coverId } = book;
   const router = useRouter();
-  const goToBook = useGoToBook();
-  const goToAuthor = useGoToAuthor();
-  const completion = useBookCompletion(book);
+  const menu = useBookMenu(book);
   const names = namesText(authors);
+  const by = isMixed ? kindText("book", names) : names;
   return (
-    <WithMenu
-      name={title}
-      items={() => [...completion, goToBook(id), ...goToAuthor(authors)]}
-      className="relative"
-      belowCover
-    >
+    <WithMenu name={title} items={menu} className="relative" belowCover>
       {(openMenu) => (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={[title, names, spoken].filter(Boolean).join(", ")}
+          accessibilityLabel={[title, by, spoken].filter(Boolean).join(", ")}
           className="active:opacity-80"
           onPress={() => router.push({ pathname: "/library/books/[id]", params: { id } })}
           onLongPress={openMenu}
         >
           <LibraryCover coverId={coverId} library="books" />
           <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
-          <Text className="pe-9 text-caption text-muted-foreground">{names}</Text>
+          {isMixed ? (
+            <KindLine medium="audiobook" text={by} />
+          ) : (
+            <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
+          )}
           {children}
         </Pressable>
       )}

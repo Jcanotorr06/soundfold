@@ -9,6 +9,7 @@ import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
 import { BarHeightsContext } from "./bar-heights.ts";
+import { HomeSections } from "./home-sections.tsx";
 import { ListeningLines } from "./listening-lines.tsx";
 import { Screen } from "./screen.tsx";
 
@@ -21,14 +22,17 @@ export function HomeScreen() {
   const end = useRef(0);
   const scrolled = useRef(0);
   const tell = () => setPastLines(scrolled.current >= end.current);
-  const settings = (
-    <View className="mt-section gap-4">
-      {/* The bottom bar has no room for it. */}
-      <ButtonLink href="/settings" text={t`Settings`} look="secondary" />
-    </View>
+  const rest = (
+    <>
+      <HomeSections />
+      <View className="mt-section">
+        {/* The bottom bar has no room for it. */}
+        <ButtonLink href="/settings" text={t`Settings`} look="secondary" />
+      </View>
+    </>
   );
   // Empty for a moment at the start, so that a welcome doesn't flash.
-  if (!isListening) return isLooking ? <Screen /> : <Welcome>{settings}</Welcome>;
+  if (!isListening) return isLooking ? <Screen /> : <Welcome>{rest}</Welcome>;
   return (
     <Screen
       onScroll={(top) => {
@@ -44,7 +48,7 @@ export function HomeScreen() {
       >
         <ListeningLines />
       </View>
-      {settings}
+      {rest}
     </Screen>
   );
 }
