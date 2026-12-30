@@ -14,12 +14,13 @@ const HEIGHT = 12;
 /** What an item of a mixed list is, in words, after the small shape of its Medium. */
 export function KindLine({
   kind,
-  by,
+  more,
   share = 0,
   className = "",
 }: {
   readonly kind: keyof typeof mediumOfKind;
-  readonly by: string;
+  /** What comes after the kind, such as who made it. */
+  readonly more: string;
   /** How much of it was heard, from 0 to 1. */
   readonly share?: number;
   readonly className?: string;
@@ -27,7 +28,7 @@ export function KindLine({
   return (
     <Text className={`text-caption text-muted-foreground ${className}`}>
       <Mark medium={mediumOfKind[kind]} share={share} />
-      {`  ${kindText(kind, by)}`}
+      {`  ${kindText(kind, more)}`}
     </Text>
   );
 }

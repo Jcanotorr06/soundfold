@@ -12,6 +12,7 @@ import {
   makeHome,
   makeNotices,
   makePretendPlayer,
+  makeSearch,
   makeSettings,
   MusicOnDevice,
   MusicSource,
@@ -40,6 +41,7 @@ import {
   observeDeviceNetwork,
 } from "./playback/android-player.ts";
 import { showExtraButtons } from "./playback/extra-buttons.ts";
+import { SEARCH_TURN_MILLIS } from "./search/use-search.ts";
 import { deviceNetwork } from "./sources/device-network.ts";
 import { makeDeviceCredentials } from "./storage/device-credentials.ts";
 import { openDeviceStorage } from "./storage/device-storage.ts";
@@ -180,10 +182,12 @@ export const appOpened = Effect.runPromise(
       books: booksAndShows.books,
       shows: booksAndShows.shows,
     };
+    const connections = { music: music.state, spoken: spoken.state };
     return {
       core,
       libraries,
-      home: makeHome(libraries, core.state, { music: music.state, spoken: spoken.state }),
+      home: makeHome(libraries, core.state, connections),
+      search: yield* makeSearch(libraries, connections, SEARCH_TURN_MILLIS),
       sources,
     };
   }).pipe(Scope.provide(app)),

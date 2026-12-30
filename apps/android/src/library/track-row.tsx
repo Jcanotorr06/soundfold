@@ -10,6 +10,20 @@ import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
 import { useGoToAlbum, useGoToArtist } from "./use-go-to.ts";
 
+/** What the menu of a Track holds, once it opens. */
+export function useTrackMenu() {
+  const addToQueue = useAddToQueue();
+  const addToPlaylist = useAddToPlaylist();
+  const goToAlbum = useGoToAlbum();
+  const goToArtist = useGoToArtist();
+  return (track: Track, isOnAlbum = false) => [
+    ...addToQueue(() => [track]),
+    ...addToPlaylist(() => [track]),
+    ...(isOnAlbum ? [] : [goToAlbum(track.albumId)]),
+    ...goToArtist(track.artistIds),
+  ];
+}
+
 export function TrackRow({
   track,
   albumArtist,
@@ -23,23 +37,15 @@ export function TrackRow({
   readonly onPlay: () => void;
 }) {
   const isCurrent = useListening((listening) => currentTrack(listening)?.id === track.id);
-  const addToQueue = useAddToQueue();
-  const addToPlaylist = useAddToPlaylist();
-  const goToAlbum = useGoToAlbum();
-  const goToArtist = useGoToArtist();
-  const { id, albumId, title, durationSeconds } = track;
+  const menu = useTrackMenu();
+  const { id, title, durationSeconds } = track;
   const trackNumber = showNumber ? track.trackNumber : undefined;
   const artist = track.artist === albumArtist ? "" : track.artist;
   const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);
   return (
     <WithMenu
       name={title}
-      items={() => [
-        ...addToQueue(() => [track]),
-        ...addToPlaylist(() => [track]),
-        ...(albumArtist === undefined ? [goToAlbum(albumId)] : []),
-        ...goToArtist(track.artistIds),
-      ]}
+      items={() => menu(track, albumArtist !== undefined)}
       className="flex-row items-center border-b border-border"
     >
       {(openMenu) => (
