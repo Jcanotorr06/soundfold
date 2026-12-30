@@ -33,14 +33,14 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 
 ### Screen readers
 
-- Announce only notices, errors and finished actions. Track changes and progress stay silent, so that nothing talks over the music.
-- In the browser and on Windows, moving to another page puts focus on its heading, so that a screen reader says where the listener is.
+- Announce only notices, errors, finished actions and how much a search found. Track changes and progress stay silent, so that nothing talks over the music.
+- In the browser and on Windows, moving to another page puts focus on its heading, so that a screen reader says where the listener is. Ctrl+K puts it in the search box instead.
 - The progress line is a slider that reads as "12 minutes of 3 hours".
 - Lengths and positions are read in full, such as "1 hour 2 minutes" for "1:02:00".
 
 ### Keyboard
 
-Space plays and pauses, unless a button or text box that uses it has focus. In [the table of Tracks](screens.md#the-table-of-tracks) it selects, and [while there are offers](screens.md#when-playback-ends) it scrolls the page. Ctrl+K opens search. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
+Space plays and pauses, unless a button or text box that uses it has focus. In [the table of Tracks](screens.md#the-table-of-tracks) it selects, and [while there are offers](screens.md#when-playback-ends) it scrolls the page. Ctrl+K opens search, ready to type. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
 
 ## Text
 

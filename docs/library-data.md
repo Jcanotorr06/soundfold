@@ -26,7 +26,6 @@ While the app runs, the core holds the list in memory, and storage only saves an
 | Everything stored can be used | 4.9 s | Not measured |
 | Reading the stored Tracks and checking them with Schema | 2.3 s, against 0.1 s for only reading the JSON | Not measured |
 | Sorting the Tracks when their view first opens, on December 28 | 0.4 s by name, then 0.1 s for another order | 0.1 to 0.3 s |
-| A plain text search | 16 ms, after 0.5 s to prepare the names once | Not measured |
 | Memory | 190 MB for the whole app | 68 MB of JavaScript memory |
 
 Stored Tracks are checked with Schema even though it takes most of 2.3 seconds. The albums can already be used by then, and the check finds a damaged record before it reaches the screen. The TV stage measures a TV.
@@ -62,7 +61,23 @@ One ranked list for all three Mediums, ignoring capitals and accents. No Medium 
 2. Within each step, a match on the item's own name beats one on its artist, author, narrator or series.
 3. Between equals, recently played or favourited items come first. After that, artists, albums, Books and Shows come before single Tracks and Episodes.
 
-Episodes match by title only, not by their notes.
+- **What it finds.** Artists, albums, Tracks, playlists and genres. Books, authors, series and collections. Shows and Episodes. Episodes match by title only, not by their notes.
+- **Names.** Punctuation doesn't matter either: "acdc" and "ac dc" both find "AC/DC". "The" counts as part of a name, so "The Beatles" contains "beatles" but doesn't start with it.
+- **Several words.** Each has to be found, in any order. They can be spread over an item's own name and those of its artist, author, narrator or series.
+- **Small typos.** One letter that is wrong, missing or too many, or two neighbors that changed places, in a word of 4 letters or more. Two of those in a word of 8 or more. The first letter has to be right, and so does a word with a number in it. The last word can still be unfinished.
+- **Recently played.** The latest play comes first. Then come favourites that were never played, and then the rest. What plays meanwhile changes the order only when Search opens again or its box is cleared, so results don't move while somebody types or reads.
+- **At most 200 results.** When there are more, the list says that these are the best ones.
+
+The core notes every name once, when Search first opens, and again when a library has changed, but at most once a second. Playing something doesn't count as a change. It then looks only at names with a word that fits, and stops once it has more than 200 of the better matches. It works in turns of about 6 ms in a browser and 12 ms on Android, so that the app can draw and handle touches in between. Each letter interrupts the search for the letters before it.
+
+[Measured](measuring.md#android-library) on December 30, 2026 over a made-up library of 50,000 Tracks and 2,000 Books, with 10,000 Episodes on the phone and 600 in the browsers:
+
+| | Pixel 9 | Browsers on a PC |
+| --- | --- | --- |
+| Results for the first letter | 2.9 to 3.6 s, with noting every name. That begins when Search opens | 0.1 to 0.4 s, some seconds after Search opened |
+| Results for each letter after that | 0.01 to 0.25 s | 0.03 to 0.13 s |
+| The longest time that touches wait | 0.12 s once, while names are noted, then 0.04 s | Not measured |
+| Frames that came late while typing | 2 to 5%. 99% took at most 31 ms | None in Chromium and Edge, 0 to 6 of about 85 in Firefox |
 
 ## Artists and genres
 
