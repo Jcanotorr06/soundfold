@@ -56,7 +56,12 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
   );
 
   return (
-    <View ref={box} className="flex-1" onFocus={onFocus} onBlur={onBlur}>
+    <View
+      ref={box}
+      className={header ? "flex-1 bg-background" : "flex-1"}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
       <LegendList
         ref={ref}
         nestedScrollEnabled
