@@ -70,9 +70,12 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     return changed;
   }
 
+  /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
+  let hasFirst = false;
+
   const check = Effect.gen(function* () {
-    if (readFirst && copy.scannedAt() === undefined)
-      yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
+    if (readFirst && !hasFirst && copy.scannedAt() === undefined)
+      hasFirst = yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
     const startedAt = yield* Clock.currentTimeMillis;
     const age = startedAt - (copy.scannedAt() ?? Number.NEGATIVE_INFINITY);
     // A clock that was turned back says nothing.
@@ -110,6 +113,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
+      hasFirst = false;
       yield* copy.open(owner, () => {
         publish(true, { status: "opening", share: 0 });
         loaded();

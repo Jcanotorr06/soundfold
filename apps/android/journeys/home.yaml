@@ -6,7 +6,7 @@ tags:
 - launchApp:
     clearState: true
 - runFlow: flows/connect-navidrome.yaml
-# The bottom bar stays where it is, however long Home is.
+# The newest albums are there within moments.
 - extendedWaitUntil:
     visible: Just added
     timeout: 15000
@@ -23,10 +23,12 @@ tags:
     centerElement: true
 - tapOn: La Brújula 2, Les Étincelles
 - scrollUntilVisible:
-    element: ^Play$
+    element: ^Shuffle$
     centerElement: true
+# The collapsed player can have a button of the same name.
 - tapOn:
     text: ^Play$
+    leftOf: ^Shuffle$
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: The Départ .*, Les Étincelles
@@ -39,10 +41,12 @@ tags:
     text: La Brújula 10, Les Étincelles
     waitToSettleTimeoutMs: 500
 - scrollUntilVisible:
-    element: ^Play$
+    element: ^Shuffle$
     centerElement: true
+# The collapsed player can have a button of the same name.
 - tapOn:
     text: ^Play$
+    leftOf: ^Shuffle$
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: Queue replaced
@@ -68,8 +72,10 @@ tags:
     centerElement: true
 - scrollUntilVisible:
     element: Épisode 10, The Signal 2, Yesterday, 20 seconds
-    centerElement: true
-- assertVisible: Play Épisode 10
+    # A tile at 200% text is nearly as tall as the room for it.
+    visibilityPercentage: 50
+- scrollUntilVisible:
+    element: Play Épisode 10
 - scrollUntilVisible:
     element: ^Just added$
     centerElement: true

@@ -50,8 +50,7 @@ export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTrac
     <WithMenu
       name={title}
       className="relative"
-      // Beside the text, as for an album.
-      buttonClassName="absolute -end-3 top-1 mt-[100%]"
+      belowCover
       items={
         <>
           <DropdownMenuItem

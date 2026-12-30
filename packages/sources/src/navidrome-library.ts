@@ -224,11 +224,15 @@ export function readMusicForHome(send: Send): Stream.Stream<MusicLibraryPart, So
     const { items: tracks, unreadable } = yield* readTracks(album?.song ?? []);
     return { ...nothing, tracks, unreadable };
   });
+  // The whole library has them too, so one album doesn't hold up the others.
+  const tracksOrNothing = (album: Album) => Effect.orElseSucceed(tracksOf(album), () => nothing);
   return Stream.unwrap(
     Effect.map(newest, (part) =>
       Stream.concat(
         Stream.succeed(part),
-        Stream.fromIterable(part.albums).pipe(Stream.mapEffect(tracksOf, { concurrency: 4 })),
+        Stream.fromIterable(part.albums).pipe(
+          Stream.mapEffect(tracksOrNothing, { concurrency: 4, unordered: true }),
+        ),
       ),
     ),
   );

@@ -557,18 +557,18 @@ export function checkMusicLibrary(
     const forHome = yield* Stream.runCollect(source.readMusicForHome);
     const newest = forHome.flatMap((part) => part.albums);
     const oldest = Math.min(...newest.map(({ addedAt = 0 }) => addedAt));
-    const isForHome = new Set(newest.map(({ id }) => id));
+    const idsForHome = new Set(newest.map(({ id }) => id));
     yield* check(
       newest.length > 0 &&
         Array.from(albums.values()).every(
-          ({ id, addedAt = 0 }) => isForHome.has(id) || addedAt <= oldest,
+          ({ id, addedAt = 0 }) => idsForHome.has(id) || addedAt <= oldest,
         ),
       "read-newest-albums-for-home",
     );
     yield* check(
       hasSame(
         forHome.flatMap((part) => part.tracks),
-        tracks.filter(({ albumId }) => isForHome.has(albumId)),
+        tracks.filter(({ albumId }) => idsForHome.has(albumId)),
       ),
       "read-their-tracks-for-home",
     );
@@ -719,11 +719,11 @@ export const checkBooksLibrary = Effect.fnUntraced(function* (
   );
   const { items: progress } = yield* source.readAllProgress;
   const forHome = (yield* Stream.runCollect(source.readBooksForHome)).flatMap((part) => part.books);
-  const isForHome = new Set(forHome.map(({ id }) => id));
+  const idsForHome = new Set(forHome.map(({ id }) => id));
   const newest = Array.from(books.values()).reduce((one, other) =>
     (other.addedAt ?? 0) > (one.addedAt ?? 0) ? other : one,
   );
-  yield* check(isForHome.has(newest.id), "read-newest-book-for-home");
+  yield* check(idsForHome.has(newest.id), "read-newest-book-for-home");
   yield* check(
     progress.every(
       ({ kind, id, positionSeconds, finished, dismissed }) =>
@@ -732,7 +732,7 @@ export const checkBooksLibrary = Effect.fnUntraced(function* (
         finished ||
         dismissed ||
         positionSeconds === 0 ||
-        isForHome.has(id),
+        idsForHome.has(id),
     ),
     "read-begun-books-for-home",
   );
@@ -775,7 +775,7 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
     .filter(({ id }) => !finished.has(id))
     .reduce((one, other) => ((other.publishedAt ?? 0) > (one.publishedAt ?? 0) ? other : one));
   const forHome = (yield* Stream.runCollect(
-    source.readShowsForHome(newest.publishedAt ?? 0),
+    source.readShowsForHome(newest.publishedAt ?? 0, () => undefined),
   )).flatMap((part) => part.shows);
   yield* check(
     forHome.some(({ id }) => id === newest.showId),

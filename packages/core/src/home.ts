@@ -1,17 +1,24 @@
 import type { StoreApi } from "zustand/vanilla";
+import { shallow } from "zustand/vanilla/shallow";
 import type { UnfinishedBook } from "./book-views.ts";
 import type { RunningBooksLibrary, RunningShowsLibrary } from "./books-and-shows-library.ts";
-import { currentItem, type ListeningState, parkedItem } from "./listening.ts";
+import { currentItem, type ListeningState, parkedItem, shareOf } from "./listening.ts";
 import type { PlaylistWithTracks } from "./library-views.ts";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { RecentQueue } from "./music-queue.ts";
 import type { EpisodeOfShow } from "./show-views.ts";
 import type { SourceStatus } from "./source-connection.ts";
+import type { Medium } from "./player.ts";
 import type { Album, Book } from "./sources.ts";
 
 /** Something that was begun, and what it takes to go on with it. */
 export type PickUpItem = { readonly id: string } & (
-  | { readonly kind: "queue"; readonly queue: RecentQueue }
+  | {
+      readonly kind: "queue";
+      readonly queue: RecentQueue;
+      /** How much of it was heard, from 0 to 1, with every Track counted as if it were as long. */
+      readonly share: number;
+    }
   | ({ readonly kind: "book" } & UnfinishedBook)
   | { readonly kind: "episode"; readonly episode: EpisodeOfShow }
 );
@@ -21,6 +28,14 @@ export type JustAddedItem = { readonly id: string } & (
   | { readonly kind: "album"; readonly album: Album }
   | { readonly kind: "book"; readonly book: Book }
 );
+
+/** The Medium of each kind of item that Home mixes. */
+export const mediumOfKind = {
+  queue: "music",
+  album: "music",
+  book: "audiobook",
+  episode: "podcast",
+} as const satisfies Record<PickUpItem["kind"] | JustAddedItem["kind"], Medium>;
 
 /** How many of them Home shows, so also how many a new device gets first. */
 export const MOST_ADDED = 20;
@@ -39,17 +54,27 @@ function lastHeardAt(item: PickUpItem) {
   }
 }
 
+const queueShare = ({ place, track, trackCount }: RecentQueue) =>
+  Math.min(1, (place.index + shareOf(place.positionSeconds, track.durationSeconds)) / trackCount);
+
 const none: ReadonlyArray<never> = [];
 
-/** Works something out again only once a part that it is made of is another one. */
-function fromLatest<Parts extends ReadonlyArray<unknown>, Value>(
-  work: (...parts: Parts) => Value,
-): (...parts: Parts) => Value {
-  let last: { readonly parts: Parts; readonly value: Value } | undefined;
+/**
+ * Works a list out again only once a part that it is made of is another one. It stays the same list if that
+ * changed nothing in it, as when something plays that isn't in it.
+ */
+function fromLatest<Parts extends ReadonlyArray<unknown>, Item>(
+  work: (...parts: Parts) => ReadonlyArray<Item>,
+): (...parts: Parts) => ReadonlyArray<Item> {
+  let last: { readonly parts: Parts; readonly list: ReadonlyArray<Item> } | undefined;
   return (...parts) => {
-    if (!last || parts.some((part, at) => part !== last?.parts[at]))
-      last = { parts, value: work(...parts) };
-    return last.value;
+    if (last && parts.every((part, at) => part === last?.parts[at])) return last.list;
+    const list = work(...parts);
+    const before = last?.list;
+    const isSame =
+      before?.length === list.length && list.every((item, at) => shallow(item, before[at]));
+    last = { parts, list: isSame ? before : list };
+    return last.list;
   };
 }
 
@@ -83,7 +108,12 @@ export function makeHome(
       // They have lines of their own.
       const onLines = new Set([current, ...parked.map(parkedItem)].map((item) => item?.id));
       const unfinished: ReadonlyArray<PickUpItem> = [
-        ...queues.map((queue) => ({ kind: "queue" as const, id: queue.id, queue })),
+        ...queues.map((queue) => ({
+          kind: "queue" as const,
+          id: queue.id,
+          queue,
+          share: queueShare(queue),
+        })),
         ...begunBooks.map((one) => ({ kind: "book" as const, id: one.book.id, ...one })),
         ...begunEpisodes.map((one) => ({ kind: "episode" as const, id: one.id, episode: one })),
       ];
@@ -110,6 +140,7 @@ export function makeHome(
   const ownOf = fromLatest((playlists: ReadonlyArray<PlaylistWithTracks>) =>
     playlists.filter(({ owner }) => owner === undefined),
   );
+  const sameEpisodes = fromLatest((episodes: ReadonlyArray<EpisodeOfShow>) => episodes);
   // A library stays in memory after its Source was disconnected.
   const isConnected = (kind: keyof typeof connections) =>
     connections[kind].getState().source !== undefined;
@@ -143,7 +174,7 @@ export function makeHome(
     },
     /** Those published lately that weren't started, the newest first. */
     newEpisodes: (): ReadonlyArray<EpisodeOfShow> =>
-      isConnected("spoken") ? shows.newEpisodes("published") : none,
+      sameEpisodes(isConnected("spoken") ? shows.newEpisodes("published") : none),
     /** The newest albums and Books together, by when their servers got them. */
     justAdded: () =>
       mixAdded(

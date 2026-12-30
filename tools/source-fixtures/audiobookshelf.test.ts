@@ -78,8 +78,8 @@ fixture("what a new device gets first is the same as in the whole libraries", ()
         Stream.runCollect(source.readBooks(() => undefined)),
         Stream.runCollect(source.readShows(() => undefined)),
         Stream.runCollect(source.readBooksForHome),
-        Stream.runCollect(source.readShowsForHome(Number.MAX_SAFE_INTEGER)),
-        Stream.runCollect(source.readShowsForHome(0)),
+        Stream.runCollect(source.readShowsForHome(Number.MAX_SAFE_INTEGER, () => undefined)),
+        Stream.runCollect(source.readShowsForHome(0, () => undefined)),
         source.readAllProgress,
       ]);
     const books = allBooks.flatMap((part) => part.books);

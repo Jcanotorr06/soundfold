@@ -11,7 +11,7 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
-import { makeShowViews, NEW } from "./show-views.ts";
+import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
 import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import {
   Book,
@@ -105,7 +105,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     storage,
     kinds: { shows },
     listed: [shows],
-    readFirst: readShowsForHome && (() => readShowsForHome(now - NEW)),
+    readFirst: readShowsForHome && (() => readShowsForHome(now - NEW_FOR_MILLIS, shows.get)),
     read: () => source.readShows(shows.get),
     put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
     forget: forgetShows,

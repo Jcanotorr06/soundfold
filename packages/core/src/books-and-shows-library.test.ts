@@ -1,6 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
@@ -99,10 +101,13 @@ function makeServer() {
     booksForHome: [] as ReadonlyArray<BooksLibraryPart>,
     showsForHome: [] as ReadonlyArray<ShowsLibraryPart>,
     homeReads: 0,
+    /** Which Shows the device had already. */
+    knownForHome: [] as Array<ReadonlyArray<string>>,
     /** Since when an Episode had to be published. */
     since: undefined as number | undefined,
     /** Happens before the whole library arrives. */
     beforeReading: Effect.void,
+    failShows: false,
   };
   const source = {
     readBooks: (known: (id: string) => Book | undefined) =>
@@ -122,15 +127,21 @@ function makeServer() {
         server.showReads += 1;
         return Stream.concat(
           Stream.fromEffectDrain(server.beforeReading),
-          Stream.fromIterable(server.shows),
+          Stream.concat(
+            Stream.fromIterable(server.shows),
+            server.failShows
+              ? Stream.fail(new SourceFailure({ reason: "unreachable" }))
+              : Stream.empty,
+          ),
         );
       }),
     readBooksForHome: Stream.suspend(() => {
       server.homeReads += 1;
       return Stream.fromIterable(server.booksForHome);
     }),
-    readShowsForHome: (publishedSince: number) =>
+    readShowsForHome: (publishedSince: number, known: (id: string) => Show | undefined) =>
       Stream.suspend(() => {
+        server.knownForHome.push(["signal"].filter((id) => known(id)));
         server.since = publishedSince;
         return Stream.fromIterable(server.showsForHome);
       }),
@@ -221,6 +232,36 @@ it.effect("a new device has the Books and Shows for Home before the libraries ar
     yield* whole(yield* start(source, storage));
     yield* until(() => server.reads > 1);
     expect(server.homeReads).toBe(1);
+  }),
+);
+
+it.effect(
+  "what Home needs is asked for once, however often the library has to be tried again",
+  () =>
+    Effect.gen(function* () {
+      const { server, source } = makeServer();
+      server.booksForHome = [part({ books: [book("2")], share: 0 })];
+      server.failure = "unreachable";
+      const storage = yield* makePretendStorage;
+      yield* start(source, storage);
+      yield* until(() => server.reads > 2);
+      expect(server.homeReads).toBe(1);
+    }),
+);
+
+it.effect("a first load that was cut short goes on from the Shows that had arrived", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const storage = yield* makePretendStorage;
+    server.shows = [showsPart({ shows: [show("signal", [episode("a")])], share: 0.5 })];
+    server.failShows = true;
+    const running = yield* Scope.make();
+    const library = yield* start(source, storage).pipe(Scope.provide(running));
+    yield* until(() => server.showReads > 0 && library.shows.show("signal") !== undefined);
+    yield* Scope.close(running, Exit.void);
+    yield* start(source, storage);
+    yield* until(() => server.knownForHome.length > 1);
+    expect(server.knownForHome).toEqual([[], ["signal"]]);
   }),
 );
 

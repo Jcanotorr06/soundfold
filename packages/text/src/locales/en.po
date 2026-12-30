@@ -72,9 +72,7 @@ msgstr "{hours} h"
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
 
-#: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
-#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
 msgstr "{length} left"
@@ -143,9 +141,7 @@ msgstr "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
 msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
-#: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
-#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/how-far.tsx
 msgid "{spoken} left"
 msgstr "{spoken} left"
@@ -555,14 +551,14 @@ msgstr "Enter a server address that starts with https:// or http://."
 msgid "Episode"
 msgstr "Episode"
 
+#: packages/text/src/index.ts
+msgid "Episode · {by}"
+msgstr "Episode · {by}"
+
 #: apps/android/src/library/up-next-list.tsx
 #: apps/web/src/library/up-next-list.tsx
 msgid "Episode unavailable"
 msgstr "Episode unavailable"
-
-#: packages/text/src/index.ts
-msgid "Episode · {by}"
-msgstr "Episode · {by}"
 
 #: apps/web/src/library/show-page.tsx
 msgid "Episodes"
@@ -1546,7 +1542,6 @@ msgid "Today"
 msgstr "Today"
 
 #: apps/android/src/playback/recent-queues.tsx
-#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/player/recent-queues.tsx
 #: apps/web/src/shell/home-sections.tsx
 msgid "Track {position} of {trackCount}"

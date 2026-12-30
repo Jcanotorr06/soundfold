@@ -163,6 +163,17 @@ it.effect("a new device can play the newest albums before the library arrives", 
   }),
 );
 
+it.effect("the newest albums are asked for once, however often the library is tried again", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.forHome = [part({ albums: [album("9")] })];
+    server.failure = "unreachable";
+    yield* start(source, yield* makePretendStorage);
+    yield* until(() => server.reads > 2);
+    expect(server.homeReads).toBe(1);
+  }),
+);
+
 for (const [mishap, home] of [
   ["fail", Effect.fail(new SourceFailure({ reason: "server-error" }))],
   ["never end", Effect.never],

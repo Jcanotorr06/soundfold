@@ -343,10 +343,11 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readBooksForHome: Stream.Stream<BooksLibraryPart, SourceFailure>;
   /**
    * The same of the Shows: those with an Episode that was begun, or that was published since then and isn't
-   * finished. Each comes with all its Episodes.
+   * finished. Each comes with all its Episodes, and one that can't be read stays as it is known.
    */
   readonly readShowsForHome: (
     publishedSince: number,
+    known: (showId: string) => Show | undefined,
   ) => Stream.Stream<ShowsLibraryPart, SourceFailure>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   /** Live notifications are a prompt to refresh the cached Library. */

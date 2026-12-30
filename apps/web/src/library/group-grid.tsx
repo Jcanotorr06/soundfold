@@ -3,7 +3,7 @@ import type { AlbumGroup } from "@soundfold/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { CoverGrid, tileClassName } from "./cover-grid.tsx";
+import { CoverCorner, CoverGrid, tileClassName } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import type { LibraryKind } from "./use-library.ts";
@@ -20,9 +20,9 @@ export function ArtistGrid({ artists }: { readonly artists: ReadonlyArray<AlbumG
           >
             <GroupTile group={artist} count={<AlbumCount group={artist} />} />
           </Link>
-          <div className="absolute end-2 top-2 rounded-full bg-background">
+          <CoverCorner>
             <FavouriteButton kind="artist" id={artist.id} title={artist.title} />
-          </div>
+          </CoverCorner>
         </>
       )}
     </CoverGrid>

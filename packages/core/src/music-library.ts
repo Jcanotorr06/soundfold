@@ -131,9 +131,12 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   /** Whether this run has read everything once, even if a scan made it miss something. */
   let readOnce = false;
 
+  /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
+  let hasFirst = false;
+
   const check = Effect.gen(function* () {
-    if (source.readMusicForHome && copy.scannedAt() === undefined && !readOnce)
-      yield* readForHome("music", source.readMusicForHome, (part) => publish(put(part)));
+    if (source.readMusicForHome && copy.scannedAt() === undefined && !readOnce && !hasFirst)
+      hasFirst = yield* readForHome("music", source.readMusicForHome, (part) => publish(put(part)));
     const before = yield* source.readScan;
     const scannedAt = copy.scannedAt();
     if (scannedAt !== undefined && scannedAt === before.finishedAt) return;
@@ -183,6 +186,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       publish({ albums: true, tracks: true, artists: true }, "opening"),
     );
     readOnce = false;
+    hasFirst = false;
     publish({ albums: false, tracks: true, artists: true });
     yield* logOperation("command.library.check", check).pipe(
       Effect.retry({

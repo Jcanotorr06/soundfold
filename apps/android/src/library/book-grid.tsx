@@ -67,7 +67,7 @@ export function BookLink({
           <LibraryCover coverId={coverId} library="books" />
           <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
           {isMixed ? (
-            <KindLine medium="audiobook" text={by} />
+            <KindLine kind="book" by={names} className="pe-9" />
           ) : (
             <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
           )}

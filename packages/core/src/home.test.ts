@@ -382,6 +382,48 @@ it.effect("a list stays the same one until something in it changes", () =>
   }),
 );
 
+it.effect("a list stays the same one while a Book or an Episode that isn't in it plays", () =>
+  Effect.gen(function* () {
+    const { home, ...app } = yield* openApp({
+      albums: [album("1", 1)],
+      books: [book("tides"), book("light")],
+      shows: [
+        show("tide", [
+          episode("newest", "tide", { publishedAt: TODAY }),
+          episode("pilot", "tide"),
+          episode("begun", "tide"),
+        ]),
+      ],
+      progress: [
+        heard("book", "tides", TODAY - DAY),
+        heard("episode", "begun", TODAY - DAY),
+        heard("book", "light", TODAY - DAY),
+        heard("episode", "pilot", TODAY - DAY),
+      ],
+    });
+    const lists = () => [home.pickUpAgain(), home.newEpisodes(), home.justAdded()];
+    for (const play of [app.playBook("light"), app.playEpisode("pilot")]) {
+      yield* play;
+      yield* app.listen(6);
+      const before = lists();
+      yield* app.listen(12);
+      for (const [at, list] of lists().entries()) expect(list).toBe(before[at]);
+    }
+  }),
+);
+
+it.effect("a Queue to pick up again is as far as it was heard, not as its current Track goes", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp({});
+    yield* app.playAlbum([track("a"), track("b")]);
+    yield* app.listen(30);
+    yield* app.playAlbum([track("c")]);
+    const shares = app.home.pickUpAgain().map((item) => (item.kind === "queue" ? item.share : 0));
+    // Half of the first of two Tracks, give or take the last few seconds.
+    expect(shares).toEqual([expect.closeTo(0.25, 1)]);
+  }),
+);
+
 it.effect("what came from a Source leaves with it, and the rest of Home stays", () =>
   Effect.gen(function* () {
     const { home, music, spoken, ...app } = yield* openApp({

@@ -14,7 +14,7 @@ import { type EpisodeInShow, howFar, type SpokenPlace } from "./spoken-places.ts
 
 const HOUR = 3_600_000;
 /** An Episode is new for 30 days after it was published. */
-export const NEW = 30 * 24 * HOUR;
+export const NEW_FOR_MILLIS = 30 * 24 * HOUR;
 
 /** An Episode with what a screen shows of its Show, and how much of it was heard. */
 export type EpisodeOfShow = EpisodeInShow & {
@@ -130,7 +130,7 @@ export function makeShowViews(
     /** Those published lately that weren't started. One without a date isn't known to be new. */
     newEpisodes: (order: EpisodeOrder) =>
       fresh.get(order, () => {
-        const [since, soon] = [now() - NEW, now() + HOUR];
+        const [since, soon] = [now() - NEW_FOR_MILLIS, now() + HOUR];
         const listed = Array.from(episodes().values()).filter(
           (one) =>
             one.publishedAt !== undefined &&

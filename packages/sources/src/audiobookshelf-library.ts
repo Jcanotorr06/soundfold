@@ -24,6 +24,7 @@ import {
   libraryPath,
   list,
   pages,
+  begunAndNew,
   readBegun,
   readMe,
   text,
@@ -210,7 +211,7 @@ export const readBooks =
     return everyLibrary(ask, "book", (path) => Stream.concat(booksOf(path), groupsOf(path)));
   };
 
-/** The Books that were begun, and the newest of every library together. */
+/** The Books that were begun, and the newest of every library together, without what fails. */
 export const readBooksForHome = (ask: Ask): BooksAndShowsSourceService["readBooksForHome"] => {
   const newestIn = ({ id }: { readonly id: string }) =>
     ask(
@@ -219,12 +220,14 @@ export const readBooksForHome = (ask: Ask): BooksAndShowsSourceService["readBook
     ).pipe(
       Effect.flatMap(decode(Newest)),
       Effect.flatMap(({ results }) => readNewest(results)),
+      Effect.map(({ items }) => items),
+      Effect.orElseSucceed(() => []),
     );
   const newest = librariesOf(ask, "book").pipe(
     Effect.flatMap((libraries) => Effect.forEach(libraries, newestIn, { concurrency: 4 })),
     Effect.map((lists) =>
       lists
-        .flatMap(({ items }) => items)
+        .flat()
         .filter(({ media }) => media.numTracks > 0)
         .sort((one, other) => other.addedAt - one.addedAt)
         .slice(0, MOST_ADDED)
@@ -232,18 +235,19 @@ export const readBooksForHome = (ask: Ask): BooksAndShowsSourceService["readBook
     ),
   );
   return Stream.unwrap(
-    Effect.map(
-      Effect.all([readBegun(ask, "book"), newest], { concurrency: "unbounded" }),
-      ([begun, added]) =>
-        Stream.fromIterable(chunksOf(Array.from(new Set([...begun, ...added])), DETAILED)).pipe(
-          Stream.mapEffect((ids) =>
-            Effect.map(itemsInFull(ask, readDetails, ids), ({ items, unreadable }) => ({
+    Effect.map(begunAndNew(readBegun(ask, "book"), newest), (ids) =>
+      Stream.fromIterable(chunksOf(ids, DETAILED)).pipe(
+        Stream.mapEffect((chunk) =>
+          itemsInFull(ask, readDetails, chunk).pipe(
+            Effect.orElseSucceed(() => ({ items: [], unreadable: chunk })),
+            Effect.map(({ items, unreadable }) => ({
               ...nothing,
               books: items.filter(({ durationSeconds }) => durationSeconds > 0),
               unreadable,
             })),
           ),
         ),
+      ),
     ),
   );
 };

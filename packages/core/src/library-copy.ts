@@ -33,18 +33,28 @@ const Head = Schema.fromJsonString(
 const Counts = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 
 /**
- * Reads the little that Home shows first on a new device. The library itself has it too, so it doesn't wait
- * long for this, and goes on without it.
+ * Reads the little that Home shows first on a new device, and gives whether any of it arrived. The library
+ * itself has it too, so it doesn't wait long for this, and goes on without it.
  */
 export const readForHome = <Part>(
   name: "music" | "books" | "shows",
   parts: Stream.Stream<Part, SourceFailure>,
   put: (part: Part) => void,
 ) =>
-  logOperation(
-    `command.library.read-${name}-for-home`,
-    Stream.runForEach(parts, (part) => Effect.sync(() => put(part))),
-  ).pipe(Effect.timeoutOption("10 seconds"), Effect.ignore);
+  Effect.gen(function* () {
+    let arrived = false;
+    const reading = Stream.runForEach(parts, (part) =>
+      Effect.sync(() => {
+        arrived = true;
+        put(part);
+      }),
+    );
+    yield* logOperation(`command.library.read-${name}-for-home`, reading).pipe(
+      Effect.timeoutOption("10 seconds"),
+      Effect.ignore,
+    );
+    return arrived;
+  });
 
 /**
  * Saves and loads one library's kinds of items, for one account at a time. `Kinds` are in the order in

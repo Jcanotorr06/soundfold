@@ -1,14 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type {
-  EpisodeOfShow,
-  JustAddedItem,
-  Medium,
-  PickUpItem,
-  PlaylistWithTracks,
-  RecentQueue,
-  UnfinishedBook,
-} from "@soundfold/core";
-import { kindText, lengthText, namesText, resumeText, spokenLength } from "@soundfold/text";
+import type { EpisodeOfShow, JustAddedItem, PickUpItem, PlaylistWithTracks } from "@soundfold/core";
+import { kindText, namesText, resumeText } from "@soundfold/text";
 import { Pressable, View } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
@@ -22,9 +14,10 @@ import { EpisodeTile, useEpisodeMenu } from "../library/episode-tile.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { LoadingShare } from "../library/loading-line.tsx";
 import { PlaylistTile } from "../library/playlist-grid.tsx";
-import { useEpisodeDetails, useEpisodeLength } from "../library/use-episode-length.ts";
+import { useEpisodeDetails, useEpisodeLength, useTimeLeft } from "../library/use-episode-length.ts";
 import type { LibraryKind } from "../library/use-library.ts";
 import { KindLine } from "../playback/medium-mark.tsx";
+import { usePlaceText } from "../playback/recent-queues.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -89,63 +82,60 @@ function NewEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
 function PickUpTile({ item }: { readonly item: PickUpItem }) {
   switch (item.kind) {
     case "queue":
-      return <PickUpQueue queue={item.queue} />;
+      return <PickUpQueue {...item} />;
     case "book":
       return <PickUpBook {...item} />;
     case "episode":
-      return <PickUpEpisode episode={item.episode} />;
+      return <PickUpEpisode {...item} />;
   }
 }
 
-function PickUpQueue({ queue: { id, track, trackCount, place } }: { readonly queue: RecentQueue }) {
-  const { t } = useLingui();
-  const position = place.index + 1;
-  const words = t`Track ${position} of ${trackCount}`;
+type PickUp<Kind extends PickUpItem["kind"]> = Extract<PickUpItem, { readonly kind: Kind }>;
+
+function PickUpQueue(item: PickUp<"queue">) {
+  const { track } = item.queue;
+  const place = usePlaceText(item.queue);
   return (
     <PickUpButton
-      item={{ kind: "queue", id }}
+      item={item}
       title={track.title}
       coverId={track.coverId}
-      medium="music"
-      kind={kindText("queue", track.artist)}
-      share={position / trackCount}
-      shown={words}
-      spoken={words}
+      by={track.artist}
+      share={item.share}
+      shown={place}
+      spoken={place}
     />
   );
 }
 
-function PickUpBook({ book, share, secondsLeft }: UnfinishedBook) {
-  const { t } = useLingui();
+function PickUpBook(item: PickUp<"book">) {
+  const { book, share, secondsLeft } = item;
   const menu = useBookMenu(book);
-  const [length, spoken] = [lengthText(secondsLeft), spokenLength(secondsLeft)];
   return (
     <PickUpButton
-      item={{ kind: "book", id: book.id }}
+      item={item}
       title={book.title}
       coverId={book.coverId}
       library="books"
-      medium="audiobook"
-      kind={kindText("book", namesText(book.authors))}
+      by={namesText(book.authors)}
       share={share}
-      shown={t`${length} left`}
-      spoken={t`${spoken} left`}
+      {...useTimeLeft()(secondsLeft)}
       menu={menu}
     />
   );
 }
 
-function PickUpEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+function PickUpEpisode(item: PickUp<"episode">) {
+  const { episode } = item;
+  const { title, show, heard } = episode;
   const menu = useEpisodeMenu();
-  const { id, title, show, heard } = episode;
   return (
     <PickUpButton
-      item={{ kind: "episode", id }}
+      item={item}
       title={title}
       coverId={show.coverId}
       library="shows"
-      medium="podcast"
-      kind={kindText("episode", show.title)}
+      by={show.title}
       share={heard?.share ?? 0}
       {...useEpisodeLength()(episode)}
       menu={() => menu(episode)}
@@ -159,19 +149,18 @@ function PickUpButton({
   title,
   coverId,
   library,
-  medium,
-  kind,
+  by,
   share,
   shown,
   spoken,
   menu,
 }: {
-  readonly item: Pick<PickUpItem, "kind" | "id">;
+  readonly item: PickUpItem;
   readonly title: string;
   readonly coverId: string | undefined;
   readonly library?: LibraryKind;
-  readonly medium: Medium;
-  readonly kind: string;
+  /** Who made it, or its Show. */
+  readonly by: string;
   /** How much of it was heard, from 0 to 1. */
   readonly share: number;
   /** How far it is, in words, and what a screen reader says for them. */
@@ -181,10 +170,11 @@ function PickUpButton({
 }) {
   const run = useCommand();
   const core = useCore();
+  const besideMenu = menu ? "pe-9" : "";
   const button = (openMenu?: () => void) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[resumeText(title), kind, spoken].join(", ")}
+      accessibilityLabel={[resumeText(title), kindText(item.kind, by), spoken].join(", ")}
       className="active:opacity-80"
       onPress={() => {
         if (core) void run(core.commands.player.pickUp(item));
@@ -192,8 +182,8 @@ function PickUpButton({
       onLongPress={openMenu}
     >
       <LibraryCover coverId={coverId} library={library} />
-      <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
-      <KindLine medium={medium} share={share} text={kind} />
+      <Text className={`mt-3 text-body text-foreground ${besideMenu}`}>{title}</Text>
+      <KindLine kind={item.kind} by={by} share={share} className={besideMenu} />
       <Text className="text-caption text-muted-foreground">{shown}</Text>
     </Pressable>
   );

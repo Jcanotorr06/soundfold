@@ -1,5 +1,6 @@
-import type { Medium } from "@soundfold/core";
+import { type Medium, mediumOfKind } from "@soundfold/core";
 import { MARK_WIDTH, markPaths } from "@soundfold/design";
+import { kindText } from "@soundfold/text";
 import { useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
@@ -12,20 +13,22 @@ const HEIGHT = 12;
 
 /** What an item of a mixed list is, in words, after the small shape of its Medium. */
 export function KindLine({
-  medium,
+  kind,
+  by,
   share = 0,
-  text,
+  className = "",
 }: {
-  readonly medium: Medium;
+  readonly kind: keyof typeof mediumOfKind;
+  readonly by: string;
   /** How much of it was heard, from 0 to 1. */
   readonly share?: number;
-  readonly text: string;
+  readonly className?: string;
 }) {
   return (
-    <View className="flex-row gap-1.5 pe-9">
-      <Mark medium={medium} share={share} />
-      <Text className="shrink text-caption text-muted-foreground">{text}</Text>
-    </View>
+    <Text className={`text-caption text-muted-foreground ${className}`}>
+      <Mark medium={mediumOfKind[kind]} share={share} />
+      {`  ${kindText(kind, by)}`}
+    </Text>
   );
 }
 
@@ -47,8 +50,7 @@ function Mark({ medium, share }: { readonly medium: Medium; readonly share: numb
     </Svg>
   );
   return (
-    // In the middle of the first line of the words.
-    <View style={{ width, height, marginTop: 4 * fontScale }}>
+    <View style={{ width, height }}>
       <View className="absolute inset-y-0 end-0 overflow-hidden" style={{ start: heard }}>
         <View className="absolute inset-y-0" style={{ start: -heard, width }}>
           {shape(input, 3)}

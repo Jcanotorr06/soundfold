@@ -17,6 +17,7 @@ export * from "./downloader.ts";
 export {
   type JustAddedItem,
   makeHome,
+  mediumOfKind,
   MOST_ADDED,
   type PickUpItem,
   type RunningHome,

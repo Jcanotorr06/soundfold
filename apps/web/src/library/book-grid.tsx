@@ -37,13 +37,7 @@ export function BookTile({
 }) {
   const { id, title, authors, coverId } = book;
   return (
-    <WithMenu
-      name={title}
-      className="relative"
-      // Beside the text. The margin is as large as the item is wide, and so is the cover.
-      buttonClassName="absolute -end-3 top-1 mt-[100%]"
-      items={<BookMenuItems book={book} />}
-    >
+    <WithMenu name={title} className="relative" belowCover items={<BookMenuItems book={book} />}>
       <Link to="/library/books/$bookId" params={{ bookId: id }} className={tileClassName}>
         <LibraryCover coverId={coverId} library="books" />
         <span className="mt-3 block pe-8 text-body">{title}</span>

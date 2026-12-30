@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { idOf } from "./read-items.ts";
+import { idOf, reader } from "./read-items.ts";
 
 /** Sends a request for the account that is signed in. A body defaults to POST. */
 export type Ask = (
@@ -154,27 +154,47 @@ export const readMe = (ask: Ask) => ask("api.me", "/api/me").pipe(Effect.flatMap
 /** How many begun Books or Shows a new device gets first. */
 const MOST_BEGUN = 20;
 const Begun = Schema.Struct({
-  libraryItemId: Schema.NonEmptyString,
+  // Missing for something that the server no longer has.
+  libraryItemId: text,
   episodeId: text,
-  currentTime: Schema.Finite.check(Schema.isGreaterThan(0)),
-  isFinished: Schema.Literal(false),
-  hideFromContinueListening: Schema.Literal(false),
+  currentTime: Schema.Finite,
+  isFinished: Schema.Boolean,
+  hideFromContinueListening: Schema.Boolean,
   lastUpdate: Schema.Finite,
 });
-const decodeBegun = Schema.decodeUnknownOption(Begun);
+const readProgress = reader("progress", Begun, (raw) => raw);
 
 /** The Books, or the Shows with an Episode, that the listener is in the middle of. The latest first. */
 export const readBegun = (ask: Ask, mediaType: "book" | "podcast") =>
-  Effect.map(readMe(ask), ({ mediaProgress }) => {
-    const begun = mediaProgress
-      .flatMap((raw) => Option.toArray(decodeBegun(raw)))
-      .filter(({ episodeId }) => Boolean(episodeId) === (mediaType === "podcast"))
+  Effect.gen(function* () {
+    const { mediaProgress } = yield* readMe(ask);
+    const { items } = yield* readProgress(mediaProgress);
+    const begun = items
+      .filter(
+        ({ episodeId, currentTime, isFinished, hideFromContinueListening }) =>
+          Boolean(episodeId) === (mediaType === "podcast") &&
+          currentTime > 0 &&
+          !isFinished &&
+          !hideFromContinueListening,
+      )
       .sort((one, other) => other.lastUpdate - one.lastUpdate);
-    return Array.from(new Set(begun.map(({ libraryItemId }) => libraryItemId))).slice(
+    return Array.from(new Set(begun.flatMap(({ libraryItemId }) => libraryItemId || []))).slice(
       0,
       MOST_BEGUN,
     );
   });
+
+/** The IDs of what was begun and of what is new, each once. If either can't be read, the other is enough. */
+export const begunAndNew = (
+  begun: Effect.Effect<ReadonlyArray<string>, SourceFailure>,
+  added: Effect.Effect<ReadonlyArray<string>, SourceFailure>,
+) =>
+  Effect.map(
+    Effect.all([Effect.orElseSucceed(begun, () => []), Effect.orElseSucceed(added, () => [])], {
+      concurrency: "unbounded",
+    }),
+    (lists) => Array.from(new Set(lists.flat())),
+  );
 
 /**
  * The items of one of the server's libraries. The list says only enough of each to tell whether it

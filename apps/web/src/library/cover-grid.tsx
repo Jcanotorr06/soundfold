@@ -76,3 +76,8 @@ export function CoverGrid<Item extends { readonly id: string }>({
 /** What every link in a grid of covers looks like. */
 export const tileClassName =
   "block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
+
+/** A round button in the corner of a cover. */
+export const CoverCorner = ({ children }: { readonly children: ReactNode }) => (
+  <div className="absolute end-2 top-2 rounded-full bg-background">{children}</div>
+);

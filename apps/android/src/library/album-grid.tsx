@@ -73,7 +73,7 @@ export function AlbumLink({
           <LibraryCover coverId={coverId} />
           <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
           {isMixed ? (
-            <KindLine medium="music" text={by} />
+            <KindLine kind="album" by={artist} className="pe-9" />
           ) : (
             <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
           )}

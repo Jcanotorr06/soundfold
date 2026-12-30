@@ -6,7 +6,7 @@ import { WithMenu } from "#components/with-menu.tsx";
 
 import { AddToUpNextItems } from "./add-to-up-next.tsx";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
-import { tileClassName } from "./cover-grid.tsx";
+import { CoverCorner, tileClassName } from "./cover-grid.tsx";
 import { GoToShowItem } from "./go-to-show-item.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
@@ -35,8 +35,7 @@ export function EpisodeTile({
     <WithMenu
       name={title}
       className="relative"
-      // Beside the text. The margin is as large as the item is wide, and so is the cover.
-      buttonClassName="absolute -end-3 top-1 mt-[100%]"
+      belowCover
       items={<EpisodeMenuItems episode={episode} />}
     >
       <Link to="/library/episodes/$episodeId" params={{ episodeId: id }} className={tileClassName}>
@@ -45,7 +44,7 @@ export function EpisodeTile({
         <span className="block pe-8 text-caption text-muted-foreground">{show.title}</span>
         {children}
       </Link>
-      {button && <div className="absolute end-2 top-2 rounded-full bg-background">{button}</div>}
+      {button && <CoverCorner>{button}</CoverCorner>}
     </WithMenu>
   );
 }

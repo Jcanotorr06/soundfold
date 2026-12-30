@@ -13,6 +13,7 @@ import {
   librariesOf,
   libraryPath,
   list,
+  begunAndNew,
   readBegun,
   text,
 } from "./audiobookshelf-lists.ts";
@@ -142,7 +143,7 @@ const NEWEST = 20;
 /** The server leaves finished Episodes out of its newest ones. */
 export const readShowsForHome =
   (ask: Ask): BooksAndShowsSourceService["readShowsForHome"] =>
-  (publishedSince) => {
+  (publishedSince, known) => {
     const newIn = ({ id }: { readonly id: string }) =>
       ask(
         "api.libraries.recent-episodes",
@@ -150,39 +151,36 @@ export const readShowsForHome =
       ).pipe(
         Effect.flatMap(decode(Recent)),
         Effect.flatMap(({ episodes }) => readRecent(episodes)),
+        Effect.map(({ items }) => items),
+        Effect.orElseSucceed(() => []),
       );
     const withNew = librariesOf(ask, "podcast").pipe(
       Effect.flatMap((libraries) => Effect.forEach(libraries, newIn, { concurrency: 4 })),
       Effect.map((lists) =>
         lists
-          .flatMap(({ items }) => items)
+          .flat()
           .filter(({ publishedAt }) => (publishedAt ?? 0) >= publishedSince)
           .map(({ libraryItemId }) => libraryItemId),
       ),
     );
     return Stream.unwrap(
-      Effect.map(
-        Effect.all([readBegun(ask, "podcast"), withNew], { concurrency: "unbounded" }),
-        ([begun, recent]) =>
-          Stream.fromIterable(new Set([...begun, ...recent])).pipe(
-            Stream.mapEffect(
-              (id) =>
-                itemsInFull(
-                  ask,
-                  readDetails(() => undefined),
-                  [id],
-                ),
-              {
-                concurrency: 4,
-              },
-            ),
-            Stream.map(({ items: shows, unreadable }) => ({
-              shows,
-              unchanged: [],
-              unreadable,
-              share: 0,
-            })),
+      Effect.map(begunAndNew(readBegun(ask, "podcast"), withNew), (ids) =>
+        Stream.fromIterable(ids).pipe(
+          // A Show with years of Episodes doesn't hold up the others.
+          Stream.mapEffect(
+            (id) =>
+              itemsInFull(ask, readDetails(known), [id]).pipe(
+                Effect.orElseSucceed(() => ({ items: [], unreadable: [id] })),
+              ),
+            { concurrency: 4, unordered: true },
           ),
+          Stream.map(({ items: shows, unreadable }) => ({
+            shows,
+            unchanged: [],
+            unreadable,
+            share: 0,
+          })),
+        ),
       ),
     );
   };
