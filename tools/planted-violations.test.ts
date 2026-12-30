@@ -308,6 +308,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `import { StyleSheet } from "react-native";\nexport const styles = StyleSheet.create({ row: { right: 0, textAlign: "left" } });`,
     ...Array.from({ length: 2 }, () => "soundfold(no-left-right)"),
   ],
+  "apps/android/src/unknown-color.tsx": [
+    `import { Text } from "react-native";\nconst color = "active:bg-red-500/50!";\nexport const Row = () => <Text className={\`text-body text-secondary-foreground \${color}\`} />;`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-unknown-android-color)"),
+  ],
   "apps/android/src/hermes.ts": [
     `export const sort = (names: ReadonlyArray<string>) => names.toSorted();\nexport const parts = () => new Intl.Segmenter("en");\nexport const hash = async (bytes: BufferSource) => crypto.subtle.digest("SHA-256", bytes);`,
     ...Array.from({ length: 3 }, () => "soundfold(no-hermes-unsupported-apis)"),

@@ -8,6 +8,7 @@ import { noLeftRight } from "./no-left-right.ts";
 import { noLinkInButton } from "./no-link-in-button.ts";
 import { noManualMemo } from "./no-manual-memo.ts";
 import { noReexportFile } from "./no-reexport-file.ts";
+import { noUnknownAndroidColor } from "./no-unknown-android-color.ts";
 import { packageBoundaries } from "./package-boundaries.ts";
 import { requireDisableReason } from "./require-disable-reason.ts";
 
@@ -23,6 +24,7 @@ export default definePlugin({
     "no-link-in-button": noLinkInButton,
     "no-manual-memo": noManualMemo,
     "no-reexport-file": noReexportFile,
+    "no-unknown-android-color": noUnknownAndroidColor,
     "package-boundaries": packageBoundaries,
     "require-disable-reason": requireDisableReason,
   },
