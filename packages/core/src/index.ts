@@ -17,7 +17,6 @@ export * from "./downloader.ts";
 export {
   type JustAddedItem,
   makeHome,
-  mediumOfKind,
   MOST_ADDED,
   type PickUpItem,
   type RunningHome,
@@ -55,6 +54,7 @@ export {
   type TrackOrder,
 } from "./sorting.ts";
 export { type AlbumGroup, type AlbumWithTracks, type PlaylistWithTracks } from "./library-views.ts";
+export { mediumOfKind } from "./medium-of-kind.ts";
 export * from "./music-library.ts";
 export { MusicOnDevice, type RecentQueue } from "./music-queue.ts";
 export { droppedAt, type RowDrag, rowKeys } from "./queue-order.ts";
@@ -71,6 +71,13 @@ export * from "./pretend-core.ts";
 export * from "./pretend-player.ts";
 export * from "./pretend-server.ts";
 export * from "./pretend-storage.ts";
+export {
+  fromItsAlbum,
+  makeSearch,
+  type RunningSearch,
+  type SearchResult,
+  type SearchState,
+} from "./search.ts";
 export * from "./settings.ts";
 export * from "./sources.ts";
 export { bookItem, episodeItem } from "./spoken-items.ts";

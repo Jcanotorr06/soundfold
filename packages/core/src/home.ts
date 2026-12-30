@@ -8,7 +8,6 @@ import type { RunningMusicLibrary } from "./music-library.ts";
 import type { RecentQueue } from "./music-queue.ts";
 import type { EpisodeOfShow } from "./show-views.ts";
 import type { SourceStatus } from "./source-connection.ts";
-import type { Medium } from "./player.ts";
 import type { Album, Book } from "./sources.ts";
 
 /** Something that was begun, and what it takes to go on with it. */
@@ -28,14 +27,6 @@ export type JustAddedItem = { readonly id: string } & (
   | { readonly kind: "album"; readonly album: Album }
   | { readonly kind: "book"; readonly book: Book }
 );
-
-/** The Medium of each kind of item that Home mixes. */
-export const mediumOfKind = {
-  queue: "music",
-  album: "music",
-  book: "audiobook",
-  episode: "podcast",
-} as const satisfies Record<PickUpItem["kind"] | JustAddedItem["kind"], Medium>;
 
 /** How many of them Home shows, so also how many a new device gets first. */
 export const MOST_ADDED = 20;
