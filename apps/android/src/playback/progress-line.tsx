@@ -1,17 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { clockText, spokenPosition } from "@soundfold/text";
-import { useIsFocused } from "expo-router";
 import { useRef, useState } from "react";
 import { type GestureResponderEvent, View } from "react-native";
-import { useCSSVariable } from "uniwind";
 
 import { Text } from "../components/text.tsx";
-import { useMotion } from "../device-settings.ts";
 import { useCommand } from "../use-command.ts";
-import { Arches } from "./arches.tsx";
-import { Swells } from "./swells.tsx";
-import { useCore, useCurrentBook, useCurrentEpisode, useListening } from "./use-player.ts";
-import { useWave, Wave } from "./wave.tsx";
+import { PlayedShape } from "./played-shape.tsx";
+import { useCore, useCurrentBook, useListening } from "./use-player.ts";
 
 const STEP_SECONDS = 10;
 /** How far the Track plays before a screen reader is told where it is now. */
@@ -21,7 +16,7 @@ const SAY_AGAIN_SECONDS = 30;
  * What a screen reader says of the Place. TalkBack could read each change out loud while the slider has
  * its focus, so this holds still while the Track plays, and follows a seek or a pause at once.
  */
-function useSpokenPosition(seconds: number, total: number, isMoving: boolean) {
+export function useSpokenPosition(seconds: number, total: number, isMoving: boolean) {
   const now = { seconds, total };
   const [said, setSaid] = useState(now);
   const moved = seconds - said.seconds;
@@ -35,14 +30,12 @@ export function ProgressLine() {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const total = useListening(({ player }) => player.item?.durationSeconds) ?? 0;
+  const item = useListening(({ player }) => player.item);
+  const total = item?.durationSeconds ?? 0;
   const position = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
   const book = useCurrentBook();
-  const isEpisode = useCurrentEpisode() !== undefined;
   const isLimited = useListening(({ player }) => player.seekingLimited) ?? false;
-  const wave = useWave(isMoving && !book && !isEpisode, useMotion(), useIsFocused());
-  const [primary, input] = useCSSVariable(["--primary", "--input"]).map(String);
   const [width, setWidth] = useState(0);
   /** Where the listener is taking it, until the player is there. */
   const [target, setTarget] = useState<number>();
@@ -52,21 +45,6 @@ export function ProgressLine() {
   const shown = Math.min(target ?? position, total);
   const spoken = useSpokenPosition(shown, total, isMoving && target === undefined);
   const played = total > 0 ? (shown / total) * width : 0;
-
-  const shape = (color: string | undefined, thickness: 2 | 4) =>
-    book ? (
-      <Arches
-        chapters={book.chapters}
-        total={total}
-        width={width}
-        color={color ?? ""}
-        thickness={thickness}
-      />
-    ) : isEpisode ? (
-      <Swells width={width} color={color ?? ""} thickness={thickness} />
-    ) : (
-      <Wave width={width} color={color ?? ""} thickness={thickness} wave={wave} />
-    );
 
   function seek(seconds: number) {
     if (!core) return;
@@ -105,14 +83,14 @@ export function ProgressLine() {
         onLayout={({ nativeEvent: { layout } }) => setWidth(layout.width)}
       >
         <View className="h-6">
-          <View className="absolute inset-y-0 end-0 overflow-hidden" style={{ start: played }}>
-            <View className="absolute inset-y-0" style={{ start: -played, width }}>
-              {shape(input, 2)}
-            </View>
-          </View>
-          <View className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: played }}>
-            {shape(primary, 4)}
-          </View>
+          <PlayedShape
+            medium={item?.medium ?? "music"}
+            chapters={book?.chapters ?? []}
+            durationSeconds={total}
+            positionSeconds={shown}
+            width={width}
+            playing={isMoving}
+          />
           {/* The Place. */}
           <View
             className="absolute inset-y-0.5 -ms-0.5 w-1 rounded-full bg-foreground"

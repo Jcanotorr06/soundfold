@@ -827,6 +827,7 @@ msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
 #: apps/android/src/playback/player-bar.tsx
+#: apps/android/src/shell/listening-lines.tsx
 #: apps/web/src/player/bottom-bar.tsx
 #: apps/web/src/shell/listening-lines.tsx
 msgid "Open the player"
@@ -839,6 +840,7 @@ msgstr "Password"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/playback/player-controls.tsx
+#: apps/android/src/shell/listening-lines.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
 #: apps/web/src/shell/listening-lines.tsx

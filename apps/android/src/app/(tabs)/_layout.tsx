@@ -21,6 +21,7 @@ export default function TabsLayout() {
   const { connection, state } = kind === "music" ? music : spoken;
   const [navigation, setNavigation] = useState(0);
   const [covered, setCovered] = useState(0);
+  const [isPastLines, setPastLines] = useState(false);
   // React Native doesn't tell what TalkBack moves to, so nothing could scroll that clear of the card.
   // With a screen reader, the screens end above the card instead.
   const endsAboveCard = useScreenReader();
@@ -41,7 +42,15 @@ export default function TabsLayout() {
     );
   }
   return (
-    <BarHeightsContext value={{ covered: endsAboveCard ? 0 : covered, setCovered, setNavigation }}>
+    <BarHeightsContext
+      value={{
+        covered: endsAboveCard ? 0 : covered,
+        setCovered,
+        setNavigation,
+        isPastLines,
+        setPastLines,
+      }}
+    >
       <Tabs
         // The bar lies over the screens. They end where the navigation starts, and go on behind the rest.
         screenOptions={{

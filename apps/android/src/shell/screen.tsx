@@ -28,10 +28,13 @@ export function ScreenHeading({
 export function Screen({
   heading,
   intro,
+  onScroll,
   children,
 }: {
-  readonly heading: string;
+  readonly heading?: string;
   readonly intro?: string;
+  /** Hears how far down the screen has scrolled, in dp. */
+  readonly onScroll?: (scrolled: number) => void;
   readonly children?: ReactNode;
 }) {
   const { covered, ...scroller } = useCoveredScroller<ScrollViewInstance>();
@@ -40,11 +43,12 @@ export function Screen({
       <ScrollView
         {...scroller}
         className="flex-1"
+        onScroll={({ nativeEvent: { contentOffset } }) => onScroll?.(contentOffset.y)}
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="px-gutter pt-safe-offset-16"
         contentContainerStyle={{ paddingBottom: covered + 64 }}
       >
-        <ScreenHeading heading={heading} intro={intro} />
+        {heading !== undefined && <ScreenHeading heading={heading} intro={intro} />}
         {children}
       </ScrollView>
     </View>

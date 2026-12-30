@@ -42,7 +42,7 @@ tags:
 - assertVisible: ^Play$
 - stopApp
 - launchApp
-- assertVisible: The Départ 2, Les Étincelles
+- assertVisible: ^The Départ 2$
 - tapOn: Open the player
 - assertVisible: The Départ 2
 - tapOn: ^Play$
@@ -50,7 +50,7 @@ tags:
     visible: The Départ 10
     timeout: 15000
 - tapOn: Close the player
-- assertVisible: Welcome to Soundfold
+- assertVisible: ^The Départ 10$
 # From one Track.
 - openLink: soundfold://library
 - scrollUntilVisible:

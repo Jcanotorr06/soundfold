@@ -7,6 +7,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { Text } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
+import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import {
   useChapterName,
@@ -62,6 +63,7 @@ export function PlayerBar() {
           </Pressable>
         </View>
         <PlayerControls collapsed />
+        <ParkedCovers />
       </View>
       <ThinLine />
     </Lit>
