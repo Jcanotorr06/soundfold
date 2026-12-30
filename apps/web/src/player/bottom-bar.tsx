@@ -2,16 +2,19 @@ import { useLingui } from "@lingui/react/macro";
 import { playedShare } from "@soundfold/core";
 import { namesText } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import type { LibraryKind } from "../library/use-library.ts";
 import { BookmarkButton } from "./bookmark-editor.tsx";
+import { useKeptFocus } from "../shell/page.tsx";
+import { OffersInBar, useOffers } from "./offers.tsx";
 import { ParkedCovers, useParked } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { CurrentSpeed } from "./speed-select.tsx";
+import { useLargerText } from "./use-larger-text.ts";
 import {
   useChapterName,
   useCurrentBook,
@@ -21,29 +24,10 @@ import {
 } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
-/** What a browser starts with, in pixels. */
-const NORMAL_TEXT_SIZE = 16;
-
-/** Whether the browser's text is larger than normal. The element must have a width in rem. */
-function useLargerText() {
-  const element = useRef<HTMLAnchorElement>(null);
-  const [isLarger, setIsLarger] = useState(false);
-  useEffect(() => {
-    if (!element.current) return undefined;
-    // No event says that the text size changed.
-    const observer = new ResizeObserver(() => {
-      const { fontSize } = getComputedStyle(document.documentElement);
-      setIsLarger(Number.parseFloat(fontSize) > NORMAL_TEXT_SIZE);
-    });
-    observer.observe(element.current);
-    return () => observer.disconnect();
-  }, []);
-  return [element, isLarger] as const;
-}
-
 /**
  * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
  * a bar as wide as the window with every control. It is there once there is a Queue, a Book or an Episode.
+ * When that has ended, what to carry on with takes its place.
  */
 export function BottomBar(props: {
   readonly listButton: ReactNode;
@@ -57,11 +41,20 @@ export function BottomBar(props: {
   );
 }
 
+const barClassName =
+  "pointer-events-auto max-md:mx-3 max-md:mb-2 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:shadow-lg md:border-t";
+
 function CurrentBar({ listButton }: { readonly listButton: ReactNode }) {
   const track = useCurrentTrack();
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
   const chapter = useChapterName();
+  if (useOffers().length > 0)
+    return (
+      <Lit className={barClassName}>
+        <OffersInBar />
+      </Lit>
+    );
   if (track) {
     const { title, artist, coverId } = track;
     return <Bar title={title} secondLine={artist} coverId={coverId} buttons={listButton} />;
@@ -148,15 +141,17 @@ function Bar({
   readonly buttons: ReactNode;
 }) {
   const { t } = useLingui();
-  const [cover, isTextLarger] = useLargerText();
+  const [cover, isTextLarger] = useLargerText<HTMLAnchorElement>();
+  const section = useKeptFocus<HTMLElement>();
   const hasParked = useParked().length > 0;
   const { columnsClassName, whoClassName, secondRowClassName, buttonsClassName } =
     layouts[library === undefined ? "music" : "spoken"][hasParked ? "withParked" : "alone"];
   const line = isTextLarger ? "" : "max-md:truncate";
   return (
     // The border and the padding of the card are 8 pixels together.
-    <Lit className="pointer-events-auto max-md:mx-3 max-md:mb-2 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:shadow-lg md:border-t">
+    <Lit className={barClassName}>
       <section
+        ref={section}
         aria-label={t`Player`}
         className={`flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:gap-x-6 md:px-gutter md:py-2 ${columnsClassName}`}
       >

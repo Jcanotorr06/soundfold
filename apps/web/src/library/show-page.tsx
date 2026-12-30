@@ -5,6 +5,8 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Checkbox } from "#components/ui/checkbox.tsx";
 
 import { ShowSpeed } from "../player/speed-select.tsx";
+import { useCore, useListening } from "../player/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { EpisodeList } from "./episode-list.tsx";
 import { ItemPage } from "./item-page.tsx";
 import { showSearch } from "./library-search.ts";
@@ -18,6 +20,24 @@ export function ShowPage() {
   const show = useShowsLibrary((library) => library.show(showId));
   if (show) return <ShownShow show={show} />;
   return <MissingPage name={t`Show`} intro={t`This Show isn't in your library.`} library="shows" />;
+}
+
+/** Whether its next Episode plays by itself, once Up Next has nothing. */
+function AutoPlay({ showId }: { readonly showId: string }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const isOff = useListening((state) => state.showsWithoutAutoPlay.has(showId)) ?? false;
+  if (!core) return null;
+  return (
+    <label className="mt-2 flex min-h-11 w-fit items-center gap-3 text-body">
+      <Checkbox
+        checked={!isOff}
+        onCheckedChange={(checked) => void run(core.commands.player.setAutoPlay(showId, checked))}
+      />
+      {t`Auto-play the next Episode`}
+    </label>
+  );
 }
 
 function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonly show: Show }) {
@@ -37,6 +57,7 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
             <Plural value={episodes.length} one="# Episode" other="# Episodes" />
           </p>
           <ShowSpeed showId={id} />
+          <AutoPlay showId={id} />
         </>
       }
     >

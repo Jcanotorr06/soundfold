@@ -20,7 +20,7 @@ export function ParkedCovers() {
         // oxlint-disable-next-line react/no-array-index-key -- What was current takes this place, and focus stays.
         key={place}
         medium={medium}
-        title={title}
+        label={resumeText(title)}
         className="flex size-11 items-center justify-center"
       >
         <span className="w-10">
@@ -31,15 +31,15 @@ export function ParkedCovers() {
   });
 }
 
-/** Goes on with a Parked Medium. What it shows is up to its parent. */
+/** Goes on with a Parked Medium or an offer. What it shows is up to its parent. */
 export function ResumeButton({
   medium,
-  title,
+  label,
   className = "",
   ...props
 }: Omit<ComponentProps<"button">, "type" | "ref" | "onClick"> & {
   readonly medium: Medium;
-  readonly title: string;
+  readonly label: string;
 }) {
   const run = useCommand();
   const core = useCore();
@@ -49,7 +49,7 @@ export function ResumeButton({
       {...props}
       ref={button}
       type="button"
-      aria-label={resumeText(title)}
+      aria-label={label}
       className={`shrink-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${className}`}
       onClick={() => {
         if (core) void run(core.commands.player.resume(medium));

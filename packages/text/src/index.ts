@@ -5,6 +5,7 @@ import type {
   BookmarkSpot,
   Medium,
   Notice,
+  Offer,
   SourceFailure,
   SourceKind,
   SourceStatus,
@@ -151,6 +152,20 @@ export function positionText(seconds: number, totalSeconds: number): string {
 
 /** Names the button that goes on with a Parked Medium. */
 export const resumeText = (title: string): string => t`Resume ${title}`;
+
+/** What a screen says of what was played, once other things are offered in its place. A Queue has no title. */
+export const endedText = (title: string | undefined): string =>
+  title === undefined ? t`The Queue has ended` : t`${title} has ended`;
+
+/** Names the button that goes on with an offer. What comes next may not have been begun. */
+export const offerText = (title: string, { positionSeconds }: Offer): string =>
+  positionSeconds > 0 ? resumeText(title) : t`Play ${title}`;
+
+/** Why something is offered. What was only Parked needs no reason. */
+export function offerReason({ isNext, series }: Offer): string | undefined {
+  if (series) return t`Next in ${series.title}`;
+  return isNext ? t`Next Episode` : undefined;
+}
 
 /** Names the button that Dismisses a Parked Medium. */
 export const dismissText = (title: string): string => t`Dismiss ${title}`;
