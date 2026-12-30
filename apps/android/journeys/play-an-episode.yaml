@@ -57,7 +57,7 @@ tags:
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: Épisode 10, The Signal 2
+    visible: ^Épisode 10$
     timeout: 15000
 - tapOn: Open the player
 - assertVisible: Speed, 0.5×

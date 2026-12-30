@@ -70,7 +70,7 @@ tags:
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: The Atlas 2, Chapter 1
+    visible: ^Chapter 1$
     timeout: 15000
 - tapOn: Open the player
 - assertVisible: Speed, 1.2×

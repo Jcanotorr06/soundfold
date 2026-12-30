@@ -26,6 +26,7 @@ import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { BookmarkButton } from "./bookmark-editor.tsx";
 import { ChaptersList } from "./chapters-list.tsx";
+import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
@@ -70,41 +71,44 @@ export function PlayerPage() {
           >
             <Icon name="caretDown" />
           </Button>
-          {track && (
-            <MenuButton
-              name={track.title}
-              items={
-                <>
-                  <AddToPlaylistItem tracks={() => [track]} />
-                  <GoToAlbumItem albumId={track.albumId} />
-                  <GoToArtistItems artistIds={track.artistIds} />
-                </>
-              }
-            />
-          )}
-          {book && (
-            <MenuButton
-              name={book.title}
-              items={
-                <>
-                  <BookCompletionItem book={book} />
-                  <GoToBookItem bookId={book.id} />
-                  <GoToAuthorItems names={book.authors} />
-                </>
-              }
-            />
-          )}
-          {episode && (
-            <MenuButton
-              name={episode.title}
-              items={
-                <>
-                  <EpisodeCompletionItem episode={episode} />
-                  <GoToShowItem showId={episode.showId} />
-                </>
-              }
-            />
-          )}
+          <div className="flex items-center gap-2">
+            <ParkedCovers />
+            {track && (
+              <MenuButton
+                name={track.title}
+                items={
+                  <>
+                    <AddToPlaylistItem tracks={() => [track]} />
+                    <GoToAlbumItem albumId={track.albumId} />
+                    <GoToArtistItems artistIds={track.artistIds} />
+                  </>
+                }
+              />
+            )}
+            {book && (
+              <MenuButton
+                name={book.title}
+                items={
+                  <>
+                    <BookCompletionItem book={book} />
+                    <GoToBookItem bookId={book.id} />
+                    <GoToAuthorItems names={book.authors} />
+                  </>
+                }
+              />
+            )}
+            {episode && (
+              <MenuButton
+                name={episode.title}
+                items={
+                  <>
+                    <EpisodeCompletionItem episode={episode} />
+                    <GoToShowItem showId={episode.showId} />
+                  </>
+                }
+              />
+            )}
+          </div>
         </div>
         <div className="mx-auto max-w-xl">
           {track && <PlayingTrack track={track} />}

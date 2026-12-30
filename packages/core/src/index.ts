@@ -16,13 +16,21 @@ export * from "./covers.ts";
 export * from "./downloader.ts";
 export {
   currentChapter,
+  currentItem,
   currentSpoken,
   currentTrack,
   isLastTrack,
   isPlaying,
   LastListening,
+  type ListeningLine,
+  listeningLine,
   type ListeningState,
+  type Parked,
+  parkedLine,
   playedShare,
+  shareOf,
+  hasLines,
+  coversOf,
 } from "./listening.ts";
 export {
   albumOrders,

@@ -5,6 +5,10 @@ import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import {
+  hasPlace,
+  isDismissed,
+  isOnlyDismissed,
+  isUnsentDismissal,
   type SpokenPlace,
   type SpokenOnDeviceService,
   type openSpokenPlaces,
@@ -19,14 +23,6 @@ import {
   type SpokenMedia,
 } from "./sources.ts";
 
-const matches = (
-  remote: Progress | undefined,
-  local: Pick<SpokenPlace, "positionSeconds" | "finished">,
-) =>
-  remote !== undefined &&
-  remote.finished === local.finished &&
-  (local.finished || Math.abs(remote.positionSeconds - local.positionSeconds) < 0.01);
-
 /** Sends saved Places one at a time. The device keeps the most recent Place and the last attempt. */
 export const startSpokenProgress = Effect.fnUntraced(function* (
   device: SpokenOnDeviceService,
@@ -36,47 +32,54 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   const source = Option.getOrUndefined(yield* Effect.serviceOption(BooksAndShowsSource));
   const readProgress = source?.readProgress;
   const saveProgress = source?.saveProgress;
+  const dismiss = source?.dismiss;
   if (!readProgress || !saveProgress) return undefined;
 
   const wake = yield* Queue.sliding<void>(1);
   const signal = Effect.asVoid(Queue.offer(wake, undefined));
 
-  const send = Effect.fnUntraced(function* (owner: SourceDetails, place: SpokenPlace) {
-    const { item, pending, positionSeconds, finished, serverTime } = place;
-    if (!pending) return;
-    const latest = () => places.get(owner, item);
-    let remote = yield* readProgress(item);
-    let local = latest();
-    if (local?.pending !== pending) return;
+  const isSignedIn = (owner: SourceDetails) => {
+    const active = device.connection.getState().source;
+    return active !== undefined && isSameAccount(active, owner);
+  };
 
-    if (!matches(remote, place)) {
-      const sameServerPlace = (remote?.updatedAt ?? null) === (serverTime ?? null);
-      if (!sameServerPlace && !(pending.sent && matches(remote, pending.sent))) {
+  /** Gives what the server has afterwards, which is another device's Place if that wrote in the meantime. */
+  const sendPlace = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    place: SpokenPlace,
+    pending: NonNullable<SpokenPlace["pending"]>,
+    found: Progress | undefined,
+  ) {
+    const { item, positionSeconds, finished, serverTime, serverPlace } = place;
+    const dismissed = isDismissed(place, found);
+    let remote = found;
+    let local = places.get(owner, item);
+    if (!hasPlace(remote, place) || remote?.dismissed !== dismissed) {
+      const sameServerPlace =
+        (remote?.updatedAt ?? null) === (serverTime ?? null) ||
+        isOnlyDismissed(remote, serverPlace);
+      if (!sameServerPlace && !(pending.sent && hasPlace(remote, pending.sent))) {
         // Another device wrote in the meantime. Keep this Place on the device.
         yield* device.refreshProgress ?? Effect.void;
-        return;
+        return remote;
       }
       const sent = { positionSeconds, finished };
-      places.put(owner, { ...local, pending: { ...pending, sent } });
+      places.put(owner, { ...place, pending: { ...pending, sent } });
       yield* places.save;
-      const active = device.connection.getState().source;
-      if (!active || !isSameAccount(active, owner)) return;
-      yield* saveProgress(item, {
-        ...sent,
-        durationSeconds: pending.durationSeconds,
-        dismissed: false,
-      });
+      if (!isSignedIn(owner)) return remote;
+      yield* saveProgress(item, { ...sent, durationSeconds: pending.durationSeconds, dismissed });
       remote = yield* readProgress(item);
-      if (!matches(remote, sent)) return yield* new SourceFailure({ reason: "invalid-reply" });
-      local = latest();
+      if (!hasPlace(remote, sent)) return yield* new SourceFailure({ reason: "invalid-reply" });
+      local = places.get(owner, item);
     }
 
-    if (!local?.pending || !remote) return;
+    if (!local?.pending || !remote) return remote;
     const { pending: stillPending, ...kept } = local;
     const { sent: _sent, ...next } = stillPending;
     places.put(owner, {
       ...kept,
       serverTime: remote.updatedAt,
+      serverPlace: { positionSeconds: remote.positionSeconds, finished: remote.finished },
       ...(local.positionSeconds === positionSeconds && local.finished === finished
         ? {}
         : { pending: next }),
@@ -84,6 +87,47 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     changed(owner, item.kind);
     yield* places.save;
     yield* device.refreshProgress ?? Effect.void;
+    return remote;
+  });
+
+  const sendDismissal = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    { item, dismissed }: SpokenPlace,
+    found: Progress | undefined,
+  ) {
+    if (!dismiss || !isSignedIn(owner)) return;
+    // Unless it was played on another device since.
+    const isWanted = isDismissed(places.get(owner, item), found);
+    let remote = found;
+    if (isWanted && remote && !remote.dismissed) {
+      yield* dismiss(item);
+      remote = yield* readProgress(item);
+      if (!remote?.dismissed) return yield* new SourceFailure({ reason: "invalid-reply" });
+    }
+    const local = places.get(owner, item);
+    if (!local?.dismissed || local.dismissed !== dismissed) return;
+    places.put(owner, {
+      ...local,
+      dismissed: {
+        ...dismissed,
+        serverTime: isWanted ? (remote?.updatedAt ?? 0) : 0,
+        ...(isWanted && found && { placeTime: found.updatedAt }),
+      },
+      // The Place that the server has is still the one that this device knew.
+      ...(remote && found?.updatedAt === local.serverTime ? { serverTime: remote.updatedAt } : {}),
+    });
+    changed(owner, item.kind);
+    yield* places.save;
+    yield* device.refreshProgress ?? Effect.void;
+  });
+
+  const send = Effect.fnUntraced(function* (owner: SourceDetails, place: SpokenPlace) {
+    const { item, pending, dismissed } = place;
+    let remote = yield* readProgress(item);
+    const local = places.get(owner, item);
+    if (!local || local.pending !== pending || local.dismissed !== dismissed) return;
+    if (pending) remote = yield* sendPlace(owner, local, pending, remote);
+    if (isUnsentDismissal(place)) yield* sendDismissal(owner, place, remote);
   });
 
   const work = Effect.fnUntraced(function* (owner: SourceDetails) {

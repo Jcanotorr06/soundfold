@@ -6,12 +6,13 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
 import { useCommand } from "../use-command.ts";
+import { useParked } from "./parked-covers.tsx";
 import { SkipIcon } from "./skip-icon.tsx";
 import { useCore, useListening } from "./use-player.ts";
 
 /**
  * Previous, play or pause, and next. A Book and an Episode have back and forward instead. The collapsed player has smaller
- * buttons, and not the first one.
+ * buttons, and not the first one. With two Mediums Parked, it doesn't have the last one either.
  */
 export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
   const { t } = useLingui();
@@ -22,9 +23,12 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
+  const isCrowded = useParked().length > 1;
   if (!core) return null;
   const { play, pause, previous, next } = core.commands.player;
   const large = !collapsed;
+  // With two Mediums Parked, the title needs its room.
+  const hasNext = large || !isCrowded;
   return (
     <View className={`flex-row flex-wrap items-center justify-center ${large ? "gap-6" : ""}`}>
       {!collapsed && (
@@ -48,18 +52,20 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
       >
         <Icon name={playing ? "pauseFill" : "playFill"} color="--primary-foreground" />
       </ControlButton>
-      <ControlButton
-        name={isSpoken ? skipText("forward", forwardSeconds) : t`Next`}
-        large={large}
-        disabled={!isSpoken && isLast}
-        onPress={() => void run(next)}
-      >
-        {isSpoken ? (
-          <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
-        ) : (
-          <Icon name="skipForwardFill" />
-        )}
-      </ControlButton>
+      {hasNext && (
+        <ControlButton
+          name={isSpoken ? skipText("forward", forwardSeconds) : t`Next`}
+          large={large}
+          disabled={!isSpoken && isLast}
+          onPress={() => void run(next)}
+        >
+          {isSpoken ? (
+            <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
+          ) : (
+            <Icon name="skipForwardFill" />
+          )}
+        </ControlButton>
+      )}
     </View>
   );
 }

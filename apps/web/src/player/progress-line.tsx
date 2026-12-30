@@ -3,10 +3,8 @@ import { clockText, spokenPosition } from "@soundfold/text";
 import { type KeyboardEvent, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { useCommand } from "../use-command.ts";
-import { Arches } from "./arches.tsx";
-import { Swells } from "./swells.tsx";
+import { PlayedShape } from "./played-shape.tsx";
 import { useCore, useListening } from "./use-player.ts";
-import { Wave } from "./wave.tsx";
 
 const ARROW_SECONDS = 5;
 const arrows: Readonly<Record<string, number>> = {
@@ -23,7 +21,6 @@ export function ProgressLine() {
   const core = useCore();
   const item = useListening(({ player }) => player.item);
   const book = useListening((state) => state.book);
-  const isEpisode = useListening(({ episode }) => episode !== undefined);
   const isLimited = useListening(({ player }) => player.seekingLimited) ?? false;
   const limits = useId();
   const total = item?.durationSeconds ?? 0;
@@ -71,14 +68,6 @@ export function ProgressLine() {
   }
 
   const timeClassName = "min-w-[5ch] text-caption text-muted-foreground tabular-nums";
-  const shape = (className: string) =>
-    book ? (
-      <Arches chapters={book.chapters} total={total} className={className} />
-    ) : isEpisode ? (
-      <Swells className={className} />
-    ) : (
-      <Wave playing={isMoving} className={className} />
-    );
   const line = (
     <div className="flex items-center gap-3">
       {/* The slider says both. */}
@@ -90,12 +79,13 @@ export function ProgressLine() {
         className="relative mx-2 h-6 min-w-0 grow"
         style={{ "--played": `${total > 0 ? (shown / total) * 100 : 0}%` }}
       >
-        <div className="absolute inset-0 overflow-hidden text-input [clip-path:inset(0_0_0_var(--played))]">
-          {shape("stroke-2")}
-        </div>
-        <div className="absolute inset-0 overflow-hidden text-primary [clip-path:inset(0_calc(100%-var(--played))_0_0)]">
-          {shape("stroke-4")}
-        </div>
+        <PlayedShape
+          medium={item?.medium ?? "music"}
+          chapters={book?.chapters ?? []}
+          durationSeconds={total}
+          positionSeconds={shown}
+          playing={isMoving}
+        />
         <input
           ref={slider}
           type="range"

@@ -12,14 +12,16 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - Up to two Mediums can be Parked at once, with no time limit. The device saves which ones, and which was played latest, so they are still there after the app was killed.
 - Playing another Book replaces the one that is current or Parked, and an Episode does the same.
 - A Queue that has ended is Parked at its start, because nothing else brings it back. A finished Book or Episode isn't Parked.
-- Dismissing hides the offer to resume and keeps the position.
+- Dismissing hides the offer to resume and keeps the position. A Dismissed Queue becomes a [Recent Queue](#the-queue). Adding music then starts a new Queue.
 
 **Where a Dismissal applies.** Dismissing a Book or Episode applies on every device, because Audiobookshelf stores it. It also leaves "continue listening" in Audiobookshelf's own apps, and playing it again brings it back. Audiobookshelf's `items-in-progress` call ignores this, so filter its results. Dismissing music applies to that device only.
+
+A Dismissal made offline is sent later, unless the Book or Episode was played on another device since. Audiobookshelf counts a Dismissal as a change of the progress, with a new time. So a newer time counts as listening elsewhere only if the progress isn't Dismissed, or if its position or finished state also changed. The Place itself stays as old as it was before the Dismissal.
 
 ## The Queue
 
 - Starting new music replaces the Queue without asking, and offers [**Undo**](screens.md#notices).
-- Each device keeps its last 10 replaced Queues, with their Places, as Recent Queues.
+- Each device keeps the last 10 Queues that were replaced or Dismissed, with their Places, as Recent Queues.
 - **Undo** and Recent Queues both bring back the whole Queue: its Tracks, Place, shuffle and repeat. The current Queue then becomes a Recent Queue in turn. After **Undo**, music plays only if it was playing before.
 - Shuffle and repeat belong to the Queue. A new Queue starts with both off, apart from one started with **Shuffle**.
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.

@@ -3,6 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -95,7 +96,8 @@ const openApp = Effect.fnUntraced(function* (
     /** What the server last said about each Book. */
     readonly progress?: ReadonlyMap<string, KeptProgress>;
     readonly books?: ReadonlyArray<Book>;
-    readonly progressSource?: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress">;
+    readonly progressSource?: Pick<BooksAndShowsSourceService, "readProgress" | "saveProgress"> &
+      Partial<Pick<BooksAndShowsSourceService, "dismiss">>;
     readonly bookmarkSource?: Pick<
       BooksAndShowsSourceService,
       "readAllBookmarks" | "saveBookmark" | "removeBookmark"
@@ -909,6 +911,8 @@ it.effect("another Medium Parks the current one, and each resumes at its Place a
     expect(app.state()).toMatchObject({ queue: album, book: undefined, episode: undefined });
     expect(parkedIn(app)).toEqual(["pilot@6", "tides@6"]);
 
+    // Any sooner, it would be a double tap.
+    yield* TestClock.adjust(1000);
     yield* app.resume("audiobook");
     expect(yield* app.player.snapshot).toMatchObject({
       status: "playing",
@@ -918,6 +922,7 @@ it.effect("another Medium Parks the current one, and each resumes at its Place a
     });
     expect(parkedIn(app)).toEqual(["2@3", "pilot@6"]);
 
+    yield* TestClock.adjust(1000);
     yield* app.resume("podcast");
     expect(yield* app.player.snapshot).toMatchObject({
       status: "playing",
@@ -979,6 +984,7 @@ for (const [at, { why, places, bookSpeed, added }] of parkedSaves.entries()) {
         added ? ["1", "2", "4", "3"] : ["1", "2", "3"],
       );
       if (bookSpeed === undefined) return;
+      yield* TestClock.adjust(1000);
       yield* after.resume("audiobook");
       expect((yield* after.player.snapshot).speed).toBe(bookSpeed);
     }),
@@ -1127,6 +1133,329 @@ it.effect("a Medium stays Parked until it is finished or another item replaces i
     // Those that were replaced kept their Places.
     yield* app.playBook("tides");
     expect(yield* app.player.snapshot).toMatchObject({ positionSeconds: 6 });
+  }),
+);
+
+it.effect(
+  "a double tap resumes or Dismisses one Parked Medium, not also what takes its place",
+  () =>
+    Effect.gen(function* () {
+      const app = yield* openApp(yield* makePretendStorage);
+      yield* app.playBook("tides");
+      yield* app.listen(6);
+      yield* app.playEpisode("pilot");
+      yield* app.listen(7);
+      yield* app.playAlbum(album);
+      yield* app.listen(3);
+      yield* app.resume("podcast");
+      yield* TestClock.adjust(200);
+      yield* app.resume("music");
+      expect(app.state().episode?.id).toBe("pilot");
+      expect(parkedIn(app)).toEqual(["1@3", "tides@6"]);
+      yield* TestClock.adjust(1000);
+      expect(yield* app.dismiss("music")).toBe(true);
+      yield* TestClock.adjust(200);
+      expect(yield* app.dismiss("audiobook")).toBe(false);
+      expect(parkedIn(app)).toEqual(["tides@6"]);
+      yield* TestClock.adjust(1000);
+      yield* app.dismiss("audiobook");
+      expect(parkedIn(app)).toEqual([]);
+    }),
+);
+
+/** One of several devices that share a server. Each has its own storage and its own copy of the progress. */
+const openDevice = Effect.fnUntraced(function* (
+  server: Effect.Success<typeof makePretendServer>,
+  storage: StorageService,
+) {
+  const source = server.booksAndShows();
+  yield* signIn(source);
+  const progress = new Map<string, KeptProgress>();
+  const written = yield* Queue.unbounded<void>();
+  const told = Queue.offer(written, undefined);
+  const app = yield* openToKill(storage, {
+    progress,
+    progressSource: {
+      readProgress: source.readProgress,
+      saveProgress: (...save) => Effect.tap(source.saveProgress(...save), told),
+      dismiss: (item) => Effect.tap(source.dismiss(item), told),
+    },
+  });
+  yield* app.settle;
+  return {
+    ...app,
+    source,
+    /** Waits until this device has written something to the server. */
+    written: Queue.take(written),
+    /** Reads what the server knows, as when the app comes back. */
+    refresh: Effect.gen(function* () {
+      for (const { kind, id, ...one } of (yield* source.readAllProgress).items)
+        progress.set(id, { id: `${kind}/${id}`, ...one });
+      app.library.setState(({ version }) => ({ version: version + 1 }));
+      yield* app.settle;
+    }),
+  };
+});
+const tides = { kind: "book", id: "tides" } as const;
+
+it.effect("Dismissing a Book or an Episode applies on every device and keeps its Place", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const [storage, other] = [yield* makePretendStorage, yield* makePretendStorage];
+    const phone = yield* openDevice(server, storage);
+    const browser = yield* openDevice(server, other);
+    for (const app of [browser, phone]) {
+      yield* app.playBook("tides");
+      yield* app.listen(app === phone ? 90 : 1);
+      yield* app.playEpisode("pilot");
+      yield* app.listen(7);
+      yield* app.playAlbum(album);
+      yield* app.settle;
+      yield* TestClock.adjust(MINUTE);
+    }
+    yield* browser.refresh;
+    expect(parkedIn(browser)).toEqual(["pilot@7", "tides@90"]);
+
+    yield* phone.dismiss("audiobook");
+    expect(parkedIn(phone)).toEqual(["pilot@7"]);
+    yield* TestClock.adjust(1000);
+    yield* phone.dismiss("podcast");
+    expect(parkedIn(phone)).toEqual([]);
+    expect(phone.state().player).toMatchObject({ status: "playing", item: { id: "1" } });
+    yield* phone.settle;
+    // Before and after the device knows what the server made of it.
+    expect(parkedIn(phone)).toEqual([]);
+    yield* phone.refresh;
+    expect(parkedIn(phone)).toEqual([]);
+    yield* browser.refresh;
+    expect(parkedIn(browser)).toEqual([]);
+    const again = yield* openDevice(server, storage);
+    expect(parkedIn(again)).toEqual([]);
+
+    // Playing it anywhere brings it back. It was left on another device, so it goes back 30 seconds.
+    yield* browser.playBook("tides");
+    expect(yield* browser.player.snapshot).toMatchObject({ positionSeconds: 60 });
+    yield* browser.listen(5);
+    yield* browser.resume("music");
+    yield* browser.settle;
+    expect(parkedIn(browser)).toEqual(["tides@65"]);
+    yield* again.refresh;
+    expect(parkedIn(again)).toEqual(["tides@65"]);
+  }),
+);
+
+it.effect("Dismissing music sets its Queue aside on this device, with its Place", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openToKill(storage);
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(7);
+    // What is current can't be Dismissed.
+    yield* app.dismiss("music");
+    expect(app.state().player).toMatchObject({ status: "playing", item: { id: "2" } });
+    yield* app.playBook("tides");
+    yield* app.dismiss("music");
+    expect(parkedIn(app)).toEqual([]);
+    expect(app.state().player).toMatchObject({ status: "playing", item: { id: "tides" } });
+    yield* app.settle;
+
+    const again = yield* openApp(storage);
+    yield* again.settle;
+    expect(parkedIn(again)).toEqual([]);
+    const [recent] = again.state().recentQueues;
+    yield* again.add([track("4")], "last");
+    expect(parkedIn(again)).toEqual(["4@0"]);
+    yield* again.resumeQueue(recent?.id ?? "");
+    expect(ids(again.state().queue ?? [])).toEqual(["1", "2", "3"]);
+    expect(yield* again.player.snapshot).toMatchObject({ item: { id: "2" }, positionSeconds: 7 });
+  }),
+);
+
+/** A Book Parked on one device, whose Place the server has too. */
+const parkTides = Effect.fnUntraced(function* (
+  device: Effect.Success<ReturnType<typeof openDevice>>,
+) {
+  yield* device.playBook("tides");
+  yield* device.listen(90);
+  yield* device.playAlbum(album);
+  yield* device.settle;
+  yield* TestClock.adjust(MINUTE);
+});
+
+it.effect("a Book Dismissed while offline is Dismissed on the server later", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const storage = yield* makePretendStorage;
+    const phone = yield* openDevice(server, storage);
+    yield* parkTides(phone);
+    yield* server.setOnline(false);
+    yield* phone.dismiss("audiobook");
+    yield* phone.settle;
+    yield* server.setOnline(true);
+    expect(yield* phone.source.readProgress(tides)).toMatchObject({ dismissed: false });
+
+    const again = yield* openDevice(server, storage);
+    expect(parkedIn(again)).toEqual([]);
+    yield* again.written;
+    expect(yield* phone.source.readProgress(tides)).toMatchObject({
+      dismissed: true,
+      positionSeconds: 90,
+      finished: false,
+    });
+  }),
+);
+
+it.effect("a Book Dismissed while offline comes back if it was played elsewhere since", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const storage = yield* makePretendStorage;
+    const phone = yield* openDevice(server, storage);
+    yield* parkTides(phone);
+    yield* server.setOnline(false);
+    yield* phone.dismiss("audiobook");
+    yield* phone.settle;
+    yield* server.setOnline(true);
+    const browser = yield* openDevice(server, yield* makePretendStorage);
+    yield* TestClock.adjust(100);
+    yield* browser.playBook("tides");
+    yield* browser.listen(5);
+    yield* browser.pause;
+    yield* browser.settle;
+
+    const again = yield* openDevice(server, storage);
+    yield* again.refresh;
+    expect(parkedIn(again)).toEqual(["tides@65"]);
+    yield* browser.refresh;
+    expect(yield* browser.source.readProgress(tides)).toMatchObject({ dismissed: false });
+  }),
+);
+
+it.effect("a Dismissal elsewhere takes nothing from what this device plays", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const storage = yield* makePretendStorage;
+    const phone = yield* openDevice(server, storage);
+    yield* phone.playBook("tides");
+    yield* phone.listen(90);
+    yield* phone.settle;
+    const { source } = yield* openDevice(server, yield* makePretendStorage);
+    yield* source.dismiss(tides);
+    yield* phone.refresh;
+    yield* phone.listen(10);
+    yield* phone.pause;
+    yield* phone.settle;
+    const read = source.readProgress(tides);
+    expect(yield* read).toMatchObject({ positionSeconds: 100, dismissed: false });
+
+    // Dismissed there after more was heard here, which the server doesn't have yet.
+    yield* server.setOnline(false);
+    yield* phone.play;
+    yield* phone.listen(20);
+    yield* phone.playAlbum(album);
+    yield* phone.settle;
+    yield* TestClock.adjust(MINUTE);
+    yield* server.setOnline(true);
+    yield* source.dismiss(tides);
+    const again = yield* openDevice(server, storage);
+    yield* again.written;
+    yield* again.refresh;
+    expect(yield* read).toMatchObject({ positionSeconds: 120, dismissed: true });
+    expect(parkedIn(again)).toEqual([]);
+    yield* again.playBook("tides");
+    expect(yield* again.player.snapshot).toMatchObject({ positionSeconds: 110 });
+  }),
+);
+
+it.effect("a Dismissal makes no older Place from another device the latest", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const storage = yield* makePretendStorage;
+    const phone = yield* openDevice(server, storage);
+    yield* parkTides(phone);
+    // Heard elsewhere first, and then for longer on the phone, which doesn't know.
+    const { source } = yield* openDevice(server, yield* makePretendStorage);
+    yield* source.saveProgress(tides, {
+      positionSeconds: 300,
+      durationSeconds: 1800,
+      finished: false,
+      dismissed: false,
+    });
+    yield* server.setOnline(false);
+    yield* TestClock.adjust(MINUTE);
+    yield* phone.playBook("tides");
+    yield* phone.seek(500);
+    yield* phone.listen(10);
+    yield* phone.playAlbum(album);
+    yield* phone.settle;
+    yield* TestClock.adjust(1000);
+    yield* phone.dismiss("audiobook");
+    yield* phone.settle;
+    yield* TestClock.adjust(MINUTE);
+    yield* server.setOnline(true);
+
+    const again = yield* openDevice(server, storage);
+    yield* again.written;
+    yield* again.refresh;
+    expect(yield* source.readProgress(tides)).toMatchObject({ dismissed: true });
+    expect(parkedIn(again)).toEqual([]);
+    yield* again.playBook("tides");
+    expect((yield* again.player.snapshot).positionSeconds).toBeGreaterThan(450);
+  }),
+);
+
+it.effect("a Book that was finished again on another device stays finished", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServer;
+    const storage = yield* makePretendStorage;
+    const phone = yield* openDevice(server, storage);
+    yield* parkTides(phone);
+    const { source } = yield* openDevice(server, yield* makePretendStorage);
+    const finish = source.saveProgress(tides, {
+      positionSeconds: 1800,
+      durationSeconds: 1800,
+      finished: true,
+      dismissed: false,
+    });
+    yield* finish;
+    yield* phone.refresh;
+    yield* phone.playBook("tides");
+    yield* phone.settle;
+    yield* server.setOnline(false);
+    yield* phone.listen(50);
+    yield* phone.playAlbum(album);
+    yield* phone.settle;
+    yield* TestClock.adjust(MINUTE);
+    yield* server.setOnline(true);
+    yield* finish;
+
+    const again = yield* openDevice(server, storage);
+    yield* TestClock.adjust(MINUTE);
+    yield* again.refresh;
+    expect(yield* source.readProgress(tides)).toMatchObject({ finished: true });
+    expect(parkedIn(again)).toEqual([]);
+  }),
+);
+
+it.effect("says that it is still looking for what was played before", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openToKill(storage);
+    yield* app.playBook("tides");
+    yield* app.listen(7);
+    yield* app.settle;
+
+    const slow: StorageService = {
+      ...storage,
+      read: (key) =>
+        key.key === "books/places"
+          ? Effect.delay(storage.read(key), "1 second")
+          : storage.read(key),
+    };
+    const again = yield* openApp(slow);
+    expect(again.state()).toMatchObject({ isLooking: true, book: undefined });
+    yield* TestClock.adjust("1 second");
+    yield* again.settle;
+    expect(again.state()).toMatchObject({ isLooking: false, book: { id: "tides" } });
   }),
 );
 

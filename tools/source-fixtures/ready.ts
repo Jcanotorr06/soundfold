@@ -352,12 +352,19 @@ async function prepareAudiobookshelf() {
   await published.body?.cancel();
 
   const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
-  // A journey plays this one. The next round needs it as new as it was.
-  const played = rows(mediaProgress).find(({ episodeId }) => episodeId === latest.id);
-  if (played && resetJourneyData) {
-    const progressUrl = `${api}/me/progress/${String(played.id)}`;
+  // Journeys play these. The next round and the tests need them as new as they were.
+  const played = new Set([idOf(first, "A Long Séjour"), ...rows(episodes).map(({ id }) => id)]);
+  for (const { id, libraryItemId, episodeId } of rows(mediaProgress)) {
+    if (!played.has(episodeId ?? libraryItemId)) continue;
     // Without a body it would be a GET.
-    const removed = await request(progressUrl, {}, listenerHeaders, "DELETE");
+    // oxlint-disable-next-line eslint/no-await-in-loop -- There are three at most.
+    const removed = await request(
+      `${api}/me/progress/${String(id)}`,
+      {},
+      listenerHeaders,
+      "DELETE",
+    );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
     await (await check(removed)).body?.cancel();
   }
   const low = idOf(tide, "Low Tide");

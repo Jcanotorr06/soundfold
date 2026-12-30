@@ -30,6 +30,7 @@ import {
   readBooks,
   readProgress,
   saveProgress,
+  dismiss,
 } from "./audiobookshelf-library.ts";
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
 import { resolveSpoken } from "./audiobookshelf-playback.ts";
@@ -257,6 +258,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
     readAllProgress: readAllProgress(ask),
     readProgress: readProgress(ask),
     saveProgress: saveProgress(ask),
+    dismiss: dismiss(ask),
     readAllBookmarks: readAllBookmarks(ask),
     readBookmarks: readBookmarks(ask),
     saveBookmark: saveBookmark(ask),
@@ -348,6 +350,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       | "readAllProgress"
       | "readProgress"
       | "saveProgress"
+      | "dismiss"
       | "readAllBookmarks"
       | "readBookmarks"
       | "saveBookmark"

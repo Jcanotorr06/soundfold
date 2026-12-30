@@ -27,7 +27,8 @@ const tellHeight =
  */
 export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useLingui();
-  const { setCovered, setNavigation } = useContext(BarHeightsContext);
+  const { setCovered, setNavigation, isPastLines } = useContext(BarHeightsContext);
+  const isHome = state.routes[state.index]?.name === "index";
   // The other screens have no tab of their own, such as Settings.
   const tabs = new Map<string, Tab>([
     ["index", { label: t`Home`, icon: "house", current: "houseFill" }],
@@ -39,7 +40,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
     <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0">
       <View pointerEvents="box-none" onLayout={tellHeight(setCovered)}>
         <NoticeStrip />
-        <PlayerBar />
+        {(!isHome || isPastLines) && <PlayerBar />}
       </View>
       <View
         accessibilityRole="tablist"

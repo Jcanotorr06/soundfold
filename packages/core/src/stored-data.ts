@@ -69,6 +69,9 @@ const keepParked: Upgrade = (read) =>
     }),
   );
 
+/** Version 6 can carry a Dismissal that the server doesn't have yet. Older apps would drop it. */
+const keepUnsentDismissals: Upgrade = () => Effect.succeed([]);
+
 /**
  * From version 1 to 2, from 2 to 3, and so on. When a new version of Soundfold stores something another
  * way, add a step at the end. Never change one that was released.
@@ -78,6 +81,7 @@ const upgrades: ReadonlyArray<Upgrade> = [
   keepUnsentBookProgress,
   saySpokenItem,
   keepParked,
+  keepUnsentDismissals,
 ];
 
 const VERSION = { area: "format", key: "version" } as const;

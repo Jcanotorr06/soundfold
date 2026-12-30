@@ -37,6 +37,7 @@ import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { BookmarkButton } from "./bookmark-editor.tsx";
 import { ChaptersList } from "./chapters-list.tsx";
+import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
@@ -89,34 +90,37 @@ export function PlayerScreen() {
           >
             <Icon name="caretDown" />
           </Pressable>
-          {track && (
-            <WithMenu
-              name={track.title}
-              items={() => [
-                ...addToPlaylist(() => [track]),
-                goToAlbum(track.albumId),
-                ...goToArtist(track.artistIds),
-              ]}
-              className=""
-            />
-          )}
-          {book && (
-            <WithMenu
-              name={book.title}
-              items={() => [...completion, goToBook(book.id), ...goToAuthor(book.authors)]}
-              className=""
-            />
-          )}
-          {episode && (
-            <WithMenu
-              name={episode.title}
-              items={() => [
-                ...episodeCompletion(episode.id, isEpisodeFinished),
-                goToShow(episode.showId),
-              ]}
-              className=""
-            />
-          )}
+          <View className="flex-row items-center gap-1">
+            <ParkedCovers />
+            {track && (
+              <WithMenu
+                name={track.title}
+                items={() => [
+                  ...addToPlaylist(() => [track]),
+                  goToAlbum(track.albumId),
+                  ...goToArtist(track.artistIds),
+                ]}
+                className=""
+              />
+            )}
+            {book && (
+              <WithMenu
+                name={book.title}
+                items={() => [...completion, goToBook(book.id), ...goToAuthor(book.authors)]}
+                className=""
+              />
+            )}
+            {episode && (
+              <WithMenu
+                name={episode.title}
+                items={() => [
+                  ...episodeCompletion(episode.id, isEpisodeFinished),
+                  goToShow(episode.showId),
+                ]}
+                className=""
+              />
+            )}
+          </View>
         </View>
         {track && <PlayingTrack track={track} />}
         {/* By its ID, so that another Book's list opens at its own Chapter. */}

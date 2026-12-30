@@ -478,6 +478,14 @@ msgid "Dismiss"
 msgstr "Dismiss"
 
 #: packages/text/src/index.ts
+msgid "Dismiss {title}"
+msgstr "Dismiss {title}"
+
+#: packages/text/src/index.ts
+msgid "Dismissed {title}"
+msgstr "Dismissed {title}"
+
+#: packages/text/src/index.ts
 msgid "Enter a server address that starts with https:// or http://."
 msgstr "Enter a server address that starts with https:// or http://."
 
@@ -819,7 +827,9 @@ msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
 #: apps/android/src/playback/player-bar.tsx
+#: apps/android/src/shell/listening-lines.tsx
 #: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/shell/listening-lines.tsx
 msgid "Open the player"
 msgstr "Open the player"
 
@@ -830,8 +840,10 @@ msgstr "Password"
 
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/playback/player-controls.tsx
+#: apps/android/src/shell/listening-lines.tsx
 #: apps/web/src/player/core-development-page.tsx
 #: apps/web/src/player/player-controls.tsx
+#: apps/web/src/shell/listening-lines.tsx
 msgid "Pause"
 msgstr "Pause"
 
@@ -1017,6 +1029,7 @@ msgstr "Resume"
 
 #: apps/android/src/library/episode-list.tsx
 #: apps/web/src/library/episode-list.tsx
+#: packages/text/src/index.ts
 msgid "Resume {title}"
 msgstr "Resume {title}"
 

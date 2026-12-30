@@ -89,6 +89,8 @@ export const SpokenOnDevice = Context.Service<SpokenOnDeviceService>(
   "@soundfold/core/SpokenOnDevice",
 );
 
+const PlaceOnServer = Schema.Struct({ positionSeconds: Schema.Finite, finished: Schema.Boolean });
+
 const SpokenPlace = Schema.Struct({
   item: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("book"), id: Schema.String }),
@@ -100,13 +102,23 @@ const SpokenPlace = Schema.Struct({
   leftAt: Schema.Finite,
   /** The last observed server progress. Null means it had never been played. */
   serverTime: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+  /** What the server's Place was then. Its time also moves when something is only Dismissed. */
+  serverPlace: Schema.optionalKey(PlaceOnServer),
+  /** Dismissed on this device, and not played here since. */
+  dismissed: Schema.optionalKey(
+    Schema.Struct({
+      at: Schema.Finite,
+      /** The server's own time of it, or 0 if it wasn't sent. Missing until that is settled. */
+      serverTime: Schema.optionalKey(Schema.Finite),
+      /** The time that the server's Place had before. */
+      placeTime: Schema.optionalKey(Schema.Finite),
+    }),
+  ),
   /** Pending progress is saved in the same write as the local Place. */
   pending: Schema.optionalKey(
     Schema.Struct({
       durationSeconds: Schema.Finite,
-      sent: Schema.optionalKey(
-        Schema.Struct({ positionSeconds: Schema.Finite, finished: Schema.Boolean }),
-      ),
+      sent: Schema.optionalKey(PlaceOnServer),
     }),
   ),
   /** Missing while the Book has no speed of its own. An Episode has that of its Show. */
@@ -264,7 +276,10 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           .map((place) => [place.item.id, place]),
       ),
     unsent: (owner: SourceDetails): ReadonlyArray<SpokenPlace> =>
-      places.filter((place) => place.pending && isSameAccount(place, owner)),
+      places.filter(
+        (place) =>
+          (place.pending !== undefined || isUnsentDismissal(place)) && isSameAccount(place, owner),
+      ),
     put: ({ address, username }: SourceDetails, place: SpokenPlace) => {
       places = withPlace(places, { address, username, ...place });
     },
@@ -295,18 +310,61 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
 export const isAtEnd = (durationSeconds: number, positionSeconds: number) =>
   durationSeconds > 0 && positionSeconds >= durationSeconds;
 
+/** Whether the server has this Place. */
+export const hasPlace = (
+  progress: Progress | undefined,
+  place: Pick<SpokenPlace, "positionSeconds" | "finished"> | undefined,
+) =>
+  progress !== undefined &&
+  place !== undefined &&
+  progress.finished === place.finished &&
+  (place.finished || Math.abs(progress.positionSeconds - place.positionSeconds) < 0.01);
+
+/** Whether the server's progress has only been Dismissed since it had this Place. */
+export const isOnlyDismissed = (
+  progress: Progress | undefined,
+  serverPlace: SpokenPlace["serverPlace"],
+) => progress?.dismissed === true && hasPlace(progress, serverPlace);
+
+export const isUnsentDismissal = ({ dismissed }: Pick<SpokenPlace, "dismissed">) =>
+  dismissed !== undefined && dismissed.serverTime === undefined;
+
+/** Whether the server has something later than this device had seen when it did something at that time. */
+const isLaterThan = ({ updatedAt }: Progress, { serverTime }: SpokenPlace, at: number) =>
+  updatedAt > (serverTime ?? -Infinity) && updatedAt > at;
+
+/** Whether resuming it is no longer offered. Playing it, on any device, brings it back. */
+export function isDismissed(place: SpokenPlace | undefined, progress: Progress | undefined) {
+  if (place?.dismissed) {
+    const { at, serverTime } = place.dismissed;
+    if (!progress) return true;
+    const hasLater =
+      serverTime === undefined ? isLaterThan(progress, place, at) : progress.updatedAt > serverTime;
+    return hasLater ? progress.dismissed : true;
+  }
+  if (!progress?.dismissed) return false;
+  if (place?.pending) return isLaterThan(progress, place, place.leftAt);
+  return progress.updatedAt >= (place?.serverTime ?? -Infinity);
+}
+
 /** Where a Book or an Episode goes on, by what the device and the server know about it. */
 export function whereItGoesOn(
   { durationSeconds }: Pick<Spoken, "durationSeconds">,
   place: SpokenPlace | undefined,
   progress: Progress | undefined,
 ) {
+  const { serverTime, placeTime } = place?.dismissed ?? {};
+  /** The Place is as old as it was before this device Dismissed it. */
+  const listened =
+    progress && placeTime !== undefined && progress.updatedAt === serverTime
+      ? { ...progress, updatedAt: placeTime }
+      : progress;
   // Only what the server hadn't said before can be newer, however wrong its clock is.
   const isElsewhere =
-    progress !== undefined &&
+    listened !== undefined &&
     (!place ||
-      (progress.updatedAt > (place.serverTime ?? -Infinity) &&
-        (progress.finished || progress.updatedAt > place.leftAt)));
+      (isLaterThan(listened, place, listened.finished ? -Infinity : place.leftAt) &&
+        !isOnlyDismissed(listened, place.serverPlace)));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
   const isOver = finished || isAtEnd(durationSeconds, positionSeconds);
   return {
@@ -334,8 +392,7 @@ export function howFar(...known: Parameters<typeof whereItGoesOn>) {
     /** From 0 to 1. */
     share: durationSeconds > 0 ? positionSeconds / durationSeconds : 0,
     secondsLeft: Math.max(0, durationSeconds - positionSeconds),
-    /** Playing it here again brings a Dismissed one back. */
-    dismissed: progress?.dismissed === true && (isElsewhere || !place?.pending),
+    dismissed: isDismissed(place, progress),
     lastHeardAt: isElsewhere ? progress?.updatedAt : place?.leftAt,
   };
 }

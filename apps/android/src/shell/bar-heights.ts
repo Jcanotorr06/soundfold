@@ -6,12 +6,17 @@ interface BarHeights {
   readonly covered: number;
   readonly setCovered: (height: number) => void;
   readonly setNavigation: (height: number) => void;
+  /** Whether the three lines of Home have scrolled away. Until then, Home has no collapsed player. */
+  readonly isPastLines: boolean;
+  readonly setPastLines: (isPast: boolean) => void;
 }
 
 export const BarHeightsContext = createContext<BarHeights>({
   covered: 0,
   setCovered: () => {},
   setNavigation: () => {},
+  isPastLines: false,
+  setPastLines: () => {},
 });
 
 /** How much of it is behind what floats over the screen, in dp. */
