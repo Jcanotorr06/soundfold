@@ -5,6 +5,7 @@ import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useAddToUpNext } from "./add-to-up-next.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { UnfinishedRow } from "./unfinished-row.tsx";
@@ -29,12 +30,13 @@ function Unfinished({ episode }: { readonly episode: EpisodeOfShow }) {
   const router = useRouter();
   const goToShow = useGoToShow();
   const completion = useEpisodeCompletion();
+  const add = useAddToUpNext();
   const { shown, spoken } = useEpisodeLength()(episode);
   const { id, title, show, heard } = episode;
   return (
     <WithMenu
       name={title}
-      items={() => [...completion(episode.id), goToShow(show.id)]}
+      items={() => [...add(episode), ...completion(episode.id), goToShow(show.id)]}
       className="relative"
       belowCover
     >

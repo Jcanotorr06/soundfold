@@ -13,11 +13,13 @@ import {
   type PlaybackFile,
   startBooksAndShows,
   startSourceConnection,
+  type UpNextEpisode,
 } from "@soundfold/core";
 import { makeAudiobookshelf } from "@soundfold/sources";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
@@ -74,6 +76,144 @@ fixture("Audiobookshelf shares a Book bookmark's position and title across sessi
     const { id } = yield* checkBooksLibrary(writer);
     yield* checkBookBookmarks(writer, id, reader);
   }),
+);
+
+fixture(
+  "Audiobookshelf keeps one copy of an Episode and deletes the emptied Up Next playlist",
+  () =>
+    Effect.gen(function* () {
+      const source = yield* makeAudiobookshelf(network);
+      yield* source.signIn(address, credentials, () => Effect.void);
+      const episode = yield* checkShowsLibrary(source);
+      const { id, showId, libraryId } = episode;
+      if (!libraryId) return yield* Effect.die("The fixture Episode needs a podcast library");
+      const add = source.changeUpNext({
+        kind: "add",
+        episode: { id, showId, libraryId },
+        at: "last",
+      });
+      const remove = source.changeUpNext({ kind: "remove", episodeId: id });
+      yield* Effect.gen(function* () {
+        yield* add;
+        yield* add;
+        expect(yield* source.readUpNext).toEqual([{ id, showId, libraryId }]);
+        yield* remove;
+        expect(yield* source.readUpNext).toEqual([]);
+        yield* add;
+        expect(yield* source.readUpNext).toEqual([{ id, showId, libraryId }]);
+      }).pipe(Effect.ensuring(Effect.ignore(remove)));
+    }),
+);
+
+fixture(
+  "merges only marked playlists and applies an edit to the latest list across libraries",
+  () =>
+    Effect.gen(function* () {
+      const source = yield* makeAudiobookshelf(network);
+      yield* source.signIn(address, credentials, () => Effect.void);
+      const parts = yield* Stream.runCollect(source.readShows(() => undefined));
+      const episodes = parts.flatMap(({ shows }) => shows.flatMap((show) => show.episodes));
+      const first = episodes.find((episode) => episode.libraryId !== undefined);
+      const second = episodes.find(
+        (episode) => episode.libraryId === first?.libraryId && episode.id !== first?.id,
+      );
+      const other = episodes.find(
+        (episode) => episode.libraryId !== undefined && episode.libraryId !== first?.libraryId,
+      );
+      if (!first?.libraryId || !second?.libraryId || !other?.libraryId)
+        return yield* Effect.die("The fixtures need Episodes in two different libraries");
+      const a = { id: first.id, showId: first.showId, libraryId: first.libraryId };
+      const b = { id: second.id, showId: second.showId, libraryId: second.libraryId };
+      const c = { id: other.id, showId: other.showId, libraryId: other.libraryId };
+
+      const login = yield* Effect.promise(() =>
+        fetch(address + "/login", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-return-tokens": "true" },
+          body: JSON.stringify({ username: "fixture", password: "soundfold-test" }),
+        }).then((reply) => reply.json()),
+      );
+      const { user } = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ user: Schema.Struct({ accessToken: Schema.String }) }),
+      )(login);
+      const external = (path: string, options?: RequestInit) =>
+        Effect.promise(() =>
+          fetch(address + "/api/playlists" + path, {
+            ...options,
+            headers: {
+              authorization: `Bearer ${user.accessToken}`,
+              "content-type": "application/json",
+            },
+          }),
+        );
+      const playlistIds = new Set<string>();
+      const create = Effect.fnUntraced(function* (
+        description: string,
+        items: ReadonlyArray<UpNextEpisode>,
+      ) {
+        const reply = yield* external("", {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Up Next",
+            description,
+            libraryId: items[0]?.libraryId,
+            items: items.map(({ id, showId }) => ({ episodeId: id, libraryItemId: showId })),
+          }),
+        });
+        expect(reply.ok).toBe(true);
+        const { id } = yield* Effect.promise(() => reply.json()).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))),
+        );
+        playlistIds.add(id);
+        return id;
+      });
+
+      yield* Effect.gen(function* () {
+        const personal = yield* create("Made by the listener", [b]);
+        const primary = yield* create("Managed by Soundfold", [a]);
+        const duplicate = yield* create("Managed by Soundfold", [a, b]);
+        expect(yield* source.readUpNext).toEqual([a, b]);
+        expect((yield* external(`/${duplicate}`)).status).toBe(404);
+        const personalReply = yield* external(`/${personal}`);
+        expect(yield* Effect.promise(() => personalReply.json())).toMatchObject({
+          description: "Made by the listener",
+          items: [{ episodeId: b.id }],
+        });
+
+        const previous = yield* source.readUpNext;
+        const otherLibrary = yield* create("Managed by Soundfold", [c]);
+        expect(
+          yield* source.changeUpNext(
+            { kind: "move", episodeId: b.id, nearId: a.id, side: "before" },
+            previous,
+          ),
+        ).toEqual([b, a, c]);
+        expect(yield* source.readUpNext).toEqual([b, a, c]);
+        expect(
+          yield* source.changeUpNext(
+            { kind: "move", episodeId: c.id, nearId: a.id, side: "before" },
+            [b, a, c],
+          ),
+        ).toEqual([b, c, a]);
+
+        yield* external(`/${primary}`, { method: "DELETE" });
+        expect(
+          yield* source.changeUpNext(
+            { kind: "move", episodeId: a.id, nearId: c.id, side: "before" },
+            [b, c, a],
+          ),
+        ).toEqual([c]);
+        expect(yield* source.changeUpNext({ kind: "remove", episodeId: c.id })).toEqual([]);
+        expect((yield* external(`/${otherLibrary}`)).status).toBe(404);
+        expect(yield* source.readUpNext).toEqual([]);
+      }).pipe(
+        Effect.ensuring(
+          Effect.forEach(playlistIds, (id) => external(`/${id}`, { method: "DELETE" }), {
+            discard: true,
+          }),
+        ),
+      );
+    }),
 );
 
 fixture("recovers a rotating Audiobookshelf session after a lost refresh response", () =>

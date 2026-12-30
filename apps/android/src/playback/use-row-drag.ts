@@ -20,6 +20,7 @@ export function useRowDrag(
   box: RefObject<HostInstance | null>,
   count: number,
   onMove: (from: number, to: number) => void,
+  getHeaderHeight?: () => number,
 ) {
   const [drag, setDrag] = useState<RowDrag>();
   /** Where the finger is, from the top of the screen. */
@@ -40,11 +41,9 @@ export function useRowDrag(
     if (Math.abs(scroll - state.scroll) >= 1)
       void list.current?.scrollToOffset({ offset: scroll, animated: false });
     // The rows' own heights decide, because long titles wrap.
+    const offset = state.scroll + y - (getHeaderHeight?.() ?? 0);
     let gap = Math.max(0, state.start);
-    while (
-      gap < count &&
-      state.positionAtIndex(gap) + state.sizeAtIndex(gap) / 2 < state.scroll + y
-    ) {
+    while (gap < count && state.positionAtIndex(gap) + state.sizeAtIndex(gap) / 2 < offset) {
       gap += 1;
     }
     if (gap !== drag.gap) setDrag({ from: drag.from, gap });

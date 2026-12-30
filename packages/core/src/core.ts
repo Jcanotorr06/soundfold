@@ -22,9 +22,11 @@ import {
   type SpokenItem,
   type SpokenMedia,
   type BooksAndShowsSourceService,
+  type UpNextEdit,
 } from "./sources.ts";
 import { SpokenOnDevice } from "./spoken-places.ts";
 import type { SourceKind } from "./storage.ts";
+import { startUpNext } from "./up-next.ts";
 
 export class SourceMissing extends Data.TaggedError("SourceMissing")<{
   readonly source: SourceKind;
@@ -81,6 +83,8 @@ export const startCore = Effect.gen(function* () {
     readAllBookmarks,
     saveBookmark: sendBookmark,
     removeBookmark,
+    readUpNext,
+    changeUpNext,
   } = Option.getOrUndefined(booksAndShows) ?? {};
   const bookmarks =
     spokenOnDevice && readAllBookmarks && sendBookmark && removeBookmark
@@ -88,6 +92,10 @@ export const startCore = Effect.gen(function* () {
           { readAllBookmarks, saveBookmark: sendBookmark, removeBookmark },
           spokenOnDevice,
         )
+      : undefined;
+  const upNext =
+    spokenOnDevice && readUpNext && changeUpNext
+      ? yield* startUpNext({ readUpNext, changeUpNext }, spokenOnDevice)
       : undefined;
   const updates = yield* player.observe;
   const { capabilities } = player;
@@ -142,6 +150,7 @@ export const startCore = Effect.gen(function* () {
     });
 
   const commands = {
+    upNext: (edit: UpNextEdit) => upNext?.edit(edit) ?? Effect.succeed(false),
     player: {
       playAlbum: (...album: Parameters<typeof playTracks>) =>
         playerAction("play-album", playTracks(...album)),
@@ -281,6 +290,11 @@ export const startCore = Effect.gen(function* () {
   return {
     state: listening.state,
     commands,
+    upNext: upNext && {
+      state: upNext.state,
+      refresh: upNext.refresh,
+      setForeground: upNext.setForeground,
+    },
     bookmarks: bookmarks && {
       state: bookmarks.state,
       refresh: bookmarks.refresh,

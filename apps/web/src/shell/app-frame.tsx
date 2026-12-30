@@ -19,12 +19,13 @@ import {
 import { Icon } from "#components/icon.tsx";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
+import { UpNextList } from "../library/up-next-list.tsx";
 import { useCoverSource } from "../library/use-library.ts";
 import { BottomBar } from "../player/bottom-bar.tsx";
 import { ChaptersPanel } from "../player/chapters-list.tsx";
 import { NotesPanel } from "../player/notes-panel.tsx";
 import { QueueButton, QueuePanel } from "../player/queue-panel.tsx";
-import { SidePanelButton } from "../player/side-panel.tsx";
+import { SidePanel, SidePanelButton } from "../player/side-panel.tsx";
 import {
   useCore,
   useCurrentBook,
@@ -222,6 +223,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
   // Stays open from page to page.
   const [isListOpen, showList] = useState(false);
+  const [episodePanel, setEpisodePanel] = useState<"notes" | "up-next">("notes");
   const [areLinesInView, showLinesInView] = useState(false);
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
@@ -234,7 +236,27 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
       show={showList}
     />
   ) : episode ? (
-    <SidePanelButton name={t`Notes`} icon="article" shown={isListShown} show={showList} />
+    <>
+      <SidePanelButton
+        name={t`Notes`}
+        icon="article"
+        shown={isListShown && episodePanel === "notes"}
+        show={(shown) => {
+          setEpisodePanel("notes");
+          showList(shown);
+        }}
+      />
+      <SidePanelButton
+        name={t`Up Next`}
+        icon="queue"
+        buttonId="up-next-panel-button"
+        shown={isListShown && episodePanel === "up-next"}
+        show={(shown) => {
+          setEpisodePanel("up-next");
+          showList(shown);
+        }}
+      />
+    </>
   ) : (
     <QueueButton shown={isListShown} show={showList} />
   );
@@ -302,7 +324,19 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
           (book ? (
             <ChaptersPanel key={book.id} book={book} close={() => showList(false)} />
           ) : episode ? (
-            <NotesPanel key={episode.id} episode={episode} close={() => showList(false)} />
+            episodePanel === "notes" ? (
+              <NotesPanel key={episode.id} episode={episode} close={() => showList(false)} />
+            ) : (
+              <SidePanel
+                name={t`Up Next`}
+                closeName={t`Close Up Next`}
+                buttonId="up-next-panel-button"
+                close={() => showList(false)}
+                className="px-3"
+              >
+                {(close) => <UpNextList close={close} />}
+              </SidePanel>
+            )
           ) : (
             <QueuePanel close={() => showList(false)} />
           ))}

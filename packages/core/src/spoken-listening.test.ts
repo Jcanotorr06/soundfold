@@ -91,6 +91,7 @@ const openApp = Effect.fnUntraced(function* (
     books = shelf,
     progressSource,
     bookmarkSource,
+    upNextSource,
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
@@ -102,6 +103,7 @@ const openApp = Effect.fnUntraced(function* (
       BooksAndShowsSourceService,
       "readAllBookmarks" | "saveBookmark" | "removeBookmark"
     >;
+    readonly upNextSource?: Pick<BooksAndShowsSourceService, "readUpNext" | "changeUpNext">;
   } = {},
 ) {
   const connection = createStore<SourceStatus>(() => ({
@@ -142,6 +144,7 @@ const openApp = Effect.fnUntraced(function* (
     Effect.provideService(BooksAndShowsSource, {
       ...progressSource,
       ...bookmarkSource,
+      ...upNextSource,
       resolveSpoken: () => Effect.succeed(media),
     }),
     Effect.provideService(MusicOnDevice, { connection, covers, storage, settings, notices }),
@@ -174,6 +177,8 @@ const openApp = Effect.fnUntraced(function* (
     ...device,
     ...core.commands.player,
     bookmarks: core.bookmarks,
+    upNext: core.upNext,
+    editUpNext: core.commands.upNext,
     shows,
     library,
     listen,
@@ -715,6 +720,63 @@ it.effect("rechecks a queued bookmark deletion after an earlier edit reaches the
     yield* TestClock.adjust("1 second");
     expect([...remote.values()]).toEqual([saved]);
   }),
+);
+
+it.effect(
+  "replays unsent Up Next edits after reopening and leaves Up Next alone while playing",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* makePretendServer;
+      const source = server.booksAndShows();
+      yield* signIn(source);
+      const pilot = { id: "pilot", showId: "signal", libraryId: "shows" };
+      const tenth = { id: "tenth", showId: "signal", libraryId: "shows" };
+      const slack = { id: "slack", showId: "tide", libraryId: "shows" };
+      yield* source.changeUpNext({ kind: "add", episode: pilot, at: "last" });
+      yield* source.changeUpNext({ kind: "add", episode: tenth, at: "last" });
+
+      const storage = yield* makePretendStorage;
+      const first = yield* Scope.make();
+      const app = yield* openApp(storage, { upNextSource: source }).pipe(Scope.provide(first));
+      if (!app.upNext) return yield* Effect.die("Up Next did not start");
+      const changes = yield* Queue.unbounded<void>();
+      app.upNext.state.subscribe(() => Queue.offerUnsafe(changes, undefined));
+      while (!app.upNext.state.getState()?.length) yield* Queue.take(changes);
+      expect(app.upNext.state.getState()).toEqual([pilot, tenth]);
+
+      yield* server.setOnline(false);
+      yield* app.editUpNext({
+        kind: "move",
+        episodeId: tenth.id,
+        nearId: pilot.id,
+        side: "before",
+      });
+      yield* app.editUpNext({ kind: "add", episode: slack, at: "last" });
+      expect(app.upNext?.state.getState()).toEqual([tenth, pilot, slack]);
+      yield* Scope.close(first, Exit.void);
+
+      const reopened = yield* openApp(storage, { upNextSource: source });
+      if (!reopened.upNext) return yield* Effect.die("Up Next did not reopen");
+      reopened.upNext.state.subscribe(() => Queue.offerUnsafe(changes, undefined));
+      while (!reopened.upNext.state.getState()?.length) yield* Queue.take(changes);
+      expect(reopened.upNext.state.getState()).toEqual([tenth, pilot, slack]);
+      yield* server.setOnline(true);
+      yield* source.changeUpNext({ kind: "remove", episodeId: tenth.id });
+      const other = { id: "from-another-device", showId: "tide", libraryId: "shows" };
+      yield* source.changeUpNext({ kind: "add", episode: other, at: "first" });
+      yield* reopened.upNext.setForeground(true);
+      while (
+        reopened.upNext.state.getState()?.[0]?.id !== other.id ||
+        !reopened.upNext.state.getState()?.some(({ id }) => id === slack.id)
+      )
+        yield* Queue.take(changes);
+      expect(reopened.upNext.state.getState()).toEqual([other, pilot, slack]);
+      expect(yield* source.readUpNext).toEqual([other, pilot, slack]);
+
+      yield* reopened.playEpisode(tenth.id);
+      expect(reopened.state().episode?.id).toBe(tenth.id);
+      expect(reopened.upNext?.state.getState()).toEqual([other, pilot, slack]);
+    }),
 );
 
 it.effect(

@@ -26,7 +26,7 @@ type LibraryView = (typeof libraryViews)[number];
 export const bookViews = ["all", "authors", "series", "collections"] as const;
 type BookView = (typeof bookViews)[number];
 
-export const showViews = ["shows", "new-episodes"] as const;
+export const showViews = ["shows", "new-episodes", "up-next"] as const;
 type ShowView = (typeof showViews)[number];
 
 const favouriteKinds = ["tracks", "albums", "artists"] as const;
@@ -36,7 +36,7 @@ export type Order = AlbumOrder | PlaylistOrder | EpisodeOrder;
 export type Orders = readonly [Order, ...ReadonlyArray<Order>];
 export type AnyView = LibraryView | BookView | ShowView;
 
-const ordersOf: Readonly<Record<AnyView, Orders>> = {
+const ordersOf: Readonly<Record<Exclude<AnyView, "up-next">, Orders>> = {
   albums: albumOrders,
   artists: libraryOrders,
   tracks: trackOrders,
@@ -74,12 +74,13 @@ export function librarySearch(asked: Readonly<Record<string, unknown>>): Library
   const view = oneOf([...libraryViews, ...bookViews, ...showViews], asked["view"]) ?? "albums";
   const medium = oneOf(mediums, asked["medium"]);
   const list = view === "favourites" ? oneOf(favouriteKinds, asked["list"]) : undefined;
-  const sort = oneOf(ordersOf[view], asked["sort"]);
+  const orders = view === "up-next" ? undefined : ordersOf[view];
+  const sort = orders && oneOf(orders, asked["sort"]);
   return {
     ...(medium === undefined ? {} : { medium }),
     ...(firstViews.has(view) ? {} : { view }),
     ...(list === undefined || list === "tracks" ? {} : { list }),
-    ...(sort === undefined || sort === ordersOf[view][0] ? {} : { sort }),
+    ...(sort === undefined || sort === orders?.[0] ? {} : { sort }),
     ...(view === "tracks" && asked["reversed"] === true ? { reversed: true } : {}),
   };
 }

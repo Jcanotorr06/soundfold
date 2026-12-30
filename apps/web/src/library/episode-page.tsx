@@ -8,6 +8,7 @@ import { MenuButton } from "#components/with-menu.tsx";
 import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { AddToUpNextButton, AddToUpNextItems } from "./add-to-up-next.tsx";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { EpisodeDetails, EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
@@ -58,7 +59,16 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
             >
               {show.title}
             </Link>
-            <MenuButton name={title} items={<EpisodeCompletionItem episode={episode} />} />
+            <AddToUpNextButton episode={episode} onPage />
+            <MenuButton
+              name={title}
+              items={
+                <>
+                  <AddToUpNextItems episode={episode} />
+                  <EpisodeCompletionItem episode={episode} />
+                </>
+              }
+            />
           </div>
         </>
       }

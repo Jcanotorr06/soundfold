@@ -53,6 +53,8 @@ Navidrome finds the similar Tracks through outside services, so its answer can b
 
 Up Next is lined up by hand from any Show. Episodes can be added first or last, reordered and removed, and leave when finished. Playing some other Episode leaves Up Next alone. The interrupted Episode keeps its position but isn't put back in the list.
 
+Adding an Episode already in Up Next moves it to the chosen end of the list.
+
 When Up Next is empty, auto-play moves to the next unfinished Episode of the same Show that the server holds, published after the one just heard. It is on by default and can be switched off per Show.
 
 When auto-play passes over Episodes the server doesn't hold, an admin sees a brief notice, such as "Skipped 2 Episodes not on your server". Other accounts get none, because Soundfold can't see the gap for them. The notice uses the [stored feed](subscribing-and-fetching.md#episodes-the-server-doesnt-hold) and never waits for a new one. With no stored feed there is no notice.
@@ -60,6 +62,8 @@ When auto-play passes over Episodes the server doesn't hold, an admin sees a bri
 ### Where Up Next is stored
 
 [Up Next](adr/0002-up-next-as-audiobookshelf-playlist.md) is a playlist named "Up Next" with the marker "Managed by Soundfold" in its description. Devices look for the marker, so a listener's own playlist with the same name is left alone. If two devices each made one, merge them. If it was deleted elsewhere, Up Next is empty.
+
+Within each podcast library, the oldest marked playlist keeps its order and receives any missing Episodes from the others before they are removed. The Shows library and the player present one list across all podcast libraries.
 
 On the phone, additions, removals and moves work offline. On reconnect, read the latest Up Next and apply the pending edits by Episode identity. Keep unrelated changes from other devices. A move only affects an Episode still in Up Next. An Episode that finishes offline leaves Up Next under the same rules as one that finishes online.
 

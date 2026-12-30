@@ -9,6 +9,7 @@ import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { AddToUpNextButton, useAddToUpNext } from "./add-to-up-next.tsx";
 import { EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { HeardLine } from "./heard-line.tsx";
@@ -40,6 +41,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const run = useCommand();
   const core = useCore();
   const completion = useEpisodeCompletion();
+  const add = useAddToUpNext();
   const { id, title, show, heard } = episode;
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
@@ -73,9 +75,10 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                     text={show.title}
                     look="secondary"
                   />
+                  <AddToUpNextButton episode={episode} onPage />
                   <WithMenu
                     name={title}
-                    items={() => completion(id, episode.heard?.finished)}
+                    items={() => [...add(episode), ...completion(id, episode.heard?.finished)]}
                     className=""
                   />
                 </View>

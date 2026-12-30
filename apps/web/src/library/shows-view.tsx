@@ -8,6 +8,7 @@ import { LoadingLine } from "./loading-line.tsx";
 import { ShowGrid } from "./show-grid.tsx";
 import { UnfinishedEpisodesRow } from "./unfinished-episodes.tsx";
 import { useShowsLibrary } from "./use-shows-library.ts";
+import { UpNextList } from "./up-next-list.tsx";
 
 /** The library of Shows. */
 export function Shows() {
@@ -22,9 +23,18 @@ export function Shows() {
         views={[
           { view: "shows", name: t`Shows`, Content: AllShows },
           { view: "new-episodes", name: t`New Episodes`, Content: NewEpisodes },
+          { view: "up-next", name: t`Up Next`, Content: LibraryUpNext },
         ]}
       />
     </>
+  );
+}
+
+function LibraryUpNext() {
+  return (
+    <div className="mt-4 h-[max(55dvh,20rem)]">
+      <UpNextList />
+    </div>
   );
 }
 

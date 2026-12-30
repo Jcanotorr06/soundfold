@@ -103,10 +103,10 @@ export const appOpened = Effect.runPromise(
     });
     const run = yield* FiberSet.makeRuntime();
     yield* musicLibrary.setForeground(AppState.currentState === "active");
-    let refreshBookmarks = Effect.void;
+    let refreshSpokenEdits = Effect.void;
     const refreshEdits = Effect.andThen(
       musicLibrary.refreshEdits,
-      Effect.suspend(() => refreshBookmarks),
+      Effect.suspend(() => refreshSpokenEdits),
     );
     const { player, lastListening } = yield* openPlayer(musicLibrary, refreshEdits);
     const listening = startCore.pipe(
@@ -135,11 +135,11 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
-    const { bookmarks } = core;
-    if (bookmarks) {
-      refreshBookmarks = bookmarks.refresh;
-      yield* bookmarks.setForeground(AppState.currentState === "active");
-    }
+    const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
+    refreshSpokenEdits = Effect.forEach(spokenEdits, (edits) => edits.refresh, { discard: true });
+    yield* Effect.forEach(spokenEdits, (edits) =>
+      edits.setForeground(AppState.currentState === "active"),
+    );
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         AppState.addEventListener("change", (state) => {
@@ -147,7 +147,7 @@ export const appOpened = Effect.runPromise(
           // Side by side, so that neither waits for the other.
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
-          if (bookmarks) void run(bookmarks.setForeground(visible));
+          for (const edits of spokenEdits) void run(edits.setForeground(visible));
           if (visible) void run(core.commands.booksAndShows.retryProgress);
         }),
       ),

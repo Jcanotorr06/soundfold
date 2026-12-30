@@ -837,8 +837,15 @@ export function checkBooksAndShowsSource(input: {
       yield* check((yield* source.readProgress(heard)) === undefined, "keep-progress-per-item");
       yield* checkSpokenProgress(source, heard, episode.durationSeconds);
       yield* checkBookBookmarks(source, book.id);
-      yield* source.changeUpNext([{ kind: "add", episodeId: episode.id }]);
-      yield* check((yield* source.readUpNext).includes(episode.id), "read-written-up-next");
+      const { libraryId } = episode;
+      if (libraryId) {
+        yield* source.changeUpNext({ kind: "add", episode: { id, showId, libraryId }, at: "last" });
+        yield* check(
+          (yield* source.readUpNext).some((queued) => queued.id === id),
+          "read-written-up-next",
+        );
+        yield* source.changeUpNext({ kind: "remove", episodeId: id });
+      }
       yield* source.disconnect;
       const read = yield* Effect.result(source.readProgress(item));
       yield* check(

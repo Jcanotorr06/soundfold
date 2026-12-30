@@ -35,6 +35,7 @@ import {
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
 import { resolveSpoken } from "./audiobookshelf-playback.ts";
 import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
+import { audiobookshelfUpNext } from "./audiobookshelf-up-next.ts";
 
 const Status = Schema.Struct({
   app: Schema.Literal("audiobookshelf"),
@@ -98,6 +99,11 @@ const request = Effect.fnUntraced(function* (
   }).pipe(Effect.mapError(({ reason }) => fail(reason)));
   if (reply.status === 401) return yield* fail("sign-in-required");
   if (reply.status === 403 || reply.status === 429) return yield* fail("refused");
+  if (
+    reply.status === 400 &&
+    (name === "api.playlists.create" || name === "api.playlists.batch.add")
+  )
+    return yield* fail("refused");
   if (reply.status === 404) return yield* fail("missing");
   if (reply.status >= 500) return yield* fail("server-error");
   if (reply.status !== 200) return yield* invalidReply();
@@ -222,37 +228,45 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   });
 
   /** Asks for something that needs the listener to be signed in, and renews the session if it must. */
-  const ask: Ask = Effect.fnUntraced(function* (name, path, body, method) {
-    const sending = (address: string, token: string) =>
-      send(address, {
-        name,
-        path,
-        method: method ?? (body === undefined ? "GET" : "POST"),
-        headers: { ...bearer(token), ...(body === undefined ? {} : json) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-    const { current, token, owner } = yield* signedIn;
-    return yield* sending(current.address, token).pipe(
-      Effect.catchIf(
-        ({ reason }) => reason === "sign-in-required",
-        () =>
-          lock
-            .withPermit(
-              Effect.gen(function* () {
-                const latest = yield* signedIn;
-                // Another account may have signed in, which this was not meant for.
-                if (latest.owner !== owner) return yield* fail("sign-in-required");
-                // Another request can have renewed it while this one waited.
-                return latest.token === token ? yield* refresh(latest.current) : latest.token;
-              }),
-            )
-            .pipe(Effect.flatMap((renewed) => sending(current.address, renewed))),
-      ),
-    );
-  });
+  const askFor = (expectedOwner?: string): Ask =>
+    Effect.fnUntraced(function* (name, path, body, method) {
+      const sending = (address: string, token: string) =>
+        send(address, {
+          name,
+          path,
+          method: method ?? (body === undefined ? "GET" : "POST"),
+          headers: { ...bearer(token), ...(body === undefined ? {} : json) },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      const { current, token, owner } = yield* signedIn;
+      if (expectedOwner !== undefined && owner !== expectedOwner)
+        return yield* fail("sign-in-required");
+      return yield* sending(current.address, token).pipe(
+        Effect.catchIf(
+          ({ reason }) => reason === "sign-in-required",
+          () =>
+            lock
+              .withPermit(
+                Effect.gen(function* () {
+                  const latest = yield* signedIn;
+                  // Another account may have signed in, which this was not meant for.
+                  if (latest.owner !== owner) return yield* fail("sign-in-required");
+                  // Another request can have renewed it while this one waited.
+                  return latest.token === token ? yield* refresh(latest.current) : latest.token;
+                }),
+              )
+              .pipe(Effect.flatMap((renewed) => sending(current.address, renewed))),
+        ),
+      );
+    });
+  const ask = askFor();
+  // Updating Up Next can take several requests. All belong to the account that began the edit.
+  const upNext = Effect.map(signedIn, ({ owner }) => audiobookshelfUpNext(askFor(owner)));
 
   return {
     readBooks: readBooks(ask),
+    readUpNext: Effect.flatMap(upNext, (list) => list.readUpNext),
+    changeUpNext: (...args) => Effect.flatMap(upNext, (list) => list.changeUpNext(...args)),
     readShows: readShows(ask),
     readEpisodeNotes: readEpisodeNotes(ask),
     readAllProgress: readAllProgress(ask),
@@ -355,6 +369,8 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
       | "readBookmarks"
       | "saveBookmark"
       | "removeBookmark"
+      | "readUpNext"
+      | "changeUpNext"
       | "resolveCover"
       | "resolveSpoken"
     >;

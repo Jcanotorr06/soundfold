@@ -73,6 +73,8 @@ Navidrome's fixtures have a playlist of the listener's own, a smart one, and a p
 
 Audiobookshelf's fixtures have two libraries of Books and two of Shows. The tests expect to find each two as one. They also have a collection, a series, and a Book and an Episode that `fixture` has begun. Each run of `ready` forgets how far it got in the Book and the Show's Episodes that the Android journeys play. It also sets the date of one Episode to the day before, so that it is new, and gives it notes.
 
+The Up Next checks on Audiobookshelf cover emptying and recreating a playlist, adding the same Episode twice, merging marked playlists while leaving a personal playlist alone, and applying an edit after changes in another library.
+
 ### Accessibility
 
 These cover the [main journeys](accessibility-and-text.md#main-journeys):

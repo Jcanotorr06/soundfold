@@ -12,15 +12,17 @@ export function SidePanelButton({
   icon,
   shown,
   show,
+  buttonId = BUTTON,
 }: {
   readonly name: string;
   readonly icon: ComponentProps<typeof Icon>["name"];
   readonly shown: boolean;
   readonly show: (shown: boolean) => void;
+  readonly buttonId?: string;
 }) {
   return (
     <Button
-      id={BUTTON}
+      id={buttonId}
       variant="ghost"
       size="icon"
       aria-label={name}
@@ -41,6 +43,7 @@ export function SidePanel({
   name,
   closeName,
   close,
+  buttonId = BUTTON,
   className = "",
   children,
   ...props
@@ -48,11 +51,12 @@ export function SidePanel({
   readonly name: string;
   readonly closeName: string;
   readonly close: () => void;
+  readonly buttonId?: string;
   /** Draws the list, with the button that closes the panel in it. */
   readonly children: (closeButton: ReactNode) => ReactNode;
 }) {
   function closeAndGoBack() {
-    document.getElementById(BUTTON)?.focus();
+    document.getElementById(buttonId)?.focus();
     close();
   }
   return (

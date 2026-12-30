@@ -351,6 +351,25 @@ async function prepareAudiobookshelf() {
   );
   await published.body?.cancel();
 
+  if (resetJourneyData) {
+    const { playlists } = await json(await request(`${api}/playlists`, undefined, listenerHeaders));
+    await Promise.all(
+      rows(playlists)
+        .filter(({ description }) => description === "Managed by Soundfold")
+        .map(async ({ id }) => {
+          assert(typeof id === "string");
+          const removed = await check(
+            await request(
+              `${api}/playlists/${encodeURIComponent(id)}`,
+              {},
+              listenerHeaders,
+              "DELETE",
+            ),
+          );
+          await removed.body?.cancel();
+        }),
+    );
+  }
   const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
   // Journeys play these. The next round and the tests need them as new as they were.
   const played = new Set([idOf(first, "A Long Séjour"), ...rows(episodes).map(({ id }) => id)]);
