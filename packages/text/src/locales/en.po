@@ -762,8 +762,8 @@ msgstr "Move down"
 msgid "Move up"
 msgstr "Move up"
 
+#. placeholder {0}: index + 1
 #. placeholder {0}: moved.success + 1
-#. placeholder {0}: to + 1
 #. placeholder {1}: order.length
 #. placeholder {1}: tracks.length
 #: apps/android/src/library/up-next-list.tsx

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { RowDrag, UpNextEpisode } from "@soundfold/core";
+import { moveUpNext, type RowDrag, type UpNextEpisode } from "@soundfold/core";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import * as Result from "effect/Result";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -19,7 +19,13 @@ import { useShowsLibrary } from "./use-shows-library.ts";
 const EMPTY: ReadonlyArray<UpNextEpisode> = [];
 
 /** The same ordered list in the Shows library and the player. */
-export function UpNextList({ close }: { readonly close?: ReactNode }) {
+export function UpNextList({
+  close,
+  inLibrary = false,
+}: {
+  readonly close?: ReactNode;
+  readonly inLibrary?: boolean;
+}) {
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- The virtualizer is mutable.
   "use no memo";
 
@@ -27,11 +33,11 @@ export function UpNextList({ close }: { readonly close?: ReactNode }) {
   const core = useCore();
   const run = useCommand();
   const saved = useUpNext();
-  const episodes = saved ?? EMPTY;
+  const [started, setStarted] = useState<ReadonlyArray<UpNextEpisode>>();
+  const episodes = started ?? saved ?? EMPTY;
   const heading = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const removed = useRef<number>(undefined);
-  const started = useRef(EMPTY);
   const [drag, setDrag] = useState<RowDrag>();
   const [focused, setFocused] = useState<string>();
   // oxlint-disable-next-line react/incompatible-library -- The compiler is off for this component.
@@ -49,21 +55,15 @@ export function UpNextList({ close }: { readonly close?: ReactNode }) {
     },
   });
 
-  async function move(from: number, to: number, order = episodes) {
-    const episode = order[from];
-    const near = order[to];
-    if (!core || !episode || !near || from === to) return;
-    const done = await run(
-      core.commands.upNext({
-        kind: "move",
-        episodeId: episode.id,
-        nearId: near.id,
-        side: from < to ? "after" : "before",
-      }),
-    );
-    if (Result.isSuccess(done) && done.success) {
-      virtualizer.scrollToIndex(to);
-      announce(t`Moved to ${to + 1} of ${order.length}`);
+  async function move(from: number, to: number) {
+    const edit = moveUpNext(episodes, from, to);
+    if (!core || !edit) return;
+    const done = await run(core.commands.upNext(edit));
+    const order = core.upNext?.state.getState();
+    const index = order?.findIndex(({ id }) => id === edit.episodeId) ?? -1;
+    if (Result.isSuccess(done) && done.success && order && index >= 0) {
+      virtualizer.scrollToIndex(index);
+      announce(t`Moved to ${index + 1} of ${order.length}`);
     }
   }
 
@@ -78,8 +78,11 @@ export function UpNextList({ close }: { readonly close?: ReactNode }) {
   const handleProps = useRowDrag(
     virtualizer,
     drag,
-    setDrag,
-    (from, to) => void move(from, to, started.current),
+    (next) => {
+      setDrag(next);
+      if (!next) setStarted(undefined);
+    },
+    (from, to) => void move(from, to),
   );
   useLayoutEffect(() => {
     if (removed.current === undefined) return;
@@ -98,7 +101,11 @@ export function UpNextList({ close }: { readonly close?: ReactNode }) {
     rows.find(({ index }) => index + 1 === drag?.gap)?.end;
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between py-2">
+      <div
+        className={
+          inLibrary ? "sr-only focus-within:not-sr-only" : "flex items-center justify-between py-2"
+        }
+      >
         <h2 ref={heading} tabIndex={-1} className="text-title">
           <Trans>Up Next</Trans>
         </h2>
@@ -153,7 +160,7 @@ export function UpNextList({ close }: { readonly close?: ReactNode }) {
                       aria-hidden
                       className="flex min-h-14 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground select-none active:cursor-grabbing"
                       onPointerDown={(event) => {
-                        started.current = episodes;
+                        if (event.button === 0) setStarted(episodes);
                         handleProps(index).onPointerDown(event);
                       }}
                     >

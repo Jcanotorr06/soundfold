@@ -33,7 +33,7 @@ export function Shows() {
 function LibraryUpNext() {
   return (
     <div className="mt-4 h-[max(55dvh,20rem)]">
-      <UpNextList />
+      <UpNextList inLibrary />
     </div>
   );
 }

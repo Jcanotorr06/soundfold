@@ -1,8 +1,8 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useLingui } from "@lingui/react/macro";
-import type { UpNextEpisode } from "@soundfold/core";
+import { moveUpNext, type UpNextEpisode } from "@soundfold/core";
 import * as Result from "effect/Result";
-import { type ReactElement, type ReactNode, useRef } from "react";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { AccessibilityInfo, type HostInstance, useWindowDimensions, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
@@ -23,27 +23,21 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
   const core = useCore();
   const run = useCommand();
   const saved = useUpNext();
-  const episodes = saved ?? EMPTY;
+  const [started, setStarted] = useState<ReadonlyArray<UpNextEpisode>>();
+  const episodes = started ?? saved ?? EMPTY;
   const box = useRef<HostInstance>(null);
   const headerHeight = useRef(0);
-  const started = useRef(EMPTY);
   const { fontScale } = useWindowDimensions();
   const { ref, covered, onFocus, onBlur } = useCoveredScroller<LegendListRef>();
 
-  async function move(from: number, to: number, order = episodes) {
-    const episode = order[from];
-    const near = order[to];
-    if (!core || !episode || !near || from === to) return;
-    const done = await run(
-      core.commands.upNext({
-        kind: "move",
-        episodeId: episode.id,
-        nearId: near.id,
-        side: from < to ? "after" : "before",
-      }),
-    );
-    if (Result.isSuccess(done) && done.success) {
-      AccessibilityInfo.announceForAccessibility(t`Moved to ${to + 1} of ${order.length}`);
+  async function move(from: number, to: number) {
+    const edit = moveUpNext(episodes, from, to);
+    if (!core || !edit) return;
+    const done = await run(core.commands.upNext(edit));
+    const order = core.upNext?.state.getState();
+    const index = order?.findIndex(({ id }) => id === edit.episodeId) ?? -1;
+    if (Result.isSuccess(done) && done.success && order && index >= 0) {
+      AccessibilityInfo.announceForAccessibility(t`Moved to ${index + 1} of ${order.length}`);
     }
   }
   async function remove(episodeId: string) {
@@ -57,7 +51,7 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
     ref,
     box,
     episodes.length,
-    (from, to) => void move(from, to, started.current),
+    (from, to) => void move(from, to),
     () => headerHeight.current,
   );
 
@@ -114,8 +108,16 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
                   className="-ms-3 min-h-14 w-12 items-center justify-center self-stretch"
                   {...handle}
                   onResponderGrant={(event) => {
-                    started.current = episodes;
+                    setStarted(episodes);
                     return handle.onResponderGrant(event);
+                  }}
+                  onResponderRelease={() => {
+                    handle.onResponderRelease();
+                    setStarted(undefined);
+                  }}
+                  onResponderTerminate={() => {
+                    handle.onResponderTerminate();
+                    setStarted(undefined);
                   }}
                 >
                   <Icon name="dotsSixVertical" color="--muted-foreground" />

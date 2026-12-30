@@ -109,7 +109,54 @@ fixture(
   "merges only marked playlists and applies an edit to the latest list across libraries",
   () =>
     Effect.gen(function* () {
-      const source = yield* makeAudiobookshelf(network);
+      let whileMerging: Effect.Effect<void> | undefined;
+      let unreadablePlaylist: string | undefined;
+      let throttledPlaylist: string | undefined;
+      const source = yield* makeAudiobookshelf({
+        fetch: (request) =>
+          Effect.gen(function* () {
+            const path = new URL(Redacted.value(request.url)).pathname;
+            if (throttledPlaylist && path.startsWith(`/api/playlists/${throttledPlaylist}/item/`)) {
+              throttledPlaylist = undefined;
+              return { status: 429, body: undefined };
+            }
+            if (path.endsWith("/batch/remove") && whileMerging) {
+              const addition = whileMerging;
+              whileMerging = undefined;
+              yield* addition;
+            }
+            const reply = yield* network.fetch(request);
+            const { body } = reply;
+            if (
+              path !== "/api/playlists" ||
+              !unreadablePlaylist ||
+              !body ||
+              typeof body !== "object" ||
+              !("playlists" in body) ||
+              !Array.isArray(body.playlists)
+            )
+              return reply;
+            const playlists: ReadonlyArray<unknown> = body.playlists;
+            return {
+              ...reply,
+              body: {
+                playlists: playlists.map((raw) => {
+                  if (
+                    !raw ||
+                    typeof raw !== "object" ||
+                    !("id" in raw) ||
+                    raw.id !== unreadablePlaylist ||
+                    !("items" in raw) ||
+                    !Array.isArray(raw.items)
+                  )
+                    return raw;
+                  const items: ReadonlyArray<unknown> = raw.items;
+                  return Object.assign(raw, { items: [...items, {}] });
+                }),
+              },
+            };
+          }),
+      });
       yield* source.signIn(address, credentials, () => Effect.void);
       const parts = yield* Stream.runCollect(source.readShows(() => undefined));
       const episodes = parts.flatMap(({ shows }) => shows.flatMap((show) => show.episodes));
@@ -171,7 +218,15 @@ fixture(
       yield* Effect.gen(function* () {
         const personal = yield* create("Made by the listener", [b]);
         const primary = yield* create("Managed by Soundfold", [a]);
-        const duplicate = yield* create("Managed by Soundfold", [a, b]);
+        const duplicate = yield* create("Managed by Soundfold", [a]);
+        whileMerging = external(`/${duplicate}/batch/add`, {
+          method: "POST",
+          body: JSON.stringify({ items: [{ episodeId: b.id, libraryItemId: b.showId }] }),
+        }).pipe(
+          Effect.tap((response) => Effect.sync(() => expect(response.ok).toBe(true))),
+          Effect.asVoid,
+        );
+        expect((yield* Effect.flip(source.readUpNext)).reason).toBe("invalid-reply");
         expect(yield* source.readUpNext).toEqual([a, b]);
         expect((yield* external(`/${duplicate}`)).status).toBe(404);
         const personalReply = yield* external(`/${personal}`);
@@ -182,6 +237,14 @@ fixture(
 
         const previous = yield* source.readUpNext;
         const otherLibrary = yield* create("Managed by Soundfold", [c]);
+        unreadablePlaylist = primary;
+        expect(yield* source.readUpNext).toEqual([a, b, c]);
+        throttledPlaylist = otherLibrary;
+        const remove = source.changeUpNext({ kind: "remove", episodeId: c.id });
+        expect((yield* Effect.flip(remove)).reason).toBe("server-error");
+        expect(yield* remove).toEqual([a, b]);
+        unreadablePlaylist = undefined;
+        const restoredLibrary = yield* create("Managed by Soundfold", [c]);
         expect(
           yield* source.changeUpNext(
             { kind: "move", episodeId: b.id, nearId: a.id, side: "before" },
@@ -204,7 +267,7 @@ fixture(
           ),
         ).toEqual([c]);
         expect(yield* source.changeUpNext({ kind: "remove", episodeId: c.id })).toEqual([]);
-        expect((yield* external(`/${otherLibrary}`)).status).toBe(404);
+        expect((yield* external(`/${restoredLibrary}`)).status).toBe(404);
         expect(yield* source.readUpNext).toEqual([]);
       }).pipe(
         Effect.ensuring(

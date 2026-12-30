@@ -310,6 +310,7 @@ export const UpNextEdit = Schema.Union([
     episodeId: Schema.NonEmptyString,
     nearId: Schema.NonEmptyString,
     side: Schema.Literals(["before", "after"]),
+    fallbackId: Schema.optionalKey(Schema.NonEmptyString),
   }),
   Schema.Struct({ kind: Schema.Literal("remove"), episodeId: Schema.NonEmptyString }),
 ]);

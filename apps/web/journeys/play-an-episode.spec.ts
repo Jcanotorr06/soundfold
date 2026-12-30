@@ -63,7 +63,8 @@ test("Up Next can be edited from the library and the player", async ({ page }, t
   const libraryUpNext = main(page).getByRole("tabpanel", { name: "Up Next", exact: true });
   const rows = libraryUpNext.getByRole("listitem");
   await expect(rows).toHaveText([/Ferry Bell/u, /Fog Signal/u]);
-  await choose(page, "Ferry Bell", "Move down");
+  await libraryUpNext.getByRole("button", { name: "More for Ferry Bell" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Move down" }).press("Enter");
   await expect(rows).toHaveText([/Fog Signal/u, /Ferry Bell/u]);
   await rows.last().scrollIntoViewIfNeeded();
   const grip = rows.first().locator("span.cursor-grab");
@@ -80,7 +81,8 @@ test("Up Next can be edited from the library and the player", async ({ page }, t
   await page.mouse.up();
   await expect(rows).toHaveText([/Ferry Bell/u, /Fog Signal/u]);
   await page.screenshot({ path: testInfo.outputPath("web-shows-after.png") });
-  await choose(page, "Ferry Bell", "Remove");
+  await libraryUpNext.getByRole("button", { name: "More for Ferry Bell" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
   await expect(libraryUpNext.getByRole("button", { name: "More for Fog Signal" })).toBeFocused();
   await expect(rows).toHaveText([/Fog Signal/u]);
 
@@ -97,7 +99,10 @@ test("Up Next can be edited from the library and the player", async ({ page }, t
   await expect(main(page).getByRole("listitem")).toHaveText([/Fog Signal/u]);
   await expectNoAxeViolations(page);
   await page.screenshot({ path: testInfo.outputPath("web-player-after.png") });
-  await choose(page, "Fog Signal", "Remove");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expectNoAxeViolations(page);
+  await button(page, "More for Fog Signal").press("Enter");
+  await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
   await expect(main(page)).toContainText("No Episodes in Up Next.");
 });
 

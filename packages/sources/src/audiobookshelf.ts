@@ -98,14 +98,15 @@ const request = Effect.fnUntraced(function* (
     ...(body ? { body: Redacted.make(body) } : {}),
   }).pipe(Effect.mapError(({ reason }) => fail(reason)));
   if (reply.status === 401) return yield* fail("sign-in-required");
-  if (reply.status === 403 || reply.status === 429) return yield* fail("refused");
+  if (reply.status === 403) return yield* fail("refused");
   if (
     reply.status === 400 &&
     (name === "api.playlists.create" || name === "api.playlists.batch.add")
   )
     return yield* fail("refused");
   if (reply.status === 404) return yield* fail("missing");
-  if (reply.status >= 500) return yield* fail("server-error");
+  if (reply.status >= 500 || reply.status === 408 || reply.status === 429)
+    return yield* fail("server-error");
   if (reply.status !== 200) return yield* invalidReply();
   return reply.body;
 });
