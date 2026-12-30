@@ -48,7 +48,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       )}
       {status && (
         <div className="mt-2 text-body text-muted-foreground">
-          <output className="block">{status.message}</output>
+          <p aria-live="polite">{status.message}</p>
           <p>{status.last}</p>
           {status.edits && <p>{status.edits}</p>}
           {status.positions && <p>{status.positions}</p>}
