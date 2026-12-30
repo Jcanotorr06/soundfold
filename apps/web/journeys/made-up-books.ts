@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import * as Schema from "effect/Schema";
 
 import { madeUpCover } from "./made-up-library.ts";
 import {
@@ -208,6 +209,58 @@ interface ProgressChange {
 }
 const progressKey = (id: string, episodeId?: string | null) => `${id}/${episodeId ?? ""}`;
 
+const Items = Schema.Struct({
+  items: Schema.Array(Schema.Struct({ libraryItemId: Schema.String, episodeId: Schema.String })),
+});
+const PlaylistBody = Schema.Struct({
+  ...Items.fields,
+  name: Schema.String,
+  description: Schema.String,
+  libraryId: Schema.String,
+});
+
+/** Playlist replies for the browser journey. The Source fixture tests cover the real endpoints. */
+function madeUpPlaylists() {
+  let nextId = 0;
+  const playlists = new Map<
+    string,
+    typeof PlaylistBody.Type & { readonly id: string; readonly createdAt: number }
+  >();
+  return (route: Route, url: URL, headers: Record<string, string>) => {
+    const request = route.request();
+    const [, , , id, operation, , episodeId] = url.pathname.split("/");
+    if (id === undefined && request.method() === "GET")
+      return route.fulfill({ json: { playlists: [...playlists.values()] }, headers });
+    if (id === undefined) {
+      const asked = Schema.decodeUnknownSync(PlaylistBody)(request.postDataJSON());
+      const createdAt = ++nextId;
+      const playlist = { ...asked, id: String(createdAt), createdAt };
+      playlists.set(playlist.id, playlist);
+      return route.fulfill({ json: playlist, headers });
+    }
+    const playlist = playlists.get(id);
+    if (!playlist) return route.fulfill({ status: 404, headers });
+    if (request.method() === "GET") return route.fulfill({ json: playlist, headers });
+    const asked =
+      operation === "item"
+        ? playlist.items.filter((item) => item.episodeId !== episodeId)
+        : Schema.decodeUnknownSync(Items)(request.postDataJSON()).items;
+    const items =
+      operation === "batch"
+        ? [
+            ...playlist.items,
+            ...asked.filter(
+              (added) => !playlist.items.some((item) => item.episodeId === added.episodeId),
+            ),
+          ]
+        : asked;
+    const updated = { ...playlist, items };
+    if (items.length) playlists.set(id, updated);
+    else playlists.delete(id);
+    return route.fulfill({ json: updated, headers });
+  };
+}
+
 /** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
 export function routeAudiobookshelf(
   page: Page,
@@ -226,16 +279,18 @@ export function routeAudiobookshelf(
       ...(episodeSound ? [heardOfPlayedShow] : []),
     ].map((one) => [progressKey(one.libraryItemId, one.episodeId), one]),
   );
+  const playlists = madeUpPlaylists();
   return page.route(`${booksAddress}/**`, (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
     const headers = {
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, POST, PATCH, OPTIONS",
+      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "access-control-allow-headers":
         "authorization, content-type, x-return-tokens, x-refresh-token",
     };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (/^\/api\/playlists(?:\/|$)/u.test(url.pathname)) return playlists(route, url, headers);
     if (url.pathname === "/api/me/bookmarks")
       return route.fulfill({ json: { bookmarks: [] }, headers });
     const [, encoded, encodedEpisode] =

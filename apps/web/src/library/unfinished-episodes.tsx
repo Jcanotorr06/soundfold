@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 
 import { WithMenu } from "#components/with-menu.tsx";
 
+import { AddToUpNextItems } from "./add-to-up-next.tsx";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { tileClassName } from "./cover-grid.tsx";
 import { GoToShowItem } from "./go-to-show-item.tsx";
@@ -27,6 +28,7 @@ export function UnfinishedEpisodesRow() {
           buttonClassName="absolute -end-3 top-1 mt-[100%]"
           items={
             <>
+              <AddToUpNextItems episode={episode} />
               <EpisodeCompletionItem episode={episode} />
               <GoToShowItem showId={episode.show.id} />
             </>

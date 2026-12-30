@@ -1,0 +1,87 @@
+appId: io.github.jcanotorr06.soundfold
+name: Adds Episodes to Up Next, moves them, and removes them in the player
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: flows/connect-audiobookshelf.yaml
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000
+- tapOn: Library
+- tapOn: ^Shows$
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: Add Épisode 10 to Up Next
+    centerElement: true
+- takeScreenshot: episode-row-up-next
+- tapOn: Add Épisode 10 to Up Next
+- tapOn: Add last in Up Next
+- scrollUntilVisible:
+    element: Épisode 2, .*2019, 20 seconds
+    centerElement: true
+- tapOn: Épisode 2, .*2019, 20 seconds
+- scrollUntilVisible:
+    element: ^Add to Up Next$
+    centerElement: true
+- takeScreenshot: episode-page-up-next
+- tapOn: ^Add to Up Next$
+- tapOn: Add first in Up Next
+- back
+- back
+- scrollUntilVisible:
+    element: ^Up Next$
+    direction: UP
+- tapOn: ^Up Next$
+- scrollUntilVisible:
+    element: More for Épisode 2
+    centerElement: true
+- assertVisible:
+    text: More for Épisode 10
+    below: More for Épisode 2
+- tapOn: More for Épisode 2
+- tapOn: Move down
+- assertVisible:
+    text: More for Épisode 2
+    below: More for Épisode 10
+- swipe:
+    from:
+      id: up-next-handle-2
+    direction: UP
+    duration: 1500
+- assertVisible:
+    text: More for Épisode 10
+    below: More for Épisode 2
+- takeScreenshot: shows-up-next
+- tapOn: More for Épisode 10
+- tapOn: ^Remove$
+- scrollUntilVisible:
+    element: ^New Episodes$
+    direction: UP
+- tapOn: ^New Episodes$
+- scrollUntilVisible:
+    element: Play Épisode 10
+    centerElement: true
+- tapOn: Play Épisode 10
+- extendedWaitUntil:
+    visible: Open the player
+    timeout: 15000
+- tapOn: Open the player
+- scrollUntilVisible:
+    element: ^Up Next$
+    centerElement: true
+- tapOn: ^Up Next$
+- scrollUntilVisible:
+    element: More for Épisode 2
+    centerElement: true
+- takeScreenshot: player-up-next
+- tapOn: More for Épisode 2
+- tapOn: ^Remove$
+- assertVisible: No Episodes in Up Next.

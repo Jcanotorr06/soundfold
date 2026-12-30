@@ -12,11 +12,12 @@ import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views
 import { ShowGrid } from "./show-grid.tsx";
 import { UnfinishedEpisodesRow } from "./unfinished-episodes.tsx";
 import { useShowsLibrary } from "./use-shows-library.ts";
+import { UpNextList } from "./up-next-list.tsx";
 
 /** The library of Shows, below what `children` draws. */
 export function Shows({ children }: { readonly children: ReactNode }) {
   const { t } = useLingui();
-  const [view, setView] = useState<"shows" | "new-episodes">("shows");
+  const [view, setView] = useState<"shows" | "new-episodes" | "up-next">("shows");
   const [order, setOrder] = useState<LibraryOrder>("name");
   const [episodeOrder, setEpisodeOrder] = useState<EpisodeOrder>("published");
   const top = (
@@ -28,6 +29,7 @@ export function Shows({ children }: { readonly children: ReactNode }) {
       views={[
         { value: "shows", label: t`Shows` },
         { value: "new-episodes", label: t`New Episodes` },
+        { value: "up-next", label: t`Up Next` },
       ]}
       onChange={(chosen) => {
         setView(chosen);
@@ -37,6 +39,7 @@ export function Shows({ children }: { readonly children: ReactNode }) {
       }}
     />
   );
+  if (view === "up-next") return <UpNextList header={top} />;
   // Another order starts at its top.
   return view === "shows" ? (
     <AllShows

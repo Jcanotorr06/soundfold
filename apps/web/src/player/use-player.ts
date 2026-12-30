@@ -31,6 +31,11 @@ export function useBookmarks(bookId: string | undefined) {
   );
 }
 
+export function useUpNext() {
+  const state = useCore()?.upNext?.state;
+  return useSyncExternalStore(state?.subscribe ?? emptySubscribe, () => state?.getState());
+}
+
 /** The Episode that is played instead of a Queue. */
 export const useCurrentEpisode = () => useListening(({ episode }) => episode);
 

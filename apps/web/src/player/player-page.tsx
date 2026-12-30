@@ -15,6 +15,8 @@ import { Cover } from "../cover-light/cover.tsx";
 import { AddToPlaylistItem } from "../library/add-to-playlist-items.tsx";
 import { BookCompletionItem, EpisodeCompletionItem } from "../library/completion-items.tsx";
 import { EpisodeNotes } from "../library/episode-notes.tsx";
+import { AddToUpNextItems } from "../library/add-to-up-next.tsx";
+import { UpNextList } from "../library/up-next-list.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { GoToAuthorItems } from "../library/go-to-author-items.tsx";
 import { GoToBookItem } from "../library/go-to-book-item.tsx";
@@ -102,6 +104,7 @@ export function PlayerPage() {
                 name={episode.title}
                 items={
                   <>
+                    <AddToUpNextItems episode={episode} />
                     <EpisodeCompletionItem episode={episode} />
                     <GoToShowItem showId={episode.showId} />
                   </>
@@ -135,6 +138,7 @@ function Playing({
   listName,
   listIcon,
   list,
+  extraList,
 }: {
   readonly title: string;
   readonly secondLine: string;
@@ -149,16 +153,18 @@ function Playing({
   readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple" | "article";
   /** Without one, nothing opens it. */
   readonly list: ReactNode;
+  readonly extraList?: { readonly name: string; readonly content: ReactNode };
 }) {
   const source = useCoverSource(coverId, library);
   const theme = useTheme();
-  const [isOpen, showList] = useState(false);
-  const isListOpen = isOpen && Boolean(list);
+  const [open, showList] = useState<"main" | "extra">();
+  const isListOpen = open === "main" && Boolean(list);
+  const isExtraOpen = open === "extra" && Boolean(extraList);
   return (
     // The glow reaches 16% past the cover, and text is only readable beside it.
     <div
       className={
-        isListOpen
+        isListOpen || isExtraOpen
           ? "[--cover:min(18dvh,10rem)]"
           : "[--cover:min(42dvh,26rem,calc(100vw-2*var(--spacing-gutter)))]"
       }
@@ -197,7 +203,7 @@ function Playing({
         <PlayerControls />
       </div>
       <div
-        className={`mx-auto mt-6 flex items-center gap-2 ${library === "books" ? "max-w-80 flex-wrap justify-end" : "max-w-72"}`}
+        className={`mx-auto mt-6 flex items-center gap-2 ${library === undefined ? "max-w-72" : "max-w-80 flex-wrap justify-end"}`}
       >
         <div className="grow">
           <Volume />
@@ -209,13 +215,27 @@ function Playing({
             size="icon"
             aria-label={listName}
             aria-expanded={isListOpen}
-            onClick={() => showList(!isListOpen)}
+            onClick={() => showList(isListOpen ? undefined : "main")}
           >
             <Icon name={listIcon} />
           </Button>
         )}
+        {extraList && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={extraList.name}
+            aria-expanded={isExtraOpen}
+            onClick={() => showList(isExtraOpen ? undefined : "extra")}
+          >
+            <Icon name="queue" />
+          </Button>
+        )}
       </div>
       {isListOpen && <div className="mt-4 h-[max(50dvh,20rem)] border-t">{list}</div>}
+      {isExtraOpen && (
+        <div className="mt-4 h-[max(50dvh,20rem)] border-t">{extraList?.content}</div>
+      )}
     </div>
   );
 }
@@ -275,6 +295,7 @@ function PlayingEpisode({
       listName={t`Notes`}
       listIcon="article"
       list={<EpisodeNotes id={id} showId={showId} inPlayer />}
+      extraList={{ name: t`Up Next`, content: <UpNextList /> }}
     />
   );
 }

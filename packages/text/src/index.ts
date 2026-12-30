@@ -188,6 +188,12 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`The bookmark change could not be saved on this device.` };
     case "bookmarks-damaged":
       return { message: t`Saved bookmarks were damaged. Some unsent changes may have been lost.` };
+    case "up-next-damaged":
+      return { message: t`Saved Up Next was damaged. Some unsent changes may have been lost.` };
+    case "up-next-refused":
+      return { message: t`Your server refused the Up Next change.` };
+    case "up-next-unsaved":
+      return { message: t`The Up Next change could not be saved on this device.` };
     case "favourite-refused":
       return { message: t`Your server refused the favourite change.` };
     case "favourite-unsaved":

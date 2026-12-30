@@ -10,6 +10,7 @@ import { Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { AddToUpNextButton, useAddToUpNext } from "./add-to-up-next.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { RowList } from "./row-list.tsx";
@@ -34,6 +35,7 @@ export function EpisodeList({
 }) {
   const goToShow = useGoToShow();
   const completion = useEpisodeCompletion();
+  const add = useAddToUpNext();
   return (
     <RowList
       items={episodes}
@@ -45,6 +47,7 @@ export function EpisodeList({
         <WithMenu
           name={episode.title}
           items={() => [
+            ...add(episode),
             ...completion(episode.id, episode.heard?.finished),
             ...(isOfOneShow ? [] : [goToShow(episode.showId)]),
           ]}
@@ -54,6 +57,7 @@ export function EpisodeList({
             <>
               <EpisodeLink episode={episode} withShow={!isOfOneShow} onHold={openMenu} />
               <PlayEpisode episode={episode} />
+              <AddToUpNextButton episode={episode} />
             </>
           )}
         </WithMenu>
@@ -62,7 +66,7 @@ export function EpisodeList({
   );
 }
 
-function EpisodeLink({
+export function EpisodeLink({
   episode,
   withShow,
   onHold,
@@ -97,7 +101,7 @@ function EpisodeLink({
   );
 }
 
-function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+export function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();

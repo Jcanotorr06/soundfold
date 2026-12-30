@@ -159,11 +159,26 @@ msgstr "{total} s"
 msgid "About"
 msgstr "About"
 
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add {title} to Up Next"
+msgstr "Add {title} to Up Next"
+
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/android/src/playback/extra-buttons.ts
 #: apps/web/src/player/bookmark-editor.tsx
 msgid "Add bookmark"
 msgstr "Add bookmark"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add first in Up Next"
+msgstr "Add first in Up Next"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add last in Up Next"
+msgstr "Add last in Up Next"
 
 #: apps/android/src/library/use-add-to-playlist.ts
 #: apps/web/src/library/add-to-playlist-items.tsx
@@ -177,9 +192,19 @@ msgstr "Add to playlist"
 msgid "Add to Queue"
 msgstr "Add to Queue"
 
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add to Up Next"
+msgstr "Add to Up Next"
+
 #: apps/web/src/library/track-table.tsx
 msgid "Added"
 msgstr "Added"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Added {title} to Up Next"
+msgstr "Added {title} to Up Next"
 
 #: apps/android/src/library/use-add-to-playlist.ts
 #: apps/web/src/library/add-to-playlist-items.tsx
@@ -402,6 +427,10 @@ msgstr "Close the player"
 msgid "Close the Queue"
 msgstr "Close the Queue"
 
+#: apps/web/src/shell/app-frame.tsx
+msgid "Close Up Next"
+msgstr "Close Up Next"
+
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
 msgid "Collection"
@@ -512,6 +541,11 @@ msgstr "Enter a server address that starts with https:// or http://."
 #: apps/web/src/library/episode-page.tsx
 msgid "Episode"
 msgstr "Episode"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "Episode unavailable"
+msgstr "Episode unavailable"
 
 #: apps/web/src/library/show-page.tsx
 msgid "Episodes"
@@ -714,19 +748,27 @@ msgstr "More for {name}"
 msgid "More for {title}"
 msgstr "More for {title}"
 
+#: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Move down"
 msgstr "Move down"
 
+#: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Move up"
 msgstr "Move up"
 
+#. placeholder {0}: index + 1
 #. placeholder {0}: moved.success + 1
+#. placeholder {1}: order.length
 #. placeholder {1}: tracks.length
+#: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Moved to {0} of {1}"
 msgstr "Moved to {0} of {1}"
@@ -772,6 +814,11 @@ msgstr "No app on this device could open the link."
 #: apps/web/src/player/chapters-list.tsx
 msgid "No bookmarks yet."
 msgstr "No bookmarks yet."
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "No Episodes in Up Next."
+msgstr "No Episodes in Up Next."
 
 #: apps/android/src/library/favourites.tsx
 #: apps/web/src/library/favourites-view.tsx
@@ -1010,7 +1057,9 @@ msgstr "Reconnecting…"
 msgid "Reduce motion"
 msgstr "Reduce motion"
 
+#: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Remove"
 msgstr "Remove"
@@ -1019,6 +1068,11 @@ msgstr "Remove"
 #: apps/web/src/player/queue-list.tsx
 msgid "Removed from the Queue"
 msgstr "Removed from the Queue"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "Removed from Up Next"
+msgstr "Removed from Up Next"
 
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/android/src/playback/chapters-list.tsx
@@ -1094,6 +1148,10 @@ msgstr "Saved playlists were damaged. Some unsent changes may have been lost."
 #: packages/text/src/index.ts
 msgid "Saved plays were damaged. Some unsent plays may have been lost."
 msgstr "Saved plays were damaged. Some unsent plays may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved Up Next was damaged. Some unsent changes may have been lost."
+msgstr "Saved Up Next was damaged. Some unsent changes may have been lost."
 
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/android/src/shell/search-screen.tsx
@@ -1307,6 +1365,10 @@ msgstr "The playlist change could not be saved on this device."
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
 
+#: packages/text/src/index.ts
+msgid "The Up Next change could not be saved on this device."
+msgstr "The Up Next change could not be saved on this device."
+
 #: apps/android/src/library/books.tsx
 #: apps/web/src/library/books-view.tsx
 msgid "There are no Books on your server yet."
@@ -1492,6 +1554,16 @@ msgstr "Unfinished Episodes"
 msgid "Unfinished only"
 msgstr "Unfinished only"
 
+#: apps/android/src/library/shows.tsx
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/library/shows-view.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Up Next"
+msgstr "Up Next"
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "Use a password"
@@ -1588,6 +1660,10 @@ msgstr "Your server refused the favourite change."
 #: packages/text/src/index.ts
 msgid "Your server refused the playlist change."
 msgstr "Your server refused the playlist change."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the Up Next change."
+msgstr "Your server refused the Up Next change."
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx

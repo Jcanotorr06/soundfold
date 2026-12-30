@@ -21,6 +21,8 @@ import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { useMotion } from "../device-settings.ts";
 import { EpisodeNotes } from "../library/episode-notes.tsx";
+import { useAddToUpNext } from "../library/add-to-up-next.tsx";
+import { UpNextList } from "../library/up-next-list.tsx";
 import { FavouriteButton } from "../library/favourite-button.tsx";
 import { useAddToPlaylist } from "../library/use-add-to-playlist.ts";
 import { useBookCompletion, useEpisodeCompletion } from "../library/use-completion.ts";
@@ -69,6 +71,7 @@ export function PlayerScreen() {
   const goToBook = useGoToBook("player");
   const goToAuthor = useGoToAuthor("player");
   const goToShow = useGoToShow("player");
+  const addToUpNext = useAddToUpNext();
   const scroller = useRef<ScrollViewInstance>(null);
   const animated = useMotion();
   return (
@@ -114,6 +117,7 @@ export function PlayerScreen() {
               <WithMenu
                 name={episode.title}
                 items={() => [
+                  ...addToUpNext(episode),
                   ...episodeCompletion(episode.id, isEpisodeFinished),
                   goToShow(episode.showId),
                 ]}
@@ -152,6 +156,7 @@ function Playing({
   listName,
   listIcon,
   list,
+  extraList,
 }: {
   readonly title: string;
   readonly secondLine: string;
@@ -166,16 +171,19 @@ function Playing({
   readonly listIcon: "queue" | "listNumbers" | "bookmarkSimple" | "article";
   /** Without one, nothing opens it. */
   readonly list: ReactNode;
+  readonly extraList?: { readonly name: string; readonly content: ReactNode };
 }) {
   const address = useCover(coverId, library);
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
-  const [isOpen, showList] = useState(false);
-  const isListOpen = isOpen && Boolean(list);
-  const size = isListOpen
-    ? Math.min(160, height * 0.18)
-    : // One more line of text leaves less for the cover, so that the buttons are still on the screen.
-      Math.min(width - 2 * GUTTER, height * (children ? 0.36 : 0.42));
+  const [open, showList] = useState<"main" | "extra">();
+  const isListOpen = open === "main" && Boolean(list);
+  const isExtraOpen = open === "extra" && Boolean(extraList);
+  const size =
+    isListOpen || isExtraOpen
+      ? Math.min(160, height * 0.18)
+      : // One more line of text leaves less for the cover, so that the buttons are still on the screen.
+        Math.min(width - 2 * GUTTER, height * (children ? 0.36 : 0.42));
   return (
     <>
       {/* Text is only readable beside the glow. */}
@@ -212,7 +220,7 @@ function Playing({
         <PlayerControls />
       </View>
       <View
-        className={`mt-2 flex-row items-center justify-end gap-2 ${library === "books" ? "flex-wrap" : ""}`}
+        className={`mt-2 flex-row items-center justify-end gap-2 ${library === undefined ? "" : "flex-wrap"}`}
       >
         {buttons}
         {Boolean(list) && (
@@ -221,18 +229,29 @@ function Playing({
             accessibilityLabel={listName}
             accessibilityState={{ expanded: isListOpen }}
             className={`size-12 items-center justify-center rounded-full active:bg-secondary ${isListOpen ? "bg-secondary" : ""}`}
-            onPress={() => showList(!isListOpen)}
+            onPress={() => showList(isListOpen ? undefined : "main")}
           >
             <Icon name={listIcon} />
           </Pressable>
         )}
+        {extraList && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={extraList.name}
+            accessibilityState={{ expanded: isExtraOpen }}
+            className={`size-12 items-center justify-center rounded-full active:bg-secondary ${isExtraOpen ? "bg-secondary" : ""}`}
+            onPress={() => showList(isExtraOpen ? undefined : "extra")}
+          >
+            <Icon name="queue" />
+          </Pressable>
+        )}
       </View>
-      {isListOpen && (
+      {(isListOpen || isExtraOpen) && (
         <View
           className="mt-2 grow border-t border-border"
           style={{ height: Math.max(320, height * 0.5) }}
         >
-          {list}
+          {isExtraOpen ? extraList?.content : list}
         </View>
       )}
     </>
@@ -301,6 +320,7 @@ function PlayingEpisode({
       listName={t`Notes`}
       listIcon="article"
       list={<EpisodeNotes id={id} showId={showId} inPlayer />}
+      extraList={{ name: t`Up Next`, content: <UpNextList /> }}
     />
   );
 }

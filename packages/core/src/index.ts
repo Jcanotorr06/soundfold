@@ -64,3 +64,4 @@ export * from "./settings.ts";
 export * from "./sources.ts";
 export { bookItem, episodeItem } from "./spoken-items.ts";
 export * from "./storage.ts";
+export { applyUpNextEdit, moveUpNext, orderUpNext } from "./up-next-order.ts";

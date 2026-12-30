@@ -44,6 +44,68 @@ async function openShow(page: Page) {
   await expect(row(page, "Fog Signal")).toContainText("55 s left");
 }
 
+test("Up Next can be edited from the library and the player", async ({ page }, testInfo) => {
+  await openShow(page);
+  await page.screenshot({ path: testInfo.outputPath("web-show-after.png") });
+  await button(page, "Add Ferry Bell to Up Next").press("Enter");
+  await page.getByRole("menuitem", { name: "Add last in Up Next" }).press("Enter");
+  await choose(page, "Fog Signal", "Add first in Up Next");
+  await row(page, "Ferry Bell").getByRole("link").click();
+  await button(page, "Add to Up Next").click();
+  await page.screenshot({ path: testInfo.outputPath("web-episode-after.png") });
+  await page.getByRole("menuitem", { name: "Add first in Up Next" }).click();
+
+  await followAddress(page, "/library?medium=podcast&view=up-next");
+  await expect(main(page).getByRole("tab", { name: "Up Next" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const libraryUpNext = main(page).getByRole("tabpanel", { name: "Up Next", exact: true });
+  const rows = libraryUpNext.getByRole("listitem");
+  await expect(rows).toHaveText([/Ferry Bell/u, /Fog Signal/u]);
+  await libraryUpNext.getByRole("button", { name: "More for Ferry Bell" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Move down" }).press("Enter");
+  await expect(rows).toHaveText([/Fog Signal/u, /Ferry Bell/u]);
+  await rows.last().scrollIntoViewIfNeeded();
+  const grip = rows.first().locator("span.cursor-grab");
+  const source = await grip.boundingBox();
+  const target = await rows.last().boundingBox();
+  if (!source || !target) throw new Error("The Up Next rows are off-screen");
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + source.width / 2, target.y + target.height - 4, { steps: 8 });
+  const marker = libraryUpNext.locator("li[aria-hidden=true]");
+  await expect
+    .poll(async () => (await marker.boundingBox())?.y)
+    .toBeCloseTo(target.y + target.height, 0);
+  await page.mouse.up();
+  await expect(rows).toHaveText([/Ferry Bell/u, /Fog Signal/u]);
+  await page.screenshot({ path: testInfo.outputPath("web-shows-after.png") });
+  await libraryUpNext.getByRole("button", { name: "More for Ferry Bell" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
+  await expect(libraryUpNext.getByRole("button", { name: "More for Fog Signal" })).toBeFocused();
+  await expect(rows).toHaveText([/Fog Signal/u]);
+
+  await followAddress(page, "/library/shows/harbour");
+  await button(page, "Play Ferry Bell").click();
+  await expect(bar(page)).toContainText("Ferry Bell");
+  await bar(page).getByRole("button", { name: "Up Next" }).click();
+  const panel = page.getByRole("complementary", { name: "Up Next" });
+  await expect(panel.getByRole("listitem")).toHaveText([/Fog Signal/u]);
+  await panel.getByRole("button", { name: "Close Up Next" }).click();
+  await expect(bar(page).getByRole("button", { name: "Up Next" })).toBeFocused();
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await button(page, "Up Next").press("Enter");
+  await expect(main(page).getByRole("listitem")).toHaveText([/Fog Signal/u]);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: testInfo.outputPath("web-player-after.png") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expectNoAxeViolations(page);
+  await button(page, "More for Fog Signal").press("Enter");
+  await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
+  await expect(main(page)).toContainText("No Episodes in Up Next.");
+});
+
 test("Episodes play from the row and the page, each from its own Place", async ({ page }) => {
   await openShow(page);
   await button(page, "Play Ferry Bell").click();

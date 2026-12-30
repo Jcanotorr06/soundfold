@@ -20,7 +20,9 @@ import {
   type SourceEffect,
   type SourceSignIn,
   type SpokenItem,
+  type UpNextEpisode,
 } from "./sources.ts";
+import { applyUpNextEdit } from "./up-next-order.ts";
 
 const tracks = [
   {
@@ -79,6 +81,7 @@ const shows: ReadonlyArray<Show> = [
         id: "episode",
         title: "Fixture Episode",
         showId: "show",
+        libraryId: "shows",
         durationSeconds: 60,
         publishedAt: 1,
       },
@@ -113,7 +116,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
     revision: String(playlistTracks.length),
     trackIds: playlistTracks,
   });
-  let upNext: string[] = [];
+  let upNext: ReadonlyArray<UpNextEpisode> = [];
   const favourites = new Map<string, Favourite>();
   const lastPlayed = new Map<string, number>();
   const nowPlaying = new Map<string, { trackId: string; device: string; startedAt: number }>();
@@ -381,21 +384,12 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         "read-up-next",
         Effect.sync(() => upNext),
       ),
-      changeUpNext: (edits) =>
+      changeUpNext: (edit) =>
         request(
           "change-up-next",
           Effect.sync(() => {
-            for (const edit of edits) {
-              const exists = upNext.includes(edit.episodeId);
-              if (edit.kind === "move" && !exists) continue;
-              if (edit.kind !== "remove" && edit.beforeEpisodeId === edit.episodeId) continue;
-              const updated = upNext.filter((id) => id !== edit.episodeId);
-              if (edit.kind !== "remove") {
-                const before = updated.findIndex((id) => id === edit.beforeEpisodeId);
-                updated.splice(before < 0 ? updated.length : before, 0, edit.episodeId);
-              }
-              upNext = updated;
-            }
+            upNext = applyUpNextEdit(upNext, edit);
+            return upNext;
           }),
         ),
       resolveSpoken: (item) =>

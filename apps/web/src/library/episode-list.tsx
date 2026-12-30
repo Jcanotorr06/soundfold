@@ -13,6 +13,7 @@ import { useCore } from "../player/use-player.ts";
 import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { AddToUpNextButton, AddToUpNextItems } from "./add-to-up-next.tsx";
 import { EpisodeCompletionItem } from "./completion-items.tsx";
 import { GoToShowItem } from "./go-to-show-item.tsx";
 import { HeardLine, TimeLeft } from "./how-far.tsx";
@@ -91,6 +92,7 @@ export function EpisodeList({
                 className="flex items-center"
                 items={
                   <>
+                    <AddToUpNextItems episode={episode} />
                     <EpisodeCompletionItem episode={episode} />
                     {!isOfOneShow && <GoToShowItem showId={episode.showId} />}
                   </>
@@ -98,6 +100,7 @@ export function EpisodeList({
               >
                 <EpisodeLink episode={episode} now={now} withShow={!isOfOneShow} />
                 <PlayEpisode episode={episode} />
+                <AddToUpNextButton episode={episode} />
               </WithMenu>
             </li>
           )
@@ -107,7 +110,7 @@ export function EpisodeList({
   );
 }
 
-function EpisodeLink({
+export function EpisodeLink({
   episode,
   now,
   withShow,
@@ -139,7 +142,7 @@ function EpisodeLink({
   );
 }
 
-function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
+export function PlayEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();

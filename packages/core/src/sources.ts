@@ -292,14 +292,29 @@ interface AllBookmarks {
   /** Book IDs whose bookmarks couldn't all be read. */
   readonly unreadable: ReadonlyArray<string | undefined>;
 }
-/** @public */
-export type UpNextEdit =
-  | { readonly kind: "remove"; readonly episodeId: string }
-  | {
-      readonly kind: "add" | "move";
-      readonly episodeId: string;
-      readonly beforeEpisodeId?: string;
-    };
+export const UpNextEpisode = Schema.Struct({
+  id: Schema.NonEmptyString,
+  showId: Schema.NonEmptyString,
+  libraryId: Schema.NonEmptyString,
+});
+export type UpNextEpisode = typeof UpNextEpisode.Type;
+
+export const UpNextEdit = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("add"),
+    episode: UpNextEpisode,
+    at: Schema.Literals(["first", "last"]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("move"),
+    episodeId: Schema.NonEmptyString,
+    nearId: Schema.NonEmptyString,
+    side: Schema.Literals(["before", "after"]),
+    fallbackId: Schema.optionalKey(Schema.NonEmptyString),
+  }),
+  Schema.Struct({ kind: Schema.Literal("remove"), episodeId: Schema.NonEmptyString }),
+]);
+export type UpNextEdit = typeof UpNextEdit.Type;
 
 export interface BooksAndShowsSourceService extends SourceConnection<
   Extract<SourceSignIn, { kind: "password" }>
@@ -340,8 +355,13 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readAllBookmarks: SourceEffect<AllBookmarks>;
   readonly saveBookmark: (bookId: string, bookmark: Bookmark) => SourceEffect<void>;
   readonly removeBookmark: (bookId: string, positionSeconds: number) => SourceEffect<void>;
-  readonly readUpNext: SourceEffect<ReadonlyArray<string>>;
-  readonly changeUpNext: (edits: ReadonlyArray<UpNextEdit>) => SourceEffect<void>;
+  /** Reads the latest order within each library and merges any duplicate managed playlists. */
+  readonly readUpNext: SourceEffect<ReadonlyArray<UpNextEpisode>>;
+  /** Applies one edit to the latest server list, keeping the device's order between libraries. */
+  readonly changeUpNext: (
+    edit: UpNextEdit,
+    previous?: ReadonlyArray<UpNextEpisode>,
+  ) => SourceEffect<ReadonlyArray<UpNextEpisode>>;
   readonly resolveSpoken: (
     item: SpokenMedia,
     capabilities: AudioCapabilities,
@@ -364,6 +384,8 @@ type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
       | "readAllBookmarks"
       | "saveBookmark"
       | "removeBookmark"
+      | "readUpNext"
+      | "changeUpNext"
     >
   >;
 export const BooksAndShowsSource = Context.Service<PlayableSpokenSource>(

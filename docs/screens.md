@@ -39,7 +39,7 @@ Closing the Windows app saves the Place and quits. There is no tray icon.
 ## What a tap does
 
 - Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays. A Track [brings its list into the Queue](listening.md#what-goes-in-the-queue).
-- An Episode opens its notes. Its row has a play button and an Up Next button.
+- An Episode opens its notes. Its row has a play button and an Up Next button. The Up Next button on the row and page offers to add the Episode first or last.
 - A Parked line, Pick up again, Recent Queues and Parked covers resume straight away.
 - A double-click or double tap that starts music, or resumes or Dismisses a Parked Medium, counts as one tap.
 
@@ -133,6 +133,7 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 | Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
 
 - **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
+- **Up Next** shows the same ordered list in the Shows library and the Episode player. Each row has a drag handle and a menu to move the Episode up or down or remove it.
 - **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.
 - Shuffle, repeat and Recent Queues are in the Queue list.
 - **Add bookmark** captures the current spot in the Book and suggests a title using the Chapter and time. Change the title or accept it, then save. Saved bookmarks appear above the Chapters in time order. Tap one to jump there, or use its menu to rename or delete it. Books without Chapters have a Bookmarks list of their own.

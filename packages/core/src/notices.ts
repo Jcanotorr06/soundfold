@@ -35,6 +35,9 @@ export type Notice =
         | "bookmark-refused"
         | "bookmark-unsaved"
         | "bookmarks-damaged"
+        | "up-next-damaged"
+        | "up-next-refused"
+        | "up-next-unsaved"
         | "link-unopened"
         | "licences-unreadable";
     }

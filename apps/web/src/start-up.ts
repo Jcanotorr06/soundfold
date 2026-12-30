@@ -77,17 +77,20 @@ export const activeTab = Effect.runSync(
         const runLibrary = yield* FiberSet.makeRuntime();
         let retryProgress = Effect.void;
         let bookmarks: RunningCore["bookmarks"];
+        let upNext: RunningCore["upNext"];
         // Side by side, so that neither waits for the other.
         const visibility = () => {
           void runLibrary(musicLibrary.setForeground(!document.hidden));
           void runLibrary(booksAndShows.setForeground(!document.hidden));
           if (bookmarks) void runLibrary(bookmarks.setForeground(!document.hidden));
+          if (upNext) void runLibrary(upNext.setForeground(!document.hidden));
           if (!document.hidden) void runLibrary(retryProgress);
         };
         const refresh = () => {
           void runLibrary(musicLibrary.refreshEdits);
           void runLibrary(booksAndShows.refresh);
           if (bookmarks) void runLibrary(bookmarks.refresh);
+          if (upNext) void runLibrary(upNext.refresh);
           void runLibrary(retryProgress);
         };
         yield* Effect.acquireRelease(
@@ -136,7 +139,9 @@ export const activeTab = Effect.runSync(
         );
         retryProgress = core.commands.booksAndShows.retryProgress;
         bookmarks = core.bookmarks;
+        upNext = core.upNext;
         if (bookmarks) yield* bookmarks.setForeground(!document.hidden);
+        if (upNext) yield* upNext.setForeground(!document.hidden);
         return {
           core,
           libraries: {
