@@ -73,6 +73,9 @@ tags:
 - extendedWaitUntil:
     visible: Open the player
     timeout: 15000
+# It is short, and what is in Up Next would play after it. In the open player, a tap waits long for the
+# moving background.
+- tapOn: ^Pause$
 - tapOn: Open the player
 - scrollUntilVisible:
     element: ^Up Next$
