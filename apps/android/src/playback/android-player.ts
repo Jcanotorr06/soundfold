@@ -16,6 +16,11 @@ import { onOnlineChanged } from "react-native-audio-browser";
 
 import { startAndroidEngine } from "./android-engine.ts";
 
+// The native player also observes device connectivity for its own reconnection.
+export { getOnline as isDeviceOnline } from "react-native-audio-browser";
+export const observeDeviceNetwork = (changed: (online: boolean) => void) =>
+  onOnlineChanged.addListener(changed);
+
 /**
  * What Soundfold plays as it is. A Source converts anything else. Every phone has these decoders:
  * https://developer.android.com/media/platform/supported-formats

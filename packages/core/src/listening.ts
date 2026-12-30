@@ -53,6 +53,7 @@ import {
   isDismissed,
   isEpisode,
   isSameItem,
+  isUnsentDismissal,
   LANDING_SECONDS,
   mediaOf,
   mediumOf,
@@ -351,6 +352,19 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   /** Shows the Places of an account that is signed in, or only those of the kind that changed. */
   function showPlaces(forAccount: SourceDetails, kind?: SpokenItem["kind"]) {
     if (!places || !spokenOwner || !isSameAccount(forAccount, spokenOwner)) return;
+    if (spokenDevice.reportPending) {
+      const unsent = places.unsent(spokenOwner);
+      spokenDevice.reportPending(
+        spokenOwner,
+        "positions",
+        unsent.filter((place) => place.pending !== undefined).length,
+      );
+      spokenDevice.reportPending(
+        spokenOwner,
+        "dismissals",
+        unsent.filter(isUnsentDismissal).length,
+      );
+    }
     if (kind !== "episode") store.setState({ bookPlaces: places.of(spokenOwner, "book") });
     if (kind !== "book") spokenDevice.library.shows.followPlaces(places.of(spokenOwner, "episode"));
     showParked();

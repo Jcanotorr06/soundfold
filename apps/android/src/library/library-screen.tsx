@@ -15,6 +15,7 @@ import { RecentQueuesRow } from "../playback/recent-queues.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useSetting } from "../settings/use-setting.ts";
 import { Screen } from "../shell/screen.tsx";
+import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
@@ -55,6 +56,7 @@ export function LibraryScreen() {
         {t`Library`}
       </Text>
       {choice}
+      {medium && <SourceLibraryStatus kind={medium === "music" ? "music" : "books-and-shows"} />}
     </>
   );
   if (medium === "music") return <Music>{heading}</Music>;

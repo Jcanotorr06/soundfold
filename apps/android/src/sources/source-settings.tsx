@@ -1,9 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { SourceKind } from "@soundfold/core";
+import { sourceSettingsStatus } from "@soundfold/text";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-screen.tsx";
 import { useSource } from "./use-source.ts";
 
@@ -20,6 +22,7 @@ export function SourceSettings() {
 
 function Source({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
+  const run = useCommand();
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -28,6 +31,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { source, remembered } = state;
   const name = kind === "music" ? t`Navidrome` : t`Audiobookshelf`;
   const account = source ?? remembered;
+  const status = account && sourceSettingsStatus(kind, state);
   const label = editing
     ? t`Cancel ${name} sign-in`
     : remembered
@@ -40,6 +44,26 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           <Text className="text-body text-foreground">{t`${name} · ${account.username}`}</Text>
           <Text className="text-body text-muted-foreground">{account.address}</Text>
         </>
+      )}
+      {status && (
+        <View className="mt-2">
+          <Text className="text-body text-muted-foreground">{status.message}</Text>
+          <Text className="text-body text-muted-foreground">{status.last}</Text>
+          {status.edits && <Text className="text-body text-muted-foreground">{status.edits}</Text>}
+          {status.positions && (
+            <Text className="text-body text-muted-foreground">{status.positions}</Text>
+          )}
+        </View>
+      )}
+      {source && status && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={status.retryLabel}
+          className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
+          onPress={() => void run(connection.retry)}
+        >
+          <Text className="text-lg text-foreground">{t`Try again`}</Text>
+        </Pressable>
       )}
       {!source && (
         <>

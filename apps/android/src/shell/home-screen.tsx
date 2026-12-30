@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
+import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { BarHeightsContext } from "./bar-heights.ts";
 import { HomeSections } from "./home-sections.tsx";
@@ -24,6 +25,8 @@ export function HomeScreen() {
   const tell = () => setPastLines(scrolled.current >= end.current);
   const rest = (
     <>
+      <SourceLibraryStatus kind="music" />
+      <SourceLibraryStatus kind="books-and-shows" />
       <HomeSections />
       <View className="mt-section">
         {/* The bottom bar has no room for it. */}

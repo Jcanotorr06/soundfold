@@ -141,13 +141,16 @@ export function AppFrame() {
 }
 
 function SourceGate() {
-  const music = useSource("music");
-  const spoken = useSource("books-and-shows");
+  const music = useSource("music", (status) => status?.source);
+  const spoken = useSource("books-and-shows", (status) => status?.source);
+  const rememberedMusic = useSource("music", (status) => status?.remembered).state;
+  const rememberedSpoken = useSource("books-and-shows", (status) => status?.remembered).state;
   const navigate = useNavigate();
   const [selection, select] = useState<SourceKind>();
-  const kind = selection ?? firstSourceKind(music.state?.remembered, spoken.state?.remembered);
-  const { connection, state } = kind === "music" ? music : spoken;
-  const connected = Boolean(music.state?.source || spoken.state?.source);
+  const kind = selection ?? firstSourceKind(rememberedMusic, rememberedSpoken);
+  const { connection } = kind === "music" ? music : spoken;
+  const remembered = kind === "music" ? rememberedMusic : rememberedSpoken;
+  const connected = Boolean(music.state || spoken.state);
   const path = useRouterState({ select: (router) => router.location.pathname });
   const proof =
     (import.meta.env.DEV && path === "/core-development") ||
@@ -159,10 +162,10 @@ function SourceGate() {
       key={kind}
       kind={kind}
       connection={connection}
-      remembered={state?.remembered}
+      remembered={remembered}
       chooseOther={() => select(otherSourceKind(kind))}
       onConnected={() => {
-        if (!state?.remembered) void navigate({ to: "/", replace: true });
+        if (!remembered) void navigate({ to: "/", replace: true });
       }}
     />
   );

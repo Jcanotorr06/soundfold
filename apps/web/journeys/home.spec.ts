@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
@@ -26,6 +26,7 @@ async function expectMoving(page: Page) {
 }
 const goHome = (page: Page) =>
   page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
+const abortRoute = (route: Route) => route.abort();
 
 async function connectBooks(page: Page) {
   await page.getByRole("link", { name: "Settings" }).first().click();
@@ -125,6 +126,69 @@ test("a Source that doesn't answer leaves the rest of Home working", async ({ pa
   await expect(items(page, "Pick up again")).toHaveCount(4);
   await expect(items(page, "Just added")).toHaveCount(4);
   await expect(section(page, "Playlists")).toHaveCount(0);
+});
+
+test("a Source outage stays quiet, shows waiting work and clears when the network returns", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await routeAudiobookshelf(page);
+  await openShell(page);
+  await connectBooks(page);
+  await goHome(page);
+  await expect(items(page, "Pick up again")).toContainText([/First Light/u]);
+  await expect(section(page, "Just added").getByRole("link", { name: /^Album 60/u })).toBeVisible();
+
+  const books = "https://audiobookshelf.test/**";
+  await page.route(books, abortRoute);
+  await section(page, "New Episodes").getByRole("button", { name: "More for Episode 10" }).click();
+  await page.getByRole("menuitem", { name: "Add last in Up Next" }).click();
+  await page.getByRole("button", { name: "More for First Light" }).first().press("Enter");
+  await page.getByRole("menuitem", { name: "Mark as finished" }).press("Enter");
+
+  const navigation = page.getByRole("navigation", { name: "Main" });
+  const settings = navigation.getByRole("link", { name: "Settings" });
+  await settings.click();
+  await page.getByRole("button", { name: "Try again with Audiobookshelf" }).press("Enter");
+  await expect(
+    page.getByText(/The browser couldn't reach Audiobookshelf.*allowedOrigins/u),
+  ).toBeVisible();
+  await expect(page.getByText("1 edit waiting to be sent", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 position waiting to be sent", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Last reached/u)).toHaveCount(2);
+
+  await goHome(page);
+  const status = page.getByText("Can't reach Audiobookshelf. Showing your saved library.");
+  await expect(status).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(status).toHaveCount(1);
+  await expect(section(page, "Just added").getByRole("link", { name: /^Old Map/u })).toBeVisible();
+  await expect(section(page, "Just added").getByRole("link", { name: /^Album 60/u })).toBeVisible();
+
+  await navigation.getByRole("link", { name: "Library" }).click();
+  await page.getByRole("tab", { name: "Music", exact: true }).click();
+  await expect(status).toHaveCount(0);
+  await page.getByRole("tab", { name: "Books", exact: true }).click();
+  await expect(status).toHaveCount(1);
+  await page.getByRole("tab", { name: "Shows", exact: true }).click();
+  await expect(status).toHaveCount(1);
+
+  await page.unroute(books, abortRoute);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(status).toHaveCount(0);
+  await settings.click();
+  await expect(page.getByText("0 edits waiting to be sent", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("0 positions waiting to be sent", { exact: true })).toHaveCount(2);
+
+  await page.route("https://navidrome.test/rest/ping", (route) =>
+    route.fulfill({ status: 401, headers: { "access-control-allow-origin": "*" } }),
+  );
+  await page.getByRole("button", { name: "Try again with Navidrome" }).press("Enter");
+  await expect(
+    page.getByText("Navidrome rejected the sign-in. Sign in again to reconnect."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in again to Navidrome" })).toBeVisible();
+  await expect(page.getByText("Connected.", { exact: true })).toHaveCount(1);
 });
 
 test.describe("with sound", () => {

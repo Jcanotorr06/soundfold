@@ -193,6 +193,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     },
     /** Reads progress again. */
     refresh,
+    retryLibraries: Effect.andThen(books.retry, showsLibrary.retry),
     setForeground: (visible: boolean) => (visible ? refresh : Effect.void),
   };
 });

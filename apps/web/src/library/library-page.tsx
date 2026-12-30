@@ -16,6 +16,7 @@ import { RecentQueuesRow } from "../player/recent-queues.tsx";
 import { useCore } from "../player/use-player.ts";
 import { useSetting } from "../settings/use-setting.ts";
 import { Page } from "../shell/page.tsx";
+import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
@@ -72,6 +73,7 @@ export function LibraryPage() {
         )}
         {mediums.map((connected) => (
           <TabsContent key={connected} value={connected} tabIndex={-1}>
+            <SourceLibraryStatus kind={connected === "music" ? "music" : "books-and-shows"} />
             {connected === "music" ? <Music /> : connected === "audiobook" ? <Books /> : <Shows />}
           </TabsContent>
         ))}

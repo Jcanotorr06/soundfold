@@ -13,8 +13,13 @@ import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { startPlaylists } from "./playlists.ts";
-import { lessAndLessOften } from "./retrying.ts";
-import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import { makeLibraryRetry } from "./retrying.ts";
+import {
+  accountsOf,
+  type ReportSourceWork,
+  type SourceDetails,
+  type SourceStatus,
+} from "./source-connection.ts";
 import {
   Album,
   LibraryName,
@@ -52,6 +57,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readonly openCovers: OpenCovers;
     readonly tell?: (notice: Notice) => Effect.Effect<void>;
     readonly clearNotice?: (cause: string) => Effect.Effect<void>;
+    readonly reportPending?: ReportSourceWork;
   },
 ) {
   const storage = yield* openStoredData().pipe(
@@ -74,6 +80,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           connection,
           device.storage,
           device.tell,
+          device.reportPending,
         )
       : undefined;
   const { readPlaylists, readPlaylist, addPlaylistTracks } = source;
@@ -85,6 +92,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           device.storage,
           device.tell,
           device.clearNotice,
+          device.reportPending,
         )
       : undefined;
   const covers = yield* makeCovers(source.resolveCover);
@@ -188,16 +196,13 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readOnce = false;
     hasFirst = false;
     publish({ albums: false, tracks: true, artists: true });
-    yield* logOperation("command.library.check", check).pipe(
-      Effect.retry({
-        schedule: lessAndLessOften,
-        // A rejected sign-in stays rejected. #111 offers the listener to sign in again.
-        while: (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
-      }),
-      Effect.ignore,
+    yield* retry.run(
+      logOperation("command.library.check", check),
+      (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
     );
   });
 
+  const retry = yield* makeLibraryRetry;
   yield* accountsOf(connection).pipe(
     Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
     Stream.runDrain,
@@ -226,6 +231,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     favourites,
     /** Missing where the Source has no playlists. */
     addToPlaylist: playlists?.add,
+    retryLibrary: retry.wake,
     plays: plays && { record: plays.record, refresh: plays.refresh },
     refreshEdits: Effect.all(
       [favourites?.refresh ?? none, playlists?.refresh ?? none, plays?.refresh ?? none],

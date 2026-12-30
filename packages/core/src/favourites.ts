@@ -6,7 +6,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { isRefusal, startEditSync } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
 import { logOperation } from "./observability.ts";
-import type { SourceStatus } from "./source-connection.ts";
+import type { ReportSourceWork, SourceStatus } from "./source-connection.ts";
 import type { Favourite, MusicSourceService } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
@@ -61,6 +61,7 @@ export const startFavourites = Effect.fnUntraced(function* (
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   deviceStorage: StorageService,
   tell: (notice: Notice) => Effect.Effect<void> = () => Effect.void,
+  reportPending?: ReportSourceWork,
 ) {
   const state = createStore<FavouritesState | undefined>(() => undefined);
 
@@ -72,6 +73,7 @@ export const startFavourites = Effect.fnUntraced(function* (
       saved: Saved,
       empty: { confirmed: [], pending: [] },
       tellDamaged: tell({ type: "favourites-damaged" }),
+      reportPending,
       publish: (snapshot) => state.setState(snapshot && shown(snapshot), true),
       synchronise: Effect.fnUntraced(function* (journal, isCurrent) {
         while (isCurrent()) {

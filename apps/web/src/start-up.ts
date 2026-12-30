@@ -28,6 +28,7 @@ import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance } from "./settings/show-appearance.ts";
 
 const parse = (address: string) => new URL(address);
+const isOnline = () => navigator.onLine;
 
 /** Lasts as long as the page. */
 const page = Scope.makeUnsafe();
@@ -61,15 +62,27 @@ export const activeTab = Effect.runSync(
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
-        const music = yield* startSourceConnection("music", navidrome, parse, { local: storage });
-        const spoken = yield* startSourceConnection("books-and-shows", audiobookshelf, parse, {
-          local: storage,
-        });
+        const persistence = { local: storage };
+        const music = yield* startSourceConnection(
+          "music",
+          navidrome,
+          parse,
+          persistence,
+          isOnline,
+        );
+        const spoken = yield* startSourceConnection(
+          "books-and-shows",
+          audiobookshelf,
+          parse,
+          persistence,
+          isOnline,
+        );
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,
           openCovers: openBrowserCovers("covers"),
           tell: notices.show,
           clearNotice: notices.clear,
+          reportPending: music.reportPending,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
@@ -94,18 +107,39 @@ export const activeTab = Effect.runSync(
           if (upNext) void runLibrary(upNext.refresh);
           void runLibrary(retryProgress);
         };
+        const connectionChanged = () => {
+          void runLibrary(music.retry);
+          void runLibrary(spoken.retry);
+        };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             document.addEventListener("visibilitychange", visibility);
+            window.addEventListener("online", connectionChanged);
             window.addEventListener("online", refresh);
+            window.addEventListener("offline", connectionChanged);
             window.addEventListener("focus", refresh);
-          }),
-          () =>
-            Effect.sync(() => {
+            const stopMusic = music.onRecovery(() => {
+              void runLibrary(musicLibrary.retryLibrary);
+              void runLibrary(musicLibrary.refreshEdits);
+            });
+            const stopSpoken = spoken.onRecovery(() => {
+              void runLibrary(booksAndShows.retryLibraries);
+              void runLibrary(booksAndShows.refresh);
+              if (bookmarks) void runLibrary(bookmarks.refresh);
+              if (upNext) void runLibrary(upNext.refresh);
+              void runLibrary(retryProgress);
+            });
+            return () => {
               document.removeEventListener("visibilitychange", visibility);
+              window.removeEventListener("online", connectionChanged);
               window.removeEventListener("online", refresh);
+              window.removeEventListener("offline", connectionChanged);
               window.removeEventListener("focus", refresh);
-            }),
+              stopMusic();
+              stopSpoken();
+            };
+          }),
+          (stop) => Effect.sync(stop),
         );
         yield* musicLibrary.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
@@ -133,6 +167,7 @@ export const activeTab = Effect.runSync(
             connection: spoken.state,
             library: booksAndShows,
             refreshProgress: booksAndShows.refresh,
+            reportPending: spoken.reportPending,
             storage,
             settings: settings.state,
             notices,

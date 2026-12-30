@@ -6,7 +6,7 @@ import { createStore } from "zustand/vanilla";
 import type { makeKeptItems, StoredKind } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
-import { lessAndLessOften } from "./retrying.ts";
+import { makeLibraryRetry } from "./retrying.ts";
 import type { SourceDetails } from "./source-connection.ts";
 import type { LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
@@ -106,6 +106,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     publish(gone, { status: "whole" });
   });
 
+  const retry = yield* makeLibraryRetry;
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
@@ -121,13 +122,10 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       publish(false, { status: status() });
     }),
     /** Goes on trying until the copy is as the server has it. */
-    check: logOperation(`command.library.check-${name}`, check).pipe(
-      Effect.retry({
-        schedule: lessAndLessOften,
-        // A rejected sign-in stays rejected. #111 offers the listener to sign in again.
-        while: ({ reason }) => reason !== "sign-in-required",
-      }),
-      Effect.ignore,
+    check: retry.run(
+      logOperation(`command.library.check-${name}`, check),
+      ({ reason }) => reason !== "sign-in-required",
     ),
+    retry: retry.wake,
   };
 });

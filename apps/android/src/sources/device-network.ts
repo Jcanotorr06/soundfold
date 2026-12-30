@@ -1,5 +1,6 @@
 ﻿import { makeFetchNetwork } from "@soundfold/core";
 import { fetch } from "expo/fetch";
+import { isDeviceOnline } from "../playback/android-player.ts";
 
 export const deviceNetwork = makeFetchNetwork(
   (address, options) => {
@@ -17,6 +18,6 @@ export const deviceNetwork = makeFetchNetwork(
     ) {
       return "untrusted-certificate";
     }
-    return "unreachable";
+    return isDeviceOnline() ? "unreachable" : "offline";
   },
 );

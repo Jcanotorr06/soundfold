@@ -1,7 +1,14 @@
 // Wording that every app shares: Medium names, dates, lengths and error messages.
 import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/core/macro";
-import type { BookmarkSpot, Medium, Notice, SourceFailure, SourceKind } from "@soundfold/core";
+import type {
+  BookmarkSpot,
+  Medium,
+  Notice,
+  SourceFailure,
+  SourceKind,
+  SourceStatus,
+} from "@soundfold/core";
 
 import { messages } from "./locales/en.po";
 
@@ -269,6 +276,119 @@ export function notesError(reason: SourceFailure["reason"]): string {
   }
 }
 
+const sourceName = (kind: SourceKind) => (kind === "music" ? t`Navidrome` : t`Audiobookshelf`);
+
+/** The quiet line shown beside the saved Library. */
+export function sourceLibraryStatus(kind: SourceKind, failure: SourceFailure["reason"]): string {
+  const name = sourceName(kind);
+  switch (failure) {
+    case "offline":
+      return t`This device is offline. Showing your saved library from ${name}.`;
+    case "unreachable":
+      return t`Can't reach ${name}. Showing your saved library.`;
+    case "untrusted-certificate":
+      return t`This device doesn't trust the certificate from ${name}. Showing your saved library.`;
+    case "unsupported-version":
+      return t`${name} needs an update. Showing your saved library.`;
+    case "server-error":
+      return t`${name} reported a server error. Showing your saved library.`;
+    case "sign-in-required":
+      return t`${name} rejected the sign-in. Sign in again to reconnect.`;
+    case "credential-storage":
+    case "http-confirmation-required":
+    case "invalid-address":
+    case "invalid-reply":
+    case "missing":
+    case "refused":
+      return t`${name} couldn't answer the check. Showing your saved library.`;
+  }
+}
+
+let lastReachedFormat: Intl.DateTimeFormat | undefined;
+
+/** What Settings says about one account and the work still waiting for it. */
+export function sourceSettingsStatus(
+  kind: SourceKind,
+  { source, reachability, pendingEdits = 0, pendingPositions = 0 }: SourceStatus,
+  browserOrigin?: string,
+) {
+  const name = sourceName(kind);
+  const lastReached = reachability?.lastReached;
+  const knowsPending = source !== undefined || reachability?.failure === "sign-in-required";
+  const last =
+    lastReached === undefined
+      ? t`No successful connection recorded yet.`
+      : t`Last reached ${(lastReachedFormat ??= dateFormat({
+          dateStyle: "medium",
+          timeStyle: "short",
+        })).format(lastReached)}`;
+  const failure = reachability?.failure;
+  let message: string;
+  switch (failure) {
+    case undefined:
+      message = !source
+        ? t`Sign in required.`
+        : reachability?.checking || lastReached === undefined
+          ? t`Checking the connection…`
+          : t`Connected.`;
+      break;
+    case "offline":
+      message = t`This device is offline.`;
+      break;
+    case "unreachable":
+      message = browserOrigin
+        ? kind === "books-and-shows"
+          ? t`The browser couldn't reach Audiobookshelf. Check whether the server is running, its address and HTTPS certificate, and local network permission. For a cross-origin connection, ask your administrator to add ${browserOrigin} to allowedOrigins.`
+          : t`The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed.`
+        : t`${name} isn't answering. Check that the server is running and you can reach it from this network.`;
+      break;
+    case "sign-in-required":
+      message = t`${name} rejected the sign-in. Sign in again to reconnect.`;
+      break;
+    case "server-error":
+      message = t`${name} reported a server error.`;
+      break;
+    case "untrusted-certificate":
+      message = t`This device doesn't trust the server's certificate. Check the server's HTTPS setup.`;
+      break;
+    case "unsupported-version":
+      message =
+        kind === "books-and-shows"
+          ? t`Soundfold needs Audiobookshelf v3 or later. Update your server and try again.`
+          : t`Soundfold needs Navidrome 0.65.0 or later. Update your server and try again.`;
+      break;
+    case "refused":
+      message = t`${name} refused the connection. Check the server's access settings.`;
+      break;
+    case "credential-storage":
+      message = t`Soundfold couldn't save the refreshed sign-in. Check device storage and try again.`;
+      break;
+    case "invalid-address":
+    case "http-confirmation-required":
+    case "missing":
+    case "invalid-reply":
+      message = t`${name} didn't give the expected reply. Check the server address and configuration.`;
+      break;
+  }
+  return {
+    message,
+    last,
+    edits: knowsPending
+      ? plural(pendingEdits, {
+          one: "# edit waiting to be sent",
+          other: "# edits waiting to be sent",
+        })
+      : undefined,
+    positions: knowsPending
+      ? plural(pendingPositions, {
+          one: "# position waiting to be sent",
+          other: "# positions waiting to be sent",
+        })
+      : undefined,
+    retryLabel: t`Try again with ${name}`,
+  };
+}
+
 /** Messages at the sign-in form, where the listener can still change what they entered. */
 export function sourceSignInError(
   reason: SourceFailure["reason"],
@@ -276,7 +396,7 @@ export function sourceSignInError(
   browserOrigin?: string,
 ) {
   const audiobookshelf = kind === "books-and-shows";
-  const server = audiobookshelf ? t`Audiobookshelf` : t`Navidrome`;
+  const server = sourceName(kind);
   switch (reason) {
     case "invalid-address":
       return t`Enter a server address that starts with https:// or http://.`;
