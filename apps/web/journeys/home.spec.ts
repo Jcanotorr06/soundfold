@@ -1,0 +1,239 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { expectNoAxeViolations } from "./axe.ts";
+import { enlargeText } from "./enlarge-text.ts";
+import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
+import {
+  holdBackBooks,
+  type MadeUpBook,
+  routeAudiobookshelf,
+  signInForBooks,
+} from "./made-up-books.ts";
+import { holdBackLibrary, makeLibrary } from "./made-up-library.ts";
+import { followAddress, openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+
+test.describe.configure({ mode: "parallel" });
+
+const main = (page: Page) => page.getByRole("main");
+const bar = (page: Page) => page.getByRole("region", { name: "Player" });
+const section = (page: Page, name: string) => main(page).getByRole("region", { name, exact: true });
+const items = (page: Page, name: string) => section(page, name).getByRole("listitem");
+const position = async (page: Page) =>
+  Number(await page.getByRole("slider", { name: "Position" }).inputValue());
+async function expectMoving(page: Page) {
+  const start = await position(page);
+  await expect.poll(() => position(page), { intervals: [100] }).toBeGreaterThan(start);
+}
+const goHome = (page: Page) =>
+  page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
+
+async function connectBooks(page: Page) {
+  await page.getByRole("link", { name: "Settings" }).first().click();
+  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await signInForBooks(page);
+  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+}
+
+test("Home lists what to go on with, what is new, what was just added and own playlists", async ({
+  page,
+}) => {
+  await routeAudiobookshelf(page);
+  await openShell(page);
+  await connectBooks(page);
+  await goHome(page);
+
+  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText([
+    "Pick up again",
+    "New Episodes",
+    "Just added",
+    "Playlists",
+  ]);
+  // The latest first, whatever the Medium, and each says which it is.
+  await expect(items(page, "Pick up again")).toHaveText([
+    /Slack Water.*Episode · Low Tide.*30 min left/u,
+    /Episode 9.*Episode · The Signal.*45 min left/u,
+    /First Light.*Book · Ana Núñez.*1 h 30 min left/u,
+    /Night Tide.*Book · Ana Núñez, Ben Ode.*30 min left/u,
+  ]);
+  await expect(items(page, "New Episodes")).toHaveText([
+    /Episode 10.*The Signal.*Yesterday · 1 h/u,
+  ]);
+  const added = items(page, "Just added");
+  await expect(added).toHaveCount(20);
+  await expect(added.nth(0)).toContainText("Old Map");
+  await expect(added.nth(0)).toContainText("Book · Dora Lind");
+  await expect(added.nth(4)).toContainText("Album 60");
+  await expect(added.nth(4)).toContainText("Album · Made Up");
+  // Somebody else's isn't there.
+  await expect(items(page, "Playlists")).toHaveText([/^Morning/u, /^Never played/u, /^Someday/u]);
+
+  const shapes = section(page, "Pick up again").locator("[data-slot=mark]");
+  await expect(shapes).toHaveCount(4);
+  await expect(shapes.first()).toHaveAttribute("data-medium", "podcast");
+  await expect(shapes.last()).toHaveAttribute("data-medium", "audiobook");
+  await expectNoAxeViolations(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoAxeViolations(page);
+  await enlargeText(page);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
+test("an item of each section opens its page, and one that was finished goes", async ({ page }) => {
+  await routeAudiobookshelf(page);
+  await openShell(page);
+  await connectBooks(page);
+  const heading = (name: string) => page.getByRole("heading", { level: 1, name });
+  await goHome(page);
+  await section(page, "New Episodes")
+    .getByRole("link", { name: /^Episode 10/u })
+    .press("Enter");
+  await expect(heading("Episode 10")).toBeFocused();
+  await goHome(page);
+  await section(page, "Just added")
+    .getByRole("link", { name: /^Old Map/u })
+    .click();
+  await expect(heading("Old Map")).toBeVisible();
+  await goHome(page);
+  await section(page, "Playlists")
+    .getByRole("link", { name: /^Morning/u })
+    .click();
+  await expect(heading("Morning")).toBeVisible();
+
+  await goHome(page);
+  await section(page, "New Episodes").getByRole("button", { name: "More for Episode 10" }).click();
+  await page.getByRole("menuitem", { name: "Add last in Up Next" }).click();
+  await expect(page.getByText("Added Episode 10 to Up Next")).toBeAttached();
+  await page.getByRole("button", { name: "More for First Light" }).first().press("Enter");
+  await page.getByRole("menuitem", { name: "Mark as finished" }).press("Enter");
+  await expect(items(page, "Pick up again")).toHaveCount(3);
+  await expect(section(page, "Pick up again")).not.toContainText("First Light");
+  await expect(heading("Welcome to Soundfold")).toBeFocused();
+});
+
+test("a Source that doesn't answer leaves the rest of Home working", async ({ page }) => {
+  await routeAudiobookshelf(page);
+  await routeNavidrome(page);
+  await page.route(/\/rest\/(getAlbumList2|search3|getPlaylists)/u, () => {});
+  await page.goto("/");
+  await signInForShell(page);
+  await connectBooks(page);
+  await goHome(page);
+  await expect(items(page, "Pick up again")).toHaveCount(4);
+  await expect(items(page, "Just added")).toHaveCount(4);
+  await expect(section(page, "Playlists")).toHaveCount(0);
+});
+
+test.describe("with sound", () => {
+  // Playwright's WebKit for Windows can't record or control what it plays, and has no FLAC.
+  test.skip(
+    ({ browserName }) => browserName === "webkit" && process.platform === "win32",
+    "This WebKit has no Web Audio, media controls or FLAC.",
+  );
+
+  const SECONDS = 120;
+  const audio = madeUpFlac(440, SECONDS);
+  const sound = { file: audio, contentType: "audio/flac" };
+  const pilotBook: MadeUpBook = {
+    id: "pilot-book",
+    libraryId: "main",
+    title: "The Pilot's Book",
+    authors: ["Ana Núñez"],
+    duration: SECONDS,
+    audio: sound,
+    // On another device, so it goes back 30 seconds.
+    currentTime: 65,
+  };
+  const { albums, songs, playlists } = makeLibrary();
+  const library = {
+    albums,
+    songs: songs.map((song) =>
+      Object.assign({}, song, { id: `${song.id}.flac`, duration: SECONDS }),
+    ),
+    playlists: playlists.map((one) =>
+      Object.assign({}, one, { songIds: one.songIds.map((id) => `${id}.flac`) }),
+    ),
+  };
+  let server: AudioServer;
+  test.beforeEach(async () => {
+    server = await startAudioServer(
+      Object.fromEntries(library.songs.map(({ id }) => [id, audio])),
+      library,
+    );
+  });
+  test.afterEach(() => server.close());
+
+  test("a new device has something to play while its libraries still load", async ({ page }) => {
+    await routeAudiobookshelf(page, [], sound);
+    const letBooksGo = await holdBackBooks(page);
+    const letGo = await holdBackLibrary(page);
+    await page.goto("/");
+    await signInForShell(page, server.address);
+    await expect(items(page, "Just added").first()).toContainText("Album 60");
+    await expect(items(page, "Just added")).toHaveCount(20);
+    await expect(
+      main(page).getByRole("progressbar", { name: "Loading your library" }),
+    ).toBeVisible();
+    await section(page, "Just added")
+      .getByRole("link", { name: /^Album 60/u })
+      .click();
+    await main(page).getByRole("button", { name: "Play", exact: true }).first().click();
+    await expect(bar(page)).toContainText("Track 1 of Album 60");
+    await expectMoving(page);
+    await goHome(page);
+    letGo();
+    letBooksGo();
+    await expect(main(page).getByRole("progressbar")).toHaveCount(0);
+    await expect(items(page, "Playlists")).toHaveCount(3);
+  });
+
+  test("Pick up again resumes with one tap or two, and gives back the Queue that it replaces", async ({
+    page,
+  }) => {
+    await routeAudiobookshelf(page, [pilotBook], sound);
+    await page.goto("/");
+    await signInForShell(page, server.address);
+    await connectBooks(page);
+    await followAddress(page, "/library/albums/album-60");
+    await main(page).getByRole("button", { name: "Play", exact: true }).first().click();
+    await expect(bar(page)).toContainText("Track 1 of Album 60");
+    await expectMoving(page);
+    await followAddress(page, "/library/albums/album-59");
+    await main(page).getByRole("button", { name: "Play", exact: true }).first().click();
+    await expect(bar(page)).toContainText("Track 1 of Album 59");
+    await expectMoving(page);
+    await goHome(page);
+
+    const first = items(page, "Pick up again").first();
+    await expect(first).toContainText("Track 1 of Album 60");
+    await expect(first).toContainText("Queue · Made Up");
+    await expect(first).toContainText("Track 1 of 2");
+    await first.getByRole("button", { name: /^Resume Track 1 of Album 60/u }).press("Enter");
+    await expect(bar(page)).toContainText("Track 1 of Album 60");
+    // Its button has gone, so the page has focus.
+    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
+    await expect(first).toContainText("Track 1 of Album 59");
+    await expectMoving(page);
+
+    await section(page, "Pick up again")
+      .getByRole("button", { name: /^Resume The Pilot's Book/u })
+      .dblclick();
+    await expect(bar(page)).toContainText("The Pilot's Book");
+    await expect(page.getByRole("button", { name: "Pause" }).first()).toBeVisible();
+    await expectMoving(page);
+    expect(await position(page)).toBeGreaterThan(20);
+    // It is one of the three lines now, and what played is Parked.
+    await expect(section(page, "Pick up again")).not.toContainText("The Pilot's Book");
+    await expect(
+      main(page).getByRole("button", { name: "Dismiss Track 1 of Album 60" }),
+    ).toBeVisible();
+
+    await section(page, "New Episodes").getByRole("button", { name: "Play Ferry Bell" }).click();
+    await expect(bar(page)).toContainText("Ferry Bell");
+    await expectMoving(page);
+    await expect(section(page, "New Episodes")).not.toContainText("Ferry Bell");
+  });
+});

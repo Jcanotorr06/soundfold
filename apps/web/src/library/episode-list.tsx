@@ -10,7 +10,7 @@ import { Button } from "#components/ui/button.tsx";
 import { WithMenu } from "#components/with-menu.tsx";
 
 import { useCore } from "../player/use-player.ts";
-import { focusPage } from "../shell/page.tsx";
+import { useKeptListFocus } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { AddToUpNextButton, AddToUpNextItems } from "./add-to-up-next.tsx";
@@ -54,13 +54,7 @@ export function EpisodeList({
     getItemKey: (index) => episodes[index]?.id ?? index,
   });
   useEffect(() => () => keepHeights(name, shape, virtualizer), [virtualizer, name, shape]);
-  // The Episode whose row has focus. A row that leaves the list takes its focus along.
-  const focused = useRef<string>(undefined);
-  useEffect(() => {
-    if (focused.current === undefined || episodes.some(({ id }) => id === focused.current)) return;
-    focused.current = undefined;
-    if (document.activeElement === document.body) focusPage();
-  }, [episodes]);
+  const keepFocus = useKeptListFocus(episodes.map(({ id }) => id));
   const rows = virtualizer.getVirtualItems();
   const [first, last] = [rows[0], rows.at(-1)];
   return (
@@ -76,7 +70,6 @@ export function EpisodeList({
         const episode = episodes[index];
         return (
           episode && (
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- It only notes which row has focus.
             <li
               key={key}
               ref={virtualizer.measureElement}
@@ -84,8 +77,7 @@ export function EpisodeList({
               aria-setsize={episodes.length}
               aria-posinset={index + 1}
               className="border-b"
-              onFocus={() => (focused.current = episode.id)}
-              onBlur={() => (focused.current = undefined)}
+              {...keepFocus(episode.id)}
             >
               <WithMenu
                 name={episode.title}

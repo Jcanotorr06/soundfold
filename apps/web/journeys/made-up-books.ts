@@ -179,7 +179,22 @@ function replyTo(
   const groups = groupsOf(id);
   if (part === "authors") return { authors: groups.authors };
   if (part === "series" || part === "collections") return groups[part];
+  if (part === "recent-episodes") {
+    const shows = [...showDetails, ...(episodeSound ? [playedShow] : [])];
+    const isFinished = (showId: string, episode: string) => {
+      const known = progress.get(progressKey(showId, episode));
+      return known !== undefined && "isFinished" in known && known.isFinished === true;
+    };
+    // The server leaves out what was finished.
+    const episodes = shows
+      .filter(({ libraryId }) => libraryId === id)
+      .flatMap((show) => show.media.episodes.map((one) => ({ ...one, libraryItemId: show.id })))
+      .filter((one) => !isFinished(one.libraryItemId, one.id))
+      .toSorted((one, other) => (other.publishedAt ?? 0) - (one.publishedAt ?? 0));
+    return { episodes: episodes.slice(0, Number(searchParams.get("limit"))) };
+  }
   const listed = allDetails.filter(({ libraryId }) => libraryId === id);
+  if (searchParams.get("desc") === "1") listed.sort((one, other) => other.addedAt - one.addedAt);
   const [page, limit] = [Number(searchParams.get("page")), Number(searchParams.get("limit"))];
   return { results: listed.slice(page * limit, (page + 1) * limit), total: listed.length };
 }

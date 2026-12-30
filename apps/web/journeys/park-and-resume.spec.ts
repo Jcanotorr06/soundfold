@@ -59,8 +59,11 @@ test.afterEach(() => server.close());
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const main = (page: Page) => page.getByRole("main");
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
+/** The three lines. The sections below them have no headings in their items. */
 const line = (page: Page, title: string) =>
-  main(page).getByRole("listitem").filter({ hasText: title });
+  main(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: title }) });
 const lines = (page: Page) => main(page).getByRole("listitem").getByRole("heading");
 const position = async (page: Page) =>
   Number(await page.getByRole("slider", { name: "Position" }).inputValue());
@@ -212,10 +215,6 @@ test("on a narrow Home, the collapsed player appears once the lines have scrolle
   await listenToAll(page);
   await page.setViewportSize({ width: 390, height: 500 });
   await expect(bar(page)).toHaveCount(0);
-  // Nothing else is on Home yet that is long enough to scroll.
-  await main(page).evaluate((element) => {
-    element.style.paddingBlockEnd = "100vh";
-  });
   await page.mouse.move(100, 200);
   await page.mouse.wheel(0, 2000);
   await expect(line(page, "Slipway")).not.toBeInViewport();

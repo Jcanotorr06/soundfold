@@ -2,6 +2,7 @@ import {
   BooksAndShowsSource,
   SpokenOnDevice,
   makeFetchNetwork,
+  makeHome,
   makeNotices,
   makeSettings,
   MusicOnDevice,
@@ -149,6 +150,11 @@ export const activeTab = Effect.runSync(
             books: booksAndShows.books,
             shows: booksAndShows.shows,
           },
+          home: makeHome(
+            { music: musicLibrary, books: booksAndShows.books, shows: booksAndShows.shows },
+            core.state,
+            { music: music.state, spoken: spoken.state },
+          ),
           sources: { music, "books-and-shows": spoken },
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };

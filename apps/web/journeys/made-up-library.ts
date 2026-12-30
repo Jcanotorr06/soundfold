@@ -48,7 +48,7 @@ interface MadeUpPlaylist {
 
 export interface Library {
   readonly albums: ReadonlyArray<{ readonly id: string }>;
-  readonly songs: ReadonlyArray<{ readonly id: string }>;
+  readonly songs: ReadonlyArray<{ readonly id: string; readonly albumId?: string | undefined }>;
   readonly playlists?: ReadonlyArray<MadeUpPlaylist>;
 }
 
@@ -148,6 +148,17 @@ function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, librar
     const codec = searchParams.get("mediaId")?.split(".").at(-1) ?? "";
     const sourceStream = { container: codec, codec: codec === "wav" ? "pcm" : codec };
     return { transcodeDecision: { canDirectPlay: true, canTranscode: false, sourceStream } };
+  }
+  if (pathname.includes("/getAlbumList2")) {
+    const newest = library.albums.toReversed().slice(0, Number(asked.get("size") ?? 10));
+    return { albumList2: { album: newest } };
+  }
+  if (pathname.includes("/getAlbum")) {
+    const album = library.albums.find(({ id }) => id === asked.get("id"));
+    if (!album) return { status: "failed", error: { code: 70 } };
+    return {
+      album: { ...album, song: library.songs.filter(({ albumId }) => albumId === album.id) },
+    };
   }
   if (!pathname.includes("/search3")) return {};
   const page = <Item>(items: ReadonlyArray<Item>, kind: string) => {

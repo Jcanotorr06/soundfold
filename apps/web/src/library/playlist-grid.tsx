@@ -23,7 +23,7 @@ export function PlaylistGrid({
   );
 }
 
-function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
+export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();

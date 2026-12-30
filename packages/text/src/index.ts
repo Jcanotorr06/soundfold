@@ -41,6 +41,20 @@ export function libraryHeading(medium: Medium): string {
   }
 }
 
+/** Says what one item of a mixed list is, and whose, as in "Book · Jane Austen". */
+export function kindText(kind: "queue" | "album" | "book" | "episode", by: string): string {
+  switch (kind) {
+    case "queue":
+      return by === "" ? t`Queue` : t`Queue · ${by}`;
+    case "album":
+      return by === "" ? t`Album` : t`Album · ${by}`;
+    case "book":
+      return by === "" ? t`Book` : t`Book · ${by}`;
+    case "episode":
+      return by === "" ? t`Episode` : t`Episode · ${by}`;
+  }
+}
+
 /** How long something is, as in "3 h 12 min". */
 export function lengthText(seconds: number): string {
   const total = Math.round(seconds);

@@ -44,7 +44,9 @@ test("the library loads behind a thin line, and is there at once the next time",
   await signInForShell(page);
   await page.getByRole("link", { name: "Library" }).click();
   await expect(loading(page)).toBeVisible();
-  await expect(albums(page)).toHaveCount(0);
+  // Only what Home asked for first.
+  await expect(albums(page)).toHaveCount(20);
+  await expect(albums(page).first()).toContainText("Album 41");
   letGo();
   await expect(albums(page).first()).toContainText("Album 01");
   await expect(loading(page)).toHaveCount(0);
