@@ -4,6 +4,7 @@ import { spokenClock } from "@soundfold/text";
 import { type ReactNode, useEffect } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 
+import { ButtonLink } from "../components/button-link.tsx";
 import { Select } from "../components/select.tsx";
 import { Text } from "../components/text.tsx";
 import { SpeedSelect } from "../playback/speed-select.tsx";
@@ -58,6 +59,9 @@ export function SettingsScreen() {
       <SpokenSettings change={change} />
       <SourceSettings />
       {!saved && <NotSaved />}
+      <View className="mt-section">
+        <ButtonLink href="/settings/about" text={t`About`} look="secondary" />
+      </View>
     </Screen>
   );
 }

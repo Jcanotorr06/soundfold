@@ -146,6 +146,12 @@ A PR also fails when the English text file doesn't match the code, or an app's `
 
 Every app includes a generated list of the licences of the code it ships.
 
+The browser build lists the modules and styles that Vite bundles. Android lists the modules that Metro bundles, the fonts that Expo registers, and the libraries on the APK variant's Gradle runtime classpath. Put a [licence notice catalogue](../packages/design/src/licence-notices.json) alongside borrowed source with the name, licence and notice file. The build includes those notices when it uses source from that directory.
+
+Prebuilt libraries can include code that their dependency metadata omits. The build ties the notices for that code to the version it ships. Review the embedded notices when updating hls.js, React Native, Hermes, Fresco or the Android NDK.
+
+`pnpm check:licences` checks npm packages, including build tools, against the approved licence list. For optional packages skipped on the current platform, it reads the licence of the pinned release from npm. Unknown licences and incompatible terms fail the check. Gradle checks the licences of the resolved Android libraries when it generates their notices.
+
 To add one:
 
 - Say in the PR why it is needed and what else was considered.

@@ -22,6 +22,7 @@ import {
 import { PlaylistPage } from "./library/playlist-page.tsx";
 import { ShowPage } from "./library/show-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
+import { AboutPage } from "./settings/about-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
@@ -66,6 +67,7 @@ const pages = [
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
+  createRoute({ getParentRoute, path: "/settings/about", component: AboutPage }),
 ] as const;
 
 // Written so that the finished app leaves them out. The journeys get the last two from a build of its own.

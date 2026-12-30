@@ -68,7 +68,9 @@ function journeyBuildEnvironment() {
 function nativeConfiguration(env: NodeJS.ProcessEnv) {
   const inputs = [
     "app.json",
+    "app.config.ts",
     "package.json",
+    "../../package.json",
     "../../pnpm-lock.yaml",
     "../../pnpm-workspace.yaml",
     "../../packages/design/src/LICENSE.phosphor",

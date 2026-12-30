@@ -204,6 +204,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Some Recent Queues could not be read on this device.` };
     case "link-unopened":
       return { message: t`No app on this device could open the link.` };
+    case "licences-unreadable":
+      return { message: t`Android library licences couldn't be read.` };
     case "queue-full":
       return {
         message: plural(notice.leftOut, {

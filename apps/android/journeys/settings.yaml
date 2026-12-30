@@ -57,3 +57,25 @@ name: Keeps settings after the app is stopped or killed
     text: Light|Dark
     checked: true
 - takeScreenshot: settings-device
+
+- scrollUntilVisible:
+    element: About
+- tapOn: About
+- assertVisible: Version .+
+- assertVisible: View source code
+- scrollUntilVisible:
+    element: Third-party licences
+- scrollUntilVisible:
+    element: Android libraries
+- tapOn: Android libraries
+- scrollUntilVisible:
+    element: "androidx.activity:activity:.*"
+- scrollUntilVisible:
+    element: Android libraries
+    direction: UP
+- tapOn: Android libraries
+- scrollUntilVisible:
+    element: Commissioner
+- tapOn: Commissioner
+- assertVisible: OFL-1.1
+- takeScreenshot: about
