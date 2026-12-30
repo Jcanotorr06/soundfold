@@ -8,6 +8,8 @@ import { View } from "react-native";
 import { CheckBox } from "../components/check-box.tsx";
 import { Text } from "../components/text.tsx";
 import { ShowSpeed } from "../playback/speed-select.tsx";
+import { useCore, useListening } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
 import { EpisodeList } from "./episode-list.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
@@ -21,6 +23,24 @@ export function ShowScreen() {
   if (show) return <ShownShow show={show} />;
   return (
     <MissingScreen heading={t`Show`} intro={t`This Show isn't in your library.`} library="shows" />
+  );
+}
+
+/** Whether its next Episode plays by itself, once Up Next has nothing. */
+function AutoPlay({ showId }: { readonly showId: string }) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const isOff = useListening((state) => state.showsWithoutAutoPlay.has(showId)) ?? false;
+  if (!core) return null;
+  return (
+    <View className="mt-2">
+      <CheckBox
+        label={t`Auto-play the next Episode`}
+        checked={!isOff}
+        onPress={() => void run(core.commands.player.setAutoPlay(showId, isOff))}
+      />
+    </View>
   );
 }
 
@@ -45,6 +65,7 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
                   {plural(episodes.length, { one: "# Episode", other: "# Episodes" })}
                 </Text>
                 <ShowSpeed showId={id} />
+                <AutoPlay showId={id} />
               </>
             }
           />

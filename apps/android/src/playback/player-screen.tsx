@@ -39,6 +39,7 @@ import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
 import { BookmarkButton } from "./bookmark-editor.tsx";
 import { ChaptersList } from "./chapters-list.tsx";
+import { OffersInPlayer, useOffers } from "./offers.tsx";
 import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
@@ -54,13 +55,21 @@ import {
 
 const GUTTER = 24;
 
+const nothing = { track: undefined, book: undefined, episode: undefined };
+
 /** The full-screen player. */
 export function PlayerScreen() {
   const { t } = useLingui();
   const router = useRouter();
-  const track = useCurrentTrack();
-  const book = useCurrentBook();
-  const episode = useCurrentEpisode();
+  const theme = useTheme();
+  const hasEnded = useOffers().length > 0;
+  const current = {
+    track: useCurrentTrack(),
+    book: useCurrentBook(),
+    episode: useCurrentEpisode(),
+  };
+  // What has ended steps aside, with its menu and the Parked covers, which are offered now.
+  const { track, book, episode } = hasEnded ? nothing : current;
   const completion = useBookCompletion(book);
   const episodeCompletion = useEpisodeCompletion();
   const isEpisodeFinished = useShowsLibrary((library) => episode && library.isFinished(episode));
@@ -94,7 +103,7 @@ export function PlayerScreen() {
             <Icon name="caretDown" />
           </Pressable>
           <View className="flex-row items-center gap-1">
-            <ParkedCovers />
+            {!hasEnded && <ParkedCovers />}
             {track && (
               <WithMenu
                 name={track.title}
@@ -138,7 +147,16 @@ export function PlayerScreen() {
         )}
         {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
         {episode && <PlayingEpisode key={episode.id} episode={episode} />}
-        {!track && !book && !episode && <NothingYet />}
+        {hasEnded ? (
+          <>
+            <ScopedVariables variables={colorVariables(basePalette[theme])}>
+              <NoticeStrip />
+            </ScopedVariables>
+            <OffersInPlayer />
+          </>
+        ) : (
+          !track && !book && !episode && <NothingYet />
+        )}
       </ScrollView>
     </Lit>
   );
