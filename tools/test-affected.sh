@@ -18,7 +18,7 @@ if ! grep -q "\"$script\":" apps/*/package.json packages/*/package.json; then
 fi
 
 # pnpm sees only changes inside a package, and these files affect them all.
-if git diff --quiet "$base...HEAD" -- .github .githooks '*.config.ts' 'tsconfig*.json' package.json pnpm-lock.yaml pnpm-workspace.yaml; then
+if git diff --quiet "$base...HEAD" -- .github .githooks '*.config.ts' 'tsconfig*.json' package.json pnpm-lock.yaml pnpm-workspace.yaml tools/licences.ts tools/shipped-licences.ts; then
   # The docs belong to the root project, whose own test script runs every test.
   set -- --filter "...[$(git merge-base "$base" HEAD)]" --filter '!soundfold'
   if [ "$script" = test ]; then set -- "$@" --filter @soundfold/core --fail-if-no-match; fi

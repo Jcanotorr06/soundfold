@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join, sep } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, isAbsolute, join, sep } from "node:path";
 
 const compatible = new Set([
   "0BSD",
@@ -29,6 +29,27 @@ export interface LicenceNotice {
   readonly text: string;
 }
 
+export function borrowedNotices(files: string[]): LicenceNotice[] {
+  const sourceDirectories = new Set(
+    files
+      .filter((file) => isAbsolute(file) && !file.replaceAll("\\", "/").includes("/node_modules/"))
+      .map((file) => dirname(file)),
+  );
+  return [...sourceDirectories].flatMap((directory) => {
+    const path = join(directory, "licence-notices.json");
+    if (!existsSync(path)) return [];
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- The checked-in catalogue defines these entries.
+    const notices: Array<{ name: string; licence: string; file: string }> = JSON.parse(
+      readFileSync(path, "utf8"),
+    );
+    return notices.map(({ name, licence, file }) => {
+      if (!compatible.has(licence))
+        throw new Error(`${name} has an unapproved licence (${licence})`);
+      return { name, licence, text: readFileSync(join(directory, file), "utf8").trim() };
+    });
+  });
+}
+
 /** The actual installed manifest preserves aliases, pnpm patches and resolved versions. */
 export function packageLicence(directory: string) {
   // oxlint-disable-next-line typescript/no-unsafe-assignment -- Check registry metadata before using it.
@@ -37,16 +58,20 @@ export function packageLicence(directory: string) {
   );
   const { name, version, license } = manifest;
   if (typeof name !== "string") throw new Error(`${directory} has no package name`);
+  const licence = approvedPackageLicence(name, version, license);
 
-  const browsersData = name === "caniuse-lite" && license === "CC-BY-4.0";
-  if (typeof license !== "string" || (!compatible.has(license) && !browsersData)) {
+  return { name: typeof version === "string" ? `${name} ${version}` : name, licence };
+}
+
+export function approvedPackageLicence(name: string, version: unknown, licence: unknown): string {
+  const browsersData = name === "caniuse-lite" && licence === "CC-BY-4.0";
+  if (typeof licence !== "string" || (!compatible.has(licence) && !browsersData)) {
     const id = typeof version === "string" ? `${name}@${version}` : name;
     throw new Error(
-      `${id} has an unapproved licence (${typeof license === "string" ? license : "unknown"})`,
+      `${id} has an unapproved licence (${typeof licence === "string" ? licence : "unknown"})`,
     );
   }
-
-  return { name: typeof version === "string" ? `${name} ${version}` : name, licence: license };
+  return licence;
 }
 
 /** Finds the owning installed package, including scoped packages and pnpm's nested store. */

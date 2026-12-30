@@ -117,17 +117,47 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
             }
             def entries = external.groupBy { it.id.componentIdentifier }.sort { it.key.displayName }.collect { id, files ->
                 def notices = new LinkedHashSet<String>()
+                def links = []
                 if (id.displayName == 'com.parse.bolts:bolts-tasks:1.4.0') {
                     // The POM links to master, which changed to MIT after this BSD release.
                     notices.add(rootProject.file('../plugins/LICENSE.bolts-1.4.0').getText('UTF-8').trim())
                 } else {
-                    notices.addAll(licences[id].collect { it.url.text().trim() }.findAll { it })
+                    links = licences[id].collect { it.url.text().trim() }.findAll { it ==~ /https?:\/\/.+/ }.unique()
                 }
                 files.each { artifact ->
                     notices.addAll(archiveNotices(artifact.file))
                 }
-                [name: id.displayName, licence: licences[id].collect { spdx(id, it) }.unique().join(', '), text: notices.join('\n\n')]
+                [name: id.displayName, licence: licences[id].collect { spdx(id, it) }.unique().join(', '), text: notices.join('\n\n'), links: links]
             }
+            // These prebuilt binaries compile in libraries that their POMs don't list.
+            def folder = rootProject.file('../plugins/react-native-notices')
+            def catalogue = new JsonSlurper().parse(new File(folder, 'catalogue.json'))
+            def embedded = []
+            def react = ids.find { it.group == 'io.github.react-native-tvos' && it.module == 'react-android' }
+            if (react != null) {
+                if (react.version != catalogue.reactAndroidVersion || android.ndkVersion != catalogue.ndkVersion) {
+                    throw new GradleException("Review the embedded notices for ${react.displayName} and NDK ${android.ndkVersion}")
+                }
+                embedded.addAll(catalogue.react)
+            }
+            def hermes = ids.find { it.group == 'com.facebook.hermes' && it.module == 'hermes-android' }
+            if (hermes != null) {
+                if (hermes.version != catalogue.hermesAndroidVersion) {
+                    throw new GradleException("Review the embedded notices for ${hermes.displayName}")
+                }
+                embedded.addAll(catalogue.hermes)
+            }
+            def fresco = ids.findAll { it.group == 'com.facebook.fresco' }
+            if (fresco.any { it.version != catalogue.frescoVersion }) {
+                throw new GradleException("Review the embedded notices for Fresco ${fresco*.version.unique()}")
+            }
+            embedded.addAll(catalogue.fresco.findAll { it.module in fresco*.module })
+            entries.addAll(embedded.collect {
+                def texts = ([it.file] + (it.supplements ?: [])).collect { file ->
+                    new File(folder, file).getText('UTF-8').trim()
+                }
+                [name: it.name, licence: it.licence, text: texts.join('\n\n'), links: [it.source]]
+            })
             // Expo also links Kotlin from npm packages that may contribute no JavaScript to Metro.
             def linked = runtime.resolutionResult.allComponents.collect { it.id }
                 .findAll { it instanceof ProjectComponentIdentifier }

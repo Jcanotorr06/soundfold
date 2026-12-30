@@ -8,11 +8,18 @@ import { Pressable, View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
 import { Screen } from "../shell/screen.tsx";
+import { notices as appNotices } from "../start-up.ts";
+import { useCommand } from "../use-command.ts";
 
 const noticesFromJson = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Array(
-      Schema.Struct({ name: Schema.String, licence: Schema.String, text: Schema.String }),
+      Schema.Struct({
+        name: Schema.String,
+        licence: Schema.String,
+        text: Schema.String,
+        links: Schema.optional(Schema.Array(Schema.String)),
+      }),
     ),
   ),
 );
@@ -25,19 +32,34 @@ declare global {
 
 export function AboutScreen() {
   const { t } = useLingui();
+  const run = useCommand();
   const version = Constants.expoConfig?.version;
   const [open, setOpen] = useState<string>();
   const [native, setNative] = useState<Notices>();
   const [showNative, setShowNative] = useState(false);
   const [[soundfold, ...notices]] = useState(globalThis.readSoundfoldLicences);
   const bundled = new Set(notices.map(({ name }) => name));
+  const licenceRow = ({ name, licence, text, links }: Notices[number]) => (
+    <Licence
+      key={name}
+      name={name}
+      licence={licence}
+      links={links}
+      open={open === name}
+      onPress={() => setOpen(open === name ? undefined : name)}
+    >
+      {text}
+    </Licence>
+  );
 
   function openAndroidLibraries() {
     if (!showNative && native === undefined) {
       try {
         setNative(noticesFromJson(new File("asset:///licences/android.json").textSync()));
+        void run(appNotices.clear("licences-unreadable"));
       } catch {
-        // The group shows the failure if the APK's list couldn't be read.
+        void run(appNotices.show({ type: "licences-unreadable" }));
+        return;
       }
     }
     setShowNative(!showNative);
@@ -79,40 +101,12 @@ export function AboutScreen() {
         <Trans>Third-party licences</Trans>
       </Text>
       <Disclosure name={t`Android libraries`} open={showNative} onPress={openAndroidLibraries} />
-      {showNative && (
+      {showNative && native !== undefined && (
         <View className="ms-4 border-s border-border ps-4">
-          {native === undefined ? (
-            <Text className="py-2 text-body text-muted-foreground">
-              <Trans>Android library licences couldn't be read.</Trans>
-            </Text>
-          ) : (
-            native
-              .filter(({ name }) => !bundled.has(name))
-              .map(({ name, licence, text }) => (
-                <Licence
-                  key={name}
-                  name={name}
-                  licence={licence}
-                  open={open === name}
-                  onPress={() => setOpen(open === name ? undefined : name)}
-                >
-                  {text}
-                </Licence>
-              ))
-          )}
+          {native.filter(({ name }) => !bundled.has(name)).map(licenceRow)}
         </View>
       )}
-      {notices.map(({ name, licence, text }) => (
-        <Licence
-          key={name}
-          name={name}
-          licence={licence}
-          open={open === name}
-          onPress={() => setOpen(open === name ? undefined : name)}
-        >
-          {text}
-        </Licence>
-      ))}
+      {notices.map(licenceRow)}
     </Screen>
   );
 }
@@ -120,16 +114,19 @@ export function AboutScreen() {
 function Licence({
   name,
   licence,
+  links,
   open,
   onPress,
   children,
 }: {
   readonly name: string;
   readonly licence?: string;
+  readonly links?: readonly string[] | undefined;
   readonly open: boolean;
   readonly onPress: () => void;
   readonly children: string | undefined;
 }) {
+  const { t } = useLingui();
   return (
     <View className="border-b border-border">
       <Disclosure name={name} licence={licence} open={open} onPress={onPress} />
@@ -138,6 +135,16 @@ function Licence({
           {children}
         </Text>
       )}
+      {open &&
+        links?.map((href, index) => (
+          <View className="mb-2" key={href}>
+            <ButtonLink
+              href={href}
+              text={links.length === 1 ? t`Read licence` : t`Read licence ${index + 1}`}
+              look="secondary"
+            />
+          </View>
+        ))}
     </View>
   );
 }

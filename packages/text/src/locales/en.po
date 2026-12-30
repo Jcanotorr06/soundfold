@@ -229,7 +229,7 @@ msgstr "Always on"
 msgid "Android libraries"
 msgstr "Android libraries"
 
-#: apps/android/src/settings/about-screen.tsx
+#: packages/text/src/index.ts
 msgid "Android library licences couldn't be read."
 msgstr "Android library licences couldn't be read."
 
@@ -969,6 +969,15 @@ msgstr "Queue replaced"
 #: apps/web/src/library/book-page.tsx
 msgid "Read by {readers}"
 msgstr "Read by {readers}"
+
+#: apps/android/src/settings/about-screen.tsx
+msgid "Read licence"
+msgstr "Read licence"
+
+#. placeholder {0}: index + 1
+#: apps/android/src/settings/about-screen.tsx
+msgid "Read licence {0}"
+msgstr "Read licence {0}"
 
 #: apps/android/src/playback/queue-list.tsx
 #: apps/android/src/playback/recent-queues.tsx

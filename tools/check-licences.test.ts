@@ -14,7 +14,10 @@ test("rejects unknown and incompatible dependencies and accepts a compatible dua
       join(folder, "package.json"),
       JSON.stringify({ name: "planted-dependency", version: "1.2.3", license }),
     );
-    return spawnSync(process.execPath, [command], { input: folder + "\n", encoding: "utf8" });
+    return spawnSync(process.execPath, [command], {
+      input: JSON.stringify([{ path: folder }]),
+      encoding: "utf8",
+    });
   };
   try {
     for (const license of [undefined, "GPL-2.0-only", "MIT AND LicenseRef-Unknown"]) {

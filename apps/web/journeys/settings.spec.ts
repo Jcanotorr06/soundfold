@@ -36,7 +36,15 @@ test("About identifies the build and links to its shipped licences", async ({ pa
   const response = await request.get(address ?? "");
   expect(response.ok()).toBe(true);
   const licences = await response.text();
-  for (const name of ["commissioner", "mona-sans", "Phosphor Icons", "shadcn/ui", "hls.js"]) {
+  for (const name of [
+    "commissioner",
+    "mona-sans",
+    "Phosphor Icons",
+    "shadcn/ui",
+    "hls.js",
+    "url-toolkit",
+    "rolldown",
+  ]) {
     expect(licences).toContain(name);
   }
   expect(licences).not.toContain("@playwright/test");

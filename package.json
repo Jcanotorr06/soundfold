@@ -8,7 +8,7 @@
     "prepare": "git config core.hooksPath .githooks && git config core.longpaths true",
     "check": "effect-tsgo vp check",
     "check:docs": "node tools/check-docs.ts",
-    "check:licences": "pnpm list --recursive --depth Infinity --parseable | node tools/check-licences.ts",
+    "check:licences": "pnpm list --recursive --depth Infinity --json | node tools/check-licences.ts",
     "check:repo": "node tools/check-repo.ts",
     "check:text": "lingui check sync --clean --overwrite",
     "check:unused": "knip --treat-config-hints-as-errors",

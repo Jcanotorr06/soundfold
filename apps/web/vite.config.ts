@@ -13,14 +13,35 @@ const require = createRequire(import.meta.url);
 // oxlint-disable-next-line typescript/no-unsafe-assignment -- The workspace package owns the release version.
 const rootPackage: { readonly version: string } = require("../../package.json");
 const licenceCommand = fileURLToPath(new URL("../../tools/shipped-licences.ts", import.meta.url));
-const styles = readFileSync(new URL("./src/styles.css", import.meta.url), "utf8");
-// Vite folds stylesheet imports into one asset, so they aren't in the list of rendered JS modules.
-const styleModules = [...styles.matchAll(/^@import "([^".][^"]*)"/gmu)].map(([, specifier]) =>
-  require.resolve(specifier ?? ""),
-);
+const stylesheet = fileURLToPath(new URL("./src/styles.css", import.meta.url));
+let resolveStyle: (id: string, importer: string) => Promise<string | undefined>;
+
+// Bundled CSS imports no longer appear individually in the list of rendered modules.
+async function stylesheetModules() {
+  const visited = new Set<string>();
+  async function visit(file: string): Promise<void> {
+    if (visited.has(file)) return;
+    visited.add(file);
+    const css = readFileSync(file, "utf8").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
+    const imports = css.matchAll(/@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^\s;)]+))/gu);
+    await Promise.all(
+      [...imports].map(async ([, double, single, bare]) => {
+        const id = double ?? single ?? bare;
+        if (id === undefined || /^(?:[\w+.-]+:|\/\/)/u.test(id)) return;
+        const resolved = await resolveStyle(id, file);
+        if (resolved?.endsWith(".css")) await visit(resolved);
+      }),
+    );
+  }
+  await visit(stylesheet);
+  return [...visited];
+}
+
+// Rolldown's helpers are virtual modules, without a package path in the bundle.
+const bundlerRuntime = createRequire(require.resolve("vite-plus")).resolve("rolldown");
 const licences = (app: string, modules: string[] = []) =>
   execFileSync(process.execPath, [licenceCommand, app], {
-    input: [...modules, ...styleModules].join("\n"),
+    input: [...modules, bundlerRuntime].join("\n"),
     encoding: "utf8",
   });
 
@@ -61,6 +82,16 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     {
       name: "shipped-licences",
+      configResolved(config) {
+        // Follow the same stylesheet exports and package fields as Tailwind.
+        resolveStyle = config.createResolver({
+          extensions: [".css"],
+          mainFields: ["style"],
+          conditions: ["style", "development|production"],
+          tryIndex: false,
+          preferRelative: true,
+        });
+      },
       configureServer(server) {
         server.middlewares.use("/licences", (request, response, next) => {
           const app =
@@ -70,20 +101,27 @@ export default defineConfig(({ mode }) => ({
                 ? "web"
                 : undefined;
           if (app === undefined) return next();
-          const files = [...server.environments.client.moduleGraph.idToModuleMap.keys()];
           response.setHeader("Content-Type", "text/plain; charset=utf-8");
-          response.end(licences(app, files));
+          if (app === "soundfold") {
+            response.end(licences(app));
+            return;
+          }
+          const files = [...server.environments.client.moduleGraph.idToModuleMap.keys()];
+          void stylesheetModules()
+            .then((styles) => response.end(licences(app, [...files, ...styles])))
+            .catch(next);
         });
       },
-      generateBundle(_, bundle) {
+      async generateBundle(_, bundle) {
         const source = readFileSync(
           new URL("../../packages/design/src/LICENSE.phosphor", import.meta.url),
         );
         this.emitFile({ type: "asset", fileName: "licences/phosphor.txt", source });
         if (mode === "development-pages") return;
-        const files = Object.values(bundle).flatMap((entry) =>
+        const modules = Object.values(bundle).flatMap((entry) =>
           entry.type === "chunk" ? Object.keys(entry.modules) : [],
         );
+        const stylesheets = await stylesheetModules();
         this.emitFile({
           type: "asset",
           fileName: "licences/soundfold.txt",
@@ -92,7 +130,7 @@ export default defineConfig(({ mode }) => ({
         this.emitFile({
           type: "asset",
           fileName: "licences/third-party.txt",
-          source: licences("web", files),
+          source: licences("web", [...modules, ...stylesheets]),
         });
       },
     },

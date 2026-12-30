@@ -35,7 +35,8 @@ export type Notice =
         | "bookmark-refused"
         | "bookmark-unsaved"
         | "bookmarks-damaged"
-        | "link-unopened";
+        | "link-unopened"
+        | "licences-unreadable";
     }
   /** So many Tracks couldn't be added. */
   | { readonly type: "queue-full"; readonly leftOut: number }
