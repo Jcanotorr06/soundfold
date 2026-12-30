@@ -4,6 +4,10 @@ How each app reaches a listener, how it is signed, and how it learns about a new
 
 An update never loses a Place, an unsent edit or a Download.
 
+## About Soundfold
+
+Open **Settings → About** on Android or in the browser to see the running version, read the GPL-3.0-or-later licence and its App Store exception, find the source, and read the third-party licences for that build.
+
 ## Supported systems
 
 | App | Runs on |
@@ -124,4 +128,4 @@ Keep the encrypted workflow copies in the owner's custody until the [release wor
 
 The app is a folder of static files, served on localhost or at an HTTPS address. Neither needs Docker. The [servers need some setup](connecting-sources.md#server-access-from-the-browser-app) before a browser can reach them.
 
-Settings shows the running version. When a newer one is available, it links to the new files and the deployment instructions. Whoever hosts Soundfold replaces the entire build at the same address. Open tabs keep running, and listeners reload when convenient.
+When a newer version is available, Settings links to the new files and the deployment instructions. Whoever hosts Soundfold replaces the entire build at the same address. Open tabs keep running, and listeners reload when convenient.

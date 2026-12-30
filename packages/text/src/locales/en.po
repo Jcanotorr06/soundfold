@@ -152,6 +152,13 @@ msgstr "{spoken} left"
 msgid "{total} s"
 msgstr "{total} s"
 
+#: apps/android/src/settings/about-screen.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "About"
+msgstr "About"
+
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/android/src/playback/extra-buttons.ts
 #: apps/web/src/player/bookmark-editor.tsx
@@ -218,6 +225,14 @@ msgstr "Always by Track"
 msgid "Always on"
 msgstr "Always on"
 
+#: apps/android/src/settings/about-screen.tsx
+msgid "Android libraries"
+msgstr "Android libraries"
+
+#: apps/android/src/settings/about-screen.tsx
+msgid "Android library licences couldn't be read."
+msgstr "Android library licences couldn't be read."
+
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
 msgid "API key (recommended)"
@@ -282,6 +297,10 @@ msgstr "Authors"
 #: apps/web/src/settings/settings-page.tsx
 msgid "Automatic: by album when one plays in order"
 msgstr "Automatic: by album when one plays in order"
+
+#: apps/web/src/settings/about-page.tsx
+msgid "Back to Settings"
+msgstr "Back to Settings"
 
 #: apps/android/src/library/book-screen.tsx
 #: apps/web/src/library/book-page.tsx
@@ -1187,9 +1206,19 @@ msgstr "Soundfold couldn't save whether the Book or Episode is finished."
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
 msgstr "Soundfold couldn't save your sign-in. Check device storage and try again."
 
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Soundfold is licensed under GPL-3.0-or-later."
+msgstr "Soundfold is licensed under GPL-3.0-or-later."
+
 #: apps/web/src/shell/open-elsewhere-page.tsx
 msgid "Soundfold is open in another tab"
 msgstr "Soundfold is open in another tab"
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Soundfold licence and exception"
+msgstr "Soundfold licence and exception"
 
 #: packages/text/src/index.ts
 msgid "Soundfold needs Audiobookshelf v3 or later. Update your server and try again."
@@ -1219,6 +1248,11 @@ msgstr "Speed, {now}"
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
+msgstr "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
 
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/web/src/player/bookmark-editor.tsx
@@ -1303,6 +1337,11 @@ msgstr "There is nothing in this playlist yet."
 #: apps/web/src/shell/search-page.tsx
 msgid "There is nothing to search yet."
 msgstr "There is nothing to search yet."
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Third-party licences"
+msgstr "Third-party licences"
 
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
@@ -1462,10 +1501,20 @@ msgstr "Use it here"
 msgid "Username"
 msgstr "Username"
 
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Version {version}"
+msgstr "Version {version}"
+
 #: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/library-views.tsx
 msgid "View"
 msgstr "View"
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "View source code"
+msgstr "View source code"
 
 #: apps/web/src/player/volume.tsx
 msgid "Volume"

@@ -1,0 +1,152 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import groovy.xml.XmlSlurper
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import javax.inject.Inject
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+import org.gradle.process.ExecOperations
+
+abstract class GenerateAndroidLicences extends DefaultTask {
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+    @Inject abstract ExecOperations getExecOperations()
+}
+
+def pomFiles(result) {
+    result.resolvedComponents.collectEntries { component ->
+        [(component.id.displayName): component.getArtifacts(MavenPomArtifact).find { it instanceof ResolvedArtifactResult }?.file]
+    }
+}
+
+def archiveNotices(File file) {
+    def notice = ~/(?i)(META-INF\/)?(LICENSE|LICENCE|NOTICE|COPYING)([.-][^\/]*)?/
+    def texts = new LinkedHashSet<String>()
+    new ZipFile(file).withCloseable { zip ->
+        zip.entries().each { entry ->
+            if (!entry.directory && entry.name ==~ notice) {
+                zip.getInputStream(entry).withCloseable { texts.add(it.getText('UTF-8').trim()) }
+            }
+            if (entry.name == 'classes.jar' || entry.name ==~ /libs\/[^\/]+\.jar/) {
+                new ZipInputStream(zip.getInputStream(entry)).withCloseable { jar ->
+                    for (def inner = jar.nextEntry; inner != null; inner = jar.nextEntry) {
+                        if (!inner.directory && inner.name ==~ notice) {
+                            texts.add(new String(jar.readAllBytes(), 'UTF-8').trim())
+                        }
+                    }
+                }
+            }
+        }
+    }
+    texts
+}
+
+// Resolve each variant's actual artifacts. This excludes Gradle plugins, BOMs and constraints.
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def generated = tasks.register("generate${variant.name.capitalize()}Licences", GenerateAndroidLicences) { task ->
+        task.outputDirectory.set(layout.buildDirectory.dir("generated/licences/${variant.name}"))
+        // Resolution also supplies the metadata embedded in the listing.
+        task.outputs.upToDateWhen { false }
+        task.doLast {
+            def runtime = variant.runtimeConfiguration.incoming
+            def external = runtime.artifactView {
+                componentFilter { it instanceof ModuleComponentIdentifier }
+            }.artifacts.artifacts
+            def ids = external.collect { it.id.componentIdentifier }.unique()
+            def results = dependencies.createArtifactResolutionQuery()
+                .forComponents(ids)
+                .withArtifacts(MavenModule, MavenPomArtifact)
+                .execute()
+            def poms = pomFiles(results)
+            def inheritedLicences
+            inheritedLicences = { String coordinate, Set<String> seen ->
+                if (!seen.add(coordinate) || poms[coordinate] == null) return []
+                def pom = new XmlSlurper(false, false).parse(poms[coordinate])
+                if (!pom.licenses.license.isEmpty()) return pom.licenses.license.collect { it }
+                if (pom.parent.isEmpty()) return []
+                def group = pom.parent.groupId.text()
+                def module = pom.parent.artifactId.text()
+                def version = pom.parent.version.text()
+                def parent = "${group}:${module}:${version}".toString()
+                if (!poms.containsKey(parent)) {
+                    def query = dependencies.createArtifactResolutionQuery()
+                        .forModule(group, module, version)
+                        .withArtifacts(MavenModule, MavenPomArtifact)
+                    poms.putAll(pomFiles(query.execute()))
+                }
+                inheritedLicences(parent, seen)
+            }
+
+            def compatible = [
+                'Apache License, Version 2.0': 'Apache-2.0',
+                'Apache License 2.0': 'Apache-2.0',
+                'The Apache License, Version 2.0': 'Apache-2.0',
+                'The Apache Software License, Version 2.0': 'Apache-2.0',
+                'Apache-2.0': 'Apache-2.0',
+                'APACHE-2': 'Apache-2.0',
+                'Apache-2': 'Apache-2.0',
+                'Apache 2.0': 'Apache-2.0',
+                'MIT License': 'MIT',
+                'MIT license': 'MIT',
+                'The MIT License': 'MIT',
+                'MIT': 'MIT',
+                'BSD 3-Clause License': 'BSD-3-Clause',
+                'BSD-3-Clause': 'BSD-3-Clause',
+                'Simplified BSD License': 'BSD-2-Clause',
+            ]
+            def spdx = { id, licence ->
+                def name = licence.name.text().trim()
+                if (id.displayName == 'com.parse.bolts:bolts-tasks:1.4.0' && name == 'BSD License') {
+                    return 'BSD-3-Clause'
+                }
+                compatible[name]
+            }
+            def licences = ids.collectEntries { id ->
+                [(id): inheritedLicences(id.displayName, new LinkedHashSet<String>())]
+            }
+            def unapproved = licences.findAll { id, licence ->
+                !licence || licence.any { spdx(id, it) == null }
+            }
+            if (unapproved) {
+                throw new GradleException(unapproved.collect { id, licence ->
+                    "${id.displayName} has an unapproved licence (${licence*.name*.text() ?: 'unknown'})"
+                }.join('\n'))
+            }
+            def entries = external.groupBy { it.id.componentIdentifier }.sort { it.key.displayName }.collect { id, files ->
+                def notices = new LinkedHashSet<String>()
+                if (id.displayName == 'com.parse.bolts:bolts-tasks:1.4.0') {
+                    // The POM links to master, which changed to MIT after this BSD release.
+                    notices.add(rootProject.file('../plugins/LICENSE.bolts-1.4.0').getText('UTF-8').trim())
+                } else {
+                    notices.addAll(licences[id].collect { it.url.text().trim() }.findAll { it })
+                }
+                files.each { artifact ->
+                    notices.addAll(archiveNotices(artifact.file))
+                }
+                [name: id.displayName, licence: licences[id].collect { spdx(id, it) }.unique().join(', '), text: notices.join('\n\n')]
+            }
+            // Expo also links Kotlin from npm packages that may contribute no JavaScript to Metro.
+            def linked = runtime.resolutionResult.allComponents.collect { it.id }
+                .findAll { it instanceof ProjectComponentIdentifier }
+                .collect { rootProject.findProject(it.projectPath)?.projectDir?.parentFile }
+                .findAll { it != null && new File(it, 'package.json').isFile() }
+                .unique()
+            if (linked) {
+                def output = new ByteArrayOutputStream()
+                task.execOperations.exec {
+                    commandLine 'node', rootProject.file('../../../tools/shipped-licences.ts'), 'android-projects'
+                    standardInput = new ByteArrayInputStream(linked.join('\n').getBytes('UTF-8'))
+                    standardOutput = output
+                }
+                entries.addAll(new JsonSlurper().parseText(output.toString('UTF-8')))
+            }
+            def notice = new File(task.outputDirectory.get().asFile, 'licences/android.json')
+            notice.parentFile.mkdirs()
+            notice.setText(JsonOutput.toJson(entries.sort { it.name.toLowerCase(Locale.ROOT) }), 'UTF-8')
+        }
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(generated) { it.outputDirectory }
+}

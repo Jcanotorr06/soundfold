@@ -106,7 +106,7 @@ Every PR runs the [checks in the code rules](code-rules.md#checks) and the core 
 | `packages/sources` or the Source fixtures | Start and verify both test servers before running tests |
 | The web app, or a package it uses | The browser checks and journeys in Chromium |
 | The Android app, or a package it uses | A check that the app bundles |
-| Kotlin, the library patch or native settings | ktlint and the Kotlin compiler |
+| Kotlin, the library patch or native settings | Native dependency licence generation, ktlint and the Kotlin compiler |
 
 When the Android Kotlin check applies, local `pnpm verify` checks for a JDK before running any PR check. Set `JAVA_HOME` to the JDK directory if Java is unavailable.
 

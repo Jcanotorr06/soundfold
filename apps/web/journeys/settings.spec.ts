@@ -17,6 +17,32 @@ const choose = async (page: Page, group: string, name: string) => {
   await expect(option(page, group, name)).toBeChecked();
 };
 
+test("About identifies the build and links to its shipped licences", async ({ page, request }) => {
+  await openShell(page, "/settings");
+  await page.getByRole("link", { name: "About", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const heading = page.getByRole("heading", { name: "About", exact: true });
+  await expect(heading).toBeFocused();
+  await expect(page.getByText(/^Version \d+\.\d+\.\d+/u)).toBeVisible();
+  await expect(page.getByText(/GPL-3\.0-or-later/u)).toBeVisible();
+  await expect(page.getByText(/Apple App Store/u)).toBeVisible();
+  await expect(page.getByRole("link", { name: "View source code" })).toHaveAttribute(
+    "href",
+    "https://github.com/Jcanotorr06/soundfold",
+  );
+  const address = await page
+    .getByRole("link", { name: "Third-party licences" })
+    .getAttribute("href");
+  const response = await request.get(address ?? "");
+  expect(response.ok()).toBe(true);
+  const licences = await response.text();
+  for (const name of ["commissioner", "mona-sans", "Phosphor Icons", "shadcn/ui", "hls.js"]) {
+    expect(licences).toContain(name);
+  }
+  expect(licences).not.toContain("@playwright/test");
+  await expectNoAxeViolations(page);
+});
+
 test("settings are kept after a reload and in a new tab", async ({ context, page }) => {
   await openShell(page, "/settings");
   await expect(option(page, "Appearance", "Follow the device")).toBeChecked();

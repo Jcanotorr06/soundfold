@@ -50,6 +50,8 @@ Run the same command with more images to add another batch. Previous links use t
 
 All the apps share one version number, so a version means the same code everywhere.
 
+Set it in the root `package.json`. Vite uses it for the browser app, and Expo uses it for the Android app and its package.
+
 - `0.1.0` is the first release. The middle number goes up for new features, and the last for a release with only fixes.
 - Each release stage brings at least one new middle number: Android phone and browser, then Android Auto, then Windows, then Android TV. The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) says what each release contains and when a stage is done.
 - `1.0.0` is the release where all four stages are done.

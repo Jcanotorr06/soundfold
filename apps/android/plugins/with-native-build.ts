@@ -42,6 +42,15 @@ if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
 const WATCH_PACKAGES = `
 tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
   inputs.files(fileTree("$rootDir/../../../packages") { exclude "**/node_modules/**" })
+  inputs.files(
+    "$rootDir/../../../package.json",
+    "$rootDir/../../../pnpm-lock.yaml",
+    "$rootDir/../../../README.md",
+    "$rootDir/../../../LICENSE",
+    "$rootDir/../../../tools/licences.ts",
+    "$rootDir/../../../tools/shipped-licences.ts",
+    fileTree("$rootDir/../fonts") { include "*-OFL.txt" }
+  )
   inputs.property("playerDevelopment", System.getenv("EXPO_PUBLIC_PLAYER_DEVELOPMENT") ?: "")
   inputs.property("coverLight", System.getenv("EXPO_PUBLIC_COVER_LIGHT") ?: "")
   inputs.property("notices", System.getenv("EXPO_PUBLIC_NOTICES") ?: "")

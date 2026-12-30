@@ -1,11 +1,41 @@
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { getDefaultConfig, type MetroConfig } from "expo/metro-config";
 import { withUniwindConfig } from "uniwind/metro";
 
+import { fontFiles } from "./fonts/font-files.ts";
+
 process.env.LINGUI_CONFIG ??= fileURLToPath(import.meta.resolve("../../lingui.config.ts"));
 
-const defaults: MetroConfig = getDefaultConfig(import.meta.dirname);
+const licenceCommand = fileURLToPath(new URL("../../tools/shipped-licences.ts", import.meta.url));
+const defaults: MetroConfig = getDefaultConfig(import.meta.dirname, {
+  unstable_beforeAssetSerializationPlugins: [
+    ({ graph, premodules }) => {
+      const prelude = premodules[0];
+      if (prelude === undefined) return premodules;
+      const modules = [...graph.dependencies.keys(), ...premodules.map(({ path }) => path)];
+      const notices = execFileSync(
+        process.execPath,
+        [licenceCommand, "android", ...Object.values(fontFiles)],
+        { input: modules.join("\n"), encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
+      ).trim();
+      const code = `globalThis.readSoundfoldLicences = () => ${notices};`
+        .replaceAll("\u2028", "\\u2028")
+        .replaceAll("\u2029", "\\u2029");
+      return [
+        ...premodules,
+        {
+          path: "\0polyfill:soundfold-licences",
+          dependencies: new Map(),
+          inverseDependencies: prelude.inverseDependencies,
+          getSource: () => Buffer.from(code),
+          output: [{ type: "js/script/virtual", data: { code, lineCount: 1, map: [] } }],
+        },
+      ];
+    },
+  ],
+});
 const config: MetroConfig = {
   ...defaults,
   transformer: {

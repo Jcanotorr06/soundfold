@@ -1,9 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type Settings, skipChoices } from "@soundfold/core";
 import { spokenClock } from "@soundfold/text";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId } from "react";
 
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
+import { buttonVariants } from "#components/ui/button.tsx";
 import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 
 import { SpeedSelect } from "../player/speed-select.tsx";
@@ -57,6 +59,12 @@ export function SettingsPage() {
       />
       <SpokenSettings change={change} />
       <SourceSettings />
+      <Link
+        to="/settings/about"
+        className={buttonVariants({ variant: "secondary", className: "mt-section" })}
+      >
+        <Trans>About</Trans>
+      </Link>
       {/* Always there, because a screen reader announces only what changes inside it. */}
       <output className="mt-section block text-body text-muted-foreground">
         {!saved && (
