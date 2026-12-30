@@ -31,7 +31,7 @@ While the app runs, the core holds the list in memory, and storage only saves an
 
 Stored Tracks are checked with Schema even though it takes most of 2.3 seconds. The albums can already be used by then, and the check finds a damaged record before it reaches the screen. The TV stage measures a TV.
 
-On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
+On a new device, fill home first with a few quick requests so that something can be played, then load the rest behind a thin progress line. They ask for the 20 newest albums and Books, the newest Episodes, and whatever was begun. After 10 seconds without an answer, or if one fails, the library loads without them. Search covers what has arrived and says that it is still loading. One slow server never holds up the other's results.
 
 Cache covers by the server's cover ID or the item's last change, not by address. Password sign-in to Navidrome puts a new salt in every address. Covers of another account are dropped when a different one connects. Each Source keeps its covers apart, so that connecting one never drops the other's.
 

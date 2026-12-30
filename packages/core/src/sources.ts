@@ -181,6 +181,11 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn>, Musi
    * fail if it can't tell an empty reply from an error.
    */
   readonly readLibrary: Stream.Stream<MusicLibraryPart, SourceFailure>;
+  /**
+   * What Home shows of the Library on a new device, from a few quick requests: the newest albums, and
+   * then their Tracks. The whole Library has it too.
+   */
+  readonly readMusicForHome: Stream.Stream<MusicLibraryPart, SourceFailure>;
   readonly readScan: SourceEffect<MusicScan>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   readonly readFavourites: SourceEffect<MusicFavourites>;
@@ -329,6 +334,19 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   ) => Stream.Stream<BooksLibraryPart, SourceFailure>;
   /** All the Shows with their Episodes, in the same way. An Episode's notes aren't part of it. */
   readonly readShows: (
+    known: (showId: string) => Show | undefined,
+  ) => Stream.Stream<ShowsLibraryPart, SourceFailure>;
+  /**
+   * What Home shows of the Books on a new device, from a few quick requests: those that were begun, and the
+   * newest. The whole Library has it too.
+   */
+  readonly readBooksForHome: Stream.Stream<BooksLibraryPart, SourceFailure>;
+  /**
+   * The same of the Shows: those with an Episode that was begun, or that was published since then and isn't
+   * finished. Each comes with all its Episodes, and one that can't be read stays as it is known.
+   */
+  readonly readShowsForHome: (
+    publishedSince: number,
     known: (showId: string) => Show | undefined,
   ) => Stream.Stream<ShowsLibraryPart, SourceFailure>;
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;

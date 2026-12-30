@@ -66,6 +66,45 @@ fixture("Audiobookshelf saves progress, completion and replay of Books and Episo
   }),
 );
 
+const byId = (one: { readonly id: string }, other: { readonly id: string }) =>
+  one.id < other.id ? -1 : 1;
+
+fixture("what a new device gets first is the same as in the whole libraries", () =>
+  Effect.gen(function* () {
+    const source = yield* makeAudiobookshelf(network);
+    yield* source.signIn(address, credentials, () => Effect.void);
+    const [allBooks, allShows, booksForHome, begunShows, newShows, { items: progress }] =
+      yield* Effect.all([
+        Stream.runCollect(source.readBooks(() => undefined)),
+        Stream.runCollect(source.readShows(() => undefined)),
+        Stream.runCollect(source.readBooksForHome),
+        Stream.runCollect(source.readShowsForHome(Number.MAX_SAFE_INTEGER, () => undefined)),
+        Stream.runCollect(source.readShowsForHome(0, () => undefined)),
+        source.readAllProgress,
+      ]);
+    const books = allBooks.flatMap((part) => part.books);
+    const shows = allShows.flatMap((part) => part.shows);
+    // There are fewer than 20, so all of them are among the newest.
+    expect(booksForHome.flatMap((part) => part.books).toSorted(byId)).toEqual(books.toSorted(byId));
+
+    const begun = progress.filter(
+      ({ kind, positionSeconds, finished, dismissed }) =>
+        kind === "episode" && positionSeconds > 0 && !finished && !dismissed,
+    );
+    expect(begun.length).toBeGreaterThan(0);
+    expect(begunShows.flatMap((part) => part.shows).toSorted(byId)).toEqual(
+      shows
+        .filter(({ episodes }) => episodes.some(({ id }) => begun.some((one) => one.id === id)))
+        .toSorted(byId),
+    );
+    expect(newShows.flatMap((part) => part.shows).toSorted(byId)).toEqual(
+      shows
+        .filter(({ episodes }) => episodes.some(({ publishedAt }) => publishedAt !== undefined))
+        .toSorted(byId),
+    );
+  }),
+);
+
 fixture("Audiobookshelf shares a Book bookmark's position and title across sessions", () =>
   Effect.gen(function* () {
     const writer = yield* makeAudiobookshelf(network);

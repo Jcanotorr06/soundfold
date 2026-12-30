@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 
 /** The heading of a page. The browser's tab and history show its name. */
 export function PageHeading({
@@ -70,4 +70,24 @@ export function useKeptFocus<Part extends HTMLElement>() {
     };
   }, []);
   return element;
+}
+
+/**
+ * The same for a list whose items can go, and take focus along. Give each item what this gives for its ID.
+ */
+export function useKeptListFocus(ids: ReadonlyArray<string>) {
+  const focused = useRef<string>(undefined);
+  useEffect(() => {
+    if (focused.current === undefined || ids.includes(focused.current)) return;
+    focused.current = undefined;
+    if (document.activeElement === document.body) focusPage();
+  }, [ids]);
+  return (id: string) => ({
+    onFocus: () => {
+      focused.current = id;
+    },
+    onBlur: () => {
+      focused.current = undefined;
+    },
+  });
 }

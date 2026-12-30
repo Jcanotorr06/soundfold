@@ -22,7 +22,8 @@ name: Gets around with the bottom bar, links and the back button
 - tapOn: Settings
 - assertVisible: Appearance
 - back
-- assertVisible: Welcome to Soundfold
+# Home is where it was left, at its end.
+- assertVisible: Settings
 
 - openLink: soundfold://library
 - extendedWaitUntil:
@@ -34,4 +35,6 @@ name: Gets around with the bottom bar, links and the back button
 - tapOn:
     text: Home
     index: 0
-- assertVisible: Welcome to Soundfold
+- scrollUntilVisible:
+    element: Welcome to Soundfold
+    direction: UP

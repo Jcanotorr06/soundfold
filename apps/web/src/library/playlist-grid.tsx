@@ -23,7 +23,7 @@ export function PlaylistGrid({
   );
 }
 
-function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
+export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
@@ -50,8 +50,7 @@ function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTracks }) {
     <WithMenu
       name={title}
       className="relative"
-      // Beside the text, as for an album.
-      buttonClassName="absolute -end-3 top-1 mt-[100%]"
+      belowCover
       items={
         <>
           <DropdownMenuItem

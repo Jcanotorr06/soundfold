@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { idOf } from "./read-items.ts";
+import { idOf, reader } from "./read-items.ts";
 
 /** Sends a request for the account that is signed in. A body defaults to POST. */
 export type Ask = (
@@ -51,7 +51,7 @@ export const decode =
   (reply: unknown) =>
     Schema.decodeUnknownEffect(schema)(reply).pipe(Effect.mapError(invalidReply));
 
-const chunksOf = <Item>(items: ReadonlyArray<Item>, size: number) =>
+export const chunksOf = <Item>(items: ReadonlyArray<Item>, size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
     items.slice(index * size, (index + 1) * size),
   );
@@ -85,22 +85,28 @@ export const pages = (ask: Ask, name: string, path: string, size: number) =>
     );
   });
 
+/** The server's libraries that hold one Medium. */
+export const librariesOf = (ask: Ask, mediaType: "book" | "podcast") =>
+  ask("api.libraries", "/api/libraries").pipe(
+    Effect.flatMap(decode(Libraries)),
+    Effect.map(({ libraries }) => libraries.filter((library) => library.mediaType === mediaType)),
+  );
+
+export const libraryPath = (id: string) => `/api/libraries/${encodeURIComponent(id)}`;
+
 /** Reads every library that holds one Medium as if they were one. */
 export const everyLibrary = <Part extends { readonly share: number }>(
   ask: Ask,
   mediaType: "book" | "podcast",
   readLibrary: (path: string) => Stream.Stream<Part, SourceFailure>,
 ) => {
-  const readLibraries = ask("api.libraries", "/api/libraries").pipe(
-    Effect.flatMap(decode(Libraries)),
-    Effect.map(({ libraries }) => libraries.filter((library) => library.mediaType === mediaType)),
-  );
+  const readLibraries = librariesOf(ask, mediaType);
   return Stream.unwrap(
     Effect.map(readLibraries, (libraries) => {
       let share = 0;
       const parts = Stream.fromIterable(libraries.entries()).pipe(
         Stream.flatMap(([index, { id }]) =>
-          readLibrary(`/api/libraries/${encodeURIComponent(id)}`).pipe(
+          readLibrary(libraryPath(id)).pipe(
             Stream.map((part) => {
               // Never goes back, also where a part doesn't say.
               share = Math.max(share, (index + part.share) / libraries.length);
@@ -125,6 +131,70 @@ type Read<Item> = (raws: ReadonlyArray<unknown>) => Effect.Effect<{
   readonly items: ReadonlyArray<Item>;
   readonly unreadable: ReadonlyArray<string | undefined>;
 }>;
+
+/** Reads items in full, by their IDs. */
+export const itemsInFull = <Item extends { readonly id: string }>(
+  ask: Ask,
+  readDetails: Read<Item>,
+  ids: ReadonlyArray<string>,
+) =>
+  Effect.gen(function* () {
+    const { libraryItems } = yield* ask("api.items.batch.get", "/api/items/batch/get", {
+      libraryItemIds: ids,
+    }).pipe(Effect.flatMap(decode(Details)));
+    const { items } = yield* readDetails(libraryItems);
+    const arrived = new Set(items.map(({ id }) => id));
+    // One that the server listed and then left out may only just be gone.
+    return { items, unreadable: ids.filter((id) => !arrived.has(id)) };
+  });
+
+const Me = Schema.Struct({ mediaProgress: list });
+export const readMe = (ask: Ask) => ask("api.me", "/api/me").pipe(Effect.flatMap(decode(Me)));
+
+/** How many begun Books or Shows a new device gets first. */
+const MOST_BEGUN = 20;
+const Begun = Schema.Struct({
+  // Missing for something that the server no longer has.
+  libraryItemId: text,
+  episodeId: text,
+  currentTime: Schema.Finite,
+  isFinished: Schema.Boolean,
+  hideFromContinueListening: Schema.Boolean,
+  lastUpdate: Schema.Finite,
+});
+const readProgress = reader("progress", Begun, (raw) => raw);
+
+/** The Books, or the Shows with an Episode, that the listener is in the middle of. The latest first. */
+export const readBegun = (ask: Ask, mediaType: "book" | "podcast") =>
+  Effect.gen(function* () {
+    const { mediaProgress } = yield* readMe(ask);
+    const { items } = yield* readProgress(mediaProgress);
+    const begun = items
+      .filter(
+        ({ episodeId, currentTime, isFinished, hideFromContinueListening }) =>
+          Boolean(episodeId) === (mediaType === "podcast") &&
+          currentTime > 0 &&
+          !isFinished &&
+          !hideFromContinueListening,
+      )
+      .sort((one, other) => other.lastUpdate - one.lastUpdate);
+    return Array.from(new Set(begun.flatMap(({ libraryItemId }) => libraryItemId || []))).slice(
+      0,
+      MOST_BEGUN,
+    );
+  });
+
+/** The IDs of what was begun and of what is new, each once. If either can't be read, the other is enough. */
+export const begunAndNew = (
+  begun: Effect.Effect<ReadonlyArray<string>, SourceFailure>,
+  added: Effect.Effect<ReadonlyArray<string>, SourceFailure>,
+) =>
+  Effect.map(
+    Effect.all([Effect.orElseSucceed(begun, () => []), Effect.orElseSucceed(added, () => [])], {
+      concurrency: "unbounded",
+    }),
+    (lists) => Array.from(new Set(lists.flat())),
+  );
 
 /**
  * The items of one of the server's libraries. The list says only enough of each to tell whether it
@@ -166,22 +236,11 @@ export const changedItems = <
             }),
             Stream.fromIterable(chunks.entries()).pipe(
               Stream.mapEffect(([index, ids]) =>
-                Effect.gen(function* () {
-                  const { libraryItems } = yield* ask(
-                    "api.items.batch.get",
-                    "/api/items/batch/get",
-                    { libraryItemIds: ids },
-                  ).pipe(Effect.flatMap(decode(Details)));
-                  const { items } = yield* readDetails(libraryItems);
-                  const arrived = new Set(items.map(({ id }) => id));
-                  return {
-                    items,
-                    unchanged: [],
-                    // One that the server listed and then left out may only just be gone.
-                    unreadable: ids.filter((id) => !arrived.has(id)),
-                    share: before + ((share - before) * (index + 1)) / chunks.length,
-                  };
-                }),
+                Effect.map(itemsInFull(ask, readDetails, ids), (part) => ({
+                  ...part,
+                  unchanged: [],
+                  share: before + ((share - before) * (index + 1)) / chunks.length,
+                })),
               ),
             ),
           );

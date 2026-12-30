@@ -7,6 +7,7 @@ import { buttonVariants } from "#components/ui/button.tsx";
 
 import { useListening } from "../player/use-player.ts";
 import { useSource } from "../sources/use-source.ts";
+import { HomeSections } from "./home-sections.tsx";
 import { ListeningLines } from "./listening-lines.tsx";
 import { Page } from "./page.tsx";
 
@@ -30,7 +31,7 @@ export function HomePage() {
   return (
     <Page
       name={t`Home`}
-      wide={isListening}
+      wide
       isHeadingSeen={isWelcome}
       {...(isWelcome && {
         heading: t`Welcome to Soundfold`,
@@ -45,6 +46,7 @@ export function HomePage() {
           ))}
         </ul>
       )}
+      {(isListening || isWelcome) && <HomeSections />}
       {(isListening || isWelcome) && settings}
     </Page>
   );

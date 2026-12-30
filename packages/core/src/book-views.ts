@@ -19,6 +19,8 @@ export type UnfinishedBook = {
   readonly secondsLeft: number;
   /** How much of it was heard, from 0 to 1. */
   readonly share: number;
+  /** On any device. */
+  readonly lastHeardAt?: number;
 };
 
 /** A series that a Book is in, and which one of it the Book is. */
@@ -194,7 +196,12 @@ export function makeBookViews(kept: {
           );
           if (!begun || dismissed) continue;
           noteTime(times, book.id, lastHeardAt);
-          inProgress.set(book.id, { book, secondsLeft, share });
+          inProgress.set(book.id, {
+            book,
+            secondsLeft,
+            share,
+            ...(lastHeardAt === undefined ? {} : { lastHeardAt }),
+          });
         }
         return sortItems(
           books.filter(({ id }) => inProgress.has(id)),

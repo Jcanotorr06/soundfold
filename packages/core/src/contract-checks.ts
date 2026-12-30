@@ -522,9 +522,21 @@ export function checkSourceConnection<SignIn>(input: {
   });
 }
 
+/** Whether both have the same items, in any order. */
+const hasSame = (
+  items: ReadonlyArray<{ readonly id: string }>,
+  others: ReadonlyArray<{ readonly id: string }>,
+) => {
+  const ids = new Set(items.map(({ id }) => id));
+  return items.length === others.length && others.every(({ id }) => ids.has(id));
+};
+
 /** Reads a signed-in Source's whole library, and gives one of its Tracks. */
 export function checkMusicLibrary(
-  source: Pick<MusicSourceService, "readLibrary" | "readScan" | "resolveCover">,
+  source: Pick<
+    MusicSourceService,
+    "readLibrary" | "readMusicForHome" | "readScan" | "resolveCover"
+  >,
 ) {
   return Effect.gen(function* () {
     const parts = yield* Stream.runCollect(source.readLibrary);
@@ -541,6 +553,24 @@ export function checkMusicLibrary(
     yield* check(
       scan.finishedAt !== undefined && scan.trackCount === tracks.length,
       "read-finished-scan",
+    );
+    const forHome = yield* Stream.runCollect(source.readMusicForHome);
+    const newest = forHome.flatMap((part) => part.albums);
+    const oldest = Math.min(...newest.map(({ addedAt = 0 }) => addedAt));
+    const idsForHome = new Set(newest.map(({ id }) => id));
+    yield* check(
+      newest.length > 0 &&
+        Array.from(albums.values()).every(
+          ({ id, addedAt = 0 }) => idsForHome.has(id) || addedAt <= oldest,
+        ),
+      "read-newest-albums-for-home",
+    );
+    yield* check(
+      hasSame(
+        forHome.flatMap((part) => part.tracks),
+        tracks.filter(({ albumId }) => idsForHome.has(albumId)),
+      ),
+      "read-their-tracks-for-home",
     );
     const cover = albums.get(track.albumId)?.coverId;
     if (cover)
@@ -652,7 +682,10 @@ export function checkMusicSource(input: {
 
 /** Reads a signed-in Source's Books, and gives one of them. */
 export const checkBooksLibrary = Effect.fnUntraced(function* (
-  source: Pick<BooksAndShowsSourceService, "readBooks" | "readAllProgress" | "resolveCover">,
+  source: Pick<
+    BooksAndShowsSourceService,
+    "readBooks" | "readBooksForHome" | "readAllProgress" | "resolveCover"
+  >,
 ) {
   const parts = yield* Stream.runCollect(source.readBooks(() => undefined));
   const books = new Map(parts.flatMap((part) => part.books).map((book) => [book.id, book]));
@@ -684,13 +717,38 @@ export const checkBooksLibrary = Effect.fnUntraced(function* (
       new Set(again.flatMap((part) => part.unchanged)).size === books.size,
     "read-unchanged-books-only-once",
   );
-  yield* source.readAllProgress;
+  const { items: progress } = yield* source.readAllProgress;
+  const forHome = (yield* Stream.runCollect(source.readBooksForHome)).flatMap((part) => part.books);
+  const idsForHome = new Set(forHome.map(({ id }) => id));
+  const newest = Array.from(books.values()).reduce((one, other) =>
+    (other.addedAt ?? 0) > (one.addedAt ?? 0) ? other : one,
+  );
+  yield* check(idsForHome.has(newest.id), "read-newest-book-for-home");
+  yield* check(
+    progress.every(
+      ({ kind, id, positionSeconds, finished, dismissed }) =>
+        kind !== "book" ||
+        !books.has(id) ||
+        finished ||
+        dismissed ||
+        positionSeconds === 0 ||
+        idsForHome.has(id),
+    ),
+    "read-begun-books-for-home",
+  );
+  yield* check(
+    forHome.every(({ id, chapters }) => books.get(id)?.chapters.length === chapters.length),
+    "read-whole-books-for-home",
+  );
   return book;
 });
 
 /** Reads a signed-in Source's Shows, and gives an Episode of one of them. */
 export const checkShowsLibrary = Effect.fnUntraced(function* (
-  source: Pick<BooksAndShowsSourceService, "readShows" | "readEpisodeNotes">,
+  source: Pick<
+    BooksAndShowsSourceService,
+    "readShows" | "readShowsForHome" | "readAllProgress" | "readEpisodeNotes"
+  >,
 ) {
   const parts = yield* Stream.runCollect(source.readShows(() => undefined));
   const all = parts.flatMap((part) => part.shows);
@@ -709,6 +767,23 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
     again.every((part) => part.shows.length === 0) &&
       new Set(again.flatMap((part) => part.unchanged)).size === shows.size,
     "read-unchanged-shows-only-once",
+  );
+  const { items: progress } = yield* source.readAllProgress;
+  const finished = new Set(progress.flatMap((one) => (one.finished ? [one.id] : [])));
+  const newest = all
+    .flatMap(({ episodes }) => episodes)
+    .filter(({ id }) => !finished.has(id))
+    .reduce((one, other) => ((other.publishedAt ?? 0) > (one.publishedAt ?? 0) ? other : one));
+  const forHome = (yield* Stream.runCollect(
+    source.readShowsForHome(newest.publishedAt ?? 0, () => undefined),
+  )).flatMap((part) => part.shows);
+  yield* check(
+    forHome.some(({ id }) => id === newest.showId),
+    "read-show-of-new-episode-for-home",
+  );
+  yield* check(
+    forHome.every(({ id, episodes }) => hasSame(episodes, shows.get(id)?.episodes ?? [])),
+    "read-whole-shows-for-home",
   );
   yield* source.readEpisodeNotes(episode);
   const gone = yield* Effect.result(source.readEpisodeNotes({ ...episode, id: "missing" }));

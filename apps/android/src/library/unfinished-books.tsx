@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { UnfinishedBook } from "@soundfold/core";
-import { lengthText, spokenLength } from "@soundfold/text";
 
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { BookLink } from "./book-grid.tsx";
+import { CoverRow } from "./cover-row.tsx";
 import { HeardLine } from "./heard-line.tsx";
-import { UnfinishedRow } from "./unfinished-row.tsx";
 import { useBooksLibrary } from "./use-books-library.ts";
+import { useTimeLeft } from "./use-episode-length.ts";
 
 const nothing: ReadonlyArray<UnfinishedBook> = [];
 
@@ -16,19 +16,18 @@ export function UnfinishedBooksRow() {
   const places = useListening(({ bookPlaces }) => bookPlaces);
   const unfinished = useBooksLibrary((library) => library.unfinished(places)) ?? nothing;
   return (
-    <UnfinishedRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
+    <CoverRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
       {(one) => <Unfinished {...one} />}
-    </UnfinishedRow>
+    </CoverRow>
   );
 }
 
 function Unfinished({ book, secondsLeft, share }: UnfinishedBook) {
-  const { t } = useLingui();
-  const [length, spoken] = [lengthText(secondsLeft), spokenLength(secondsLeft)];
+  const { shown, spoken } = useTimeLeft()(secondsLeft);
   return (
-    <BookLink book={book} spoken={t`${spoken} left`}>
+    <BookLink book={book} spoken={spoken}>
       <HeardLine share={share} className="mt-2" />
-      <Text className="mt-1 text-caption text-muted-foreground">{t`${length} left`}</Text>
+      <Text className="mt-1 text-caption text-muted-foreground">{shown}</Text>
     </BookLink>
   );
 }

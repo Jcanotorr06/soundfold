@@ -15,6 +15,14 @@ export * from "./core.ts";
 export * from "./covers.ts";
 export * from "./downloader.ts";
 export {
+  type JustAddedItem,
+  makeHome,
+  mediumOfKind,
+  MOST_ADDED,
+  type PickUpItem,
+  type RunningHome,
+} from "./home.ts";
+export {
   currentChapter,
   currentItem,
   currentSpoken,

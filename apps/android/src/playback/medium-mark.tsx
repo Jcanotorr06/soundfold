@@ -1,0 +1,64 @@
+import { type Medium, mediumOfKind } from "@soundfold/core";
+import { MARK_WIDTH, markPaths } from "@soundfold/design";
+import { kindText } from "@soundfold/text";
+import { useWindowDimensions, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { useCSSVariable } from "uniwind";
+
+import { Text } from "../components/text.tsx";
+
+/** At the standard text size, in dp. */
+const WIDTH = 26;
+const HEIGHT = 12;
+
+/** What an item of a mixed list is, in words, after the small shape of its Medium. */
+export function KindLine({
+  kind,
+  by,
+  share = 0,
+  className = "",
+}: {
+  readonly kind: keyof typeof mediumOfKind;
+  readonly by: string;
+  /** How much of it was heard, from 0 to 1. */
+  readonly share?: number;
+  readonly className?: string;
+}) {
+  return (
+    <Text className={`text-caption text-muted-foreground ${className}`}>
+      <Mark medium={mediumOfKind[kind]} share={share} />
+      {`  ${kindText(kind, by)}`}
+    </Text>
+  );
+}
+
+/** What was heard is in the main color. */
+function Mark({ medium, share }: { readonly medium: Medium; readonly share: number }) {
+  const { fontScale } = useWindowDimensions();
+  const [primary = "", input = ""] = useCSSVariable(["--primary", "--input"]).map(String);
+  const [width, height] = [WIDTH * fontScale, HEIGHT * fontScale];
+  const heard = share * width;
+  const shape = (color: string, thickness: number) => (
+    <Svg width={width} height={height} viewBox={`0 0 ${MARK_WIDTH} 24`} fill="none">
+      <Path
+        d={markPaths[medium]}
+        stroke={color}
+        strokeWidth={thickness}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+  return (
+    <View style={{ width, height }}>
+      <View className="absolute inset-y-0 end-0 overflow-hidden" style={{ start: heard }}>
+        <View className="absolute inset-y-0" style={{ start: -heard, width }}>
+          {shape(input, 3)}
+        </View>
+      </View>
+      <View className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: heard }}>
+        {shape(primary, 5)}
+      </View>
+    </View>
+  );
+}

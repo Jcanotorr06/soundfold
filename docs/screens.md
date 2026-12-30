@@ -7,12 +7,12 @@ What home, the library, search and the player show, and what a tap does, on the 
 ## Home
 
 1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, artist, author or Show, Place and progress line, and a Book also its Chapter. The play button of the current one resumes it, and its cover opens the player. A tap anywhere on a Parked one resumes it, and × Dismisses it.
-2. **Pick up again.** One sideways row of other unfinished Books and Episodes from any device, mixed with this device's Recent Queues, latest first.
+2. **Pick up again.** Other unfinished Books and Episodes from any device, mixed with this device's Recent Queues, latest first. It goes by when each was last heard.
 3. **New Episodes.** Episodes published in the last 30 days that haven't been started, newest first. It goes by the date an Episode was published, so an old one that was just Fetched doesn't appear.
 4. **Just added.** The 20 newest albums and Books together, by the date the server got them. A large import can fill the row for a while.
-5. **Playlists**
+5. **Playlists.** The listener's own, in order of name.
 
-Empty sections disappear. Before anything has been played, a short welcome takes the place of the lines.
+Below the lines, each section is one sideways row of covers, so that a long one doesn't push the next out of reach. Empty sections disappear. Before anything has been played, a short welcome takes the place of the lines.
 
 A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
@@ -39,9 +39,9 @@ Closing the Windows app saves the Place and quits. There is no tray icon.
 ## What a tap does
 
 - Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays. A Track [brings its list into the Queue](listening.md#what-goes-in-the-queue).
-- An Episode opens its notes. Its row has a play button and an Up Next button. The Up Next button on the row and page offers to add the Episode first or last.
+- An Episode opens its notes. Its row has a play button and an Up Next button. The Up Next button on the row and page offers to add the Episode first or last. On home, the play button is on its cover, and Up Next is in its menu.
 - A Parked line, Pick up again, Recent Queues and Parked covers resume straight away.
-- A double-click or double tap that starts music, or resumes or Dismisses a Parked Medium, counts as one tap.
+- A double-click or double tap that starts music, resumes something, or Dismisses a Parked Medium, counts as one tap.
 
 ## Pages
 

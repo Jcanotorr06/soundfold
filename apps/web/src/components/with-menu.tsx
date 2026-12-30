@@ -41,21 +41,22 @@ export function WithMenu({
   name,
   items,
   className,
-  buttonClassName,
+  belowCover = false,
   children,
 }: {
   readonly name: string;
   readonly items: ReactNode;
   readonly className: string;
-  /** Where the button goes. */
-  readonly buttonClassName?: string;
+  /** Puts the button beside the text under a square cover, instead of after everything. */
+  readonly belowCover?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger className={className}>
         {children}
-        <div className={buttonClassName}>
+        {/* The margin is as large as the item is wide, and so is the cover. */}
+        <div className={belowCover ? "absolute -end-3 top-1 mt-[100%]" : ""}>
           <MenuButton name={name} items={items} />
         </div>
       </ContextMenuTrigger>

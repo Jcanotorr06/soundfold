@@ -72,7 +72,6 @@ msgstr "{hours} h"
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
 
-#: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
@@ -142,7 +141,6 @@ msgstr "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
 msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
-#: apps/android/src/library/unfinished-books.tsx
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{spoken} left"
@@ -220,8 +218,13 @@ msgstr "Added to the Queue"
 #: apps/web/src/library/album-page.tsx
 #: apps/web/src/library/sort-select.tsx
 #: apps/web/src/library/track-table.tsx
+#: packages/text/src/index.ts
 msgid "Album"
 msgstr "Album"
+
+#: packages/text/src/index.ts
+msgid "Album · {by}"
+msgstr "Album · {by}"
 
 #: apps/android/src/library/favourites.tsx
 #: apps/android/src/library/library-screen.tsx
@@ -329,8 +332,13 @@ msgstr "Back to Settings"
 
 #: apps/android/src/library/book-screen.tsx
 #: apps/web/src/library/book-page.tsx
+#: packages/text/src/index.ts
 msgid "Book"
 msgstr "Book"
+
+#: packages/text/src/index.ts
+msgid "Book · {by}"
+msgstr "Book · {by}"
 
 #: packages/text/src/index.ts
 msgid "Book {sequence} of {title}"
@@ -539,8 +547,13 @@ msgstr "Enter a server address that starts with https:// or http://."
 
 #: apps/android/src/library/episode-screen.tsx
 #: apps/web/src/library/episode-page.tsx
+#: packages/text/src/index.ts
 msgid "Episode"
 msgstr "Episode"
+
+#: packages/text/src/index.ts
+msgid "Episode · {by}"
+msgstr "Episode · {by}"
 
 #: apps/android/src/library/up-next-list.tsx
 #: apps/web/src/library/up-next-list.tsx
@@ -675,6 +688,11 @@ msgstr "It can run in only one tab at a time."
 msgid "Jumps are limited here, and may not land exactly."
 msgstr "Jumps are limited here, and may not land exactly."
 
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Just added"
+msgstr "Just added"
+
 #: apps/android/src/app/core-checks.tsx
 msgid "Last passed: {lastPassed}"
 msgstr "Last passed: {lastPassed}"
@@ -793,7 +811,9 @@ msgid "Navidrome rejected the sign-in. Check your API key or username and passwo
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
 
 #: apps/android/src/library/shows.tsx
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/shows-view.tsx
+#: apps/web/src/shell/home-sections.tsx
 msgid "New Episodes"
 msgstr "New Episodes"
 
@@ -918,6 +938,11 @@ msgstr "Pause"
 msgid "Paused"
 msgstr "Paused"
 
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Pick up again"
+msgstr "Pick up again"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/library/book-screen.tsx
 #: apps/android/src/library/episode-screen.tsx
@@ -968,7 +993,9 @@ msgid "Playlist order"
 msgstr "Playlist order"
 
 #: apps/android/src/library/library-screen.tsx
+#: apps/android/src/shell/home-sections.tsx
 #: apps/web/src/library/library-page.tsx
+#: apps/web/src/shell/home-sections.tsx
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -1005,8 +1032,13 @@ msgstr "Previous Chapter"
 #: apps/web/src/player/player-page.tsx
 #: apps/web/src/player/queue-list.tsx
 #: apps/web/src/player/queue-panel.tsx
+#: packages/text/src/index.ts
 msgid "Queue"
 msgstr "Queue"
+
+#: packages/text/src/index.ts
+msgid "Queue · {by}"
+msgstr "Queue · {by}"
 
 #: packages/text/src/index.ts
 msgid "Queue replaced"
@@ -1511,6 +1543,7 @@ msgstr "Today"
 
 #: apps/android/src/playback/recent-queues.tsx
 #: apps/web/src/player/recent-queues.tsx
+#: apps/web/src/shell/home-sections.tsx
 msgid "Track {position} of {trackCount}"
 msgstr "Track {position} of {trackCount}"
 

@@ -14,7 +14,7 @@ import { type EpisodeInShow, howFar, type SpokenPlace } from "./spoken-places.ts
 
 const HOUR = 3_600_000;
 /** An Episode is new for 30 days after it was published. */
-const NEW = 30 * 24 * HOUR;
+export const NEW_FOR_MILLIS = 30 * 24 * HOUR;
 
 /** An Episode with what a screen shows of its Show, and how much of it was heard. */
 export type EpisodeOfShow = EpisodeInShow & {
@@ -24,6 +24,8 @@ export type EpisodeOfShow = EpisodeInShow & {
     /** From 0 to 1. */
     readonly share: number;
     readonly secondsLeft: number;
+    /** On any device. */
+    readonly lastHeardAt?: number;
   };
 };
 
@@ -73,9 +75,13 @@ export function makeShowViews(
     howFar(one, places.get(one.id), progressOf(one.id));
 
   function heardOf(one: Episode): EpisodeOfShow["heard"] {
-    const { finished, begun, share, secondsLeft } = howFarIn(one);
-    if (finished) return { finished, share: 1, secondsLeft: 0 };
-    return begun ? { finished, share, secondsLeft } : undefined;
+    const { finished, begun, share, secondsLeft, lastHeardAt } = howFarIn(one);
+    if (!finished && !begun) return undefined;
+    return {
+      finished,
+      ...(finished ? { share: 1, secondsLeft: 0 } : { share, secondsLeft }),
+      ...(lastHeardAt === undefined ? {} : { lastHeardAt }),
+    };
   }
 
   const episode = (id: string) =>
@@ -124,7 +130,7 @@ export function makeShowViews(
     /** Those published lately that weren't started. One without a date isn't known to be new. */
     newEpisodes: (order: EpisodeOrder) =>
       fresh.get(order, () => {
-        const [since, soon] = [now() - NEW, now() + HOUR];
+        const [since, soon] = [now() - NEW_FOR_MILLIS, now() + HOUR];
         const listed = Array.from(episodes().values()).filter(
           (one) =>
             one.publishedAt !== undefined &&

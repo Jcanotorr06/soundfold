@@ -23,7 +23,7 @@ test("opens a wrong address and gets home with only the keyboard", async ({
   await expect(page.getByRole("heading", { name: "Welcome to Soundfold" })).toBeVisible();
   await expect(page).toHaveURL("/");
   // From packages/text, so this fails if Lingui's transform stops reaching it.
-  await expect(page.getByRole("listitem")).toHaveText(["Music"]);
+  await expect(page.getByRole("listitem").first()).toHaveText("Music");
   await expectNoAxeViolations(page);
 });
 

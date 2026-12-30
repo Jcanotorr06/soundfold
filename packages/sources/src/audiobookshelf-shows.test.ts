@@ -2,8 +2,9 @@ import { expect, it } from "@effect/vitest";
 import { type Show, SourceFailure } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
-import { readEpisodeNotes, readShows } from "./audiobookshelf-shows.ts";
+import { readEpisodeNotes, readShows, readShowsForHome } from "./audiobookshelf-shows.ts";
 
 // What the real server's fixtures don't hold. The rest is tested against that server, in
 // tools/source-fixtures.
@@ -182,5 +183,51 @@ it.effect("an Episode's notes are asked for by its Show, and there may be none",
         }),
       ),
     ).toMatchObject({ reason: "missing" });
+  }),
+);
+
+const recent = (libraryItemId: string) => ({ id: "e", libraryItemId, publishedAt: 5 });
+const emptyShow = (id: string) => ({
+  id,
+  libraryId: "first",
+  addedAt: 1,
+  updatedAt: 1,
+  media: {
+    coverPath: null,
+    metadata: { title: id, titleIgnorePrefix: null, author: null },
+    episodes: [],
+  },
+});
+
+it.effect("a Show or a library that can't be read leaves out only itself on a new device", () =>
+  Effect.gen(function* () {
+    const failure = new SourceFailure({ reason: "server-error" });
+    const ask = (
+      _name: string,
+      path: string,
+      body?: object,
+    ): Effect.Effect<unknown, SourceFailure> => {
+      if (path === "/api/me") return Effect.fail(failure);
+      if (path === "/api/libraries")
+        return Effect.succeed({
+          libraries: ["first", "second"].map((id) => ({ id, mediaType: "podcast", lastScan: 1 })),
+        });
+      if (path.startsWith("/api/libraries/first/"))
+        return Effect.succeed({ episodes: [recent("slow"), recent("broken"), recent("quick")] });
+      if (path.startsWith("/api/libraries/second/")) return Effect.fail(failure);
+      const [id = ""] = (body as { libraryItemIds: ReadonlyArray<string> }).libraryItemIds;
+      if (id === "broken") return Effect.fail(failure);
+      const reply = Effect.succeed({ libraryItems: [emptyShow(id)] });
+      return id === "slow" ? Effect.delay(reply, "1 minute") : reply;
+    };
+    const arrived: Array<string> = [];
+    yield* readShowsForHome(ask)(0, () => undefined).pipe(
+      Stream.runForEach(({ shows }) =>
+        Effect.sync(() => void arrived.push(...shows.map(({ id }) => id))),
+      ),
+      Effect.forkScoped,
+    );
+    yield* TestClock.adjust("10 seconds");
+    expect(arrived).toEqual(["quick"]);
   }),
 );

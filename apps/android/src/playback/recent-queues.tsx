@@ -102,7 +102,8 @@ function ResumeButton({
   );
 }
 
-function usePlaceText({ place, trackCount }: RecentQueue) {
+/** Which Track of it is current. */
+export function usePlaceText({ place, trackCount }: RecentQueue) {
   const { t } = useLingui();
   const position = place.index + 1;
   return t`Track ${position} of ${trackCount}`;

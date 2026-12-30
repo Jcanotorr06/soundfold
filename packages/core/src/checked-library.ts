@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
 import type { makeKeptItems, StoredKind } from "./kept-items.ts";
-import { type LibraryState, makeLibraryCopy } from "./library-copy.ts";
+import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import type { SourceDetails } from "./source-connection.ts";
@@ -31,6 +31,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   storage,
   kinds,
   listed,
+  readFirst,
   read,
   put,
   forget,
@@ -41,6 +42,8 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   readonly kinds: Readonly<Record<string, StoredKind>>;
   /** Those of them that the server lists. The first is what the library is a library of. */
   readonly listed: readonly [ListedKind, ...ReadonlyArray<ListedKind>];
+  /** What a device gets before the rest, while it doesn't have everything yet. */
+  readonly readFirst?: (() => Stream.Stream<Arriving, SourceFailure>) | undefined;
   readonly read: () => Stream.Stream<Arriving, SourceFailure>;
   readonly put: (part: Arriving, put: Put) => void;
   /** Hears of every change. */
@@ -55,7 +58,24 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   }
   const status = () => (copy.scannedAt() === undefined ? "loading" : "whole");
 
+  /** Keeps what arrived, and gives whether that changed anything. */
+  function keep(part: Arriving, note: (kind: ListedKind, id: string) => void = () => {}) {
+    let changed = false;
+    put(part, (kind, items) => {
+      for (const item of items) {
+        note(kind, item.id);
+        if (kind.put(item)) changed = true;
+      }
+    });
+    return changed;
+  }
+
+  /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
+  let hasFirst = false;
+
   const check = Effect.gen(function* () {
+    if (readFirst && !hasFirst && copy.scannedAt() === undefined)
+      hasFirst = yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
     const startedAt = yield* Clock.currentTimeMillis;
     const age = startedAt - (copy.scannedAt() ?? Number.NEGATIVE_INFINITY);
     // A clock that was turned back says nothing.
@@ -65,13 +85,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     const unreadable = new Set<string | undefined>();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: Arriving) {
-      let changed = false;
-      put(part, (kind, items) => {
-        for (const item of items) {
-          seen.get(kind)?.add(item.id);
-          if (kind.put(item)) changed = true;
-        }
-      });
+      const changed = keep(part, (kind, id) => seen.get(kind)?.add(id));
       for (const id of part.unchanged) seen.get(listed[0])?.add(id);
       for (const id of part.unreadable) unreadable.add(id);
       publish(changed, { status: status(), share: part.share });
@@ -99,6 +113,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
+      hasFirst = false;
       yield* copy.open(owner, () => {
         publish(true, { status: "opening", share: 0 });
         loaded();

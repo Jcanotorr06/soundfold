@@ -43,7 +43,7 @@ export function CoverGrid<Item extends { readonly id: string }>({
         contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: covered + 32 }}
         renderItem={({ item }) => (
           <View className="pb-8" style={{ paddingHorizontal: GAP / 2 }}>
-            {children(item)}
+            <View>{children(item)}</View>
           </View>
         )}
       />
@@ -51,7 +51,7 @@ export function CoverGrid<Item extends { readonly id: string }>({
   );
 }
 
-/** A heart in the corner of a cover. */
+/** A round button in the corner of a cover. */
 export const CoverCorner = ({ children }: { readonly children: ReactNode }) => (
-  <View className="absolute end-4 top-2 rounded-full bg-background">{children}</View>
+  <View className="absolute end-2 top-2 rounded-full bg-background">{children}</View>
 );

@@ -801,6 +801,31 @@ it.effect("a Recent Queue resumes at its Place, and the current one takes its tu
   }),
 );
 
+it.effect("a Recent Queue says when it was last heard, not when it was replaced", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const running = yield* Scope.make();
+    const first = yield* Scope.provide(openApp(storage), running);
+    yield* first.core.commands.player.playAlbum(album);
+    yield* TestClock.adjust("1 minute");
+    yield* first.advance(5);
+    yield* TestClock.adjust(0);
+    yield* first.core.commands.player.pause;
+    yield* Scope.close(running, Exit.void);
+    yield* TestClock.adjust("1 day");
+
+    const { core, state } = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    yield* core.commands.player.playAlbum(others);
+    expect(state().recentQueues).toMatchObject([{ leftAt: 60_000 }]);
+    yield* core.commands.player.playAlbum(longAlbum);
+    yield* TestClock.adjust(0);
+    const restarted = yield* openApp(storage);
+    yield* TestClock.adjust(0);
+    expect(restarted.state().recentQueues[1]).toMatchObject({ leftAt: 60_000 });
+  }),
+);
+
 it.effect("the device keeps the last 10 replaced Queues, and no others in its storage", () =>
   Effect.gen(function* () {
     const pretend = yield* makePretendStorage;

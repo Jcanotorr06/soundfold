@@ -1748,6 +1748,7 @@ it.effect(
         finished: false,
         share: 0.25,
         secondsLeft: 1350,
+        lastHeardAt: 0,
       });
       expect(ids(shows.unfinished())).toEqual(["pilot"]);
 
