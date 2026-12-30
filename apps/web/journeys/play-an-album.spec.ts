@@ -183,24 +183,29 @@ test("a sleep timer can be changed or turned off and stops before the next Track
   const choices = page.getByRole("dialog", { name: "Sleep timer" });
   await expect(choices.getByRole("button", { name: "End of chapter" })).toHaveCount(0);
   await expect(choices.getByRole("button", { name: "End of Episode" })).toHaveCount(0);
-  await choices.getByRole("button", { name: "15 minutes" }).click();
+  await choices.getByRole("button", { name: "15 minutes" }).press("Enter");
   await expect(timer).toHaveAccessibleDescription(/(?:minutes?|seconds?) left$/u);
   await expect(timer).toBeFocused();
 
-  await timer.click();
+  await timer.press("Enter");
+  await choices.getByLabel("Custom time in minutes").fill("0");
+  await expect(choices.getByLabel("Custom time in minutes")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   await choices.getByLabel("Custom time in minutes").fill("2");
-  await choices.getByRole("button", { name: "Set timer" }).click();
+  await choices.getByRole("button", { name: "Set timer" }).press("Enter");
   await expect(timer).toHaveAccessibleDescription(/(?:1 minute .+|2 minutes) left/u);
-  await timer.click();
-  await choices.getByRole("button", { name: "Off", exact: true }).click();
+  await timer.press("Enter");
+  await choices.getByRole("button", { name: "Off", exact: true }).press("Enter");
   await expect(timer).not.toHaveAttribute("aria-describedby");
 
   // The third Track is another item in the same gapless FLAC buffer.
   await line(page).press("Home");
   await pressTimes(page, "ArrowRight", 7);
   await expect(line(page)).toHaveValue("35");
-  await timer.click();
-  await choices.getByRole("button", { name: "End of Track" }).click();
+  await timer.press("Enter");
+  await choices.getByRole("button", { name: "End of Track" }).press("Enter");
   await button(page, "Play").click();
   await expect(button(page, "Pause")).toBeVisible();
   await expect(button(page, "Play")).toBeVisible({ timeout: 15_000 });
@@ -409,6 +414,12 @@ test("the bottom bar and the player read well, also at 200% text", async ({ page
   expect(await tooWide(page)).toBe(0);
   await expectNoAxeViolations(page);
   await expect(button(page, "Next")).toBeVisible();
+  await button(page, "Sleep timer").press("Enter");
+  await expect(page.getByRole("dialog", { name: "Sleep timer" })).toBeVisible();
+  expect(await tooWide(page)).toBe(0);
+  await expectNoAxeViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Sleep timer")).toBeFocused();
 });
 
 test("a narrow window has a slim card that floats over the page", async ({ page }) => {

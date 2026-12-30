@@ -82,6 +82,7 @@ export type PlaybackPlan = {
 export type Repeat = "off" | "queue" | "track";
 
 export type SleepTimerEnd = "chapter" | "episode" | "track";
+export type SleepTimerChoice = number | SleepTimerEnd | "off";
 
 /** An absolute deadline, or a Place in the item that is current when the timer is set. */
 export type SleepTimer =

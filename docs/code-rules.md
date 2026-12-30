@@ -121,7 +121,7 @@ Sorting all of them took 0.12 to 0.28 seconds.
 
 ## Kotlin
 
-- It handles ReplayGain, multi-file Books, exact Places in MP3 Books, car buttons and sleep timer boundaries. Anything new in Kotlin needs the owner's approval first.
+- Anything new in Kotlin needs the owner's approval first. [Android playback](playback-engines.md#android-playback) describes what the native module does.
 - Decisions stay in TypeScript, and Kotlin carries them out.
 - ktlint checks our Kotlin, and compiler warnings in our native module are errors.
 - After changing the library patch, or anything else that moves a package, run `pnpm --filter @soundfold/android prebuild` before Gradle. Otherwise Gradle still builds the library from its old folder, and our module fails with errors such as "overrides nothing".

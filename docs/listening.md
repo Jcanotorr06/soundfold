@@ -90,7 +90,7 @@ It works for all three Mediums, for a number of minutes or to the end of the cha
 
 The minute timer counts elapsed time from when it is set. It stays set through seeks, pauses and changes of Medium. A timer set to an end is for the current Chapter, Episode or Track. Choosing another item or seeking to or past the chosen end turns it off. A Book without a Chapter at the current Place only offers minutes.
 
-The volume comes back for the next play. A sleep pause keeps its Place, including at the end of a Chapter, Episode or Track. It does not finish a Book or Episode or remove an Episode from Up Next. An armed timer lasts only while the app is running.
+The volume comes back for the next play. A sleep pause keeps its Place, including at the end of a Chapter, Episode or Track. It does not finish a Book or Episode or remove an Episode from Up Next. At the very end of a Book or Episode, this device keeps the exact Place and sends it one millisecond earlier so that another device also treats it as unfinished. An armed timer lasts only while the app is running.
 
 ## Resuming
 

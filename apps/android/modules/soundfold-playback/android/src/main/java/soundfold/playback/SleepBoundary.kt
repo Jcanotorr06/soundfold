@@ -84,6 +84,7 @@ internal class SleepBoundary : Player.Listener {
                     if (stop === chosen && current.playWhenReady && current.currentMediaItem?.mediaId == chosen.mediaId) {
                         reached(chosen)
                         current.pause()
+                        current.seekTo(position)
                     } else {
                         message = null
                     }

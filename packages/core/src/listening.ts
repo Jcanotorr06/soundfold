@@ -32,6 +32,7 @@ import {
   type PlayerSnapshot,
   type Repeat,
   type SleepTimer,
+  type SleepTimerChoice,
   type SleepTimerEnd,
 } from "./player.ts";
 import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
@@ -407,6 +408,12 @@ export const startListening = Effect.fnUntraced(function* (
   const fail = (error: PlayerFailure) => store.setState({ playbackFailure: error });
 
   const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
+  const cancelSleepEnd = Effect.suspend(() => {
+    const { sleepTimer } = store.getState();
+    return sleepTimer && sleepTimer.kind !== "time"
+      ? Effect.ignore(player.setSleepTimer(undefined))
+      : Effect.void;
+  });
   const here = Effect.suspend(() =>
     isWaiting() ? Effect.succeed(store.getState().player) : player.snapshot,
   );
@@ -916,6 +923,7 @@ export const startListening = Effect.fnUntraced(function* (
 
   const drop = Effect.gen(function* () {
     yield* FiberHandle.clear(starting);
+    yield* cancelSleepEnd;
     items = [];
     pass = undefined;
     queueLeftAt = undefined;
@@ -1071,6 +1079,7 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** Goes on with the Track after the current one, or stops when there is none. */
   const removeCurrent = Effect.fnUntraced(function* (now: PlayerSnapshot) {
+    yield* cancelSleepEnd;
     const rest = removeTrack(orderAt(now.index), now.index);
     const follows = rest.tracks[now.index] !== undefined;
     const next = follows ? now.index : 0;
@@ -1388,8 +1397,13 @@ export const startListening = Effect.fnUntraced(function* (
     // The listener goes back in what has ended, instead of on with the next one.
     if (isCarryingOn && store.getState().player.status === "ended") yield* stopStarting;
     if (!isWaiting()) yield* player.seek(positionSeconds);
-    else if (!(positionSeconds >= 0 && positionSeconds <= item.durationSeconds))
-      return yield* invalidPosition;
+    else {
+      if (!(positionSeconds >= 0 && positionSeconds <= item.durationSeconds))
+        return yield* invalidPosition;
+      const { sleepTimer } = store.getState();
+      if (sleepTimer && sleepTimer.kind !== "time" && positionSeconds >= sleepTimer.positionSeconds)
+        yield* cancelSleepEnd;
+    }
     unheard = undefined;
     // The player soon says so too, but only this knows that it was a seek.
     if (items) {
@@ -1547,7 +1561,7 @@ export const startListening = Effect.fnUntraced(function* (
     else yield* player.play;
   });
 
-  const setSleepTimer = Effect.fnUntraced(function* (choice: number | SleepTimerEnd | "off") {
+  const setSleepTimer = Effect.fnUntraced(function* (choice: SleepTimerChoice) {
     if (choice === "off") return yield* player.setSleepTimer(undefined);
     const now = yield* here;
     const { item } = now;
@@ -2062,7 +2076,10 @@ export const startListening = Effect.fnUntraced(function* (
         if (!queue?.[index]) return yield* invalidPosition;
         if (yield* isSecondTap("recent-queue")) return;
         if (!isWaiting()) return yield* together(player.skipTo(index), player.play);
-        if (index !== store.getState().player.index) pass = undefined;
+        if (index !== store.getState().player.index) {
+          pass = undefined;
+          yield* cancelSleepEnd;
+        }
         showPlayer({ status: "playing", index, item: items?.[index], positionSeconds: 0 });
         yield* keep();
         yield* start(playQueue);
@@ -2077,6 +2094,7 @@ export const startListening = Effect.fnUntraced(function* (
         if (!now.item || (queue && index >= queue.length)) return;
         if (index < 0) return yield* seek(0);
         if (!isWaiting()) return yield* player.skipTo(index);
+        yield* cancelSleepEnd;
         pass = undefined;
         const status = now.status === "ended" ? "paused" : now.status;
         showPlayer({ status, index, item: items?.[index], positionSeconds: 0 });

@@ -242,9 +242,7 @@ function Playing({
       <View className="mt-4">
         <PlayerControls />
       </View>
-      <View
-        className={`mt-2 flex-row items-center justify-end gap-2 ${library === undefined ? "" : "flex-wrap"}`}
-      >
+      <View className="mt-2 flex-row flex-wrap items-center justify-end gap-2">
         {buttons}
         <SleepTimerButton />
         {Boolean(list) && (

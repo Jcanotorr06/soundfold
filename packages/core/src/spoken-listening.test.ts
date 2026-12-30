@@ -2214,7 +2214,11 @@ it.effect("an Episode moved to its end before it was loaded has ended", () =>
 
 it.effect("sleeping at the end of an Episode keeps it current and resumes 30 seconds back", () =>
   Effect.gen(function* () {
-    const app = yield* openWithUpNext(yield* makePretendStorage, [lined("first"), lined("third")]);
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const app = yield* openWithUpNext(yield* makePretendStorage, [lined("first"), lined("third")], {
+      progressSource: source,
+    });
     yield* app.playEpisode("first");
     yield* app.seek(1795);
     yield* app.setSleepTimer("episode");
@@ -2226,9 +2230,34 @@ it.effect("sleeping at the end of an Episode keeps it current and resumes 30 sec
       offers: [],
     });
     expect(app.linedUp()).toEqual(["first", "third"]);
+    const remote = yield* source.readProgress({ kind: "episode", id: "first", showId: "daily" });
+    expect(remote).toMatchObject({ finished: false });
+    expect(remote?.positionSeconds).toBeGreaterThan(1799.99);
+    expect(remote?.positionSeconds).toBeLessThan(1800);
     yield* app.play;
     yield* app.settle;
     expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 1770 });
+  }),
+);
+
+it.effect("seeking to the end of a restored Track cancels its timer before the player loads", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const before = yield* openToKill(storage);
+    yield* before.playAlbum(album);
+    yield* before.listen(1);
+    yield* before.pause;
+    yield* before.settle;
+    const app = yield* openApp(storage);
+    yield* app.setSleepTimer("track");
+    yield* app.settle;
+    expect(app.state().sleepTimer?.kind).toBe("track");
+    yield* app.seek(60);
+    yield* app.settle;
+    expect(app.state()).toMatchObject({
+      player: { status: "paused", positionSeconds: 60 },
+      sleepTimer: undefined,
+    });
   }),
 );
 

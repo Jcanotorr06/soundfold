@@ -4,7 +4,7 @@ import {
   sleepSecondsLeft,
   sleepTimerEnd,
   sleepTimerMinutes,
-  type SleepTimerEnd,
+  type SleepTimerChoice,
 } from "@soundfold/core";
 import { backdrop, basePalette, colorVariables } from "@soundfold/design";
 import { clockText, sleepEndText, sleepMinutesText, sleepRemainingText } from "@soundfold/text";
@@ -25,19 +25,22 @@ export function SleepTimerButton() {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
+  const [failed, setFailed] = useState(false);
   const end = useListening(({ book, player }) => sleepTimerEnd(book, player));
   const left = useListening(sleepSecondsLeft);
   if (!core) return null;
 
   const close = () => setOpen(false);
-  const choose = async (choice: number | SleepTimerEnd | "off") => {
+  const choose = async (choice: SleepTimerChoice) => {
     const result = await run(core.commands.player.setSleepTimer(choice));
     if (Result.isSuccess(result)) close();
+    else setFailed(true);
   };
   const name = t`Sleep timer`;
   const remaining = left === undefined ? undefined : sleepRemainingText(left);
   const minutes = Number(custom);
   const valid = sleepMinutesAllowed(minutes);
+  const invalid = custom !== "" && !valid;
   const submit = () => {
     if (valid) void choose(minutes);
   };
@@ -50,6 +53,7 @@ export function SleepTimerButton() {
         className={`min-h-12 flex-row flex-wrap items-center justify-center gap-2 rounded-full px-4 py-2 active:bg-secondary ${left === undefined ? "" : "bg-secondary"}`}
         onPress={() => {
           setCustom("");
+          setFailed(false);
           setOpen(true);
         }}
       >
@@ -92,12 +96,25 @@ export function SleepTimerButton() {
                   <Text className="mt-2 text-body text-foreground">{t`Custom time in minutes`}</Text>
                   <TextInput
                     accessibilityLabel={t`Custom time in minutes`}
+                    accessibilityHint={
+                      invalid ? t`Enter a positive whole number of minutes.` : undefined
+                    }
                     keyboardType="number-pad"
                     value={custom}
                     onChangeText={setCustom}
                     onSubmitEditing={submit}
-                    className="min-h-12 rounded-xl border border-input bg-background px-3 py-2 font-sans text-body text-foreground"
+                    className={`min-h-12 rounded-xl border bg-background px-3 py-2 font-sans text-body text-foreground ${invalid ? "border-destructive" : "border-input"}`}
                   />
+                  {invalid && (
+                    <Text className="text-body text-destructive">
+                      {t`Enter a positive whole number of minutes.`}
+                    </Text>
+                  )}
+                  {failed && (
+                    <Text accessibilityLiveRegion="polite" className="text-body text-destructive">
+                      {t`The sleep timer could not be changed.`}
+                    </Text>
+                  )}
                   <View className="mt-2 flex-row flex-wrap justify-between gap-2">
                     <TimerAction name={t`Off`} action={() => void choose("off")} />
                     <TimerAction name={t`Set timer`} action={submit} disabled={!valid} main />

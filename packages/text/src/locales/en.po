@@ -660,6 +660,11 @@ msgstr "End of Episode"
 msgid "End of Track"
 msgstr "End of Track"
 
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Enter a positive whole number of minutes."
+msgstr "Enter a positive whole number of minutes."
+
 #: packages/text/src/index.ts
 msgid "Enter a server address that starts with https:// or http://."
 msgstr "Enter a server address that starts with https:// or http://."
@@ -1578,6 +1583,11 @@ msgstr "The Queue has ended"
 #: packages/text/src/index.ts
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "The sleep timer could not be changed."
+msgstr "The sleep timer could not be changed."
 
 #: packages/text/src/index.ts
 msgid "The Up Next change could not be saved on this device."

@@ -65,7 +65,11 @@ export const makePretendPlayer = Effect.gen(function* () {
     ) {
       return yield* invalidPosition;
     }
-    if (sleepTimer && sleepTimer.kind !== "time" && !isSleepItem(sleepTimer.item, item))
+    if (
+      sleepTimer &&
+      sleepTimer.kind !== "time" &&
+      (!isSleepItem(sleepTimer.item, item) || positionSeconds >= sleepTimer.positionSeconds)
+    )
       yield* announceSleep(undefined);
     const turn = ++loads;
     // What was set for an item stays while it loads again.

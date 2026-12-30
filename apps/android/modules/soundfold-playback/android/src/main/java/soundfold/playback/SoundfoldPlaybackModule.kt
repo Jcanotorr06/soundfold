@@ -54,7 +54,11 @@ class SoundfoldPlaybackModule : Module() {
             }
             Function("sleepBoundaryFired") { extension.sleep.fired }
             OnDestroy {
-                if (PlaybackExtension.current === extension) PlaybackExtension.current = null
+                Handler(Looper.getMainLooper()).post {
+                    extension.sleep.arm(null, null, 0)
+                    extension.sleep.attach(null)
+                    if (PlaybackExtension.current === extension) PlaybackExtension.current = null
+                }
             }
         }
 }

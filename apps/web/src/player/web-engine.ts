@@ -345,11 +345,15 @@ export function startWebEngine(
     emit({ type: "sleep-timer", timer: next });
   }
 
+  const chosenEnd = () =>
+    sleepTimer && sleepTimer.kind !== "time" && isSleepItem(sleepTimer.item, item())
+      ? sleepTimer
+      : undefined;
+
   /** Maps the chosen Place to the element's own timeline, including a gapless join. */
-  function sleepBoundary() {
-    if (!sleepTimer || sleepTimer.kind === "time" || !isSleepItem(sleepTimer.item, item()))
-      return undefined;
-    const { positionSeconds } = sleepTimer;
+  function sleepBoundary(ending = chosenEnd()) {
+    if (!ending) return undefined;
+    const { positionSeconds } = ending;
     const section = active.sections.find(
       (candidate) =>
         candidate.turn === turn &&
@@ -373,11 +377,18 @@ export function startWebEngine(
     const section = sectionAt(active, element.currentTime);
     const positionSeconds =
       at ?? (section && section.turn > turn ? item()?.durationSeconds : position());
-    element.pause();
-    if (boundary !== undefined && element.currentTime !== boundary) element.currentTime = boundary;
+    pauseElement(boundary);
     resting = positionSeconds;
-    output.rest();
     return true;
+  }
+
+  function pauseElement(boundary?: number) {
+    const { element } = active;
+    element.pause();
+    // Firefox starts again with the whole FLAC frame that it stopped in. A seek makes it exact.
+    if (active.buffer || (boundary !== undefined && element.currentTime !== boundary))
+      element.currentTime = boundary ?? element.currentTime;
+    output.rest();
   }
 
   async function playElement() {
@@ -419,17 +430,12 @@ export function startWebEngine(
   function look() {
     const now = performance.now();
     const time = active.element.currentTime;
-    const boundary = sleepBoundary();
+    const ending = chosenEnd();
+    const boundary = sleepBoundary(ending);
     if (sleepTimer?.kind === "time" && Date.now() >= sleepTimer.deadline) {
       if (stopForSleep()) return;
-    } else if (
-      sleepTimer &&
-      sleepTimer.kind !== "time" &&
-      wanted &&
-      boundary !== undefined &&
-      time >= boundary
-    ) {
-      stopForSleep(sleepTimer.positionSeconds, boundary);
+    } else if (ending && wanted && boundary !== undefined && time >= boundary) {
+      stopForSleep(ending.positionSeconds, boundary);
       return;
     }
     if (sleepPaused) return;
@@ -441,13 +447,8 @@ export function startWebEngine(
     const section = sectionAt(active, time);
     if (section && isLater(section)) {
       if (section.turn > turn) {
-        if (
-          sleepTimer &&
-          sleepTimer.kind !== "time" &&
-          isSleepItem(sleepTimer.item, item()) &&
-          wanted
-        ) {
-          stopForSleep(sleepTimer.positionSeconds, section.start);
+        if (ending && wanted) {
+          stopForSleep(ending.positionSeconds, section.start);
           return;
         }
         publishEndOfTrack();
@@ -469,16 +470,7 @@ export function startWebEngine(
     const isAtEnd = section && isNow(section) && time >= (section.end ?? Infinity) - END_SECONDS;
     const following = section && stepAfter(section);
     const next = following && indexAt(following.turn);
-    if (isAtEnd && !isMoving() && following && next !== undefined) {
-      if (
-        sleepTimer &&
-        sleepTimer.kind !== "time" &&
-        isSleepItem(sleepTimer.item, item()) &&
-        section.isLast
-      ) {
-        stopForSleep(sleepTimer.positionSeconds);
-        return;
-      }
+    if (isAtEnd && !isMoving() && following && next !== undefined && !(ending && section.isLast)) {
       // Heard to the end, and what follows hasn't arrived.
       publish();
       moveTo(following, next);
@@ -1080,13 +1072,12 @@ export function startWebEngine(
       tick();
       return;
     }
+    const ending = chosenEnd();
     if (
-      sleepTimer &&
-      sleepTimer.kind !== "time" &&
-      isSleepItem(sleepTimer.item, item()) &&
+      ending &&
       last.turn === turn &&
-      (last.isLast || sleepTimer.positionSeconds <= endOf(last)) &&
-      stopForSleep(sleepTimer.positionSeconds)
+      (last.isLast || ending.positionSeconds <= endOf(last)) &&
+      stopForSleep(ending.positionSeconds)
     ) {
       tick();
       return;
@@ -1161,13 +1152,7 @@ export function startWebEngine(
     if (finished) return;
     wanted = false;
     answerPlay?.();
-    const { element } = active;
-    element.pause();
-    const { currentTime } = element;
-    // Firefox starts again with the whole FLAC frame that it stopped in. The sound would then be late,
-    // and the next Track's gain early. A seek takes it to the exact place.
-    if (active.buffer) element.currentTime = currentTime;
-    output.rest();
+    pauseElement();
     tick();
   }
 
@@ -1278,7 +1263,8 @@ export function startWebEngine(
       if (
         sleepTimer &&
         sleepTimer.kind !== "time" &&
-        !isSleepItem(sleepTimer.item, plan.items[plan.start.index])
+        (!isSleepItem(sleepTimer.item, plan.items[plan.start.index]) ||
+          plan.start.positionSeconds >= sleepTimer.positionSeconds)
       )
         armSleep(undefined);
       sleepPaused = false;
