@@ -12,6 +12,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
+import type { Medium } from "./player.ts";
 import { SourceFailure, type SourceAccountConnection, type SourceSignIn } from "./sources.ts";
 import {
   noStorage,
@@ -47,6 +48,12 @@ export type ReportSourceWork = (
   waiting: number,
 ) => void;
 
+export type ReportLibraryProblem = (
+  owner: SourceDetails,
+  library: "music" | "books" | "shows",
+  problem: SourceFailure["reason"] | undefined,
+) => void;
+
 export type SourceStatus = {
   readonly source?: SourceDetails | undefined;
   readonly remembered?: SourceDetails;
@@ -55,6 +62,19 @@ export type SourceStatus = {
   readonly pendingEdits?: number;
   readonly pendingPositions?: number;
 };
+
+export const sourceCanOpenApp = (status: SourceStatus | undefined) =>
+  status?.source !== undefined || status?.reachability?.failure === "sign-in-required";
+
+export function libraryStatusReason(status: SourceStatus | undefined, onHome = false) {
+  const reachability = status?.reachability;
+  return reachability?.showInLibrary || (onHome && reachability?.failure === "sign-in-required")
+    ? reachability?.failure
+    : undefined;
+}
+
+export const sourceKindOf = (medium: Medium): SourceKind =>
+  medium === "music" ? "music" : "books-and-shows";
 
 const quietFor = 10_000;
 const checkEvery = "10 seconds";
@@ -123,17 +143,39 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   const lastReachedKey = { ...record, key: `${record.key}/last-reached` };
   const lock = yield* Semaphore.make(1);
   const wake = yield* Queue.sliding<void>(1);
-  const retry = Effect.asVoid(Queue.offer(wake, undefined));
+  const wakeWork = yield* Queue.sliding<void>(1);
+  const checkAgain = Effect.andThen(
+    Queue.offer(wake, undefined),
+    Effect.asVoid(Queue.offer(wakeWork, undefined)),
+  );
   const store = createStore<SourceStatus>(() => ({ storageUnavailable: false }));
   const pending = new Map<Parameters<ReportSourceWork>[1], number>();
   const reportPending: ReportSourceWork = (owner, work, waiting) => {
-    const current = store.getState().source;
+    const { source: signedIn, remembered } = store.getState();
+    const current = signedIn ?? remembered;
     if (!current || !isSameAccount(current, owner) || pending.get(work) === waiting) return;
     pending.set(work, waiting);
     const pendingPositions = pending.get("positions") ?? 0;
     const pendingEdits =
       Array.from(pending.values()).reduce((sum, count) => sum + count, 0) - pendingPositions;
     store.setState({ pendingEdits, pendingPositions });
+  };
+  const libraryProblems = new Map<Parameters<ReportLibraryProblem>[1], SourceFailure["reason"]>();
+  const reportLibraryProblem: ReportLibraryProblem = (owner, library, problem) => {
+    if (store.getState().source !== owner) return;
+    // An item or a particular request can be refused while the Source is reachable.
+    const sourceProblem =
+      problem === "offline" ||
+      problem === "unreachable" ||
+      problem === "server-error" ||
+      problem === "untrusted-certificate" ||
+      problem === "unsupported-version"
+        ? problem
+        : undefined;
+    if (libraryProblems.get(library) === sourceProblem) return;
+    if (sourceProblem) libraryProblems.set(library, sourceProblem);
+    else libraryProblems.delete(library);
+    Queue.offerUnsafe(wake, undefined);
   };
   yield* Effect.addFinalizer(() => Effect.ignore(source.disconnect));
 
@@ -217,23 +259,34 @@ export const startSourceConnection = Effect.fnUntraced(function* (
             );
           }
           const started = yield* Clock.currentTimeMillis;
-          const result = yield* Effect.result(check);
+          const result = yield* Effect.raceFirst(
+            Effect.result(check),
+            Effect.as(Queue.take(wake), undefined),
+          );
           if (store.getState().source !== details) return;
+          if (result === undefined) {
+            after = 0;
+            delay = 1000;
+            continue;
+          }
           const now = yield* Clock.currentTimeMillis;
-          if (Result.isSuccess(result)) {
+          const reason = Result.isFailure(result)
+            ? result.failure.reason
+            : libraryProblems.values().next().value;
+          const before = store.getState().reachability;
+          if (reason === undefined) {
             yield* FiberHandle.clear(reveal);
             lastReached = now;
             store.setState({ reachability: reached(now) });
+            if (before?.failure !== undefined) yield* Queue.offer(wakeWork, undefined);
             yield* keepLastReached(details, now);
             after = checkEvery;
             delay = 1000;
           } else {
-            const { reason } = result.failure;
             if (reason === "sign-in-required") {
               rejectSignIn(details);
               return;
             }
-            const before = store.getState().reachability;
             const first = before?.failure === undefined;
             const remaining = quietFor - (now - started);
             store.setState({
@@ -333,6 +386,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
             const before = store.getState().remembered;
             const same = before !== undefined && isSameAccount(before, details);
             if (!same) pending.clear();
+            libraryProblems.clear();
             store.setState({
               source: details,
               remembered: details,
@@ -360,18 +414,15 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   return {
     state: { subscribe: store.subscribe, getState: store.getState },
     signIn,
-    retry,
+    retry: logOperation("command.sources.retry", checkAgain),
+    checkAgain,
     reportPending,
-    onRecovery: (refresh: () => void) =>
-      store.subscribe((after, before) => {
-        if (
-          after.source &&
-          after.source === before.source &&
-          before.reachability?.failure !== undefined &&
-          after.reachability?.failure === undefined
-        )
-          refresh();
-      }),
+    reportLibraryProblem,
+    followRetries: (refresh: Effect.Effect<void>) =>
+      Effect.forever(Effect.andThen(Queue.take(wakeWork), refresh)).pipe(
+        Effect.forkScoped,
+        Effect.asVoid,
+      ),
   };
 });
 

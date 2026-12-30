@@ -35,6 +35,13 @@ async function connectBooks(page: Page) {
   await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
 }
 
+async function queueSpokenChanges(page: Page) {
+  await section(page, "New Episodes").getByRole("button", { name: "More for Episode 10" }).click();
+  await page.getByRole("menuitem", { name: "Add last in Up Next" }).click();
+  await page.getByRole("button", { name: "More for First Light" }).first().press("Enter");
+  await page.getByRole("menuitem", { name: "Mark as finished" }).press("Enter");
+}
+
 test("Home lists what to go on with, what is new, what was just added and own playlists", async ({
   page,
 }) => {
@@ -115,10 +122,13 @@ test("an item of each section opens its page, and one that was finished goes", a
   await expect(heading("Welcome to Soundfold")).toBeFocused();
 });
 
-test("a Source that doesn't answer leaves the rest of Home working", async ({ page }) => {
+test("a Library server error leaves the other Source's Home sections working", async ({ page }) => {
+  await page.clock.install();
   await routeAudiobookshelf(page);
   await routeNavidrome(page);
-  await page.route(/\/rest\/(getAlbumList2|search3|getPlaylists)/u, () => {});
+  await page.route(/\/rest\/(getAlbumList2|search3|getPlaylists)/u, (route) =>
+    route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" } }),
+  );
   await page.goto("/");
   await signInForShell(page);
   await connectBooks(page);
@@ -126,6 +136,10 @@ test("a Source that doesn't answer leaves the rest of Home working", async ({ pa
   await expect(items(page, "Pick up again")).toHaveCount(4);
   await expect(items(page, "Just added")).toHaveCount(4);
   await expect(section(page, "Playlists")).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(
+    page.getByText("Navidrome reported a server error. Showing your saved library."),
+  ).toBeVisible();
 });
 
 test("a Source outage stays quiet, shows waiting work and clears when the network returns", async ({
@@ -141,10 +155,7 @@ test("a Source outage stays quiet, shows waiting work and clears when the networ
 
   const books = "https://audiobookshelf.test/**";
   await page.route(books, abortRoute);
-  await section(page, "New Episodes").getByRole("button", { name: "More for Episode 10" }).click();
-  await page.getByRole("menuitem", { name: "Add last in Up Next" }).click();
-  await page.getByRole("button", { name: "More for First Light" }).first().press("Enter");
-  await page.getByRole("menuitem", { name: "Mark as finished" }).press("Enter");
+  await queueSpokenChanges(page);
 
   const navigation = page.getByRole("navigation", { name: "Main" });
   const settings = navigation.getByRole("link", { name: "Settings" });
@@ -179,7 +190,31 @@ test("a Source outage stays quiet, shows waiting work and clears when the networ
   await settings.click();
   await expect(page.getByText("0 edits waiting to be sent", { exact: true })).toHaveCount(2);
   await expect(page.getByText("0 positions waiting to be sent", { exact: true })).toHaveCount(2);
+});
 
+test("Settings keeps saved waiting work and offers recovery when the only sign-in is rejected", async ({
+  page,
+}) => {
+  await routeAudiobookshelf(page);
+  await openShell(page);
+  await connectBooks(page);
+  await goHome(page);
+  await expect(items(page, "Pick up again")).toContainText([/First Light/u]);
+  await page.route("https://audiobookshelf.test/**", abortRoute);
+  await queueSpokenChanges(page);
+  const settings = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" });
+  await settings.click();
+  const edit = page.getByText("1 edit waiting to be sent", { exact: true });
+  const savedPosition = page.getByText("1 position waiting to be sent", { exact: true });
+  await expect(edit).toBeVisible();
+  await expect(savedPosition).toBeVisible();
+  await page.reload();
+  await signInForShell(page);
+  await expect(edit).toBeVisible();
+  await expect(savedPosition).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in again to Audiobookshelf" })).toBeVisible();
   await page.route("https://navidrome.test/rest/ping", (route) =>
     route.fulfill({ status: 401, headers: { "access-control-allow-origin": "*" } }),
   );
@@ -187,8 +222,13 @@ test("a Source outage stays quiet, shows waiting work and clears when the networ
   await expect(
     page.getByText("Navidrome rejected the sign-in. Sign in again to reconnect."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in again to Navidrome" })).toBeVisible();
-  await expect(page.getByText("Connected.", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Sign in again to Navidrome" })).toBeFocused();
+  await expect(edit).toBeVisible();
+  await expect(savedPosition).toBeVisible();
+  await goHome(page);
+  await expect(
+    page.getByText("Navidrome rejected the sign-in. Sign in again in Settings."),
+  ).toBeVisible();
 });
 
 test.describe("with sound", () => {

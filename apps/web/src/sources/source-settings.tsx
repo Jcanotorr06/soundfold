@@ -48,48 +48,35 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       )}
       {status && (
         <div className="mt-2 text-body text-muted-foreground">
-          <p>{status.message}</p>
+          <output className="block">{status.message}</output>
           <p>{status.last}</p>
           {status.edits && <p>{status.edits}</p>}
           {status.positions && <p>{status.positions}</p>}
         </div>
       )}
-      {source && status && (
-        <Button
-          variant="secondary"
-          className="mt-2"
-          aria-label={status.retryLabel}
-          onClick={() => void run(connection.retry)}
-        >
-          <Trans>Try again</Trans>
-        </Button>
-      )}
-      {!source && (
-        <>
-          <Button
-            variant="secondary"
-            className="mt-2"
-            aria-expanded={editing}
-            onClick={() => setEditing(!editing)}
-            disabled={pending}
-          >
-            {editing ? t`Cancel ${name} sign-in` : button}
-          </Button>
-          {editing && (
-            <ConnectForm
-              kind={kind}
-              connection={connection}
-              remembered={remembered}
-              pending={pending}
-              setPending={setPending}
-              onConnected={() => {
-                setPending(false);
-                setEditing(false);
-                focusPage();
-              }}
-            />
-          )}
-        </>
+      <Button
+        variant="secondary"
+        className="mt-2"
+        aria-label={source ? status?.retryLabel : undefined}
+        aria-expanded={source ? undefined : editing}
+        onClick={() => (source ? void run(connection.retry) : setEditing(!editing))}
+        disabled={!source && pending}
+      >
+        {source ? t`Try again` : editing ? t`Cancel ${name} sign-in` : button}
+      </Button>
+      {!source && editing && (
+        <ConnectForm
+          kind={kind}
+          connection={connection}
+          remembered={remembered}
+          pending={pending}
+          setPending={setPending}
+          onConnected={() => {
+            setPending(false);
+            setEditing(false);
+            focusPage();
+          }}
+        />
       )}
       {source && storageUnavailable && (
         <p className="text-body text-muted-foreground">

@@ -5,6 +5,7 @@ import {
   libraryOrders,
   type Medium,
   mediumToBrowse,
+  sourceKindOf,
   trackOrders,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
@@ -73,7 +74,7 @@ export function LibraryPage() {
         )}
         {mediums.map((connected) => (
           <TabsContent key={connected} value={connected} tabIndex={-1}>
-            <SourceLibraryStatus kind={connected === "music" ? "music" : "books-and-shows"} />
+            <SourceLibraryStatus kind={sourceKindOf(connected)} />
             {connected === "music" ? <Music /> : connected === "audiobook" ? <Books /> : <Shows />}
           </TabsContent>
         ))}

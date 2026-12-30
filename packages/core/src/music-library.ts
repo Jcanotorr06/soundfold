@@ -16,6 +16,7 @@ import { startPlaylists } from "./playlists.ts";
 import { makeLibraryRetry } from "./retrying.ts";
 import {
   accountsOf,
+  type ReportLibraryProblem,
   type ReportSourceWork,
   type SourceDetails,
   type SourceStatus,
@@ -58,6 +59,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readonly tell?: (notice: Notice) => Effect.Effect<void>;
     readonly clearNotice?: (cause: string) => Effect.Effect<void>;
     readonly reportPending?: ReportSourceWork;
+    readonly reportProblem?: ReportLibraryProblem;
   },
 ) {
   const storage = yield* openStoredData().pipe(
@@ -199,6 +201,12 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     yield* retry.run(
       logOperation("command.library.check", check),
       (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
+      (error) =>
+        device.reportProblem?.(
+          owner,
+          "music",
+          error instanceof ServerBusy ? undefined : error?.reason,
+        ),
     );
   });
 

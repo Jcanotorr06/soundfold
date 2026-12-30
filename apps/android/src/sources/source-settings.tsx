@@ -37,6 +37,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
     : remembered
       ? t`Sign in again to ${name}`
       : t`Connect ${name}`;
+  const action = source ? t`Try again` : label;
   return (
     <View className="mt-4">
       {account && (
@@ -47,7 +48,9 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       )}
       {status && (
         <View className="mt-2">
-          <Text className="text-body text-muted-foreground">{status.message}</Text>
+          <Text accessibilityLiveRegion="polite" className="text-body text-muted-foreground">
+            {status.message}
+          </Text>
           <Text className="text-body text-muted-foreground">{status.last}</Text>
           {status.edits && <Text className="text-body text-muted-foreground">{status.edits}</Text>}
           {status.positions && (
@@ -55,42 +58,28 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           )}
         </View>
       )}
-      {source && status && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={status.retryLabel}
-          className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
-          onPress={() => void run(connection.retry)}
-        >
-          <Text className="text-lg text-foreground">{t`Try again`}</Text>
-        </Pressable>
-      )}
-      {!source && (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ expanded: editing, disabled: pending }}
-            className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
-            onPress={() => setEditing(!editing)}
-            disabled={pending}
-          >
-            <Text className="text-lg text-foreground">{label}</Text>
-          </Pressable>
-          {editing && (
-            <ConnectForm
-              kind={kind}
-              connection={connection}
-              remembered={remembered}
-              pending={pending}
-              setPending={setPending}
-              onConnected={() => {
-                setPending(false);
-                setEditing(false);
-              }}
-            />
-          )}
-        </>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={(source && status?.retryLabel) || action}
+        accessibilityState={source ? {} : { expanded: editing, disabled: pending }}
+        className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
+        onPress={() => (source ? void run(connection.retry) : setEditing(!editing))}
+        disabled={!source && pending}
+      >
+        <Text className="text-lg text-foreground">{action}</Text>
+      </Pressable>
+      {!source && editing && (
+        <ConnectForm
+          kind={kind}
+          connection={connection}
+          remembered={remembered}
+          pending={pending}
+          setPending={setPending}
+          onConnected={() => {
+            setPending(false);
+            setEditing(false);
+          }}
+        />
       )}
     </View>
   );

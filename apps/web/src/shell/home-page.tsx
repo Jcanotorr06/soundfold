@@ -47,8 +47,8 @@ export function HomePage() {
           ))}
         </ul>
       )}
-      <SourceLibraryStatus kind="music" />
-      <SourceLibraryStatus kind="books-and-shows" />
+      <SourceLibraryStatus kind="music" onHome />
+      <SourceLibraryStatus kind="books-and-shows" onHome />
       {(isListening || isWelcome) && <HomeSections />}
       {(isListening || isWelcome) && settings}
     </Page>

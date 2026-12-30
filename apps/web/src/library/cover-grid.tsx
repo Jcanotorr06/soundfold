@@ -1,4 +1,4 @@
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { observeWindowOffset, useWindowVirtualizer } from "@tanstack/react-virtual";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { keepHeights, keptHeights } from "./kept-heights.ts";
@@ -13,6 +13,13 @@ declare module "react" {
 
 /** Between two rows, in pixels. */
 const GAP = 32;
+
+const observeCurrentOffset: typeof observeWindowOffset = (instance, changed) => {
+  const stop = observeWindowOffset(instance, changed);
+  // The router can restore the new page's position between render and this subscription.
+  if (instance.scrollElement) changed(instance.scrollElement.scrollY, false);
+  return stop;
+};
 
 /** Covers side by side. Only the rows near the window are drawn, so that a large library stays quick. */
 export function CoverGrid<Item extends { readonly id: string }>({
@@ -39,7 +46,7 @@ export function CoverGrid<Item extends { readonly id: string }>({
     gap: GAP,
     overscan: 3,
     scrollMargin: top,
-    initialOffset: () => scrollY,
+    observeElementOffset: observeCurrentOffset,
   });
   useEffect(() => () => keepHeights(items, shape, virtualizer), [virtualizer, items, shape]);
   const rows = virtualizer.getVirtualItems();

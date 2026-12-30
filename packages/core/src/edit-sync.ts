@@ -68,10 +68,24 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     | { readonly owner: SourceDetails; readonly journal: EditJournal<Confirmed, Edit> }
     | undefined;
 
+  const keyFor = (owner: SourceDetails) =>
+    ({
+      area: "pending-edits",
+      key: JSON.stringify([name, owner.address, owner.username]),
+    }) as const;
+  const { source, remembered } = connection.getState();
+  if (!source && remembered && reportPending) {
+    const stored = yield* Effect.option(storage.read(keyFor(remembered)));
+    if (Option.isSome(stored)) {
+      const snapshot = Schema.decodeUnknownOption(saved)(stored.value);
+      reportPending(remembered, name, Option.getOrElse(snapshot, () => empty).pending.length);
+    }
+  }
+
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     const journal = yield* openEditJournal(
       storage,
-      { area: "pending-edits", key: JSON.stringify([name, owner.address, owner.username]) },
+      keyFor(owner),
       (stored) => {
         if (stored === undefined) return Effect.succeed(empty);
         const decoded = Schema.decodeOption(saved)(stored);

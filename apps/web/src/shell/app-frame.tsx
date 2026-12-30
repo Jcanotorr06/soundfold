@@ -14,6 +14,7 @@ import {
   firstSourceKind,
   isPlaying,
   otherSourceKind,
+  sourceCanOpenApp,
   type SourceKind,
 } from "@soundfold/core";
 import { Icon } from "#components/icon.tsx";
@@ -141,8 +142,8 @@ export function AppFrame() {
 }
 
 function SourceGate() {
-  const music = useSource("music", (status) => status?.source);
-  const spoken = useSource("books-and-shows", (status) => status?.source);
+  const music = useSource("music", sourceCanOpenApp);
+  const spoken = useSource("books-and-shows", sourceCanOpenApp);
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
   const rememberedSpoken = useSource("books-and-shows", (status) => status?.remembered).state;
   const navigate = useNavigate();
@@ -150,7 +151,7 @@ function SourceGate() {
   const kind = selection ?? firstSourceKind(rememberedMusic, rememberedSpoken);
   const { connection } = kind === "music" ? music : spoken;
   const remembered = kind === "music" ? rememberedMusic : rememberedSpoken;
-  const connected = Boolean(music.state || spoken.state);
+  const connected = music.state || spoken.state;
   const path = useRouterState({ select: (router) => router.location.pathname });
   const proof =
     (import.meta.env.DEV && path === "/core-development") ||

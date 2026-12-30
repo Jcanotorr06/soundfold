@@ -12,6 +12,7 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
     const storage = yield* makePretendStorage;
     const credential = Redacted.make("pretend");
     let failed = false;
+    let stalled = false;
     const attempts: Array<number> = [];
     const source: SourceAccountConnection = {
       signIn: (_address, _credentials, save) =>
@@ -22,6 +23,7 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
       signInState: Effect.succeed("signed-in"),
       checkReachability: Effect.gen(function* () {
         attempts.push(yield* Clock.currentTimeMillis);
+        if (stalled) return yield* Effect.never;
         if (failed) return yield* new SourceFailure({ reason: "unreachable" });
       }),
       disconnect: Effect.void,
@@ -46,6 +48,7 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
           failure: "unreachable",
           showInLibrary: false,
         });
+
         yield* TestClock.adjust("1 second");
         expect(connection.state.getState().reachability?.showInLibrary).toBe(true);
         expect(connection.state.getState().source).toBe(connected);
@@ -62,10 +65,18 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
           failure: undefined,
           showInLibrary: false,
         });
+        stalled = true;
+        yield* connection.retry;
+        yield* TestClock.adjust("1 second");
+        expect(attempts.at(-1)).toBe(10_000);
+        stalled = false;
+        yield* connection.checkAgain;
+        yield* TestClock.adjust(0);
+        expect(connection.state.getState().reachability?.lastReached).toBe(11_000);
       }),
     );
 
     const reopened = yield* start;
-    expect(reopened.state.getState().reachability?.lastReached).toBe(10_000);
+    expect(reopened.state.getState().reachability?.lastReached).toBe(11_000);
   }).pipe(Effect.scoped),
 );

@@ -27,11 +27,21 @@ msgstr "{0, plural, one {# Book} other {# Books}}"
 msgid "{0, plural, one {# Chapter} other {# Chapters}}"
 msgstr "{0, plural, one {# Chapter} other {# Chapters}}"
 
+#. placeholder {0}: pendingEdits ?? 0
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
+msgstr "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
+
 #. placeholder {0}: episodes.length
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
 msgid "{0, plural, one {# Episode} other {# Episodes}}"
 msgstr "{0, plural, one {# Episode} other {# Episodes}}"
+
+#. placeholder {0}: pendingPositions ?? 0
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
+msgstr "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
 
 #. placeholder {0}: tracks.length
 #: apps/web/src/library/track-table.tsx
@@ -125,6 +135,10 @@ msgid "{name} refused the connection. Check the server's access settings."
 msgstr "{name} refused the connection. Check the server's access settings."
 
 #: packages/text/src/index.ts
+msgid "{name} rejected the sign-in. Sign in again in Settings."
+msgstr "{name} rejected the sign-in. Sign in again in Settings."
+
+#: packages/text/src/index.ts
 msgid "{name} rejected the sign-in. Sign in again to reconnect."
 msgstr "{name} rejected the sign-in. Sign in again to reconnect."
 
@@ -143,14 +157,6 @@ msgstr "{number}×"
 #: apps/android/src/app/core-checks.tsx
 msgid "{passed} of {total} interface checks passed."
 msgstr "{passed} of {total} interface checks passed."
-
-#: packages/text/src/index.ts
-msgid "{pendingEdits, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
-msgstr "{pendingEdits, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
-
-#: packages/text/src/index.ts
-msgid "{pendingPositions, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
-msgstr "{pendingPositions, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
 
 #: apps/web/src/player/volume.tsx
 msgid "{percent}%"
@@ -749,10 +755,9 @@ msgstr "Just added"
 msgid "Last passed: {lastPassed}"
 msgstr "Last passed: {lastPassed}"
 
-#. placeholder {0}: (lastReachedFormat ??= dateFormat({ dateStyle: "medium", timeStyle: "short", })).format(lastReached)
 #: packages/text/src/index.ts
-msgid "Last reached {0}"
-msgstr "Last reached {0}"
+msgid "Last reached {date} at {time}"
+msgstr "Last reached {date} at {time}"
 
 #: apps/web/src/library/sort-select.tsx
 msgid "Length"

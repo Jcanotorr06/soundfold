@@ -37,6 +37,8 @@ The [library copy](library-data.md#the-copy-on-each-device) keeps working, so th
 
 The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](connecting-sources.md#recovering-or-removing-a-source).
 
+The server error status also covers a server that answers a connection check while its Library requests keep failing. It clears once the Library check succeeds.
+
 A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](connecting-sources.md#server-access-from-the-browser-app).
 
 ## Playback stops

@@ -293,7 +293,7 @@ export function sourceLibraryStatus(kind: SourceKind, failure: SourceFailure["re
     case "server-error":
       return t`${name} reported a server error. Showing your saved library.`;
     case "sign-in-required":
-      return t`${name} rejected the sign-in. Sign in again to reconnect.`;
+      return t`${name} rejected the sign-in. Sign in again in Settings.`;
     case "credential-storage":
     case "http-confirmation-required":
     case "invalid-address":
@@ -309,19 +309,24 @@ let lastReachedFormat: Intl.DateTimeFormat | undefined;
 /** What Settings says about one account and the work still waiting for it. */
 export function sourceSettingsStatus(
   kind: SourceKind,
-  { source, reachability, pendingEdits = 0, pendingPositions = 0 }: SourceStatus,
+  { source, reachability, pendingEdits, pendingPositions }: SourceStatus,
   browserOrigin?: string,
 ) {
   const name = sourceName(kind);
   const lastReached = reachability?.lastReached;
-  const knowsPending = source !== undefined || reachability?.failure === "sign-in-required";
-  const last =
-    lastReached === undefined
-      ? t`No successful connection recorded yet.`
-      : t`Last reached ${(lastReachedFormat ??= dateFormat({
-          dateStyle: "medium",
-          timeStyle: "short",
-        })).format(lastReached)}`;
+  const knowsPending =
+    source !== undefined ||
+    pendingEdits !== undefined ||
+    pendingPositions !== undefined ||
+    reachability?.failure === "sign-in-required";
+  let last = t`No successful connection recorded yet.`;
+  if (lastReached !== undefined) {
+    const date = dateText(lastReached, Date.now());
+    const time = (lastReachedFormat ??= dateFormat({ hour: "numeric", minute: "2-digit" })).format(
+      lastReached,
+    );
+    last = t`Last reached ${date} at ${time}`;
+  }
   const failure = reachability?.failure;
   let message: string;
   switch (failure) {
@@ -374,13 +379,13 @@ export function sourceSettingsStatus(
     message,
     last,
     edits: knowsPending
-      ? plural(pendingEdits, {
+      ? plural(pendingEdits ?? 0, {
           one: "# edit waiting to be sent",
           other: "# edits waiting to be sent",
         })
       : undefined,
     positions: knowsPending
-      ? plural(pendingPositions, {
+      ? plural(pendingPositions ?? 0, {
           one: "# position waiting to be sent",
           other: "# positions waiting to be sent",
         })

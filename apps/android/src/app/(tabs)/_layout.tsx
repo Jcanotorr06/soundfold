@@ -2,7 +2,12 @@ import { usePathname, useRouter } from "expo-router";
 import { type BottomTabBarProps, Tabs } from "expo-router/js-tabs";
 
 import { ConnectScreen } from "../../sources/connect-screen.tsx";
-import { firstSourceKind, otherSourceKind, type SourceKind } from "@soundfold/core";
+import {
+  firstSourceKind,
+  otherSourceKind,
+  sourceCanOpenApp,
+  type SourceKind,
+} from "@soundfold/core";
 import { useState } from "react";
 import { useCSSVariable } from "uniwind";
 import { useScreenReader } from "../../device-settings.ts";
@@ -14,8 +19,8 @@ const bottomBar = (props: BottomTabBarProps) => <BottomBar {...props} />;
 
 // Every screen that has the bottom bar. A tab that isn't listed here draws nothing.
 export default function TabsLayout() {
-  const music = useSource("music", (status) => status?.source);
-  const spoken = useSource("books-and-shows", (status) => status?.source);
+  const music = useSource("music", sourceCanOpenApp);
+  const spoken = useSource("books-and-shows", sourceCanOpenApp);
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
   const rememberedSpoken = useSource("books-and-shows", (status) => status?.remembered).state;
   const [selection, select] = useState<SourceKind>();

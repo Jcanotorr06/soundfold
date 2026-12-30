@@ -53,7 +53,6 @@ import {
   isDismissed,
   isEpisode,
   isSameItem,
-  isUnsentDismissal,
   LANDING_SECONDS,
   mediaOf,
   mediumOf,
@@ -349,22 +348,17 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
     };
   }
 
+  function reportWaiting(forAccount: SourceDetails) {
+    if (!places || !spokenDevice?.reportPending) return;
+    const { positions, dismissals } = places.waiting(forAccount);
+    spokenDevice.reportPending(forAccount, "positions", positions);
+    spokenDevice.reportPending(forAccount, "dismissals", dismissals);
+  }
+
   /** Shows the Places of an account that is signed in, or only those of the kind that changed. */
   function showPlaces(forAccount: SourceDetails, kind?: SpokenItem["kind"]) {
     if (!places || !spokenOwner || !isSameAccount(forAccount, spokenOwner)) return;
-    if (spokenDevice.reportPending) {
-      const unsent = places.unsent(spokenOwner);
-      spokenDevice.reportPending(
-        spokenOwner,
-        "positions",
-        unsent.filter((place) => place.pending !== undefined).length,
-      );
-      spokenDevice.reportPending(
-        spokenOwner,
-        "dismissals",
-        unsent.filter(isUnsentDismissal).length,
-      );
-    }
+    reportWaiting(spokenOwner);
     if (kind !== "episode") store.setState({ bookPlaces: places.of(spokenOwner, "book") });
     if (kind !== "book") spokenDevice.library.shows.followPlaces(places.of(spokenOwner, "episode"));
     showParked();
@@ -1117,7 +1111,12 @@ export const startListening = Effect.fnUntraced(function* (resolve: PlaybackPlan
   );
   // At once, because a headset may have started the app, and before the Queue, because it can be Parked.
   if (spokenDevice) {
-    yield* followSpokenAccount(spokenDevice.connection.getState().source);
+    const { source, remembered } = spokenDevice.connection.getState();
+    if (!source && remembered && places && spokenDevice.reportPending) {
+      yield* places.read;
+      reportWaiting(remembered);
+    }
+    yield* followSpokenAccount(source);
     yield* accountsOf(spokenDevice.connection).pipe(
       Stream.runForEach(followSpokenAccount),
       Effect.forkScoped,

@@ -1,6 +1,7 @@
 import {
   BooksAndShowsSource,
   SpokenOnDevice,
+  followSourceRetries,
   makeFetchNetwork,
   makeHome,
   makeNotices,
@@ -83,10 +84,12 @@ export const activeTab = Effect.runSync(
           tell: notices.show,
           clearNotice: notices.clear,
           reportPending: music.reportPending,
+          reportProblem: music.reportLibraryProblem,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
           openCovers: openBrowserCovers("book-covers"),
+          reportProblem: spoken.reportLibraryProblem,
         });
         const runLibrary = yield* FiberSet.makeRuntime();
         let retryProgress = Effect.void;
@@ -108,35 +111,20 @@ export const activeTab = Effect.runSync(
           void runLibrary(retryProgress);
         };
         const connectionChanged = () => {
-          void runLibrary(music.retry);
-          void runLibrary(spoken.retry);
+          void runLibrary(music.checkAgain);
+          void runLibrary(spoken.checkAgain);
         };
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             document.addEventListener("visibilitychange", visibility);
             window.addEventListener("online", connectionChanged);
-            window.addEventListener("online", refresh);
             window.addEventListener("offline", connectionChanged);
             window.addEventListener("focus", refresh);
-            const stopMusic = music.onRecovery(() => {
-              void runLibrary(musicLibrary.retryLibrary);
-              void runLibrary(musicLibrary.refreshEdits);
-            });
-            const stopSpoken = spoken.onRecovery(() => {
-              void runLibrary(booksAndShows.retryLibraries);
-              void runLibrary(booksAndShows.refresh);
-              if (bookmarks) void runLibrary(bookmarks.refresh);
-              if (upNext) void runLibrary(upNext.refresh);
-              void runLibrary(retryProgress);
-            });
             return () => {
               document.removeEventListener("visibilitychange", visibility);
               window.removeEventListener("online", connectionChanged);
-              window.removeEventListener("online", refresh);
               window.removeEventListener("offline", connectionChanged);
               window.removeEventListener("focus", refresh);
-              stopMusic();
-              stopSpoken();
             };
           }),
           (stop) => Effect.sync(stop),
@@ -178,6 +166,8 @@ export const activeTab = Effect.runSync(
         upNext = core.upNext;
         if (bookmarks) yield* bookmarks.setForeground(!document.hidden);
         if (upNext) yield* upNext.setForeground(!document.hidden);
+        const sources = { music, "books-and-shows": spoken };
+        yield* followSourceRetries(sources, musicLibrary, booksAndShows, core);
         return {
           core,
           libraries: {
@@ -190,7 +180,7 @@ export const activeTab = Effect.runSync(
             core.state,
             { music: music.state, spoken: spoken.state },
           ),
-          sources: { music, "books-and-shows": spoken },
+          sources,
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),

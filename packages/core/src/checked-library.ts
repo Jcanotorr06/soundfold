@@ -7,7 +7,7 @@ import type { makeKeptItems, StoredKind } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
 import { makeLibraryRetry } from "./retrying.ts";
-import type { SourceDetails } from "./source-connection.ts";
+import type { ReportLibraryProblem, SourceDetails } from "./source-connection.ts";
 import type { LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
@@ -35,6 +35,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   read,
   put,
   forget,
+  reportProblem,
 }: {
   readonly name: "books" | "shows";
   readonly storage: StorageService;
@@ -48,6 +49,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   readonly put: (part: Arriving, put: Put) => void;
   /** Hears of every change. */
   readonly forget: () => void;
+  readonly reportProblem?: ReportLibraryProblem | undefined;
 }) {
   const store = createStore<LibraryState>(() => ({ version: 0, status: "opening", share: 0 }));
   const copy = yield* makeLibraryCopy(name, storage, kinds);
@@ -122,10 +124,12 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       publish(false, { status: status() });
     }),
     /** Goes on trying until the copy is as the server has it. */
-    check: retry.run(
-      logOperation(`command.library.check-${name}`, check),
-      ({ reason }) => reason !== "sign-in-required",
-    ),
+    check: (owner: SourceDetails) =>
+      retry.run(
+        logOperation(`command.library.check-${name}`, check),
+        ({ reason }) => reason !== "sign-in-required",
+        (error) => reportProblem?.(owner, name, error?.reason),
+      ),
     retry: retry.wake,
   };
 });

@@ -25,8 +25,8 @@ export function HomeScreen() {
   const tell = () => setPastLines(scrolled.current >= end.current);
   const rest = (
     <>
-      <SourceLibraryStatus kind="music" />
-      <SourceLibraryStatus kind="books-and-shows" />
+      <SourceLibraryStatus kind="music" onHome />
+      <SourceLibraryStatus kind="books-and-shows" onHome />
       <HomeSections />
       <View className="mt-section">
         {/* The bottom bar has no room for it. */}

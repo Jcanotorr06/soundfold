@@ -5,6 +5,7 @@ import {
   connectedMediums,
   libraryOrders,
   mediumToBrowse,
+  sourceKindOf,
 } from "@soundfold/core";
 import { libraryHeading } from "@soundfold/text";
 import { type ReactNode, useState } from "react";
@@ -56,7 +57,7 @@ export function LibraryScreen() {
         {t`Library`}
       </Text>
       {choice}
-      {medium && <SourceLibraryStatus kind={medium === "music" ? "music" : "books-and-shows"} />}
+      {medium && <SourceLibraryStatus kind={sourceKindOf(medium)} />}
     </>
   );
   if (medium === "music") return <Music>{heading}</Music>;

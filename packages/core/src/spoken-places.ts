@@ -286,6 +286,16 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
         (place) =>
           (place.pending !== undefined || isUnsentDismissal(place)) && isSameAccount(place, owner),
       ),
+    waiting: (owner: SourceDetails) => {
+      let positions = 0;
+      let dismissals = 0;
+      for (const place of places) {
+        if (!isSameAccount(place, owner)) continue;
+        if (place.pending !== undefined) positions += 1;
+        if (isUnsentDismissal(place)) dismissals += 1;
+      }
+      return { positions, dismissals };
+    },
     put: ({ address, username }: SourceDetails, place: SpokenPlace) => {
       places = withPlace(places, { address, username, ...place });
     },

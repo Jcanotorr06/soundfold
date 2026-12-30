@@ -12,7 +12,12 @@ import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
 import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
-import { accountsOf, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import {
+  accountsOf,
+  type ReportLibraryProblem,
+  type SourceDetails,
+  type SourceStatus,
+} from "./source-connection.ts";
 import {
   Book,
   BookCollection,
@@ -48,7 +53,11 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
   > &
     Partial<Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome">>,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
-  device: { readonly storage: StorageService; readonly openCovers: OpenCovers },
+  device: {
+    readonly storage: StorageService;
+    readonly openCovers: OpenCovers;
+    readonly reportProblem?: ReportLibraryProblem;
+  },
 ) {
   const storage = yield* openStoredData().pipe(
     Effect.provideService(Storage, device.storage),
@@ -89,6 +98,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       put(bookKinds.collections, part.collections);
     },
     forget: forgetBooks,
+    reportProblem: device.reportProblem,
   });
 
   // Each brings along hundreds of Episodes.
@@ -109,6 +119,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     read: () => source.readShows(shows.get),
     put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
     forget: forgetShows,
+    reportProblem: device.reportProblem,
   });
 
   const noteTime = Effect.map(Clock.currentTimeMillis, (time) => {
@@ -161,9 +172,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     const keepBooks = Effect.andThen(
       // Progress is loaded with the Books.
       books.open(owner, () => showsLibrary.changed()),
-      Effect.all([books.check, followProgress], { concurrency: "unbounded", discard: true }),
+      Effect.all([books.check(owner), followProgress], { concurrency: "unbounded", discard: true }),
     );
-    const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check);
+    const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check(owner));
     yield* Effect.all([keepBooks, keepShows], { concurrency: "unbounded", discard: true });
   });
 
