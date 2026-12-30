@@ -3,6 +3,8 @@ import type { ComponentProps, ReactNode } from "react";
 import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 
+import { useKeptFocus } from "../shell/page.tsx";
+
 const PANEL = "side-panel";
 const BUTTON = "side-panel-button";
 
@@ -55,6 +57,7 @@ export function SidePanel({
   /** Draws the list, with the button that closes the panel in it. */
   readonly children: (closeButton: ReactNode) => ReactNode;
 }) {
+  const panel = useKeptFocus<HTMLElement>();
   function closeAndGoBack() {
     document.getElementById(buttonId)?.focus();
     close();
@@ -62,6 +65,7 @@ export function SidePanel({
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape in any part of it closes it.
     <aside
+      ref={panel}
       id={PANEL}
       aria-label={name}
       className={`fixed end-0 top-(--covered-top) bottom-(--covered-bottom) w-88 border-s bg-background wrap-anywhere max-md:hidden ${className}`}

@@ -1,6 +1,7 @@
 import "../styles.css";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { playerCover } from "@soundfold/core";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
@@ -9,7 +10,7 @@ import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
-import { CoreContext, useCurrentTrack, useListening } from "../playback/use-player.ts";
+import { CoreContext, useListening } from "../playback/use-player.ts";
 import { HomeContext } from "../shell/use-home.ts";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
@@ -41,11 +42,10 @@ export default function RootLayout() {
   );
 }
 
-/** Lights the player, open or collapsed, from the cover of what is played. */
+/** Lights the player, open or collapsed, from the cover of what is played, or of the first thing it offers. */
 function PlayerLight({ children }: { readonly children: ReactNode }) {
-  const spokenCoverId = useListening(({ book, episode }) => (book ?? episode?.show)?.coverId);
-  const track = useCurrentTrack();
-  // Books and Shows share their covers.
-  const cover = useCoverSource(track ? track.coverId : spokenCoverId, track ? "music" : "books");
+  const coverId = useListening((state) => playerCover(state)?.coverId);
+  const library = useListening((state) => playerCover(state)?.library);
+  const cover = useCoverSource(coverId, library);
   return <CoverLight cover={cover}>{children}</CoverLight>;
 }

@@ -7,6 +7,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { Text } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
+import { OffersInBar, useOffers } from "./offers.tsx";
 import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import {
@@ -17,8 +18,23 @@ import {
   useListening,
 } from "./use-player.ts";
 
-/** What is played, as a card above the navigation. It is there once there is a Queue, a Book or an Episode. */
+/**
+ * What is played, as a card above the navigation. It is there once there is a Queue, a Book or an Episode.
+ * When that has ended, what to carry on with takes its place.
+ */
 export function PlayerBar() {
+  if (useOffers().length === 0) return <CurrentBar />;
+  return (
+    <Lit className={barClassName}>
+      <OffersInBar />
+    </Lit>
+  );
+}
+
+// The border and the padding are 8 dp together.
+const barClassName = "mx-3 mb-2 overflow-hidden rounded-2xl border border-border shadow-lg";
+
+function CurrentBar() {
   const { t } = useLingui();
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
@@ -36,8 +52,7 @@ export function PlayerBar() {
   // At larger text sizes both wrap, and the card grows.
   const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
   return (
-    // The border and the padding are 8 dp together.
-    <Lit className="mx-3 mb-2 overflow-hidden rounded-2xl border border-border shadow-lg">
+    <Lit className={barClassName}>
       <View className="flex-row flex-wrap items-center justify-end p-1.75">
         <View className="min-w-40 flex-1 flex-row items-center gap-3">
           <Pressable

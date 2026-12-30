@@ -26,8 +26,10 @@ import { GoToAlbumItem } from "../library/track-menu-items.tsx";
 import { type LibraryKind, useCoverSource } from "../library/use-library.ts";
 import { useTheme } from "../settings/use-theme.ts";
 import { NoticeStrip } from "../shell/notice-strip.tsx";
+import { useKeptFocus } from "../shell/page.tsx";
 import { BookmarkButton } from "./bookmark-editor.tsx";
 import { ChaptersList } from "./chapters-list.tsx";
+import { OffersInPlayer, useOffers } from "./offers.tsx";
 import { ParkedCovers } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
@@ -42,15 +44,23 @@ import {
 } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
+const nothing = { track: undefined, book: undefined, episode: undefined };
+
 /** The full-screen player. It fills the window by itself, without the navigation and the bottom bar. */
 export function PlayerPage() {
   const { t } = useLingui();
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  const track = useCurrentTrack();
-  const book = useCurrentBook();
-  const episode = useCurrentEpisode();
+  const hasOffers = useOffers().length > 0;
+  const current = {
+    track: useCurrentTrack(),
+    book: useCurrentBook(),
+    episode: useCurrentEpisode(),
+  };
+  // What has ended steps aside, with its menu and the Parked covers, which are offered now.
+  const { track, book, episode } = hasOffers ? nothing : current;
   const playing = useListening(isPlaying) ?? false;
+  const theme = useTheme();
   const name = t`Player`;
   return (
     <Lit fillsWindow drifting={playing} className="min-h-dvh">
@@ -74,7 +84,7 @@ export function PlayerPage() {
             <Icon name="caretDown" />
           </Button>
           <div className="flex items-center gap-2">
-            <ParkedCovers />
+            {!hasOffers && <ParkedCovers />}
             {track && (
               <MenuButton
                 name={track.title}
@@ -119,7 +129,16 @@ export function PlayerPage() {
           {book && <PlayingBook key={book.id} book={book} />}
           {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
           {episode && <PlayingEpisode key={episode.id} episode={episode} />}
-          {!track && !book && !episode && <NothingYet />}
+          {hasOffers ? (
+            <>
+              <Colors colors={basePalette[theme]}>
+                <NoticeStrip />
+              </Colors>
+              <OffersInPlayer />
+            </>
+          ) : (
+            !track && !book && !episode && <NothingYet />
+          )}
         </div>
       </main>
     </Lit>
@@ -160,9 +179,11 @@ function Playing({
   const [open, showList] = useState<"main" | "extra">();
   const isListOpen = open === "main" && Boolean(list);
   const isExtraOpen = open === "extra" && Boolean(extraList);
+  const part = useKeptFocus<HTMLDivElement>();
   return (
     // The glow reaches 16% past the cover, and text is only readable beside it.
     <div
+      ref={part}
       className={
         isListOpen || isExtraOpen
           ? "[--cover:min(18dvh,10rem)]"

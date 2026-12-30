@@ -47,7 +47,7 @@ export interface KeptQueue {
   readonly listening?: TrackListening;
   /** When it was last heard on this device. Missing until it is. */
   readonly leftAt?: number;
-  /** Its last Track was heard to the end. Only known until the app closes, and then it is at its start. */
+  /** Its last Track was heard to the end. Its Place is its start. */
   readonly ended?: boolean;
 }
 
@@ -93,6 +93,7 @@ const PlaceRecord = Schema.fromJsonString(
     repeat: Schema.optionalKey(RepeatWay),
     listening: Schema.optionalKey(TrackListening),
     leftAt: Schema.optionalKey(Schema.Finite),
+    ended: Schema.optionalKey(Schema.Boolean),
   }),
 );
 
@@ -169,12 +170,13 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     repeat,
     listening,
     leftAt,
+    ended,
   }: KeptQueue): ReadonlyArray<StorageChange> {
     const queue = { address, username, tracks, unshuffled };
     return [
       // A Place without its Queue would be one in another Queue, so a new one takes both.
       ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt }) },
+      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt, ended }) },
     ];
   }
 
@@ -228,6 +230,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         place: placeIn(track, place.value),
         ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
         ...(place.value.leftAt === undefined ? {} : { leftAt: place.value.leftAt }),
+        ...(place.value.ended ? { ended: true } : {}),
       };
       return saved;
     }),

@@ -372,11 +372,16 @@ async function prepareAudiobookshelf() {
   }
   const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
   // Journeys play these. The next round and the tests need them as new as they were.
-  const played = new Set([idOf(first, "A Long Séjour"), ...rows(episodes).map(({ id }) => id)]);
+  const played = new Set([
+    idOf(first, "A Long Séjour"),
+    idOf(more, "First Light"),
+    idOf(more, "Night Tide"),
+    ...rows(episodes).map(({ id }) => id),
+  ]);
   for (const { id, libraryItemId, episodeId } of rows(mediaProgress)) {
     if (!played.has(episodeId ?? libraryItemId)) continue;
     // Without a body it would be a GET.
-    // oxlint-disable-next-line eslint/no-await-in-loop -- There are three at most.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- There are five at most.
     const removed = await request(
       `${api}/me/progress/${String(id)}`,
       {},

@@ -127,6 +127,11 @@ export function makeShowViews(
     /** The other Episodes of its Show, the newest first. */
     othersThan: ({ id, showId }: Pick<Episode, "id" | "showId">) =>
       others.get(id, () => episodesOf(showId).filter((other) => other.id !== id)),
+    /** The next newer Episode of the same Show that isn't finished. One without a date isn't known to be newer. */
+    nextInShow: ({ showId, publishedAt }: Pick<Episode, "showId" | "publishedAt">) =>
+      publishedAt === undefined
+        ? undefined
+        : episodesOf(showId, true).findLast((one) => (one.publishedAt ?? 0) > publishedAt),
     /** Those published lately that weren't started. One without a date isn't known to be new. */
     newEpisodes: (order: EpisodeOrder) =>
       fresh.get(order, () => {

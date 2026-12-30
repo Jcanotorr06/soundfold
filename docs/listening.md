@@ -11,7 +11,7 @@ One Medium is current. The others stay Parked until the listener finishes, repla
 - Soundfold sends the latest saved Place in a Book or an Episode to Audiobookshelf during playback and on pause. If the Source cannot be reached, the latest Place stays pending on the device, including through an app restart.
 - Up to two Mediums can be Parked at once, with no time limit. The device saves which ones, and which was played latest, so they are still there after the app was killed.
 - Playing another Book replaces the one that is current or Parked, and an Episode does the same.
-- A Queue that has ended is Parked at its start, because nothing else brings it back. A finished Book or Episode isn't Parked.
+- A Queue that has ended is Parked at its start once something else plays, because nothing else brings it back. A finished Book or Episode isn't Parked.
 - Dismissing hides the offer to resume and keeps the position. A Dismissed Queue becomes a [Recent Queue](#the-queue). Adding music then starts a new Queue.
 
 **Where a Dismissal applies.** Dismissing a Book or Episode applies on every device, because Audiobookshelf stores it. It also leaves "continue listening" in Audiobookshelf's own apps, and playing it again brings it back. Audiobookshelf's `items-in-progress` call ignores this, so filter its results. Dismissing music applies to that device only.
@@ -26,7 +26,7 @@ A Dismissal made offline is sent later, unless the Book or Episode was played on
 - Shuffle and repeat belong to the Queue. A new Queue starts with both off, apart from one started with **Shuffle**.
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
 - The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place. Resuming a saved Track continues the same pass for [counting plays](library-data.md#edits).
-- A Queue that has ended is kept too, and Play starts it over.
+- A Queue that has ended is kept too, still ended, and Play starts it over.
 - The Queue belongs to one account. Another one doesn't see it. Playing something there replaces it, and it becomes a Recent Queue that only its own account sees.
 
 ### What goes in the Queue
@@ -41,7 +41,7 @@ A Dismissal made offline is sent later, unless the Book or Episode was played on
 - **Removing the current Track** goes on with the next one. If it was the last, the Queue is paused at its first Track, or goes around if it repeats. Removing the only Track leaves no Queue.
 - **Shuffle** keeps the current Track, puts it first and mixes the rest. Turning it off puts the Tracks back in the order they were added, where the current one plays on. A Track added while shuffled then comes after the Track it was put behind.
 - **Repeat** goes from off to the whole Queue, to the current Track, and back to off. Next and Previous still change Track while one repeats. While the Queue repeats, Next on the last Track goes to the first.
-- **After the Queue has ended,** a change leaves it paused at its first Track, or at the first one that was added.
+- **After the Queue has ended,** a change leaves it paused at its first Track, or at the first one that was added. It is current again, so nothing is offered in its place any more.
 
 ### Instant mix
 
@@ -51,11 +51,13 @@ Navidrome finds the similar Tracks through outside services, so its answer can b
 
 ## Episodes and Up Next
 
-Up Next is lined up by hand from any Show. Episodes can be added first or last, reordered and removed, and leave when finished. Playing some other Episode leaves Up Next alone. The interrupted Episode keeps its position but isn't put back in the list.
+Up Next is lined up by hand from any Show. Episodes can be added first or last, reordered and removed, and leave when finished, also when that happened in another app. One that is added again after it was finished stays until it is finished again. Playing some other Episode leaves Up Next alone. The interrupted Episode keeps its position but isn't put back in the list.
 
 Adding an Episode already in Up Next moves it to the chosen end of the list.
 
-When Up Next is empty, auto-play moves to the next unfinished Episode of the same Show that the server holds, published after the one just heard. It is on by default and can be switched off per Show.
+When Up Next is empty, auto-play moves to the next unfinished Episode of the same Show that the server holds, published after the one just heard. It is on by default and can be switched off per Show. That only stops the Show's own next Episode, and Up Next still plays. The setting belongs to the device and the account.
+
+Marking the current Episode as finished counts as hearing it to the end. If it was playing, the next one plays. If it was paused, nothing starts, and the next one is offered.
 
 When auto-play passes over Episodes the server doesn't hold, an admin sees a brief notice, such as "Skipped 2 Episodes not on your server". Other accounts get none, because Soundfold can't see the gap for them. The notice uses the [stored feed](subscribing-and-fetching.md#episodes-the-server-doesnt-hold) and never waits for a new one. With no stored feed there is no notice.
 
@@ -73,8 +75,10 @@ On the phone, additions, removals and moves work offline. On reconnect, read the
 | --- | --- |
 | Queue | Stop, and offer the most recently Parked Medium, with the other a tap away |
 | Episode | Play Up Next, then the Show's next newer Episode, then stop and offer what is Parked |
-| Book | Mark it finished, stop, and offer the next Book in the series, or else what is Parked |
+| Book | Mark it finished, stop, and offer the next Book in the series, if there is one, then what is Parked |
 | Sleep timer | Pause. No auto-play and no offers, and the Medium stays current |
+
+The next Book is the first unfinished one with a higher number than the one just heard. A Book without a number has none, and one that was Dismissed isn't offered. An Episode that would follow but didn't start, such as after one that was marked finished while paused, is offered first. What ended, and so what is offered, is still there after the app was closed or killed.
 
 A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book or Episode while it is paused, so a short pause can still resume right away. The menu of a Book or an Episode can also mark it unfinished, leaving it at the beginning.
 
@@ -138,6 +142,7 @@ The most recent listening wins here too. This section applies to any client that
 | Speed | Each Book and each Show, from one default for Books and one for Shows | 1× | 0.5× to 3×, in steps of 0.1 |
 | Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
 | Going back when [resuming](#resuming) | Books and Episodes | On | On or off |
+| [Auto-play](#episodes-and-up-next) | Each Show | On | On or off |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |

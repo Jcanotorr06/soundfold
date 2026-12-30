@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import type * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
@@ -63,17 +64,29 @@ export interface BookmarkSpot {
   readonly savedTitle?: string;
 }
 
+/** A Book that comes after another in a series, and what it is in there. */
+export type NextInSeries = { readonly book: Book; readonly series: Book["series"][number] };
+
 /** What the core needs to play Books and Episodes and to keep each one's Place on the device. */
 export interface SpokenOnDeviceService {
   readonly connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">;
   readonly library: {
     readonly books: SpokenLibrary & {
       readonly book: (id: string) => Book | undefined;
+      /** The next one by number in a series that the Book is in, leaving out those that are finished. */
+      readonly nextInSeries: (
+        book: Book,
+        isFinished: (other: Book) => boolean,
+      ) => NextInSeries | undefined;
       /** Those of Shows too. */
       readonly covers: Pick<Effect.Success<ReturnType<typeof makeCovers>>, "shown" | "load">;
     };
     readonly shows: SpokenLibrary & {
       readonly episode: (id: string) => EpisodeInShow | undefined;
+      /** The next newer Episode of the same Show that isn't finished. */
+      readonly nextInShow: (episode: EpisodeInShow) => EpisodeInShow | undefined;
+      /** The ID of each Episode that turns out to be finished on the server. */
+      readonly finished: Stream.Stream<string>;
       /** Hears where the listener is in each Episode, by its ID, whenever that changes. */
       readonly followPlaces: (places: ReadonlyMap<string, SpokenPlace>) => void;
     };
@@ -159,10 +172,16 @@ const SPEEDS = { area: "places", key: "shows/speeds" } as const;
 const SpeedsRecord = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, speed: Schema.Finite })),
 );
+/** Whether the next Episode of a Show plays by itself, for those where that was changed. */
+const AUTO_PLAY = { area: "places", key: "shows/auto-play" } as const;
+const AutoPlayRecord = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, on: Schema.Boolean })),
+);
 
 type OwnedPlace = (typeof PlacesRecord.Type)[number];
 type LastSpoken = typeof LastRecord.Type;
 type ShowSpeed = (typeof SpeedsRecord.Type)[number];
+type ShowAutoPlay = (typeof AutoPlayRecord.Type)[number];
 
 export const isSameItem = (one: SpokenItem, other: SpokenItem) =>
   one.kind === other.kind && one.id === other.id;
@@ -170,9 +189,12 @@ const withPlace = (places: ReadonlyArray<OwnedPlace>, place: OwnedPlace) => [
   place,
   ...places.filter((other) => !isSameItem(other.item, place.item) || !isSameAccount(other, place)),
 ];
-const withSpeed = (speeds: ReadonlyArray<ShowSpeed>, speed: ShowSpeed) => [
-  speed,
-  ...speeds.filter((other) => other.showId !== speed.showId || !isSameAccount(other, speed)),
+const withShow = <Kept extends ShowSpeed | ShowAutoPlay>(
+  shows: ReadonlyArray<Kept>,
+  show: Kept,
+) => [
+  show,
+  ...shows.filter((other) => other.showId !== show.showId || !isSameAccount(other, show)),
 ];
 
 const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
@@ -181,8 +203,8 @@ const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
 ];
 
 /**
- * Saves where the listener is in each Book and Episode, which one is current, which are Parked and how
- * fast each Show plays, and finds them again.
+ * Saves where the listener is in each Book and Episode, which one is current, which are Parked, how fast
+ * each Show plays and whether its next Episode plays by itself, and finds them again.
  */
 export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageService) {
   const storage = yield* openStoredData().pipe(
@@ -197,6 +219,8 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   let savedLast = last;
   let speeds: ReadonlyArray<ShowSpeed> = [];
   let savedSpeeds = speeds;
+  let autoPlay: ReadonlyArray<ShowAutoPlay> = [];
+  let savedAutoPlay = autoPlay;
   let isRead = false;
 
   const readPlaces = Effect.gen(function* () {
@@ -206,21 +230,31 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(storedSpeeds);
     if (storedSpeeds !== undefined && Option.isNone(foundSpeeds))
       yield* Effect.logError("show-speeds.read");
+    const storedAutoPlay = yield* storage.read(AUTO_PLAY);
+    const foundAutoPlay = Schema.decodeUnknownOption(AutoPlayRecord)(storedAutoPlay);
+    if (storedAutoPlay !== undefined && Option.isNone(foundAutoPlay))
+      yield* Effect.logError("show-auto-play.read");
     savedPlaces = Option.getOrElse(found, () => []);
     // Usually there are none yet. After a failed read, there can be newer ones.
     places = places.reduce(withPlace, savedPlaces);
     savedSpeeds = Option.getOrElse(foundSpeeds, () => []);
-    speeds = speeds.reduce(withSpeed, savedSpeeds);
+    speeds = speeds.reduce(withShow, savedSpeeds);
+    savedAutoPlay = Option.getOrElse(foundAutoPlay, () => []);
+    autoPlay = autoPlay.reduce(withShow, savedAutoPlay);
     isRead = true;
     return stored === undefined || Option.isSome(found);
   });
 
   const write = Effect.suspend(() => {
     const [saving, savingLast, savingSpeeds] = [places, last, speeds];
+    const savingAutoPlay = autoPlay;
     const changes = [
       ...(saving === savedPlaces ? [] : [{ ...PLACES, value: JSON.stringify(saving) }]),
       ...(savingLast === savedLast ? [] : [{ ...LAST, value: JSON.stringify(savingLast) }]),
       ...(savingSpeeds === savedSpeeds ? [] : [{ ...SPEEDS, value: JSON.stringify(savingSpeeds) }]),
+      ...(savingAutoPlay === savedAutoPlay
+        ? []
+        : [{ ...AUTO_PLAY, value: JSON.stringify(savingAutoPlay) }]),
     ];
     if (changes.length === 0) return Effect.void;
     return storage.write(changes).pipe(
@@ -229,6 +263,7 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           savedPlaces = saving;
           savedLast = savingLast;
           savedSpeeds = savingSpeeds;
+          savedAutoPlay = savingAutoPlay;
         }),
       ),
     );
@@ -307,7 +342,15 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           .map(({ showId, speed }) => [showId, speed]),
       ),
     putSpeed: ({ address, username }: SourceDetails, showId: string, speed: number) => {
-      speeds = withSpeed(speeds, { address, username, showId, speed });
+      speeds = withShow(speeds, { address, username, showId, speed });
+    },
+    /** The Shows whose next Episode doesn't play by itself, by their IDs. */
+    showsWithoutAutoPlay: (owner: SourceDetails): ReadonlySet<string> =>
+      new Set(
+        autoPlay.filter((one) => !one.on && isSameAccount(one, owner)).map(({ showId }) => showId),
+      ),
+    putAutoPlay: ({ address, username }: SourceDetails, showId: string, on: boolean) => {
+      autoPlay = withShow(autoPlay, { address, username, showId, on });
     },
     /**
      * Saves one at a time, and always the latest. Places that couldn't be read are read first, because
@@ -348,6 +391,14 @@ export const isUnsentDismissal = ({ dismissed }: Pick<SpokenPlace, "dismissed">)
 /** Whether the server has something later than this device had seen when it did something at that time. */
 const isLaterThan = ({ updatedAt }: Progress, { serverTime }: SpokenPlace, at: number) =>
   updatedAt > (serverTime ?? -Infinity) && updatedAt > at;
+
+/** Whether the server says that it was finished otherwise than by what this device told it. */
+export const isFinishedElsewhere = (
+  place: SpokenPlace | undefined,
+  progress: Progress | undefined,
+) =>
+  !place?.finished ||
+  (progress !== undefined && !place.pending && isLaterThan(progress, place, -Infinity));
 
 /** Whether resuming it is no longer offered. Playing it, on any device, brings it back. */
 export function isDismissed(place: SpokenPlace | undefined, progress: Progress | undefined) {

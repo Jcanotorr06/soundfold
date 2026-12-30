@@ -1,0 +1,113 @@
+appId: io.github.jcanotorr06.soundfold
+name: Goes on with the next Episode by itself, and offers the next Book of a series
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: flows/connect-audiobookshelf.yaml
+- extendedWaitUntil:
+    visible: Welcome to Soundfold
+    timeout: 20000
+- tapOn: Library
+- tapOn: ^Shows$
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: Auto-play the next Episode
+    centerElement: true
+- assertVisible:
+    text: Auto-play the next Episode
+    checked: true
+- waitForAnimationToEnd
+- takeScreenshot: show-with-auto-play
+- scrollUntilVisible:
+    element: Play Épisode 2
+    centerElement: true
+# The Episodes are 20 seconds long.
+- tapOn:
+    text: Play Épisode 2
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Épisode 2, The Signal 2
+    timeout: 15000
+- extendedWaitUntil:
+    visible: Épisode 10, The Signal 2
+    timeout: 40000
+
+# Once that is switched off, it stops at the end. Nothing is Parked, so nothing is offered either.
+- scrollUntilVisible:
+    element: Auto-play the next Episode
+    direction: UP
+    centerElement: true
+- tapOn:
+    text: Auto-play the next Episode
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    text: Auto-play the next Episode
+    checked: false
+- scrollUntilVisible:
+    element: Play Épisode 2
+    centerElement: true
+- tapOn:
+    text: Play Épisode 2
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Épisode 2, The Signal 2
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ^Play$
+    timeout: 40000
+- assertVisible: Épisode 2, The Signal 2
+
+# A Book of 20 seconds, with another one after it in the series.
+- openLink: soundfold://library
+- scrollUntilVisible:
+    element: ^Books$
+    direction: UP
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn:
+    text: ^Books$
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: First Light, Ana Núñez
+    centerElement: true
+- tapOn: First Light, Ana Núñez
+- scrollUntilVisible:
+    element: Book 2 of The Voyages
+    centerElement: true
+# The first from the top. The collapsed player has a button of the same name.
+- tapOn:
+    text: ^Play$
+    index: 0
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: First Light has ended.*
+    timeout: 60000
+- tapOn:
+    text: Home
+    index: 0
+- assertVisible: First Light has ended
+- assertVisible: Play Night Tide.*
+- waitForAnimationToEnd
+- takeScreenshot: next-book-on-home
+
+# It is still offered after a restart, and nothing has started.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: First Light has ended
+    timeout: 15000
+- tapOn:
+    text: Play Night Tide.*
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ^Pause$
+    timeout: 15000
+- assertNotVisible: First Light has ended

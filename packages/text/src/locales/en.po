@@ -193,6 +193,10 @@ msgid "{spoken} left"
 msgstr "{spoken} left"
 
 #: packages/text/src/index.ts
+msgid "{title} has ended"
+msgstr "{title} has ended"
+
+#: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
 
@@ -367,6 +371,11 @@ msgstr "Author"
 msgid "Authors"
 msgstr "Authors"
 
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Auto-play the next Episode"
+msgstr "Auto-play the next Episode"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Automatic: by album when one plays in order"
@@ -433,6 +442,11 @@ msgstr "Cancel"
 #: apps/web/src/sources/source-settings.tsx
 msgid "Cancel {name} sign-in"
 msgstr "Cancel {name} sign-in"
+
+#: apps/android/src/playback/offers.tsx
+#: apps/web/src/player/offers.tsx
+msgid "Carry on with"
+msgstr "Carry on with"
 
 #: packages/text/src/index.ts
 msgid "Chapter {number}"
@@ -889,6 +903,15 @@ msgid "Next Chapter"
 msgstr "Next Chapter"
 
 #: packages/text/src/index.ts
+msgid "Next Episode"
+msgstr "Next Episode"
+
+#. placeholder {0}: series.title
+#: packages/text/src/index.ts
+msgid "Next in {0}"
+msgstr "Next in {0}"
+
+#: packages/text/src/index.ts
 msgid "No app on this device could open the link."
 msgstr "No app on this device could open the link."
 
@@ -978,9 +1001,11 @@ msgstr "Off"
 msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
+#: apps/android/src/playback/offers.tsx
 #: apps/android/src/playback/player-bar.tsx
 #: apps/android/src/shell/listening-lines.tsx
 #: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/player/offers.tsx
 #: apps/web/src/shell/listening-lines.tsx
 msgid "Open the player"
 msgstr "Open the player"
@@ -1024,6 +1049,7 @@ msgstr "Play"
 
 #: apps/android/src/library/episode-list.tsx
 #: apps/web/src/library/episode-list.tsx
+#: packages/text/src/index.ts
 msgid "Play {title}"
 msgstr "Play {title}"
 
@@ -1040,6 +1066,7 @@ msgid "Played"
 msgstr "Played"
 
 #: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/player/offers.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Player"
 msgstr "Player"
@@ -1474,6 +1501,10 @@ msgstr "The playback command failed."
 #: packages/text/src/index.ts
 msgid "The playlist change could not be saved on this device."
 msgstr "The playlist change could not be saved on this device."
+
+#: packages/text/src/index.ts
+msgid "The Queue has ended"
+msgstr "The Queue has ended"
 
 #: packages/text/src/index.ts
 msgid "The server refused the connection. Check the address and the server's access settings."

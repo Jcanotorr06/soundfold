@@ -301,6 +301,25 @@ it.effect("Pick up again leaves out what is current or Parked, also right after 
   }),
 );
 
+it.effect("Pick up again leaves out the next Book of a series while Home offers it", () =>
+  Effect.gen(function* () {
+    const volume = (id: string, sequence: string) =>
+      book(id, { series: [{ title: "The Atlas", sequence }] });
+    const app = yield* openApp(
+      {
+        books: [volume("one", "1"), volume("two", "2"), book("tides")],
+        progress: [heard("book", "two", TODAY - DAY), heard("book", "tides", TODAY - 2 * DAY)],
+      },
+      yield* makePretendStorage,
+    );
+    yield* app.playBook("one");
+    yield* app.listen(1);
+    expect(pickedUp(app.home.pickUpAgain())).toEqual(["Book two", "Book tides"]);
+    yield* app.markFinished({ kind: "book", id: "one" }, true);
+    expect(pickedUp(app.home.pickUpAgain())).toEqual(["Book tides"]);
+  }),
+);
+
 const added = (items: ReadonlyArray<JustAddedItem>) =>
   items.map((item) => (item.kind === "album" ? item.album : item.book).title);
 

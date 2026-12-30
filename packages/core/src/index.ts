@@ -33,12 +33,14 @@ export {
   type ListeningLine,
   listeningLine,
   type ListeningState,
+  type Offer,
   type Parked,
   parkedLine,
   playedShare,
   shareOf,
   hasLines,
   coversOf,
+  playerCover,
 } from "./listening.ts";
 export {
   albumOrders,

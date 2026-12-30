@@ -100,7 +100,7 @@ Use this reference when generating UI. The project guides define the design, scr
 | `cover-edge` | `#16181B29` | `#F1F2F329` | Faint artwork edge, with alpha |
 | `backdrop` | `#00000080` | `#00000080` | Scrim behind an Android menu |
 
-Home, Library, Search, Settings, navigation, notices, and the wide side panel use the base palette. The open player and its lists use the playing cover's light. The collapsed player and wide playback bar keep that lighting still. An eligible item page uses its own cover for the header fade and main action, and returns to the base palette before the list starts. Use the neutral fallback when the cover is absent, unreadable, or effectively grey. Keep destructive actions red. The device selects light or dark by default, with a Settings override. TV stays dark and follows the cover in focus. [Color rules and cover-light calculation](visual-design.md#color)
+Home, Library, Search, Settings, navigation, notices, and the wide side panel use the base palette. The open player and its lists use the playing cover's light, or the first offer's once something has ended. The collapsed player and wide playback bar keep that lighting still. An eligible item page uses its own cover for the header fade and main action, and returns to the base palette before the list starts. Use the neutral fallback when the cover is absent, unreadable, or effectively grey. Keep destructive actions red. The device selects light or dark by default, with a Settings override. TV stays dark and follows the cover in focus. [Color rules and cover-light calculation](visual-design.md#color)
 
 ## Typography
 

@@ -126,7 +126,7 @@ const saves = [
   { why: "the next Track beginning by itself", index: 2, positionSeconds: 0 },
   { why: "going back a Track", index: 1, positionSeconds: 0 },
   { why: "the last Track beginning", index: 2, positionSeconds: 0 },
-  { why: "the end of the Queue", index: 0, positionSeconds: 0 },
+  { why: "the end of the Queue", status: "ended", index: 0, positionSeconds: 0 },
 ];
 
 /** Storage of an app that is killed after so many saves. Whatever it does then never happens. */
@@ -269,7 +269,7 @@ it.effect("the end of the Queue stops, and Play then starts it over", () =>
     const restarted = yield* openApp(storage);
     yield* TestClock.adjust(0);
     expect(restarted.state().player).toMatchObject({
-      status: "paused",
+      status: "ended",
       index: 0,
       positionSeconds: 0,
     });

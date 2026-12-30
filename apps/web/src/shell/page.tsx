@@ -60,13 +60,13 @@ export function focusPage() {
   document.querySelector("main")?.querySelector("h1")?.focus({ preventScroll: true });
 }
 
-/** For a button that can go while it has focus. The page takes it then, so that it isn't lost. */
+/** For what can go while it, or something in it, has focus. The page takes it then, so that it isn't lost. */
 export function useKeptFocus<Part extends HTMLElement>() {
   const element = useRef<Part>(null);
   useLayoutEffect(() => {
-    const button = element.current;
+    const part = element.current;
     return () => {
-      if (button && button === document.activeElement) focusPage();
+      if (part?.contains(document.activeElement)) focusPage();
     };
   }, []);
   return element;
