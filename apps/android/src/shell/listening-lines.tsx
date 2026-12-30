@@ -51,18 +51,18 @@ export function ListeningLines() {
   const parked = useParked();
   const offers = useOffers();
   const ended = useEndedText();
-  const hasEnded = offers.length > 0;
+  const hasOffers = offers.length > 0;
   const [first, ...others] = offers;
   return (
     <View className="gap-8">
-      {hasEnded && (
+      {hasOffers && (
         <Text accessibilityRole="header" className="-mb-2 text-title text-foreground">
           {ended}
         </Text>
       )}
       {first ? <FirstOffer offer={first} /> : item && <CurrentLine item={item} />}
-      {(hasEnded ? others : parked).map((one) => (
-        <SmallLine key={one.medium} parked={one} isOffer={hasEnded} />
+      {(hasOffers ? others : parked).map((one) => (
+        <SmallLine key={one.medium} parked={one} isOffer={hasOffers} />
       ))}
     </View>
   );

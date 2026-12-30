@@ -75,10 +75,10 @@ On the phone, additions, removals and moves work offline. On reconnect, read the
 | --- | --- |
 | Queue | Stop, and offer the most recently Parked Medium, with the other a tap away |
 | Episode | Play Up Next, then the Show's next newer Episode, then stop and offer what is Parked |
-| Book | Mark it finished, stop, and offer the next Book in the series, or else what is Parked |
+| Book | Mark it finished, stop, and offer the next Book in the series, if there is one, then what is Parked |
 | Sleep timer | Pause. No auto-play and no offers, and the Medium stays current |
 
-The next Book is the first unfinished one with a higher number than the one just heard. A Book without a number has none, and one that was Dismissed isn't offered. What ended, and so what is offered, is still there after the app was closed or killed.
+The next Book is the first unfinished one with a higher number than the one just heard. A Book without a number has none, and one that was Dismissed isn't offered. An Episode that would follow but didn't start, such as after one that was marked finished while paused, is offered first. What ended, and so what is offered, is still there after the app was closed or killed.
 
 A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book or Episode while it is paused, so a short pause can still resume right away. The menu of a Book or an Episode can also mark it unfinished, leaving it at the beginning.
 

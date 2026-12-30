@@ -62,14 +62,14 @@ export function PlayerScreen() {
   const { t } = useLingui();
   const router = useRouter();
   const theme = useTheme();
-  const hasEnded = useOffers().length > 0;
+  const hasOffers = useOffers().length > 0;
   const current = {
     track: useCurrentTrack(),
     book: useCurrentBook(),
     episode: useCurrentEpisode(),
   };
   // What has ended steps aside, with its menu and the Parked covers, which are offered now.
-  const { track, book, episode } = hasEnded ? nothing : current;
+  const { track, book, episode } = hasOffers ? nothing : current;
   const completion = useBookCompletion(book);
   const episodeCompletion = useEpisodeCompletion();
   const isEpisodeFinished = useShowsLibrary((library) => episode && library.isFinished(episode));
@@ -103,7 +103,7 @@ export function PlayerScreen() {
             <Icon name="caretDown" />
           </Pressable>
           <View className="flex-row items-center gap-1">
-            {!hasEnded && <ParkedCovers />}
+            {!hasOffers && <ParkedCovers />}
             {track && (
               <WithMenu
                 name={track.title}
@@ -147,7 +147,7 @@ export function PlayerScreen() {
         )}
         {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
         {episode && <PlayingEpisode key={episode.id} episode={episode} />}
-        {hasEnded ? (
+        {hasOffers ? (
           <>
             <ScopedVariables variables={colorVariables(basePalette[theme])}>
               <NoticeStrip />

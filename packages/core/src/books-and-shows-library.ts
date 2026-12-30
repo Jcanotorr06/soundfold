@@ -138,15 +138,18 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     const { items, unreadable } = yield* source.readAllProgress;
     const seen = new Set(unreadable.map((item) => item && progressId(item)));
     let changed = false;
+    const finishedNow: Array<string> = [];
     for (const { kind, id, positionSeconds, updatedAt, finished, dismissed } of items) {
       const key = progressId({ kind, id });
       seen.add(key);
       if (kind === "episode" && finished && !isFirst && !progress.get(key)?.finished)
-        yield* PubSub.publish(finishedEpisodes, id);
+        finishedNow.push(id);
       if (progress.put({ id: key, positionSeconds, updatedAt, finished, dismissed }))
         changed = true;
     }
     if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id))) changed = true;
+    // Those who hear of it also look at what is known now.
+    yield* PubSub.publishAll(finishedEpisodes, finishedNow);
     if (!changed) return;
     books.changed();
     showsLibrary.changed();

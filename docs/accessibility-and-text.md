@@ -40,7 +40,7 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 
 ### Keyboard
 
-Space plays and pauses, unless a button or text box that uses it has focus. In [the table of Tracks](screens.md#the-table-of-tracks) it selects. Ctrl+K opens search. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
+Space plays and pauses, unless a button or text box that uses it has focus. In [the table of Tracks](screens.md#the-table-of-tracks) it selects, and [while there are offers](screens.md#when-playback-ends) it scrolls the page. Ctrl+K opens search. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
 
 ## Text
 

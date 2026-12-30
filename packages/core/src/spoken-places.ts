@@ -172,16 +172,16 @@ const SPEEDS = { area: "places", key: "shows/speeds" } as const;
 const SpeedsRecord = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, speed: Schema.Finite })),
 );
-/** The Shows whose next Episode doesn't play by itself. */
-const NO_AUTO_PLAY = { area: "places", key: "shows/no-auto-play" } as const;
-const NoAutoPlayRecord = Schema.fromJsonString(
-  Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String })),
+/** Whether the next Episode of a Show plays by itself, for those where that was changed. */
+const AUTO_PLAY = { area: "places", key: "shows/auto-play" } as const;
+const AutoPlayRecord = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ ...Owner, showId: Schema.String, on: Schema.Boolean })),
 );
 
 type OwnedPlace = (typeof PlacesRecord.Type)[number];
 type LastSpoken = typeof LastRecord.Type;
 type ShowSpeed = (typeof SpeedsRecord.Type)[number];
-type OwnedShow = (typeof NoAutoPlayRecord.Type)[number];
+type ShowAutoPlay = (typeof AutoPlayRecord.Type)[number];
 
 export const isSameItem = (one: SpokenItem, other: SpokenItem) =>
   one.kind === other.kind && one.id === other.id;
@@ -189,11 +189,12 @@ const withPlace = (places: ReadonlyArray<OwnedPlace>, place: OwnedPlace) => [
   place,
   ...places.filter((other) => !isSameItem(other.item, place.item) || !isSameAccount(other, place)),
 ];
-const withoutShow = <Kept extends OwnedShow>(shows: ReadonlyArray<Kept>, show: OwnedShow) =>
-  shows.filter((other) => other.showId !== show.showId || !isSameAccount(other, show));
-const withShow = <Kept extends OwnedShow>(shows: ReadonlyArray<Kept>, show: Kept) => [
+const withShow = <Kept extends ShowSpeed | ShowAutoPlay>(
+  shows: ReadonlyArray<Kept>,
+  show: Kept,
+) => [
   show,
-  ...withoutShow(shows, show),
+  ...shows.filter((other) => other.showId !== show.showId || !isSameAccount(other, show)),
 ];
 
 const withFirst = (medium: Medium, latest: ReadonlyArray<Medium> = []) => [
@@ -218,16 +219,9 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   let savedLast = last;
   let speeds: ReadonlyArray<ShowSpeed> = [];
   let savedSpeeds = speeds;
-  let noAutoPlay: ReadonlyArray<OwnedShow> = [];
-  let savedNoAutoPlay = noAutoPlay;
-  /** Those that were changed before what is stored could be read. */
-  let autoPlayChanges: ReadonlyArray<OwnedShow & { readonly on: boolean }> = [];
+  let autoPlay: ReadonlyArray<ShowAutoPlay> = [];
+  let savedAutoPlay = autoPlay;
   let isRead = false;
-
-  const changeAutoPlay = (
-    shows: typeof noAutoPlay,
-    { on, ...show }: (typeof autoPlayChanges)[number],
-  ) => (on ? withoutShow(shows, show) : withShow(shows, show));
 
   const readPlaces = Effect.gen(function* () {
     const stored = yield* storage.read(PLACES);
@@ -236,32 +230,31 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(storedSpeeds);
     if (storedSpeeds !== undefined && Option.isNone(foundSpeeds))
       yield* Effect.logError("show-speeds.read");
-    const storedNoAutoPlay = yield* storage.read(NO_AUTO_PLAY);
-    const foundNoAutoPlay = Schema.decodeUnknownOption(NoAutoPlayRecord)(storedNoAutoPlay);
-    if (storedNoAutoPlay !== undefined && Option.isNone(foundNoAutoPlay))
+    const storedAutoPlay = yield* storage.read(AUTO_PLAY);
+    const foundAutoPlay = Schema.decodeUnknownOption(AutoPlayRecord)(storedAutoPlay);
+    if (storedAutoPlay !== undefined && Option.isNone(foundAutoPlay))
       yield* Effect.logError("show-auto-play.read");
     savedPlaces = Option.getOrElse(found, () => []);
     // Usually there are none yet. After a failed read, there can be newer ones.
     places = places.reduce(withPlace, savedPlaces);
     savedSpeeds = Option.getOrElse(foundSpeeds, () => []);
     speeds = speeds.reduce(withShow, savedSpeeds);
-    savedNoAutoPlay = Option.getOrElse(foundNoAutoPlay, () => []);
-    noAutoPlay = autoPlayChanges.reduce(changeAutoPlay, savedNoAutoPlay);
-    autoPlayChanges = [];
+    savedAutoPlay = Option.getOrElse(foundAutoPlay, () => []);
+    autoPlay = autoPlay.reduce(withShow, savedAutoPlay);
     isRead = true;
     return stored === undefined || Option.isSome(found);
   });
 
   const write = Effect.suspend(() => {
     const [saving, savingLast, savingSpeeds] = [places, last, speeds];
-    const savingNoAutoPlay = noAutoPlay;
+    const savingAutoPlay = autoPlay;
     const changes = [
       ...(saving === savedPlaces ? [] : [{ ...PLACES, value: JSON.stringify(saving) }]),
       ...(savingLast === savedLast ? [] : [{ ...LAST, value: JSON.stringify(savingLast) }]),
       ...(savingSpeeds === savedSpeeds ? [] : [{ ...SPEEDS, value: JSON.stringify(savingSpeeds) }]),
-      ...(savingNoAutoPlay === savedNoAutoPlay
+      ...(savingAutoPlay === savedAutoPlay
         ? []
-        : [{ ...NO_AUTO_PLAY, value: JSON.stringify(savingNoAutoPlay) }]),
+        : [{ ...AUTO_PLAY, value: JSON.stringify(savingAutoPlay) }]),
     ];
     if (changes.length === 0) return Effect.void;
     return storage.write(changes).pipe(
@@ -270,7 +263,7 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           savedPlaces = saving;
           savedLast = savingLast;
           savedSpeeds = savingSpeeds;
-          savedNoAutoPlay = savingNoAutoPlay;
+          savedAutoPlay = savingAutoPlay;
         }),
       ),
     );
@@ -353,11 +346,11 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     },
     /** The Shows whose next Episode doesn't play by itself, by their IDs. */
     showsWithoutAutoPlay: (owner: SourceDetails): ReadonlySet<string> =>
-      new Set(noAutoPlay.filter((one) => isSameAccount(one, owner)).map(({ showId }) => showId)),
+      new Set(
+        autoPlay.filter((one) => !one.on && isSameAccount(one, owner)).map(({ showId }) => showId),
+      ),
     putAutoPlay: ({ address, username }: SourceDetails, showId: string, on: boolean) => {
-      const change = { address, username, showId, on };
-      noAutoPlay = changeAutoPlay(noAutoPlay, change);
-      if (!isRead) autoPlayChanges = [...autoPlayChanges, change];
+      autoPlay = withShow(autoPlay, { address, username, showId, on });
     },
     /**
      * Saves one at a time, and always the latest. Places that couldn't be read are read first, because
@@ -398,6 +391,14 @@ export const isUnsentDismissal = ({ dismissed }: Pick<SpokenPlace, "dismissed">)
 /** Whether the server has something later than this device had seen when it did something at that time. */
 const isLaterThan = ({ updatedAt }: Progress, { serverTime }: SpokenPlace, at: number) =>
   updatedAt > (serverTime ?? -Infinity) && updatedAt > at;
+
+/** Whether the server says that it was finished otherwise than by what this device told it. */
+export const isFinishedElsewhere = (
+  place: SpokenPlace | undefined,
+  progress: Progress | undefined,
+) =>
+  !place?.finished ||
+  (progress !== undefined && !place.pending && isLaterThan(progress, place, -Infinity));
 
 /** Whether resuming it is no longer offered. Playing it, on any device, brings it back. */
 export function isDismissed(place: SpokenPlace | undefined, progress: Progress | undefined) {

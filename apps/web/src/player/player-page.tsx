@@ -51,14 +51,14 @@ export function PlayerPage() {
   const { t } = useLingui();
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  const hasEnded = useOffers().length > 0;
+  const hasOffers = useOffers().length > 0;
   const current = {
     track: useCurrentTrack(),
     book: useCurrentBook(),
     episode: useCurrentEpisode(),
   };
   // What has ended steps aside, with its menu and the Parked covers, which are offered now.
-  const { track, book, episode } = hasEnded ? nothing : current;
+  const { track, book, episode } = hasOffers ? nothing : current;
   const playing = useListening(isPlaying) ?? false;
   const theme = useTheme();
   const name = t`Player`;
@@ -84,7 +84,7 @@ export function PlayerPage() {
             <Icon name="caretDown" />
           </Button>
           <div className="flex items-center gap-2">
-            {!hasEnded && <ParkedCovers />}
+            {!hasOffers && <ParkedCovers />}
             {track && (
               <MenuButton
                 name={track.title}
@@ -129,7 +129,7 @@ export function PlayerPage() {
           {book && <PlayingBook key={book.id} book={book} />}
           {/* By its ID too, so that another Episode doesn't have the notes of this one. */}
           {episode && <PlayingEpisode key={episode.id} episode={episode} />}
-          {hasEnded ? (
+          {hasOffers ? (
             <>
               <Colors colors={basePalette[theme]}>
                 <NoticeStrip />

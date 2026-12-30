@@ -12,8 +12,9 @@ import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 
 import { SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
-import { type KeptProgress, makeBookViews } from "./book-views.ts";
+import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { startCore } from "./core.ts";
+import { playerCover } from "./listening.ts";
 import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { Player } from "./player.ts";
@@ -1912,7 +1913,9 @@ const openWithUpNext = Effect.fnUntraced(function* (
   const source = (yield* makePretendServer).booksAndShows();
   yield* signIn(source);
   for (const one of upNext) yield* source.changeUpNext({ kind: "add", episode: one, at: "last" });
-  const app = yield* openApp(storage, { feeds: datedFeeds, upNextSource: source, ...options });
+  const { readUpNext, changeUpNext } = source;
+  const upNextSource = { readUpNext, changeUpNext };
+  const app = yield* openApp(storage, { feeds: datedFeeds, upNextSource, ...options });
   const linedUp = () => ids(app.upNext?.state.getState() ?? []);
   const loaded = yield* Deferred.make<void>();
   app.upNext?.state.subscribe((episodes) => {
@@ -2146,6 +2149,7 @@ it.effect.each(["Book", "Queue"] as const)(
       const again = yield* openApp(storage, { books: atlas });
       yield* again.settle;
       expect(offersIn(again)).toEqual(offers);
+      expect(playerCover(again.state())?.library).toBe("books");
       expect(again.state().player.status).toBe("ended");
       // It starts over, as it would have before.
       yield* again.play;
@@ -2155,6 +2159,7 @@ it.effect.each(["Book", "Queue"] as const)(
         positionSeconds: 0,
       });
       expect(offersIn(again)).toEqual([]);
+      expect(playerCover(again.state())?.library).toBe(ended === "Queue" ? "music" : "books");
     }),
 );
 
@@ -2188,4 +2193,191 @@ it.effect(
       yield* app.tellFinished("second");
       expect(app.linedUp()).toEqual(["third", "second"]);
     }),
+);
+
+it.effect("an Episode moved to its end before it was loaded has ended", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const before = yield* openToKill(storage, { feeds: datedFeeds });
+    yield* before.playEpisode("first");
+    yield* before.listen(20);
+
+    const app = yield* openWithUpNext(storage, [lined("first"), lined("third")]);
+    expect(app.state()).toMatchObject({ episode: { id: "first" }, player: { status: "paused" } });
+    yield* app.seek(app.state().player.item?.durationSeconds ?? 0);
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ episode: { id: "first" }, player: { status: "ended" } });
+    expect(app.linedUp()).toEqual(["third"]);
+    expect(offersIn(app)).toEqual(["third@0 next"]);
+  }),
+);
+
+/** The answers about Places wait until the test lets them through. */
+const withSlowPlaces = Effect.fnUntraced(function* (
+  source: ReturnType<Effect.Success<typeof makePretendServer>["booksAndShows"]>,
+) {
+  yield* signIn(source);
+  let isSlow = false;
+  const answer = yield* Deferred.make<void>();
+  return {
+    slowDown: () => {
+      isSlow = true;
+    },
+    answer: Effect.andThen(Deferred.succeed(answer, undefined), TestClock.adjust(0)),
+    source: {
+      ...source,
+      readProgress: (item: Parameters<typeof source.readProgress>[0]) =>
+        Effect.suspend(() => (isSlow ? Deferred.await(answer) : Effect.void)).pipe(
+          Effect.andThen(source.readProgress(item)),
+        ),
+    },
+  };
+});
+
+it.effect("going back in an Episode that has just ended keeps the next one from playing", () =>
+  Effect.gen(function* () {
+    const slow = yield* withSlowPlaces((yield* makePretendServer).booksAndShows());
+    const app = yield* openWithUpNext(yield* makePretendStorage, [], {
+      progressSource: slow.source,
+    });
+    yield* app.playEpisode("first");
+    yield* app.seek((app.state().player.item?.durationSeconds ?? 0) - 1);
+    slow.slowDown();
+    yield* app.advance(1);
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ episode: { id: "first" }, player: { status: "ended" } });
+    yield* app.seek(30);
+    yield* slow.answer;
+    yield* app.listen(2);
+    expect(app.state().episode?.id).toBe("first");
+    expect(app.state().player.positionSeconds).toBeGreaterThanOrEqual(30);
+  }),
+);
+
+it.effect("an Episode marked as finished while it ends is still followed by the next one", () =>
+  Effect.gen(function* () {
+    const slow = yield* withSlowPlaces((yield* makePretendServer).booksAndShows());
+    const app = yield* openWithUpNext(yield* makePretendStorage, [], {
+      progressSource: slow.source,
+    });
+    yield* app.playEpisode("first");
+    yield* app.seek((app.state().player.item?.durationSeconds ?? 0) - 1);
+    slow.slowDown();
+    const marking = yield* Effect.forkChild(
+      app.markFinished({ kind: "episode", id: "first" }, true),
+      { startImmediately: true },
+    );
+    yield* app.advance(1);
+    yield* app.settle;
+    yield* slow.answer;
+    yield* Fiber.join(marking);
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ episode: { id: "second" }, player: { status: "playing" } });
+  }),
+);
+
+it.effect("an Episode finished elsewhere also leaves Up Next when that is read later", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    for (const id of ["first", "third"])
+      yield* source.changeUpNext({ kind: "add", episode: lined(id), at: "last" });
+    const answer = yield* Deferred.make<void>();
+    const app = yield* openApp(yield* makePretendStorage, {
+      feeds: datedFeeds,
+      upNextSource: {
+        ...source,
+        readUpNext: Effect.andThen(Deferred.await(answer), source.readUpNext),
+      },
+    });
+    yield* app.tellFinished("first");
+    yield* Deferred.succeed(answer, undefined);
+    yield* app.settle;
+    expect(ids(app.upNext?.state.getState() ?? [])).toEqual(["third"]);
+    // Much later, it was lined up to be heard again.
+    yield* app.tellFinished("second");
+    yield* TestClock.adjust("2 minutes");
+    yield* app.editUpNext({ kind: "add", episode: lined("second"), at: "last" });
+    yield* app.settle;
+    expect(ids(app.upNext?.state.getState() ?? [])).toEqual(["third", "second"]);
+  }),
+);
+
+it.effect("an Episode heard again elsewhere after it was finished here leaves Up Next", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const progress = new Map<string, KeptProgress>();
+    const app = yield* openWithUpNext(yield* makePretendStorage, [], {
+      progressSource: source,
+      progress,
+    });
+    const first = { kind: "episode", id: "first", showId: "daily" } as const;
+    const know = Effect.gen(function* () {
+      const read = yield* source.readProgress(first);
+      if (read) progress.set("first", { ...read, id: progressId(first) });
+    });
+    yield* app.markFinished(first, true);
+    yield* app.settle;
+    yield* app.editUpNext({ kind: "add", episode: lined("first"), at: "last" });
+    // The server only repeats what it heard from here.
+    yield* know;
+    yield* app.tellFinished("first");
+    expect(app.linedUp()).toEqual(["first"]);
+
+    yield* TestClock.adjust("1 hour");
+    yield* source.saveProgress(first, {
+      positionSeconds: 1800,
+      durationSeconds: 1800,
+      finished: true,
+      dismissed: false,
+    });
+    yield* know;
+    yield* app.tellFinished("first");
+    expect(app.linedUp()).toEqual([]);
+  }),
+);
+
+it.effect("a next Episode that was Dismissed is offered, because it would also play", () =>
+  Effect.gen(function* () {
+    const app = yield* openWithUpNext(yield* makePretendStorage, []);
+    yield* app.playEpisode("second");
+    yield* app.listen(20);
+    yield* app.playBook("tides");
+    yield* app.dismiss("podcast");
+    yield* app.playEpisode("first");
+    yield* app.pause;
+    yield* app.markFinished({ kind: "episode", id: "first" }, true);
+    expect(offersIn(app)[0]).toBe("second@20 next");
+  }),
+);
+
+it.effect("a finished Episode that couldn't leave Up Next leaves it with the next one", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    let isFull = false;
+    const app = yield* openWithUpNext(
+      {
+        ...storage,
+        write: (changes) =>
+          isFull && changes.some(({ key }) => key.includes("up-next"))
+            ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+            : storage.write(changes),
+      },
+      [lined("first"), lined("second"), lined("third")],
+    );
+    isFull = true;
+    yield* app.hearOut("first");
+    expect(app.state().episode?.id).toBe("second");
+    expect(app.linedUp()).toEqual(["first", "second", "third"]);
+    isFull = false;
+    yield* app.hearOut();
+    expect(app.state().episode?.id).toBe("third");
+    yield* app.settle;
+    expect(app.linedUp()).toEqual(["third"]);
+    // Lined up again, it plays again.
+    yield* app.editUpNext({ kind: "add", episode: lined("first"), at: "last" });
+    yield* app.hearOut();
+    expect(app.state().episode?.id).toBe("first");
+  }),
 );

@@ -52,9 +52,9 @@ export function ListeningLines() {
   const parked = useParked();
   const offers = useOffers();
   const ended = useEndedText();
-  const hasEnded = offers.length > 0;
+  const hasOffers = offers.length > 0;
   const [first, ...others] = offers;
-  const small = hasEnded ? others : parked;
+  const small = hasOffers ? others : parked;
   // Before the first paint, so that the collapsed player doesn't flash.
   useLayoutEffect(() => {
     if (!list.current) return undefined;
@@ -70,7 +70,7 @@ export function ListeningLines() {
   }, [tellInView]);
   return (
     <>
-      {hasEnded && <p className="mb-6 text-title">{ended}</p>}
+      {hasOffers && <p className="mb-6 text-title">{ended}</p>}
       <ul
         ref={list}
         className={`grid items-start gap-x-10 gap-y-8 ${item ? (columnsClassNames[small.length] ?? "") : "md:grid-cols-2"}`}
@@ -78,7 +78,7 @@ export function ListeningLines() {
         {first ? <FirstOffer offer={first} /> : item && <CurrentLine item={item} />}
         {small.map((one) => (
           // What was Parked keeps its line when it is offered.
-          <SmallLine key={one.medium} parked={one} isOffer={hasEnded} />
+          <SmallLine key={one.medium} parked={one} isOffer={hasOffers} />
         ))}
       </ul>
     </>

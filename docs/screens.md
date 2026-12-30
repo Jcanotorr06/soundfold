@@ -26,7 +26,7 @@ One row, 64 dp high: the cover, title and artist, play, next, and a small cover 
 
 - Tapping the cover or the title opens the player. One tap on a Parked cover resumes it.
 - With two Mediums Parked, next gives way, so that the title keeps its room.
-- [Once something has ended](#when-playback-ends), the card says so and has a small cover for each offer instead of its controls.
+- [Once something has ended](#when-playback-ends), the card says so and has a small cover for each offer instead of its controls and its progress line.
 - Progress is a thin, straight line along the card's edge. It can't be dragged, and screen readers skip it. Moving through a recording, and previous, are in the player.
 - Title and artist get one line each, and a long one is cut off. [At larger text sizes](accessibility-and-text.md#design-rules) they wrap and the card grows.
 - A thin border keeps the card's edge visible where the page has the same color, as in dark mode without a cover, or in a Windows contrast theme.
@@ -146,11 +146,11 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 
 The ended item steps aside, and what to carry on with is offered in [the agreed order](listening.md#when-something-ends). Each place says what has ended. On home the first offer takes the big line, the player shows the offers as covers, and the bottom bar shows them small. A next Book says which series it is from. With nothing to offer, the ended item stays, and Play starts it over.
 
-Nothing plays by itself. The offers stay until something is played, and can't be Dismissed. Parked Mediums not chosen then become ordinary lines again. In the browser, Space scrolls the page while there are offers, and an open side panel waits until something plays.
+Nothing plays by itself. The offers stay until something is played or Tracks are [added to the Queue](listening.md#the-queue) that ended. They can't be Dismissed. Parked Mediums not chosen then become ordinary lines again. In the browser, Space scrolls the page while there are offers, and an open side panel waits until something plays.
 
 ## Notices
 
-One small strip just above the bottom bar, or above the collapsed player when there is one, on every screen. In the full-screen player it sits across the bottom edge of the cover.
+One small strip just above the bottom bar, or above the collapsed player when there is one, on every screen. In the full-screen player it sits across the bottom edge of the cover, or above the offers when something has ended.
 
 - **Undo**, after a Queue is replaced: 10 seconds.
 - **The way back**, after a jump from another device or a tap on a Chapter or bookmark: until a minute has been listened to.

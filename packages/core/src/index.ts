@@ -40,6 +40,7 @@ export {
   shareOf,
   hasLines,
   coversOf,
+  playerCover,
 } from "./listening.ts";
 export {
   albumOrders,

@@ -26,7 +26,7 @@ export function OffersInPlayer() {
       <p className="mt-2 text-title text-muted-foreground">
         <Trans>Carry on with</Trans>
       </p>
-      <ul className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-x-6 gap-y-8">
+      <ul className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-x-covers gap-y-8">
         {useOffers().map((offer) => (
           <li key={offer.medium} className="relative min-w-0">
             <OfferButton offer={offer} className="w-full" />
@@ -76,11 +76,7 @@ export function OffersInBar() {
               className="flex size-11 items-center justify-center md:size-12"
               coverClassName="w-10 md:w-12"
             />
-            <OfferWords
-              offer={offer}
-              className="max-md:hidden"
-              titleClassName="text-caption font-bold"
-            />
+            <OfferWords offer={offer} className="max-md:hidden" titleClassName="text-caption" />
           </li>
         ))}
       </ul>

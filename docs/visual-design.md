@@ -6,7 +6,7 @@ How Soundfold looks. The direction is called **Fluid**: the cover is the light s
 
 ## Color
 
-Color from a cover means one of two things: this is playing, or this page is about this item.
+Color from a cover means one of two things: this is playing, or this page is about this item. Once [something has ended](screens.md#when-playback-ends), the first thing offered takes the place of what is playing.
 
 | Where | Color |
 | --- | --- |
