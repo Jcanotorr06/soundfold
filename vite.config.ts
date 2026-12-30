@@ -220,6 +220,7 @@ export default defineConfig({
           "react-native-a11y/no-nested-touchables": "error",
           "soundfold/no-hermes-unsupported-apis": "error",
           "soundfold/no-left-right": "error",
+          "soundfold/no-unknown-android-color": "error",
           // Asks for toSorted, which Hermes lacks.
           "unicorn/no-array-sort": "off",
         },

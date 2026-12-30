@@ -308,6 +308,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `import { StyleSheet } from "react-native";\nexport const styles = StyleSheet.create({ row: { right: 0, textAlign: "left" } });`,
     ...Array.from({ length: 2 }, () => "soundfold(no-left-right)"),
   ],
+  "apps/android/src/unknown-color.tsx": [
+    `import { Text } from "react-native";\nconst color = "active:bg-red-500/50!";\nexport const Row = () => <Text testID="text-to-speech" className={\`text-body text-secondary-foreground border-bs-secondary border-continuous \${color}\`} />;`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-unknown-android-color)"),
+  ],
   "apps/android/src/hermes.ts": [
     `export const sort = (names: ReadonlyArray<string>) => names.toSorted();\nexport const parts = () => new Intl.Segmenter("en");\nexport const hash = async (bytes: BufferSource) => crypto.subtle.digest("SHA-256", bytes);`,
     ...Array.from({ length: 3 }, () => "soundfold(no-hermes-unsupported-apis)"),
@@ -494,6 +498,11 @@ beforeAll(async () => {
   );
   // Expo overlooks a module without this file.
   await write("apps/android/modules/planted/android/build.gradle", "\n");
+  await change(
+    "apps/android/src/styles.css",
+    "--color-secondary: var(--secondary);",
+    "--color-secondary: var(--secondary);\n  /*\n  --color-secondary-foreground: var(--foreground);\n  */",
+  );
   await change("apps/android/src/tokens.css", "#edf5f7", "light-dark(white, black)");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
   await change(
@@ -534,12 +543,16 @@ it("passes before anything is broken", () => {
   expect(results.goodMessage).toMatchObject({ code: 0 });
 });
 
+function lintDiagnostics() {
+  const { diagnostics } = JSON.parse(results.lint?.output ?? "") as {
+    diagnostics: Array<{ filename: string; code?: string; message: string }>;
+  };
+  return diagnostics;
+}
+
 describe("lint and types", () => {
   it.each(Object.entries(LINT))("%s", (file, [, ...rules]) => {
-    const { diagnostics } = JSON.parse(results.lint?.output ?? "") as {
-      diagnostics: Array<{ filename: string; code?: string; message: string }>;
-    };
-    const reported = diagnostics
+    const reported = lintDiagnostics()
       .filter(({ filename }) => filename.replaceAll("\\", "/").endsWith(file))
       .map(({ code, message }) => code ?? message);
     // Each rule as often as it is listed.
@@ -547,6 +560,16 @@ describe("lint and types", () => {
       expect(reported).toContain(rule);
       reported.splice(reported.indexOf(rule), 1);
     }
+  });
+
+  it("reports only missing colors in Android class strings", () => {
+    const reported = lintDiagnostics()
+      .filter(({ code }) => code === "soundfold(no-unknown-android-color)")
+      .map(({ message }) => message.split('"')[1]);
+    expect(reported).toHaveLength(2);
+    expect(reported).toEqual(
+      expect.arrayContaining(["active:bg-red-500/50!", "text-secondary-foreground"]),
+    );
   });
 });
 
