@@ -37,6 +37,7 @@ import { ConnectPage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { Announcer } from "./announcer.tsx";
+import { LinesInViewContext } from "./listening-lines.tsx";
 import { NoticeStrip } from "./notice-strip.tsx";
 import { focusPage } from "./page.tsx";
 
@@ -221,6 +222,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
   const isPlayer = useRouterState({ select: ({ location }) => location.pathname === "/player" });
   // Stays open from page to page.
   const [isListOpen, showList] = useState(false);
+  const [areLinesInView, showLinesInView] = useState(false);
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
   const isListShown = isListOpen && !isPlayer;
@@ -283,12 +285,14 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
           </Covering>
         )}
         <div className={`grow ${isListShown ? "md:pe-88" : ""}`} onFocus={showWhole}>
-          <Outlet />
+          <LinesInViewContext value={showLinesInView}>
+            <Outlet />
+          </LinesInViewContext>
         </div>
         {!isPlayer && (
           <Covering edge="bottom">
             <NoticeStrip />
-            <BottomBar listButton={listButton} />
+            <BottomBar listButton={listButton} areLinesInView={areLinesInView} />
             <div className="pointer-events-auto border-t bg-background md:hidden">
               <BottomNavigation />
             </div>

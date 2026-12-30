@@ -6,12 +6,14 @@ import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 
 import { useCommand } from "../use-command.ts";
+import { useParked } from "./parked-covers.tsx";
 import { SkipIcon } from "./skip-icon.tsx";
 import { useCore, useListening } from "./use-player.ts";
 
 /**
  * Previous, play or pause, and next. A Book and an Episode have back and forward instead. In the collapsed player they are
- * smaller, and a narrow window has no room there for the first one.
+ * smaller, and a narrow window has no room there for the first one. With two Mediums Parked, it has none for
+ * the last one either.
  */
 export function PlayerControls({ collapsed = false }: { readonly collapsed?: boolean }) {
   const { t } = useLingui();
@@ -22,6 +24,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
   const { backSeconds, forwardSeconds } =
     useListening(({ player }) => player.item?.skips) ?? defaultSkips;
+  const isCrowded = useParked().length > 1;
   if (!core) return null;
   const { play, pause, previous, next } = core.commands.player;
   const size = collapsed ? "icon" : "icon-lg";
@@ -48,21 +51,23 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
       >
         <Icon name={playing ? "pauseFill" : "playFill"} />
       </Button>
-      <Button
-        variant="ghost"
-        size={size}
-        aria-label={isSpoken ? skipText("forward", forwardSeconds) : t`Next`}
-        disabled={!isSpoken && (isLast ?? true)}
-        // Reaching the last Track mustn't take focus away from here.
-        focusableWhenDisabled
-        onClick={() => void run(next)}
-      >
-        {isSpoken ? (
-          <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
-        ) : (
-          <Icon name="skipForwardFill" />
-        )}
-      </Button>
+      <div className={collapsed && isCrowded ? "max-md:hidden" : ""}>
+        <Button
+          variant="ghost"
+          size={size}
+          aria-label={isSpoken ? skipText("forward", forwardSeconds) : t`Next`}
+          disabled={!isSpoken && (isLast ?? true)}
+          // Reaching the last Track mustn't take focus away from here.
+          focusableWhenDisabled
+          onClick={() => void run(next)}
+        >
+          {isSpoken ? (
+            <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
+          ) : (
+            <Icon name="skipForwardFill" />
+          )}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -200,6 +200,12 @@ function sendAudio(route: Route, { file, contentType }: Sound) {
   });
 }
 
+/** What the app can write. The real one is checked in tools/source-fixtures. */
+interface ProgressChange {
+  readonly currentTime?: number;
+  readonly isFinished?: boolean;
+  readonly hideFromContinueListening?: boolean;
+}
 const progressKey = (id: string, episodeId?: string | null) => `${id}/${episodeId ?? ""}`;
 
 /** Answers as Audiobookshelf does, with four Books, an ebook and three Shows. */
@@ -240,19 +246,15 @@ export function routeAudiobookshelf(
       const key = progressKey(id, episodeId);
       if (request.method() === "PATCH") {
         const payload: unknown = request.postDataJSON();
-        if (
-          !payload ||
-          typeof payload !== "object" ||
-          !("currentTime" in payload) ||
-          typeof payload.currentTime !== "number"
-        ) {
-          return route.fulfill({ status: 400, headers });
-        }
-        const isFinished = "isFinished" in payload && payload.isFinished === true;
-        allProgress.set(
-          key,
-          heard(id, payload.currentTime, Date.now() - DAY, { episodeId, isFinished }),
-        );
+        if (!payload || typeof payload !== "object") return route.fulfill({ status: 400, headers });
+        const { currentTime, isFinished, hideFromContinueListening } = payload as ProgressChange;
+        // A Dismissal comes without a position, and leaves the rest as it was.
+        allProgress.set(key, {
+          ...(allProgress.get(key) ?? heard(id, 0, 0, { episodeId })),
+          ...(currentTime !== undefined && { currentTime, isFinished: isFinished === true }),
+          hideFromContinueListening: hideFromContinueListening === true,
+          lastUpdate: Date.now(),
+        });
         return route.fulfill({ status: 200, headers });
       }
       const progress = allProgress.get(key);

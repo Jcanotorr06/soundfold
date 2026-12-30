@@ -6,7 +6,7 @@ What home, the library, search and the player show, and what a tap does, on the 
 
 ## Home
 
-1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, Place and progress line. A tap resumes a Parked one, and × Dismisses it.
+1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, artist, author or Show, Place and progress line, and a Book also its Chapter. The play button of the current one resumes it, and its cover opens the player. A tap anywhere on a Parked one resumes it, and × Dismisses it.
 2. **Pick up again.** One sideways row of other unfinished Books and Episodes from any device, mixed with this device's Recent Queues, latest first.
 3. **New Episodes.** Episodes published in the last 30 days that haven't been started, newest first. It goes by the date an Episode was published, so an old one that was just Fetched doesn't appear.
 4. **Just added.** The 20 newest albums and Books together, by the date the server got them. A large import can fill the row for a while.
@@ -32,7 +32,7 @@ One row, 64 dp high: the cover, title and artist, play, next, and a small cover 
 - What has focus stays clear of the card, also when the card or a notice appears. While a screen reader is on, the phone's screens end above the card, because the app can't tell what the reader moves to.
 - On home, the card appears once the three lines have scrolled away.
 
-In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control, with the [progress line](visual-design.md#progress-line) and the Parked covers. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size.
+In the browser and on Windows, navigation is at the top, with Settings in it, and the three lines sit side by side. A full-width bar at the bottom has every control, with the [progress line](visual-design.md#progress-line) and the Parked covers. Its list button opens a side panel that can stay open while browsing. A window narrower than 768 pixels uses the phone's layout. That limit grows with the browser's text size. Until the bar has room for all of it in one row, it has two.
 
 Closing the Windows app saves the Place and quits. There is no tray icon.
 
@@ -40,8 +40,8 @@ Closing the Windows app saves the Place and quits. There is no tray icon.
 
 - Anything with contents opens its page: album, playlist, artist, Book, author, series, collection or Show. Only a Track or a play button plays. A Track [brings its list into the Queue](listening.md#what-goes-in-the-queue).
 - An Episode opens its notes. Its row has a play button and an Up Next button.
-- The three lines, Pick up again, Recent Queues and Parked covers resume straight away.
-- A double-click or double tap that starts music counts as one tap.
+- A Parked line, Pick up again, Recent Queues and Parked covers resume straight away.
+- A double-click or double tap that starts music, or resumes or Dismisses a Parked Medium, counts as one tap.
 
 ## Pages
 

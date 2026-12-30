@@ -8,6 +8,7 @@ import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import type { LibraryKind } from "../library/use-library.ts";
 import { BookmarkButton } from "./bookmark-editor.tsx";
+import { ParkedCovers, useParked } from "./parked-covers.tsx";
 import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { CurrentSpeed } from "./speed-select.tsx";
@@ -44,7 +45,19 @@ function useLargerText() {
  * What is played, on every page but the player's own: a card above the navigation of a narrow window, or
  * a bar as wide as the window with every control. It is there once there is a Queue, a Book or an Episode.
  */
-export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
+export function BottomBar(props: {
+  readonly listButton: ReactNode;
+  /** While Home shows the same, a narrow window has no card. */
+  readonly areLinesInView: boolean;
+}) {
+  return (
+    <div className={props.areLinesInView ? "max-md:hidden" : ""}>
+      <CurrentBar {...props} />
+    </div>
+  );
+}
+
+function CurrentBar({ listButton }: { readonly listButton: ReactNode }) {
   const track = useCurrentTrack();
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
@@ -82,6 +95,44 @@ export function BottomBar({ listButton }: { readonly listButton: ReactNode }) {
   );
 }
 
+/**
+ * How the bar of a wide window is divided. A Book and an Episode have more buttons, and Parked covers take
+ * room too. Until the window is wide enough for them all, the bar has two rows, with the covers in the first.
+ */
+const layouts = {
+  music: {
+    alone: {
+      columnsClassName: "md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]",
+      whoClassName: "",
+      secondRowClassName: "",
+      buttonsClassName: "",
+    },
+    withParked: {
+      columnsClassName:
+        "md:max-lg:grid-cols-[minmax(0,1fr)_9rem_auto_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto_auto]",
+      whoClassName: "md:max-lg:col-span-2",
+      secondRowClassName: "md:max-lg:order-1",
+      buttonsClassName: "md:max-lg:col-span-2 md:max-lg:justify-self-end",
+    },
+  },
+  spoken: {
+    alone: {
+      columnsClassName:
+        "md:max-lg:grid-cols-[minmax(0,1fr)_9rem_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]",
+      whoClassName: "md:max-lg:col-span-2",
+      secondRowClassName: "",
+      buttonsClassName: "",
+    },
+    withParked: {
+      columnsClassName:
+        "md:max-xl:grid-cols-[minmax(0,1fr)_9rem_auto_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto_auto]",
+      whoClassName: "md:max-xl:col-span-2",
+      secondRowClassName: "md:max-xl:order-1",
+      buttonsClassName: "md:max-xl:col-span-2 md:max-xl:justify-self-end",
+    },
+  },
+};
+
 function Bar({
   title,
   secondLine,
@@ -98,11 +149,9 @@ function Bar({
 }) {
   const { t } = useLingui();
   const [cover, isTextLarger] = useLargerText();
-  // A Book and an Episode have more buttons. Until the window is wide enough for them, the bar has two rows.
-  const hasMore = library !== undefined;
-  const columnsClassName = hasMore
-    ? "md:max-lg:grid-cols-[minmax(0,1fr)_9rem_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]"
-    : "md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)_9rem_auto]";
+  const hasParked = useParked().length > 0;
+  const { columnsClassName, whoClassName, secondRowClassName, buttonsClassName } =
+    layouts[library === undefined ? "music" : "spoken"][hasParked ? "withParked" : "alone"];
   const line = isTextLarger ? "" : "max-md:truncate";
   return (
     // The border and the padding of the card are 8 pixels together.
@@ -111,9 +160,7 @@ function Bar({
         aria-label={t`Player`}
         className={`flex flex-wrap items-center justify-end gap-x-2 p-1.75 md:grid md:gap-x-6 md:px-gutter md:py-2 ${columnsClassName}`}
       >
-        <div
-          className={`relative flex min-w-0 grow basis-40 items-center gap-3 ${hasMore ? "md:max-lg:col-span-2" : ""}`}
-        >
+        <div className={`relative flex min-w-0 grow basis-32 items-center gap-3 ${whoClassName}`}>
           <Link
             ref={cover}
             to="/player"
@@ -129,13 +176,18 @@ function Bar({
           </div>
         </div>
         <PlayerControls collapsed />
-        <div className="max-md:hidden">
+        <div className={`max-md:hidden ${secondRowClassName}`}>
           <ProgressLine />
         </div>
-        <div className="max-md:hidden">
+        <div className={`max-md:hidden ${secondRowClassName}`}>
           <Volume />
         </div>
-        <div className="max-md:hidden">{buttons}</div>
+        <div className={`max-md:hidden ${secondRowClassName} ${buttonsClassName}`}>{buttons}</div>
+        {hasParked && (
+          <div className="flex items-center justify-end gap-1 md:gap-2">
+            <ParkedCovers />
+          </div>
+        )}
       </section>
       <ThinLine />
     </Lit>

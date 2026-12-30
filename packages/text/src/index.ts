@@ -122,6 +122,21 @@ export function spokenPosition(seconds: number, totalSeconds: number): string {
   return t`${position} of ${whole}`;
 }
 
+/** A position in what it is in, as in "1:05 of 2:00". `spokenPosition` says the same. */
+export function positionText(seconds: number, totalSeconds: number): string {
+  const [position, whole] = [clockText(seconds), clockText(totalSeconds)];
+  return t`${position} of ${whole}`;
+}
+
+/** Names the button that goes on with a Parked Medium. */
+export const resumeText = (title: string): string => t`Resume ${title}`;
+
+/** Names the button that Dismisses a Parked Medium. */
+export const dismissText = (title: string): string => t`Dismiss ${title}`;
+
+/** What a screen reader says once it is done. */
+export const dismissedText = (title: string): string => t`Dismissed ${title}`;
+
 /** In the app's language, in the order that the device's region writes a date. */
 function dateFormat(options: Intl.DateTimeFormatOptions) {
   const { region } = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale);
