@@ -8,16 +8,20 @@ msgstr ""
 "Language: en\n"
 
 #. placeholder {0}: albums.length
+#. placeholder {0}: result.item.albums.length
 #: apps/android/src/library/group-grid.tsx
 #: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-grid.tsx
 #: apps/web/src/library/group-pages.tsx
+#: packages/text/src/index.ts
 msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, one {# album} other {# albums}}"
 
 #. placeholder {0}: books.length
+#. placeholder {0}: result.item.books.length
 #: apps/android/src/library/book-group-grid.tsx
 #: apps/web/src/library/book-group-grid.tsx
+#: packages/text/src/index.ts
 msgid "{0, plural, one {# Book} other {# Books}}"
 msgstr "{0, plural, one {# Book} other {# Books}}"
 
@@ -48,6 +52,7 @@ msgstr "{0, plural, one {# position waiting to be sent} other {# positions waiti
 msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
 msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 
+#. placeholder {0}: isMusicWhole ? tracks.length : trackCount
 #. placeholder {0}: isWhole ? tracks.length : trackCount
 #. placeholder {0}: tracks.length
 #: apps/android/src/library/album-screen.tsx
@@ -58,6 +63,7 @@ msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 #: apps/web/src/library/playlist-grid.tsx
 #: apps/web/src/library/playlist-page.tsx
 #: apps/web/src/player/queue-list.tsx
+#: packages/text/src/index.ts
 msgid "{0, plural, one {# Track} other {# Tracks}}"
 msgstr "{0, plural, one {# Track} other {# Tracks}}"
 
@@ -82,6 +88,10 @@ msgstr "{hours} h"
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
 
+#: packages/text/src/index.ts
+msgid "{length, plural, one {# result} other {# results}}"
+msgstr "{length, plural, one {# result} other {# results}}"
+
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
@@ -100,6 +110,10 @@ msgstr "{minutes} min"
 #: apps/web/src/sources/source-settings.tsx
 msgid "{name} · {0}"
 msgstr "{name} · {0}"
+
+#: packages/text/src/index.ts
+msgid "{name} · {more}"
+msgstr "{name} · {more}"
 
 #: packages/text/src/index.ts
 msgid "{name} · {time}"
@@ -272,10 +286,6 @@ msgstr "Added to the Queue"
 msgid "Album"
 msgstr "Album"
 
-#: packages/text/src/index.ts
-msgid "Album · {by}"
-msgstr "Album · {by}"
-
 #: apps/android/src/library/favourites.tsx
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/favourites-view.tsx
@@ -284,7 +294,9 @@ msgid "Albums"
 msgstr "Albums"
 
 #: apps/android/src/library/books.tsx
+#: apps/android/src/search/search-screen.tsx
 #: apps/web/src/library/books-view.tsx
+#: apps/web/src/search/search-page.tsx
 msgid "All"
 msgstr "All"
 
@@ -325,6 +337,7 @@ msgstr "Appearance"
 #: apps/web/src/library/group-pages.tsx
 #: apps/web/src/library/sort-select.tsx
 #: apps/web/src/library/track-table.tsx
+#: packages/text/src/index.ts
 msgid "Artist"
 msgstr "Artist"
 
@@ -363,6 +376,7 @@ msgstr "Audiobookshelf returned an error instead of the notes."
 
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
+#: packages/text/src/index.ts
 msgid "Author"
 msgstr "Author"
 
@@ -390,10 +404,6 @@ msgstr "Back to Settings"
 #: packages/text/src/index.ts
 msgid "Book"
 msgstr "Book"
-
-#: packages/text/src/index.ts
-msgid "Book · {by}"
-msgstr "Book · {by}"
 
 #: packages/text/src/index.ts
 msgid "Book {sequence} of {title}"
@@ -426,6 +436,7 @@ msgstr "Books"
 #: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-grid.tsx
 #: apps/web/src/library/playlist-page.tsx
+#: packages/text/src/index.ts
 msgid "By {owner}"
 msgstr "By {owner}"
 
@@ -474,6 +485,10 @@ msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or late
 msgid "Checking the connection…"
 msgstr "Checking the connection…"
 
+#: apps/android/src/search/search-screen.tsx
+msgid "Clear"
+msgstr "Clear"
+
 #: apps/web/src/library/track-table.tsx
 msgid "Clear the selection"
 msgstr "Clear the selection"
@@ -509,6 +524,7 @@ msgstr "Close Up Next"
 
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
+#: packages/text/src/index.ts
 msgid "Collection"
 msgstr "Collection"
 
@@ -623,10 +639,6 @@ msgstr "Enter a server address that starts with https:// or http://."
 msgid "Episode"
 msgstr "Episode"
 
-#: packages/text/src/index.ts
-msgid "Episode · {by}"
-msgstr "Episode · {by}"
-
 #: apps/android/src/library/up-next-list.tsx
 #: apps/web/src/library/up-next-list.tsx
 msgid "Episode unavailable"
@@ -674,6 +686,7 @@ msgstr "For each Show that you haven't given a speed of its own."
 
 #: apps/android/src/library/group-screens.tsx
 #: apps/web/src/library/group-pages.tsx
+#: packages/text/src/index.ts
 msgid "Genre"
 msgstr "Genre"
 
@@ -820,7 +833,9 @@ msgid "Marked as unfinished"
 msgstr "Marked as unfinished"
 
 #: apps/android/src/library/library-screen.tsx
+#: apps/android/src/search/search-screen.tsx
 #: apps/web/src/library/library-page.tsx
+#: apps/web/src/search/search-page.tsx
 msgid "Medium"
 msgstr "Medium"
 
@@ -982,6 +997,14 @@ msgstr "None of your Books names its author."
 msgid "Notes"
 msgstr "Notes"
 
+#: packages/text/src/index.ts
+msgid "Nothing found"
+msgstr "Nothing found"
+
+#: packages/text/src/index.ts
+msgid "Nothing found yet"
+msgstr "Nothing found yet"
+
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/player/player-page.tsx
 msgid "Nothing has been played yet."
@@ -1078,6 +1101,7 @@ msgstr "Playing"
 
 #: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
+#: packages/text/src/index.ts
 msgid "Playlist"
 msgstr "Playlist"
 
@@ -1128,10 +1152,6 @@ msgstr "Previous Chapter"
 #: packages/text/src/index.ts
 msgid "Queue"
 msgstr "Queue"
-
-#: packages/text/src/index.ts
-msgid "Queue · {by}"
-msgstr "Queue · {by}"
 
 #: packages/text/src/index.ts
 msgid "Queue replaced"
@@ -1278,10 +1298,10 @@ msgstr "Saved plays were damaged. Some unsent plays may have been lost."
 msgid "Saved Up Next was damaged. Some unsent changes may have been lost."
 msgstr "Saved Up Next was damaged. Some unsent changes may have been lost."
 
+#: apps/android/src/search/search-screen.tsx
 #: apps/android/src/shell/bottom-bar.tsx
-#: apps/android/src/shell/search-screen.tsx
+#: apps/web/src/search/search-page.tsx
 #: apps/web/src/shell/app-frame.tsx
-#: apps/web/src/shell/search-page.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -1301,6 +1321,7 @@ msgstr "Selection"
 #: apps/android/src/library/books.tsx
 #: apps/web/src/library/book-group-pages.tsx
 #: apps/web/src/library/books-view.tsx
+#: packages/text/src/index.ts
 msgid "Series"
 msgstr "Series"
 
@@ -1319,6 +1340,7 @@ msgstr "Settings"
 
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
+#: packages/text/src/index.ts
 msgid "Show"
 msgstr "Show"
 
@@ -1454,6 +1476,10 @@ msgstr "The address may be mistyped, or the page may have moved."
 msgid "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
 msgstr "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
 
+#: packages/text/src/index.ts
+msgid "The best {length} results"
+msgstr "The best {length} results"
+
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/web/src/player/bookmark-editor.tsx
 #: packages/text/src/index.ts
@@ -1548,11 +1574,6 @@ msgstr "There is no page here"
 #: apps/web/src/library/playlist-page.tsx
 msgid "There is nothing in this playlist yet."
 msgstr "There is nothing in this playlist yet."
-
-#: apps/android/src/shell/search-screen.tsx
-#: apps/web/src/shell/search-page.tsx
-msgid "There is nothing to search yet."
-msgstr "There is nothing to search yet."
 
 #: apps/android/src/settings/about-screen.tsx
 #: apps/web/src/settings/about-page.tsx
@@ -1666,6 +1687,10 @@ msgstr "Title"
 msgid "Today"
 msgstr "Today"
 
+#: packages/text/src/index.ts
+msgid "Track"
+msgstr "Track"
+
 #: apps/android/src/playback/recent-queues.tsx
 #: apps/web/src/player/recent-queues.tsx
 #: apps/web/src/shell/home-sections.tsx
@@ -1770,6 +1795,11 @@ msgstr "Volume"
 msgid "Welcome to Soundfold"
 msgstr "Welcome to Soundfold"
 
+#: apps/android/src/search/search-screen.tsx
+#: apps/web/src/search/search-page.tsx
+msgid "What do you want to hear?"
+msgstr "What do you want to hear?"
+
 #: apps/android/src/library/library-screen.tsx
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
@@ -1799,6 +1829,10 @@ msgstr "You moved to a bookmark"
 #: packages/text/src/index.ts
 msgid "You moved to another Chapter"
 msgstr "You moved to another Chapter"
+
+#: packages/text/src/index.ts
+msgid "Your library is still loading. Search covers what has arrived so far."
+msgstr "Your library is still loading. Search covers what has arrived so far."
 
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."

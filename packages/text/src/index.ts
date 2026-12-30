@@ -6,6 +6,8 @@ import type {
   Medium,
   Notice,
   Offer,
+  SearchResult,
+  SearchState,
   SourceFailure,
   SourceKind,
   SourceStatus,
@@ -49,18 +51,98 @@ export function libraryHeading(medium: Medium): string {
   }
 }
 
-/** Says what one item of a mixed list is, and whose, as in "Book · Jane Austen". */
-export function kindText(kind: "queue" | "album" | "book" | "episode", by: string): string {
+/**
+ * Says what one item of a mixed list is, and whose or how much is in it, as in "Book · Jane Austen". The
+ * word also tells its Medium.
+ */
+export function kindText(kind: SearchResult["kind"] | "queue", more: string): string {
+  const name = kindName(kind);
+  return more === "" ? name : t`${name} · ${more}`;
+}
+
+function kindName(kind: SearchResult["kind"] | "queue"): string {
   switch (kind) {
     case "queue":
-      return by === "" ? t`Queue` : t`Queue · ${by}`;
+      return t`Queue`;
+    case "artist":
+      return t`Artist`;
     case "album":
-      return by === "" ? t`Album` : t`Album · ${by}`;
+      return t`Album`;
+    case "track":
+      return t`Track`;
+    case "playlist":
+      return t`Playlist`;
+    case "genre":
+      return t`Genre`;
     case "book":
-      return by === "" ? t`Book` : t`Book · ${by}`;
+      return t`Book`;
+    case "author":
+      return t`Author`;
+    case "series":
+      return t`Series`;
+    case "collection":
+      return t`Collection`;
+    case "show":
+      return t`Show`;
     case "episode":
-      return by === "" ? t`Episode` : t`Episode · ${by}`;
+      return t`Episode`;
   }
+}
+
+/**
+ * What goes with a search result's kind: who made it, its Show, or how much is in it. Until the library of
+ * music is whole, the server's count of a playlist's Tracks is the better one.
+ */
+export function resultDetail(result: SearchResult, isMusicWhole: boolean): string {
+  switch (result.kind) {
+    case "album":
+    case "track":
+      return result.item.artist;
+    case "artist":
+    case "genre":
+      return plural(result.item.albums.length, { one: "# album", other: "# albums" });
+    case "playlist": {
+      const { owner, tracks, trackCount } = result.item;
+      if (owner !== undefined) return t`By ${owner}`;
+      return plural(isMusicWhole ? tracks.length : trackCount, {
+        one: "# Track",
+        other: "# Tracks",
+      });
+    }
+    case "book":
+      return namesText(result.item.authors);
+    case "author":
+    case "series":
+    case "collection":
+      return plural(result.item.books.length, { one: "# Book", other: "# Books" });
+    case "show":
+      return result.item.author ?? "";
+    case "episode":
+      return result.item.show.title;
+  }
+}
+
+/** The lines below the search box: how much was found, and whether there may be more. None without words. */
+export function searchStatus(state: SearchState): ReadonlyArray<string> {
+  if (state.words.trim() === "") return [];
+  const found = foundText(state);
+  return [
+    ...(found === undefined ? [] : [found]),
+    ...(state.isLoading
+      ? [t`Your library is still loading. Search covers what has arrived so far.`]
+      : []),
+  ];
+}
+
+/** While it looks, this is about the results of the search before, which are still there. */
+function foundText({ results: { length }, hasMore, isLooking, isLoading }: SearchState) {
+  if (length === 0) {
+    if (isLooking) return undefined;
+    return isLoading ? t`Nothing found yet` : t`Nothing found`;
+  }
+  return hasMore
+    ? t`The best ${length} results`
+    : plural(length, { one: "# result", other: "# results" });
 }
 
 /** How long something is, as in "3 h 12 min". */
