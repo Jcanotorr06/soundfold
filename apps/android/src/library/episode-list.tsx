@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
 import { WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -92,8 +92,8 @@ export function EpisodeLink({
         </View>
       )}
       <View className="shrink grow">
-        <Text className="text-body text-foreground">{title}</Text>
-        {withShow && <Text className="text-caption text-muted-foreground">{show.title}</Text>}
+        <Name className="text-body text-foreground">{title}</Name>
+        {withShow && <Name className="text-caption text-muted-foreground">{show.title}</Name>}
         <Text className="text-caption text-muted-foreground">{shown}</Text>
         {heard && !heard.finished && <HeardLine share={heard.share} className="mt-2 max-w-48" />}
       </View>

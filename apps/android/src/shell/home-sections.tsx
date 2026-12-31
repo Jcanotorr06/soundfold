@@ -4,7 +4,7 @@ import { kindText, namesText, resumeText } from "@soundfold/text";
 import { Pressable, View } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { AlbumTile } from "../library/album-grid.tsx";
 import { BookLink, useBookMenu } from "../library/book-grid.tsx";
 import { CoverCorner } from "../library/cover-grid.tsx";
@@ -170,7 +170,6 @@ function PickUpButton({
 }) {
   const run = useCommand();
   const core = useCore();
-  const besideMenu = menu ? "pe-9" : "";
   const button = (openMenu?: () => void) => (
     <Pressable
       accessibilityRole="button"
@@ -182,8 +181,8 @@ function PickUpButton({
       onLongPress={openMenu}
     >
       <LibraryCover coverId={coverId} library={library} />
-      <Text className={`mt-3 text-body text-foreground ${besideMenu}`}>{title}</Text>
-      <KindLine kind={item.kind} more={by} share={share} className={besideMenu} />
+      <Name className={`mt-3 text-body text-foreground ${menu ? "pe-9" : ""}`}>{title}</Name>
+      <KindLine kind={item.kind} more={by} share={share} belowCover />
       <Text className="text-caption text-muted-foreground">{shown}</Text>
     </Pressable>
   );

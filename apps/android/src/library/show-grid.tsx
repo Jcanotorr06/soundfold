@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable } from "react-native";
 
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 
@@ -25,9 +25,9 @@ export function ShowGrid({
           onPress={() => router.push({ pathname: "/library/shows/[id]", params: { id } })}
         >
           <LibraryCover coverId={coverId} library="shows" />
-          <Text className="mt-3 text-body text-foreground">{title}</Text>
+          <Name className="mt-3 text-body text-foreground">{title}</Name>
           {author !== undefined && (
-            <Text className="text-caption text-muted-foreground">{author}</Text>
+            <Name className="text-caption text-muted-foreground">{author}</Name>
           )}
         </Pressable>
       )}

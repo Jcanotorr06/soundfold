@@ -4,7 +4,7 @@ import { endedText, offerReason, offerText, positionText, spokenPosition } from 
 import { useRouter } from "expo-router";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { ResumeButton } from "./parked-covers.tsx";
 import { useListening } from "./use-player.ts";
@@ -53,7 +53,7 @@ function OfferTile({ offer, className }: { readonly offer: Offer; readonly class
       className={className}
     >
       <LibraryCover coverId={coverId} library={coversOf(medium)} />
-      <Text className="mt-3 text-title text-foreground">{title}</Text>
+      <Name className="mt-3 text-title text-foreground">{title}</Name>
       <Text className="text-caption text-muted-foreground tabular-nums">
         {reason ?? positionText(positionSeconds, durationSeconds)}
       </Text>
@@ -66,9 +66,6 @@ export function OffersInBar() {
   const { t } = useLingui();
   const router = useRouter();
   const ended = useEndedText();
-  const { fontScale } = useWindowDimensions();
-  // At larger text sizes both wrap, and the card grows.
-  const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
   return (
     <View className="flex-row flex-wrap items-center justify-end p-1.75">
       <Pressable
@@ -78,12 +75,8 @@ export function OffersInBar() {
         className="min-h-12 min-w-40 flex-1 justify-center ps-1 active:opacity-80"
         onPress={() => router.push("/player")}
       >
-        <Text {...lines} className="text-caption font-bold text-foreground">
-          {ended}
-        </Text>
-        <Text {...lines} className="text-caption text-muted-foreground">
-          {t`Carry on with`}
-        </Text>
+        <Name className="text-caption font-bold text-foreground">{ended}</Name>
+        <Name className="text-caption text-muted-foreground">{t`Carry on with`}</Name>
       </Pressable>
       {useOffers().map((offer) => {
         const { medium, title, coverId } = parkedLine(offer);

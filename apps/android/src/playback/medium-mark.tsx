@@ -5,7 +5,7 @@ import { useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 
 /** At the standard text size, in dp. */
 const WIDTH = 26;
@@ -16,20 +16,28 @@ export function KindLine({
   kind,
   more,
   share = 0,
-  className = "",
+  belowCover = false,
 }: {
   readonly kind: keyof typeof mediumOfKind;
   /** What comes after the kind, such as who made it. */
   readonly more: string;
   /** How much of it was heard, from 0 to 1. */
   readonly share?: number;
-  readonly className?: string;
+  /** A cover is too narrow for both in one line, so what comes after the kind goes below it. */
+  readonly belowCover?: boolean;
 }) {
-  return (
-    <Text className={`text-caption text-muted-foreground ${className}`}>
+  const line = (
+    <Name className="text-caption text-muted-foreground">
       <Mark medium={mediumOfKind[kind]} share={share} />
-      {`  ${kindText(kind, more)}`}
-    </Text>
+      {`  ${kindText(kind, belowCover ? "" : more)}`}
+    </Name>
+  );
+  if (!belowCover || more === "") return line;
+  return (
+    <>
+      {line}
+      <Name className="text-caption text-muted-foreground">{more}</Name>
+    </>
   );
 }
 

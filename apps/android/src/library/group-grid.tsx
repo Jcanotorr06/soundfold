@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { Pressable } from "react-native";
 
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
@@ -84,7 +84,7 @@ export function GroupLink({
       onPress={onPress}
     >
       <LibraryCover coverId={pictureId} library={library} />
-      <Text className="mt-3 text-body text-foreground">{title}</Text>
+      <Name className="mt-3 text-body text-foreground">{title}</Name>
       <Text className="text-caption text-muted-foreground">{count}</Text>
     </Pressable>
   );

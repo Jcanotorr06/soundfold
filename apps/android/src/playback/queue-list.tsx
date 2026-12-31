@@ -15,7 +15,7 @@ import {
 
 import { Icon } from "../components/icon.tsx";
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { useGoToAlbum } from "../library/use-go-to.ts";
 import { useCommand } from "../use-command.ts";
 import { RecentQueuesList, useRecentQueues } from "./recent-queues.tsx";
@@ -264,8 +264,8 @@ function QueuedTrack({
       onLongPress={onLongPress}
     >
       <View className="shrink grow">
-        <Text className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>{title}</Text>
-        {artist !== "" && <Text className="text-caption text-muted-foreground">{artist}</Text>}
+        <Name className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>{title}</Name>
+        {artist !== "" && <Name className="text-caption text-muted-foreground">{artist}</Name>}
       </View>
       <Text className="text-caption text-muted-foreground tabular-nums">
         {clockText(durationSeconds)}

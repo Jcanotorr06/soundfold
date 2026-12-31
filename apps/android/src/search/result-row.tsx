@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { AddToUpNextButton } from "../library/add-to-up-next.tsx";
 import { useAlbumMenu } from "../library/album-grid.tsx";
 import { useBookMenu } from "../library/book-grid.tsx";
@@ -200,7 +200,7 @@ function Row({
           <LibraryCover coverId={coverId} library={libraryOf[mediumOfKind[kind]]} />
         </View>
         <View className="shrink grow">
-          <Text className="text-body text-foreground">{item.title}</Text>
+          <Name className="text-body text-foreground">{item.title}</Name>
           <KindLine kind={kind} more={detail} />
         </View>
       </Pressable>

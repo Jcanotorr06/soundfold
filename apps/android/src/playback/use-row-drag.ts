@@ -40,7 +40,7 @@ export function useRowDrag(
     const scroll = Math.max(0, Math.min(furthest, state.scroll + (over / EDGE) * SPEED * seconds));
     if (Math.abs(scroll - state.scroll) >= 1)
       void list.current?.scrollToOffset({ offset: scroll, animated: false });
-    // The rows' own heights decide, because long titles wrap.
+    // The rows' own heights decide, because long titles wrap at larger text sizes.
     const offset = state.scroll + y - (getHeaderHeight?.() ?? 0);
     let gap = Math.max(0, state.start);
     while (gap < count && state.positionAtIndex(gap) + state.sizeAtIndex(gap) / 2 < offset) {

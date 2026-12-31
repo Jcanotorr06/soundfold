@@ -5,7 +5,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { KindLine } from "../playback/medium-mark.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
@@ -75,11 +75,11 @@ export function AlbumLink({
           onLongPress={openMenu}
         >
           <LibraryCover coverId={coverId} />
-          <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
+          <Name className="mt-3 pe-9 text-body text-foreground">{title}</Name>
           {isMixed ? (
-            <KindLine kind="album" more={artist} className="pe-9" />
+            <KindLine kind="album" more={artist} belowCover />
           ) : (
-            <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
+            <Name className="text-caption text-muted-foreground">{by}</Name>
           )}
         </Pressable>
       )}

@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { KindLine } from "../playback/medium-mark.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
@@ -65,11 +65,11 @@ export function BookLink({
           onLongPress={openMenu}
         >
           <LibraryCover coverId={coverId} library="books" />
-          <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
+          <Name className="mt-3 pe-9 text-body text-foreground">{title}</Name>
           {isMixed ? (
-            <KindLine kind="book" more={names} className="pe-9" />
+            <KindLine kind="book" more={names} belowCover />
           ) : (
-            <Text className="pe-9 text-caption text-muted-foreground">{by}</Text>
+            <Name className="text-caption text-muted-foreground">{by}</Name>
           )}
           {children}
         </Pressable>

@@ -27,7 +27,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { AccessibilityInfo, Pressable, useWindowDimensions, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { useEndedText, useOffers } from "../playback/offers.tsx";
 import { ResumeButton, useParked } from "../playback/parked-covers.tsx";
@@ -237,13 +237,13 @@ function LineText({
   const reason = offer && offerReason(offer);
   return (
     <View>
-      <Text accessibilityRole="header" className={`text-foreground ${titleClassName}`}>
+      <Name accessibilityRole="header" className={`text-foreground ${titleClassName}`}>
         {title}
-      </Text>
-      {by !== "" && <Text className="text-body text-muted-foreground">{by}</Text>}
+      </Name>
+      {by !== "" && <Name className="text-body text-muted-foreground">{by}</Name>}
       {reason !== undefined && <Text className="text-caption text-muted-foreground">{reason}</Text>}
       {chapter !== undefined && (
-        <Text className="text-caption text-muted-foreground">{chapter}</Text>
+        <Name className="text-caption text-muted-foreground">{chapter}</Name>
       )}
       <Text accessibilityLabel={spoken} className="text-caption text-muted-foreground tabular-nums">
         {positionText(positionSeconds, durationSeconds)}

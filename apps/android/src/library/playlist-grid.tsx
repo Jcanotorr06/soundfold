@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { Pressable } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { CoverGrid } from "./cover-grid.tsx";
@@ -70,11 +70,11 @@ export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTrac
       onLongPress={openMenu}
     >
       <LibraryCover coverId={coverId} />
-      <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
+      <Name className="mt-3 pe-9 text-body text-foreground">{title}</Name>
       {facts.map((fact) => (
-        <Text key={fact} className="pe-9 text-caption text-muted-foreground">
+        <Name key={fact} className="text-caption text-muted-foreground">
           {fact}
-        </Text>
+        </Name>
       ))}
     </Pressable>
   );

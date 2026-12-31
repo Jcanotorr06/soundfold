@@ -27,7 +27,7 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 - **Motion.** Settings has **Reduce motion**: follow the device, which is the default, or always on. It stops the drifting background, the rippling line and color fades.
 - **Naming the Medium.** Search, Pick up again and Just added say the Medium in words below the title, as in "Book · Jane Austen". Screen readers read the word and skip the small progress shape.
 - **Episodes not yet Fetched.** Dim only the artwork. The text keeps its contrast, and the Fetch button shows the difference.
-- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off. The one exception is the [collapsed player](screens.md#collapsed-player), which cuts them to one line at the normal text size. Screen readers still read them whole, and the open player shows them.
+- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off, with two exceptions at the normal text size or a smaller one: the [collapsed player](screens.md#collapsed-player), and [lists, rows and Home on the phone](screens.md#long-names). Screen readers still read them whole, and the item's page, its menu or the open player shows them.
 - **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows.
 - **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on. React Native doesn't report a mouse on Android, so only focus stops the count there.
 

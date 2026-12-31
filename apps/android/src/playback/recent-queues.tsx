@@ -3,7 +3,7 @@ import type { RecentQueue } from "@soundfold/core";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { useCommand } from "../use-command.ts";
 import { useCore, useListening } from "./use-player.ts";
@@ -115,8 +115,8 @@ function QueueText({ queue }: { readonly queue: RecentQueue }) {
   const place = usePlaceText(queue);
   return (
     <>
-      <Text className="text-body text-foreground">{title}</Text>
-      {artist !== "" && <Text className="text-caption text-muted-foreground">{artist}</Text>}
+      <Name className="text-body text-foreground">{title}</Name>
+      {artist !== "" && <Name className="text-caption text-muted-foreground">{artist}</Name>}
       <Text className="text-caption text-muted-foreground">{place}</Text>
     </>
   );
