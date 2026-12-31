@@ -85,8 +85,11 @@ test("an album opens from the keyboard, and Back returns to its place", async ({
   await expect(link).toBeInViewport();
   // Focusing a partly visible link can scroll it before Enter navigates.
   await link.focus();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   await expect(link).toBeInViewport({ ratio: 1 });
-  const place = await link.boundingBox();
+  const top = await link.evaluate((tile) => tile.getBoundingClientRect().top);
   await page.keyboard.press("Enter");
 
   await expect(heading(page, "Album 01")).toBeFocused();
@@ -99,7 +102,16 @@ test("an album opens from the keyboard, and Back returns to its place", async ({
   await page.goBack();
   await expect(link).toBeInViewport();
   await expect(sortBy(page)).toHaveValue("recently-added");
-  await expect.poll(() => link.boundingBox()).toEqual(place);
+  // Firefox can round the restored scroll position to a whole CSS pixel.
+  await expect
+    .poll(
+      async () => {
+        const box = await link.boundingBox();
+        return box === null ? Infinity : Math.abs(box.y - top);
+      },
+      { message: "the album is within one CSS pixel of its previous position" },
+    )
+    .toBeLessThanOrEqual(1);
 });
 
 test("the pages read well in light and dark, and at 200% text", async ({ page }) => {
