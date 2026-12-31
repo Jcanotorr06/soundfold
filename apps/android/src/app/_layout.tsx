@@ -2,14 +2,16 @@ import "../styles.css";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { playerCover } from "@soundfold/core";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
+import { Linking } from "react-native";
 import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
 import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
+import { isPlayerLink } from "../playback/player-link.ts";
 import { CoreContext, useListening } from "../playback/use-player.ts";
 import { SearchContext } from "../search/use-search.ts";
 import { HomeContext } from "../shell/use-home.ts";
@@ -32,8 +34,19 @@ export default function RootLayout() {
                 <SearchContext.Provider value={running.search}>
                   <PlayerLight>
                     <Stack screenOptions={{ headerShown: false }}>
-                      <Stack.Screen name="player" options={{ animation: "slide_from_bottom" }} />
+                      <Stack.Screen
+                        name="player"
+                        // Android's own sheet, as high as the screen. Swiping down closes it, once its
+                        // content is scrolled to the top.
+                        options={{
+                          presentation: "formSheet",
+                          sheetAllowedDetents: [1],
+                          sheetShouldOverflowTopInset: true,
+                          sheetCornerRadius: 0,
+                        }}
+                      />
                     </Stack>
+                    <StartInPlayer />
                   </PlayerLight>
                 </SearchContext.Provider>
               </HomeContext.Provider>
@@ -43,6 +56,20 @@ export default function RootLayout() {
       </SafeAreaListener>
     </I18nProvider>
   );
+}
+
+/**
+ * Opens the player when the app was started for it. Android gives a sheet that is there from the start no
+ * height, so it opens once the screen below it is there.
+ */
+function StartInPlayer() {
+  const router = useRouter();
+  useEffect(() => {
+    void Linking.getInitialURL().then((address) => {
+      if (address && isPlayerLink(address)) router.push("/player");
+    });
+  }, [router]);
+  return null;
 }
 
 /** Lights the player, open or collapsed, from the cover of what is played, or of the first thing it offers. */

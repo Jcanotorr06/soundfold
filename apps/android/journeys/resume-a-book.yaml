@@ -34,30 +34,56 @@ tags:
 - tapOn:
     text: The Atlas 2, Chapter .
     waitToSettleTimeoutMs: 500
-- tapOn: ^Pause$
-- assertVisible: ^Play$
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+- assertVisible:
+    text: ^Play$
+    childOf:
+      id: player
 # However late it was paused, this is in the first Chapter.
 - scrollUntilVisible:
     element: Back 15 seconds
     centerElement: true
 - tapOn: Back 15 seconds
-- assertVisible: Chapter 1
+- assertVisible:
+    text: Chapter 1
+    childOf:
+      id: player
 - takeScreenshot: book-in-the-player
 - scrollUntilVisible:
-    element: ^Chapters$
+    element:
+      text: ^Chapters$
+      childOf:
+        id: player
     centerElement: true
-- tapOn: ^Chapters$
+- tapOn:
+    text: ^Chapters$
+    childOf:
+      id: player
 - scrollUntilVisible:
-    element: Chapter 2, .*
+    element:
+      text: Chapter 2, .*
+      childOf:
+        id: player
     centerElement: true
 - takeScreenshot: chapters
-- tapOn: Chapter 2, .*
+- tapOn:
+    text: Chapter 2, .*
+    childOf:
+      id: player
 - extendedWaitUntil:
     visible: You moved to another Chapter
     timeout: 5000
 - takeScreenshot: way-back
-- tapOn: Go back
+- tapOn:
+    text: Go back
+    childOf:
+      id: player
 - assertNotVisible: You moved to another Chapter
+# The second Chapter starts at 45 seconds.
+- assertVisible: Position, ([0-9]|[1-3][0-9]|4[0-4]) seconds? of .*
 - scrollUntilVisible:
     element: Speed, 1×
     centerElement: true
@@ -76,13 +102,57 @@ tags:
 - assertVisible: Speed, 1.2×
 - tapOn:
     text: ^Play$
+    childOf:
+      id: player
     waitToSettleTimeoutMs: 500
-- assertVisible: ^Pause$
-- tapOn: More for The Atlas 2
+- assertVisible:
+    text: ^Pause$
+    childOf:
+      id: player
+# A swipe down closes the player, and the playback notification opens it again. Paused, because the Book is
+# short and Maestro waits for what moves.
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+    waitToSettleTimeoutMs: 500
+- swipe:
+    start: 50%, 30%
+    end: 50%, 80%
+- assertNotVisible: Close the player
+- swipe:
+    start: 50%, 0%
+    end: 50%, 70%
+- tapOn:
+    text: The Atlas 2
+    waitToSettleTimeoutMs: 500
+- assertVisible: Close the player
+- tapOn:
+    text: ^Play$
+    childOf:
+      id: player
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    text: ^Pause$
+    childOf:
+      id: player
+- tapOn:
+    text: More for The Atlas 2
+    childOf:
+      id: player
 - tapOn: ^Mark as finished$
-- assertVisible: ^Play$
-- tapOn: More for The Atlas 2
+- assertVisible:
+    text: ^Play$
+    childOf:
+      id: player
+- tapOn:
+    text: More for The Atlas 2
+    childOf:
+      id: player
 - takeScreenshot: finished-book-menu
 - tapOn: ^Mark as unfinished$
-- tapOn: More for The Atlas 2
+- tapOn:
+    text: More for The Atlas 2
+    childOf:
+      id: player
 - assertVisible: ^Mark as finished$

@@ -38,16 +38,28 @@ tags:
 - takeScreenshot: player
 # The Tracks are too short to pause in time. From the end, this is paused at the start of the first one.
 - tapOn: Previous
-- assertVisible: The Départ 2
+- assertVisible:
+    text: The Départ 2
+    childOf:
+      id: player
 - assertVisible: ^Play$
 - stopApp
 - launchApp
 - assertVisible: ^The Départ 2$
 - tapOn: Open the player
-- assertVisible: The Départ 2
-- tapOn: ^Play$
+- assertVisible:
+    text: The Départ 2
+    childOf:
+      id: player
+- tapOn:
+    text: ^Play$
+    childOf:
+      id: player
 - extendedWaitUntil:
-    visible: The Départ 10
+    visible:
+      text: The Départ 10
+      childOf:
+        id: player
     timeout: 15000
 - tapOn: Close the player
 - assertVisible: ^The Départ 10$

@@ -18,8 +18,14 @@ tags:
 - tapOn: More for La Brújula 2
 - tapOn: Add to Queue
 - tapOn: Open the player
-- tapOn: Next
-- assertVisible: The Départ 10
+- tapOn:
+    text: Next
+    childOf:
+      id: player
+- assertVisible:
+    text: The Départ 10
+    childOf:
+      id: player
 - assertVisible: ^Play$
 - scrollUntilVisible:
     element: ^Queue$
@@ -78,6 +84,11 @@ tags:
     waitToSettleTimeoutMs: 500
 - tapOn:
     text: Open the player
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
     waitToSettleTimeoutMs: 500
 - scrollUntilVisible:
     element: ^Queue$

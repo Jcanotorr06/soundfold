@@ -106,8 +106,14 @@ tags:
 - takeScreenshot: offers-in-the-collapsed-player
 - tapOn: Open the player.*
 - assertVisible: Close the player
-- assertVisible: The Queue has ended
-- assertVisible: Carry on with
+- assertVisible:
+    text: The Queue has ended
+    childOf:
+      id: player
+- assertVisible:
+    text: Carry on with
+    childOf:
+      id: player
 - waitForAnimationToEnd
 - takeScreenshot: offers-in-the-open-player
 - tapOn: Close the player
@@ -186,9 +192,14 @@ tags:
 - takeScreenshot: parked-in-the-open-player
 - tapOn:
     text: Resume The Départ .*
+    childOf:
+      id: player
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
-    visible: Resume A Long Séjour.*
+    visible:
+      text: Resume A Long Séjour.*
+      childOf:
+        id: player
     timeout: 5000
 - tapOn: Close the player
 

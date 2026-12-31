@@ -20,6 +20,12 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 On the phone, the bottom bar holds Home, Library and Search, each an icon with its name below. It is attached to the edge, and the collapsed player floats just above it as a card. The page shows around the card. Neither hides on scrolling. Settings opens from Home.
 
+### Open player
+
+On the phone, the player slides up over the screen it was opened from. Three things close it and return there: swiping down, the button at its top, and Android's back button. A swipe first scrolls what has been scrolled down, and closes the player only when it starts at the top. On the progress line, only a sideways drag seeks. Closing it doesn't stop playback.
+
+A tap on the playback notification opens the player, also when the app was closed. Home is then behind it.
+
 ### Collapsed player
 
 One row, 64 dp high: the cover, title and artist, play, next, and a small cover for each Parked Medium. A Book or Episode has forward in place of next, and a Book shows its Chapter in place of the artist.

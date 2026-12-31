@@ -87,6 +87,10 @@ export function PlayerScreen() {
     <Lit drifting={playing} className="flex-1">
       <ScrollView
         ref={scroller}
+        // The journeys look for it, because the screen below it is still there.
+        testID="player"
+        // Lets a swipe down that starts at the top move the sheet that the player is in, and close it.
+        nestedScrollEnabled
         className="flex-1"
         contentContainerClassName="grow px-gutter pt-safe-offset-2 pb-safe-offset-6"
       >

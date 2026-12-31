@@ -78,13 +78,25 @@ tags:
 - tapOn: ^Pause$
 - tapOn: Open the player
 - scrollUntilVisible:
-    element: ^Up Next$
+    element:
+      text: ^Up Next$
+      childOf:
+        id: player
     centerElement: true
-- tapOn: ^Up Next$
+- tapOn:
+    text: ^Up Next$
+    childOf:
+      id: player
 - scrollUntilVisible:
-    element: More for Épisode 2
+    element:
+      text: More for Épisode 2
+      childOf:
+        id: player
     centerElement: true
 - takeScreenshot: player-up-next
-- tapOn: More for Épisode 2
+- tapOn:
+    text: More for Épisode 2
+    childOf:
+      id: player
 - tapOn: ^Remove$
 - assertVisible: No Episodes in Up Next.

@@ -9,6 +9,8 @@ import { PlayedShape } from "./played-shape.tsx";
 import { useCore, useCurrentBook, useListening } from "./use-player.ts";
 
 const STEP_SECONDS = 10;
+/** How far a finger goes sideways, in dp, before it is seeking. Android scrolls after 8. */
+const SIDEWAYS = 4;
 /** How far the Track plays before a screen reader is told where it is now. */
 const SAY_AGAIN_SECONDS = 30;
 
@@ -41,6 +43,8 @@ export function ProgressLine() {
   const [target, setTarget] = useState<number>();
   /** Where the line starts on the screen. */
   const start = useRef(0);
+  /** Where the finger came down. */
+  const touched = useRef({ x: 0, y: 0 });
 
   const shown = Math.min(target ?? position, total);
   const spoken = useSpokenPosition(shown, total, isMoving && target === undefined);
@@ -71,15 +75,23 @@ export function ProgressLine() {
         // The touch is always on the line itself, and never on a part of it.
         pointerEvents="box-only"
         className="min-h-12 justify-center"
-        onStartShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={(event) => {
-          start.current = event.nativeEvent.pageX - event.nativeEvent.locationX;
+        onTouchStart={(event) => {
+          const { pageX, pageY, locationX } = event.nativeEvent;
+          start.current = pageX - locationX;
+          touched.current = { x: pageX, y: pageY };
           setTarget(placeOf(event));
         }}
-        onResponderMove={(event) => setTarget(placeOf(event))}
-        onResponderRelease={(event) => seek(placeOf(event))}
-        onResponderTerminate={() => setTarget(undefined)}
+        onTouchMove={(event) => setTarget(placeOf(event))}
+        onTouchEnd={(event) => seek(placeOf(event))}
+        // Android took the finger, to scroll the player or to close it.
+        onTouchCancel={() => setTarget(undefined)}
+        // Once the finger went sideways, Android can't take it any more, wherever it goes.
+        onMoveShouldSetResponder={({ nativeEvent: { pageX, pageY } }) => {
+          const sideways = Math.abs(pageX - touched.current.x);
+          return sideways > SIDEWAYS && sideways > Math.abs(pageY - touched.current.y);
+        }}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={() => true}
         onLayout={({ nativeEvent: { layout } }) => setWidth(layout.width)}
       >
         <View className="h-6">
