@@ -15,7 +15,6 @@ test.skip(
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 const main = (page: Page) => page.getByRole("main");
-const speed = (page: Page) => page.getByRole("combobox", { name: "Speed" });
 const row = (page: Page, title: string) =>
   main(page).locator("li[aria-setsize]").filter({ hasText: title });
 const position = async (page: Page) =>
@@ -39,7 +38,8 @@ async function openShow(page: Page) {
   await page.goto("/");
   await button(page, "Connect Audiobookshelf").click();
   await signInForBooks(page);
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Soundfold" })).toBeVisible();
+  // The Episode that was played last on another device.
+  await expect(button(page, "Resume Fog Signal")).toBeVisible();
   await followAddress(page, "/library/shows/harbour");
   await expect(row(page, "Fog Signal")).toContainText("55 s left");
 }
@@ -155,7 +155,7 @@ test("Episodes play from the row and the page, each from its own Place", async (
 
 test("a Show keeps its speed, and Settings have that of the others", async ({ page }) => {
   await openShow(page);
-  await speed(page).selectOption("1.5×");
+  await main(page).getByRole("combobox", { name: "Speed" }).selectOption("1.5×");
   await button(page, "Play Ferry Bell").click();
   await expect(bar(page).getByRole("combobox", { name: "Speed" })).toHaveValue("1.5");
   await untilPlaysFrom(page, 0);

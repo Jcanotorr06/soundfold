@@ -20,10 +20,12 @@ tags:
     centerElement: true
 - tapOn: A Long Séjour, Ana Núñez
 - scrollUntilVisible:
-    element: ^Play$
+    element: .*12 minutes
     centerElement: true
+# The first from the top. The collapsed player has a button of the same name.
 - tapOn:
     text: ^Play$
+    index: 0
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: A Long Séjour, Ana Núñez

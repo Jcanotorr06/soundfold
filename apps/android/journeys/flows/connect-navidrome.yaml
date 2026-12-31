@@ -1,5 +1,7 @@
 appId: io.github.jcanotorr06.soundfold
 ---
+# Navidrome keeps the Queue of an earlier journey, and Home would have it to go on with. This saves an empty one.
+- evalScript: ${http.get("http://localhost:14533/rest/savePlayQueueByIndex?f=json&v=1.16.1&c=journeys&apiKey=nds_0123456789ABCDabcdefgh")}
 - extendedWaitUntil:
     visible: Connect a Source
     timeout: 15000

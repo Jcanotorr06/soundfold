@@ -667,6 +667,10 @@ msgstr "Continue exactly where you stopped"
 msgid "Continued from {0}"
 msgstr "Continued from {0}"
 
+#: packages/text/src/index.ts
+msgid "Continued from another device"
+msgstr "Continued from another device"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Core development"

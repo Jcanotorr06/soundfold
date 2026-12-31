@@ -185,7 +185,9 @@ export const appOpened = Effect.runPromise(
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
           for (const edits of spokenEdits) void run(edits.setForeground(visible));
-          if (visible) connectionChanged();
+          if (!visible) return;
+          connectionChanged();
+          void run(core.lookElsewhere);
         }),
       ),
       (listener) => Effect.sync(() => listener.remove()),

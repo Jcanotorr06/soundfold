@@ -36,6 +36,7 @@ export {
   currentTrack,
   isLastTrack,
   isPlaying,
+  willPause,
   LastListening,
   type ListeningLine,
   listeningLine,

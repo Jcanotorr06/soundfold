@@ -12,8 +12,11 @@ import type { NowPlaying, QueueSharing, SharedQueue, Track } from "./sources.ts"
 const PREFIX = "Soundfold on ";
 /** The name that a device goes by at the server, such as "Soundfold on Pixel 9". */
 const sharedNameOf = (deviceName: string) => `${PREFIX}${deviceName}`;
+/** What the listener calls a device, or nothing if it didn't say. Another app has only its own name. */
+export const deviceOf = (sharedName: string) =>
+  (sharedName.startsWith(PREFIX) ? sharedName.slice(PREFIX.length) : sharedName) || undefined;
 
-const SHARE_EVERY_MILLIS = 30_000;
+export const SHARE_EVERY_MILLIS = 30_000;
 /** Two devices can start at the same moment, and a request can be lost, so it soon looks again. */
 const LOOK_AGAIN_MILLIS = 5000;
 /** How long a Queue that reads as empty may take to be there after all. */
@@ -60,6 +63,8 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   source: QueueSharing,
   connection: Pick<StoreApi<SourceStatus>, "getState">,
   deviceName: () => string,
+  /** Hears that the server now has the Queue as it is here. */
+  onSaved: Effect.Effect<void>,
 ) {
   const wake = yield* Queue.sliding<void>(1);
   const signal = () => void Queue.offerUnsafe(wake, undefined);
@@ -152,6 +157,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       device: ownName(),
     });
     saved = { queue, at: yield* Clock.currentTimeMillis };
+    yield* onSaved;
   });
 
   const shareStop = Effect.fnUntraced(function* (stop: Stop) {
@@ -264,6 +270,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       isStoppedByListener = own?.isPlaying === true;
     }),
     isOwnName,
+    clockAhead: source.clockAhead ?? Effect.undefined,
     /** Who saved last, and what. One that is empty is read again before it is believed. */
     latest: Effect.gen(function* () {
       const found: SharedQueue | undefined = yield* source.readQueue;

@@ -38,6 +38,7 @@ const spareRope: MadeUpBook = {
 };
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const main = (page: Page) => page.getByRole("main");
 const bar = (page: Page) => page.getByRole("region", { name: "Player" });
 const line = (page: Page) => page.getByRole("slider", { name: "Position" });
 const speed = (page: Page) => page.getByRole("combobox", { name: "Speed" });
@@ -59,14 +60,15 @@ async function openLibrary(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
   await signInForBooks(page);
-  // Signing in for the first time ends on Home.
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Soundfold" })).toBeVisible();
+  // Signing in for the first time ends on Home, with the Book that was played last on another device.
+  await expect(button(page, "Resume Slack Water")).toBeVisible();
 }
 
 test("a Book resumes, with its Chapters, its speed and its own Place", async ({ page }) => {
   await openLibrary(page);
   await openBook(page, "spare-rope");
-  await button(page, "Play").click();
+  // The bar has one too, for the Book from the other device.
+  await main(page).getByRole("button", { name: "Play", exact: true }).click();
   await expect(bar(page)).toContainText("Spare RopeBen Ode");
   await untilPlaysFrom(page, 0);
   // It has no Chapters to list.
@@ -128,7 +130,7 @@ test("a Book resumes, with its Chapters, its speed and its own Place", async ({ 
 test("Settings have the speed and the skip lengths of Books", async ({ page }) => {
   await openLibrary(page);
   await openBook(page, "spare-rope");
-  await button(page, "Play").click();
+  await main(page).getByRole("button", { name: "Play", exact: true }).click();
   await untilPlaysFrom(page, 0);
   await followAddress(page, "/settings");
   const books = page.getByRole("region", { name: "Books" });

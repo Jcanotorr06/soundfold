@@ -431,11 +431,13 @@ export function whereItGoesOn(
     progress && placeTime !== undefined && progress.updatedAt === serverTime
       ? { ...progress, updatedAt: placeTime }
       : progress;
-  // Only what the server hadn't said before can be newer, however wrong its clock is.
+  // Only what the server hadn't said before can be newer, however wrong its clock is. If it had all that was
+  // heard here, that is enough. Otherwise the clocks have to say which came later.
+  const isAllSent = place?.serverTime !== undefined && !place.pending;
   const isElsewhere =
     listened !== undefined &&
     (!place ||
-      (isLaterThan(listened, place, listened.finished ? -Infinity : place.leftAt) &&
+      (isLaterThan(listened, place, listened.finished || isAllSent ? -Infinity : place.leftAt) &&
         !isOnlyDismissed(listened, place.serverPlace)));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
   const isOver =

@@ -11,7 +11,7 @@ import type { Notice } from "./notices.ts";
 import type { PlaybackStart, Repeat } from "./player.ts";
 import type { QueueOrder } from "./queue-order.ts";
 import type { Settings } from "./settings.ts";
-import type { SourceDetails, SourceStatus } from "./source-connection.ts";
+import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
 import {
   noStorage,
@@ -31,6 +31,7 @@ export interface MusicOnDeviceService {
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
     readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly isHeld?: (type: Notice["type"]) => boolean;
   };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
   /** What the listener calls this device, such as "Pixel 9". */
@@ -53,6 +54,7 @@ export interface KeptQueue {
   readonly ended?: boolean;
   /** Set while the other devices don't know of a change to it. */
   readonly changed?: QueueChange;
+  readonly sharing?: QueueSharingState;
 }
 
 /** When the Queue was first changed on this device while it wasn't playing. */
@@ -62,6 +64,15 @@ const QueueChange = Schema.Struct({
   serverSavedAt: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
 });
 export type QueueChange = typeof QueueChange.Type;
+
+/** What this device knows of the Queue on the server. It outlasts the device's own Queue. */
+const QueueSharingState = Schema.Struct({
+  /** When the server last had what was heard here, by this device's clock. */
+  at: Schema.optionalKey(Schema.Finite),
+  /** Another device's save that this one went on from, or turned down, by the server's time of it. */
+  seen: Schema.optionalKey(Schema.Finite),
+});
+export type QueueSharingState = typeof QueueSharingState.Type;
 
 const TrackListening = Schema.Struct({
   id: Schema.String,
@@ -107,6 +118,7 @@ const PlaceRecord = Schema.fromJsonString(
     leftAt: Schema.optionalKey(Schema.Finite),
     ended: Schema.optionalKey(Schema.Boolean),
     changed: Schema.optionalKey(QueueChange),
+    sharing: Schema.optionalKey(QueueSharingState),
   }),
 );
 
@@ -160,6 +172,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
   let savedRecent = recent;
   let hasReadRecent = false;
   let isRecentDamaged = false;
+  let sharing: { readonly of: SourceDetails; readonly state: QueueSharingState } | undefined;
   /** The Tracks of those that were replaced since the app opened. */
   const replacedTracks = new WeakMap<RecentQueue, QueueTracks>();
 
@@ -185,12 +198,24 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     leftAt,
     ended,
     changed,
+    sharing: shared,
   }: KeptQueue): ReadonlyArray<StorageChange> {
     const queue = { address, username, tracks, unshuffled };
     return [
       // A Place without its Queue would be one in another Queue, so a new one takes both.
       ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt, ended, changed }) },
+      {
+        ...PLACE,
+        value: JSON.stringify({
+          ...place,
+          repeat,
+          listening,
+          leftAt,
+          ended,
+          changed,
+          sharing: shared,
+        }),
+      },
     ];
   }
 
@@ -216,6 +241,9 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
   return {
     recent: () => recent,
     isRecentDamaged: () => isRecentDamaged,
+    /** What an earlier run knew of the account's shared Queue, also if it left none of its own. */
+    sharing: (owner: SourceDetails): QueueSharingState =>
+      sharing && isSameAccount(sharing.of, owner) ? sharing.state : {},
     /** Reads what was kept, whoever it belongs to. */
     find: Effect.gen(function* () {
       // Only once, because what is in memory can be newer.
@@ -234,6 +262,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       );
       if (Option.isNone(queue) || Option.isNone(place)) return undefined;
       const { address, username } = queue.value;
+      sharing = { of: { address, username }, state: place.value.sharing ?? {} };
       const { repeat = "off" } = place.value;
       const track = queue.value.tracks[place.value.index];
       if (!track) return undefined;
@@ -246,6 +275,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         ...(place.value.leftAt === undefined ? {} : { leftAt: place.value.leftAt }),
         ...(place.value.ended ? { ended: true } : {}),
         ...(place.value.changed === undefined ? {} : { changed: place.value.changed }),
+        ...(place.value.sharing === undefined ? {} : { sharing: place.value.sharing }),
       };
       return saved;
     }),
@@ -257,17 +287,18 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       }),
     /** Makes a Queue a Recent Queue. The next save has it. */
     setAside: Effect.fnUntraced(function* (queue: KeptQueue) {
-      const { owner, tracks, unshuffled, ended: _ended, changed: _changed, ...rest } = queue;
-      const track = tracks[rest.place.index];
+      const { owner, tracks, unshuffled, repeat, place, listening, leftAt } = queue;
+      const track = tracks[place.index];
       if (!track) return undefined;
       const replaced: RecentQueue = {
-        leftAt: yield* Clock.currentTimeMillis,
-        ...rest,
+        leftAt: leftAt ?? (yield* Clock.currentTimeMillis),
+        ...(listening && { listening }),
+        repeat,
         id: yield* makeId,
         owner,
         track,
         trackCount: tracks.length,
-        place: placeIn(track, rest.place),
+        place: placeIn(track, place),
       };
       replacedTracks.set(replaced, { tracks, unshuffled });
       recent = [replaced, ...recent].slice(0, MOST_RECENT);

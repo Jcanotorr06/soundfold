@@ -17,7 +17,12 @@ export type NetworkRequest = {
 };
 
 /** @public */
-export type ServerReply = { readonly status: number; readonly body: unknown };
+export type ServerReply = {
+  readonly status: number;
+  readonly body: unknown;
+  /** When it was sent, by the server's clock. A browser hides that from a page of another address. */
+  readonly sentAt?: number;
+};
 
 export interface NetworkService {
   readonly fetch: (request: NetworkRequest) => Effect.Effect<ServerReply, NetworkFailure>;
@@ -64,6 +69,7 @@ type FetchRequest = (
 ) => {
   readonly response: PromiseLike<{
     readonly status: number;
+    readonly headers: { readonly get: (name: string) => string | null };
     readonly json: () => PromiseLike<unknown>;
   }>;
   readonly cancel: () => void;
@@ -88,15 +94,15 @@ export function makeFetchNetwork(
         void response.then(
           (reply) => {
             const { status } = reply;
+            const sentAt = Date.parse(reply.headers.get("date") ?? "");
+            const answer = (body: unknown) =>
+              resume(Effect.succeed({ status, body, ...(Number.isNaN(sentAt) ? {} : { sentAt }) }));
             if (status !== 200) {
               cancel();
-              resume(Effect.succeed({ status, body: undefined }));
+              answer(undefined);
               return;
             }
-            void reply.json().then(
-              (body) => resume(Effect.succeed({ status, body })),
-              () => resume(Effect.succeed({ status, body: undefined })),
-            );
+            void reply.json().then(answer, () => answer(undefined));
           },
           (cause) => resume(Effect.fail(new NetworkFailure({ reason: classify(cause) }))),
         );

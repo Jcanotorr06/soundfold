@@ -11,7 +11,9 @@ export const followSourceRetries = Effect.fnUntraced(function* (
   spoken: Effect.Success<ReturnType<typeof startBooksAndShows>>,
   core: RunningCore,
 ) {
-  yield* sources.music.followRetries(Effect.andThen(music.retryLibrary, music.refreshEdits));
+  yield* sources.music.followRetries(
+    Effect.all([music.retryLibrary, music.refreshEdits, core.lookElsewhere], { discard: true }),
+  );
   yield* sources["books-and-shows"].followRetries(
     Effect.all(
       [
@@ -20,6 +22,7 @@ export const followSourceRetries = Effect.fnUntraced(function* (
         core.bookmarks?.refresh ?? Effect.void,
         core.upNext?.refresh ?? Effect.void,
         core.commands.booksAndShows.retryProgress,
+        core.lookElsewhere,
       ],
       { discard: true },
     ),

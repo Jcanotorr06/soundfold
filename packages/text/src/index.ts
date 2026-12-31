@@ -307,7 +307,13 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
     case "queue-replaced":
       return { message: t`Queue replaced`, action: t`Undo` };
     case "continued":
-      return { message: t`Continued from ${notice.device}`, action: t`Go back` };
+      return {
+        message:
+          notice.device === undefined
+            ? t`Continued from another device`
+            : t`Continued from ${notice.device}`,
+        action: t`Go back`,
+      };
     case "jumped":
       return {
         message:

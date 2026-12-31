@@ -89,6 +89,8 @@ const openApp = Effect.fnUntraced(function* (
       deviceName: () => "Pixel 9",
     }),
   );
+  // It asks the server for the Queue twice, because that has none yet.
+  yield* TestClock.adjust("250 millis");
   return {
     ...device,
     core,
@@ -99,6 +101,15 @@ const openApp = Effect.fnUntraced(function* (
     notice: () => notices.state.getState().notice,
     state: core.state.getState,
   };
+});
+
+/** It asks the server for a newer Queue first, which has none. */
+const playAfterRestart = Effect.fnUntraced(function* ({
+  commands,
+}: Effect.Success<ReturnType<typeof openApp>>["core"]) {
+  const playing = yield* Effect.forkChild(commands.player.play, { startImmediately: true });
+  yield* TestClock.adjust("250 millis");
+  yield* Fiber.join(playing);
 });
 
 it.effect("tapping a Track queues its album from that Track", () =>
@@ -225,7 +236,7 @@ it.effect("Play after a restart carries on from the Place", () =>
     const { player, press } = yield* openApp(storage);
     // A headset can start the app, so it presses before anything was read.
     yield* press({ type: "play" });
-    yield* TestClock.adjust(0);
+    yield* TestClock.adjust("250 millis");
     expect(yield* player.snapshot).toMatchObject({
       status: "playing",
       item: { id: "1" },
@@ -293,7 +304,7 @@ it.effect("another account doesn't get the Queue", () =>
     yield* TestClock.adjust(0);
     expect(state()).toMatchObject({ queue: undefined, player: { status: "idle" } });
     expect((yield* player.snapshot).status).toBe("paused");
-    yield* core.commands.player.play;
+    yield* playAfterRestart(core);
     yield* core.commands.player.skip(1);
     expect((yield* player.snapshot).status).toBe("paused");
     connection.setState({ source: emile });
@@ -821,12 +832,12 @@ it.effect("a Recent Queue says when it was last heard, not when it was replaced"
     const { core, state } = yield* openApp(storage);
     yield* TestClock.adjust(0);
     yield* core.commands.player.playAlbum(others);
-    expect(state().recentQueues).toMatchObject([{ leftAt: 60_000 }]);
+    expect(state().recentQueues).toMatchObject([{ leftAt: 60_250 }]);
     yield* core.commands.player.playAlbum(longAlbum);
     yield* TestClock.adjust(0);
     const restarted = yield* openApp(storage);
     yield* TestClock.adjust(0);
-    expect(restarted.state().recentQueues[1]).toMatchObject({ leftAt: 60_000 });
+    expect(restarted.state().recentQueues[1]).toMatchObject({ leftAt: 60_250 });
   }),
 );
 
@@ -953,7 +964,7 @@ it.effect("a Recent Queue that was damaged goes with a notice, and what plays go
     yield* TestClock.adjust(0);
     const { core, player, state, notice } = yield* openApp(storage);
     yield* TestClock.adjust(0);
-    yield* core.commands.player.play;
+    yield* playAfterRestart(core);
     const id = state().recentQueues[0]?.id ?? "";
     yield* storage.write([{ area: "places", key: `music/recent-queue/${id}`, value: "{" }]);
     expect(yield* Effect.flip(core.commands.player.resumeQueue(id))).toMatchObject({

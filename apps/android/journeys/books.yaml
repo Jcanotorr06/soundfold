@@ -7,8 +7,9 @@ name: Browses Books, authors, series and collections, and finds them there after
     visible: Connect a Source
     timeout: 15000
 - runFlow: flows/connect-audiobookshelf.yaml
+# Home has what was played last on another device.
 - extendedWaitUntil:
-    visible: Welcome to Soundfold
+    visible: Resume .*
     timeout: 20000
 - tapOn: Library
 # Only Audiobookshelf is connected, and Books come before Shows.

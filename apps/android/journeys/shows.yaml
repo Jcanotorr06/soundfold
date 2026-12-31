@@ -7,8 +7,9 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
     visible: Connect a Source
     timeout: 15000
 - runFlow: flows/connect-audiobookshelf.yaml
+# Home has what was played last on another device.
 - extendedWaitUntil:
-    visible: Welcome to Soundfold
+    visible: Resume .*
     timeout: 20000
 - tapOn: Library
 - tapOn: ^Shows$

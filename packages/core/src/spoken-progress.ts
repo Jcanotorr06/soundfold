@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -9,6 +10,7 @@ import {
   isAtEnd,
   isDismissed,
   isOnlyDismissed,
+  isSameItem,
   isUnsentDismissal,
   type SpokenPlace,
   type SpokenOnDeviceService,
@@ -24,6 +26,24 @@ import {
   type SpokenMedia,
 } from "./sources.ts";
 
+/** Two devices can start at the same moment. For this long, a device takes it that it was the later one. */
+const SETTLING_MILLIS = 15_000;
+/**
+ * A device that reached the server this recently knows that what another one saved since is from now. After a
+ * longer gap, it could be from any time.
+ */
+const IN_TOUCH_MILLIS = 60_000;
+
+/** What the listener plays on this device, from when they last used it. */
+interface Claim {
+  readonly item: SpokenItem;
+  readonly at: number;
+  /** When the server last had the Place from here. Missing until it does. */
+  reachedAt?: number;
+  /** Another device started later, so this one plays on without saving. */
+  isSilent?: true;
+}
+
 /** Sends saved Places one at a time. The device keeps the most recent Place and the last attempt. */
 export const startSpokenProgress = Effect.fnUntraced(function* (
   device: SpokenOnDeviceService,
@@ -38,6 +58,19 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
 
   const wake = yield* Queue.sliding<void>(1);
   const signal = Effect.asVoid(Queue.offer(wake, undefined));
+
+  let claim: Claim | undefined;
+  const claimOf = (item: SpokenItem) => (claim && isSameItem(claim.item, item) ? claim : undefined);
+
+  /** Which device started later, when another one has saved while this one plays. */
+  const orderOf = Effect.fnUntraced(function* (item: SpokenItem) {
+    const own = claimOf(item);
+    if (!own) return "unclear";
+    const now = yield* Clock.currentTimeMillis;
+    if (now - own.at < SETTLING_MILLIS) return "here";
+    if (now - (own.reachedAt ?? own.at) > IN_TOUCH_MILLIS) return "unclear";
+    return own.reachedAt === undefined ? "here" : "elsewhere";
+  });
 
   const isSignedIn = (owner: SourceDetails) => {
     const active = device.connection.getState().source;
@@ -72,9 +105,21 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
         (remote?.updatedAt ?? null) === (serverTime ?? null) ||
         isOnlyDismissed(remote, serverPlace);
       if (!sameServerPlace && !(pending.sent && hasPlace(remote, pending.sent))) {
-        // Another device wrote in the meantime. Keep this Place on the device.
-        yield* device.refreshProgress ?? Effect.void;
-        return remote;
+        const later = yield* orderOf(item);
+        if (later !== "here") {
+          // The Place stays on the device. If nobody knows which one is newer, it also stays to be sent.
+          const own = claimOf(item);
+          if (later === "elsewhere" && own && local) {
+            own.isSilent = true;
+            const { pending: _pending, serverTime: _time, serverPlace: _place, ...kept } = local;
+            // Without what the server had, only the clocks say which was heard last.
+            places.put(owner, kept);
+            changed(owner, item.kind);
+            yield* places.save;
+          }
+          yield* device.refreshProgress ?? Effect.void;
+          return remote;
+        }
       }
       places.put(owner, { ...place, pending: { ...pending, sent } });
       yield* places.save;
@@ -83,6 +128,8 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
       remote = yield* readProgress(item);
       if (!hasPlace(remote, sent)) return yield* new SourceFailure({ reason: "invalid-reply" });
       local = places.get(owner, item);
+      const own = claimOf(item);
+      if (own) own.reachedAt = yield* Clock.currentTimeMillis;
     }
 
     if (!local?.pending || !remote) return remote;
@@ -162,5 +209,17 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     Stream.runDrain,
     Effect.forkScoped,
   );
-  return { signal, read: (item: SpokenMedia) => readProgress(item) };
+  return {
+    signal,
+    read: (item: SpokenMedia) => readProgress(item),
+    readAll: source.readAllProgress,
+    clockAhead: source.clockAhead ?? Effect.undefined,
+    /** The listener plays it here, or did something with it, so this device is the latest. */
+    claim: (item: SpokenItem) =>
+      Effect.map(Clock.currentTimeMillis, (at) => {
+        claim = { item, at };
+      }),
+    /** Whether another device that started later saves instead. */
+    isSilent: (item: SpokenItem) => claimOf(item)?.isSilent === true,
+  };
 });

@@ -18,7 +18,8 @@ interface Failure {
 /** What to tell the listener, as facts. The apps turn them into words. */
 export type Notice =
   | ({ readonly type: "queue-replaced" } & Offer)
-  | ({ readonly type: "continued"; readonly device: string } & Offer)
+  /** From a Place that another device left. Audiobookshelf doesn't say which one that was. */
+  | ({ readonly type: "continued"; readonly device?: string } & Offer)
   /** To a Chapter or bookmark of the Book. */
   | ({ readonly type: "jumped"; readonly to?: "bookmark" } & Offer)
   | {
