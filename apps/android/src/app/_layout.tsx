@@ -15,6 +15,7 @@ import { isPlayerLink } from "../playback/player-link.ts";
 import { CoreContext, useListening } from "../playback/use-player.ts";
 import { SearchContext } from "../search/use-search.ts";
 import { HomeContext } from "../shell/use-home.ts";
+import { RefreshContext } from "../sources/pull-to-refresh.tsx";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
 
@@ -28,30 +29,32 @@ export default function RootLayout() {
       <SafeAreaListener onChange={({ insets }) => Uniwind.updateInsets(insets)}>
         <StatusBar style="auto" />
         <SourceContext.Provider value={running.sources}>
-          <LibrariesContext.Provider value={running.libraries}>
-            <CoreContext.Provider value={running.core}>
-              <HomeContext.Provider value={running.home}>
-                <SearchContext.Provider value={running.search}>
-                  <PlayerLight>
-                    <Stack screenOptions={{ headerShown: false }}>
-                      <Stack.Screen
-                        name="player"
-                        // Android's own sheet, as high as the screen. Swiping down closes it, once its
-                        // content is scrolled to the top.
-                        options={{
-                          presentation: "formSheet",
-                          sheetAllowedDetents: [1],
-                          sheetShouldOverflowTopInset: true,
-                          sheetCornerRadius: 0,
-                        }}
-                      />
-                    </Stack>
-                    <StartInPlayer />
-                  </PlayerLight>
-                </SearchContext.Provider>
-              </HomeContext.Provider>
-            </CoreContext.Provider>
-          </LibrariesContext.Provider>
+          <RefreshContext.Provider value={running.refresh}>
+            <LibrariesContext.Provider value={running.libraries}>
+              <CoreContext.Provider value={running.core}>
+                <HomeContext.Provider value={running.home}>
+                  <SearchContext.Provider value={running.search}>
+                    <PlayerLight>
+                      <Stack screenOptions={{ headerShown: false }}>
+                        <Stack.Screen
+                          name="player"
+                          // Android's own sheet, as high as the screen. Swiping down closes it, once its
+                          // content is scrolled to the top.
+                          options={{
+                            presentation: "formSheet",
+                            sheetAllowedDetents: [1],
+                            sheetShouldOverflowTopInset: true,
+                            sheetCornerRadius: 0,
+                          }}
+                        />
+                      </Stack>
+                      <StartInPlayer />
+                    </PlayerLight>
+                  </SearchContext.Provider>
+                </HomeContext.Provider>
+              </CoreContext.Provider>
+            </LibrariesContext.Provider>
+          </RefreshContext.Provider>
         </SourceContext.Provider>
       </SafeAreaListener>
     </I18nProvider>

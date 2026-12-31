@@ -89,7 +89,7 @@ export function SearchPage() {
               ))}
           </output>
           {state && (
-            <RowList name="search" items={state.results}>
+            <RowList name="search" asked={`${medium} ${words}`} items={state.results}>
               {(result) => <ResultRow result={result} />}
             </RowList>
           )}

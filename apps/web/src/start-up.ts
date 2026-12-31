@@ -8,6 +8,7 @@ import {
   makeFetchNetwork,
   makeHome,
   makeNotices,
+  makeRefresh,
   makeSearch,
   makeSettings,
   noStorage,
@@ -217,6 +218,7 @@ export const activeTab = Effect.runSync(
         return {
           core,
           libraries,
+          refresh: makeRefresh(musicLibrary, booksAndShows, core),
           home: makeHome(libraries, core.state, connections),
           search: yield* makeSearch(libraries, connections),
           sources,

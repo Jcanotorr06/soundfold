@@ -36,6 +36,7 @@ export function Page({
   intro,
   isHeadingSeen,
   wide,
+  action,
   children,
 }: {
   readonly name: string;
@@ -45,11 +46,18 @@ export function Page({
   readonly isHeadingSeen?: boolean;
   /** For covers side by side, which can fill more of the window than text can. */
   readonly wide?: boolean;
+  /** A button beside the heading. */
+  readonly action?: ReactNode;
   readonly children?: ReactNode;
 }) {
   return (
     <main className={`mx-auto px-gutter py-16 wrap-anywhere ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
-      <PageHeading name={name} heading={heading} intro={intro} isHeadingSeen={isHeadingSeen} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div>
+          <PageHeading name={name} heading={heading} intro={intro} isHeadingSeen={isHeadingSeen} />
+        </div>
+        {action}
+      </div>
       {children}
     </main>
   );

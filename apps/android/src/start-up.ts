@@ -15,6 +15,7 @@ import {
   makeHome,
   makeNotices,
   makePretendPlayer,
+  makeRefresh,
   makeSearch,
   makeSettings,
   MusicOnDevice,
@@ -211,6 +212,7 @@ export const appOpened = Effect.runPromise(
     return {
       core,
       libraries,
+      refresh: makeRefresh(musicLibrary, booksAndShows, core),
       home: makeHome(libraries, core.state, connections),
       search: yield* makeSearch(libraries, connections, SEARCH_TURN_MILLIS),
       sources,

@@ -45,6 +45,7 @@ import { Length } from "./length.tsx";
 import { TrackMenuItems } from "./track-menu-items.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 import { usePlace } from "./use-place.ts";
+import { useSteadyPlace } from "./use-steady-place.ts";
 
 /** One line of text, in pixels. Each row is measured once it is drawn. */
 const ROW = 57;
@@ -448,6 +449,7 @@ function Rows({
     },
   });
   useEffect(() => () => keepHeights(tracks, shape, virtualizer), [virtualizer, tracks, shape]);
+  useSteadyPlace(virtualizer, { items: keys, keyOf: (key) => key, columns: 1, top });
   useLayoutEffect(() => {
     if (toFocus.current === undefined) return;
     body.current?.querySelector<HTMLElement>(`[data-index="${toFocus.current}"]`)?.focus();

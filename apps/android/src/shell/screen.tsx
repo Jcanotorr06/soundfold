@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ScrollView, type ScrollViewInstance, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
+import { usePullToRefresh } from "../sources/pull-to-refresh.tsx";
 import { useCoveredScroller } from "./bar-heights.ts";
 
 /** The name of a screen, and a line about it. */
@@ -38,10 +39,12 @@ export function Screen({
   readonly children?: ReactNode;
 }) {
   const { covered, ...scroller } = useCoveredScroller<ScrollViewInstance>();
+  const pull = usePullToRefresh();
   return (
     <View className="flex-1 bg-background">
       <ScrollView
         {...scroller}
+        {...pull}
         className="flex-1"
         onScroll={({ nativeEvent: { contentOffset } }) => onScroll?.(contentOffset.y)}
         keyboardShouldPersistTaps="handled"

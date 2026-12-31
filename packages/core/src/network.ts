@@ -35,7 +35,7 @@ export interface NetworkService {
   ) => Effect.Effect<ServerSocket, NetworkFailure, Scope.Scope>;
 }
 
-export type ServerSocket = {
+type ServerSocket = {
   /** The next message, in order. It fails once the connection is gone. */
   readonly receive: Effect.Effect<string, NetworkFailure>;
   readonly send: (message: string) => Effect.Effect<void>;

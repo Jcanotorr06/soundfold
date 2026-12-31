@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
+import { PullToRefresh } from "../sources/pull-to-refresh.tsx";
 import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { BarHeightsContext } from "./bar-heights.ts";
@@ -14,7 +15,13 @@ import { HomeSections } from "./home-sections.tsx";
 import { ListeningLines } from "./listening-lines.tsx";
 import { Screen } from "./screen.tsx";
 
-export function HomeScreen() {
+export const HomeScreen = () => (
+  <PullToRefresh>
+    <Home />
+  </PullToRefresh>
+);
+
+function Home() {
   const { t } = useLingui();
   const isListening = useListening(hasLines) ?? false;
   const isLooking = useListening((state) => state.isLooking) ?? true;

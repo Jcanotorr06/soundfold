@@ -4,15 +4,21 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useKeptListFocus } from "../shell/page.tsx";
 import { keepHeights, keptHeights } from "./kept-heights.ts";
 import { usePlace } from "./use-place.ts";
+import { useSteadyPlace } from "./use-steady-place.ts";
+
+const idOf = ({ id }: { readonly id: string }) => id;
 
 /** Items below each other. Only the rows near the window are drawn, because there can be thousands. */
 export function RowList<Item extends { readonly id: string }>({
   name,
+  asked,
   items,
   children,
 }: {
   /** Tells the list from others, so that going back finds the same place in it. */
   readonly name: string;
+  /** What the listener chose to see in it, where the address doesn't say so. */
+  readonly asked?: string;
   readonly items: ReadonlyArray<Item>;
   readonly children: (item: Item) => ReactNode;
 }) {
@@ -36,6 +42,7 @@ export function RowList<Item extends { readonly id: string }>({
     getItemKey: (index) => items[index]?.id ?? index,
   });
   useEffect(() => () => keepHeights(name, shape, virtualizer), [virtualizer, name, shape]);
+  useSteadyPlace(virtualizer, { items, keyOf: idOf, columns: 1, top, asked: `${name} ${asked}` });
   const keepFocus = useKeptListFocus(items.map(({ id }) => id));
   const rows = virtualizer.getVirtualItems();
   const [first, last] = [rows[0], rows.at(-1)];

@@ -46,6 +46,7 @@ export function SearchScreen() {
   }, [find]);
   return (
     <RowList
+      isSearch
       items={state?.results ?? nothing}
       extraOf={() => COVER}
       header={

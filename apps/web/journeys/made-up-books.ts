@@ -171,9 +171,14 @@ function replyTo(
   if (id === undefined)
     return {
       libraries: [
-        { id: "main", mediaType: "book", lastScan: 1 },
-        ...showLibraries.map((library) => ({ id: library, mediaType: "podcast", lastScan: 1 })),
-        { id: "more", mediaType: "book", lastScan: 1 },
+        { id: "main", name: "Main shelf", mediaType: "book", lastScan: 1 },
+        ...showLibraries.map((library) => ({
+          id: library,
+          name: library,
+          mediaType: "podcast",
+          lastScan: 1,
+        })),
+        { id: "more", name: "More Books", mediaType: "book", lastScan: 1 },
       ],
     };
   const groups = groupsOf(id);

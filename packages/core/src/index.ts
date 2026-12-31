@@ -79,7 +79,7 @@ export type { NoteBlock, NoteText } from "./notes.ts";
 export { type EpisodeOfShow, isEpisodeBegun } from "./show-views.ts";
 export * from "./network.ts";
 export * from "./source-connection.ts";
-export { followSourceRetries } from "./source-recovery.ts";
+export { followSourceRetries, makeRefresh } from "./source-recovery.ts";
 export * from "./notices.ts";
 export { logOperation, logProblem } from "./observability.ts";
 export * from "./player.ts";
@@ -95,7 +95,7 @@ export {
   type SearchResult,
   type SearchState,
 } from "./search.ts";
-export { type ServerLibrary, withLibraryHidden } from "./server-libraries.ts";
+export { withLibraryHidden } from "./server-libraries.ts";
 export * from "./settings.ts";
 export * from "./sources.ts";
 export { bookItem, episodeItem } from "./spoken-items.ts";
