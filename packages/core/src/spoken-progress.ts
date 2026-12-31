@@ -16,7 +16,7 @@ import {
   type SpokenOnDeviceService,
   type openSpokenPlaces,
 } from "./spoken-places.ts";
-import { logOperation } from "./observability.ts";
+import { logOperation, logProblem } from "./observability.ts";
 import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
 import {
   BooksAndShowsSource,
@@ -38,8 +38,8 @@ const IN_TOUCH_MILLIS = 60_000;
 interface Claim {
   readonly item: SpokenItem;
   readonly at: number;
-  /** When the server last had the Place from here. Missing until it does. */
-  reachedAt?: number;
+  /** The server has had the Place from here since. */
+  hasReached?: true;
   /** Another device started later, so this one plays on without saving. */
   isSilent?: true;
 }
@@ -66,6 +66,12 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   const signal = Effect.asVoid(Queue.offer(wake, undefined));
 
   let claim: Claim | undefined;
+  /** When the server last said what it has, and that was compared with the Place here. */
+  let heardFrom: { readonly item: SpokenItem; readonly at: number } | undefined;
+  const noteContact = (item: SpokenItem) =>
+    Effect.map(Clock.currentTimeMillis, (at) => {
+      heardFrom = { item, at };
+    });
   const claimOf = (item: SpokenItem) => (claim && isSameItem(claim.item, item) ? claim : undefined);
 
   /**
@@ -78,8 +84,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     if (!own) return "unclear";
     const now = yield* Clock.currentTimeMillis;
     if (now - own.at < SETTLING_MILLIS) return "here";
-    if (now - (own.reachedAt ?? own.at) > IN_TOUCH_MILLIS) return "unclear";
-    return own.reachedAt === undefined ? "here" : "elsewhere";
+    // What another device saved is from after the last contact, which can be long before the claim.
+    const lastContact = heardFrom && isSameItem(heardFrom.item, item) ? heardFrom.at : -Infinity;
+    if (now - lastContact > IN_TOUCH_MILLIS) return "unclear";
+    return own.hasReached ? "elsewhere" : "here";
   });
 
   const isSignedIn = (owner: SourceDetails) => {
@@ -107,13 +115,25 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     place: SpokenPlace,
     remote: Progress | undefined,
   ) {
-    const { item, serverTime, serverPlace, pending } = place;
-    if (places.get(owner, item) !== place || hasPlace(remote, place)) return;
-    if (pending) {
-      if (!isKnown(place, remote) && (yield* orderOf(item)) === "unclear")
+    const { item, serverTime, serverPlace, pending, unsettled } = place;
+    if (places.get(owner, item) !== place) return;
+    if (unsettled) {
+      // The server's times say nothing here. What it has now is what it got last.
+      if (
+        remote?.updatedAt !== (unsettled.updatedAt ?? undefined) ||
+        (remote && !hasPlace(remote, unsettled))
+      )
         yield* keepUnsettled(owner, place, remote);
       return;
     }
+    if (hasPlace(remote, place)) return yield* noteContact(item);
+    if (pending) {
+      if (!isKnown(place, remote) && (yield* orderOf(item)) === "unclear")
+        yield* keepUnsettled(owner, place, remote);
+      else yield* noteContact(item);
+      return;
+    }
+    yield* noteContact(item);
     // It had all that was heard here, so this is newer. A server outside UTC can say an earlier time for it.
     if (remote && serverTime && remote.updatedAt < serverTime && !hasPlace(remote, serverPlace)) {
       const { serverPlace: _place, ...kept } = place;
@@ -127,7 +147,8 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   const compared = <A>(
     read: Effect.Effect<A, SourceFailure>,
     placesNow: (owner: SourceDetails) => ReadonlyArray<SpokenPlace>,
-    progressIn: (answer: A, item: SpokenItem) => Progress | undefined,
+    /** Nothing if the answer doesn't say. */
+    progressIn: (answer: A, item: SpokenItem) => Option.Option<Progress | undefined>,
   ) =>
     Effect.gen(function* () {
       const owner = device.connection.getState().source;
@@ -135,8 +156,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
       const answer = yield* read;
       // A place that couldn't be saved is still compared, and is saved with the next one.
       if (owner && isSignedIn(owner))
-        for (const place of before)
-          yield* Effect.ignore(compare(owner, place, progressIn(answer, place.item)));
+        for (const place of before) {
+          const said = progressIn(answer, place.item);
+          if (Option.isSome(said)) yield* Effect.ignore(compare(owner, place, said.value));
+        }
       return answer;
     });
 
@@ -193,11 +216,12 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
         // take it, and wouldn't the next time.
         if (!local?.pending || remote?.updatedAt !== found?.updatedAt)
           return yield* new SourceFailure({ reason: "invalid-reply" });
+        yield* logProblem("spoken-progress.unverified");
         yield* keepUnsettled(owner, local, remote);
         return remote;
       }
       const own = claimOf(item);
-      if (own) own.reachedAt = yield* Clock.currentTimeMillis;
+      if (own) own.hasReached = true;
     }
 
     if (!local?.pending || !remote) return remote;
@@ -253,7 +277,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     let remote = yield* readProgress(item);
     const local = places.get(owner, item);
     if (!local || local.pending !== pending || local.dismissed !== dismissed) return;
-    if (pending) remote = yield* sendPlace(owner, local, pending, remote);
+    if (pending) {
+      remote = yield* sendPlace(owner, local, pending, remote);
+      yield* noteContact(item);
+    }
     if (isUnsentDismissal(place)) yield* sendDismissal(owner, place, remote);
   });
 
@@ -286,13 +313,15 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
           const place = places.get(owner, item);
           return place ? [place] : [];
         },
-        (progress) => progress,
+        Option.some,
       ),
     readAll:
       source.readAllProgress &&
-      compared(source.readAllProgress, places.ofAccount, ({ items }, item) =>
-        items.find((one) => isSameItem(one, item)),
-      ),
+      compared(source.readAllProgress, places.ofAccount, ({ items, unreadable }, item) => {
+        const found = items.find((one) => isSameItem(one, item));
+        const isUnknown = !found && unreadable.some((one) => !one || isSameItem(one, item));
+        return isUnknown ? Option.none() : Option.some(found);
+      }),
     clockAhead: source.clockAhead ?? Effect.undefined,
     /** The listener plays it here, or did something with it, so this device is the latest. */
     claim: (item: SpokenItem) =>

@@ -79,6 +79,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     readonly onSettled: Effect.Effect<void>;
   },
 ) {
+  const clock = yield* Clock.Clock;
   const wake = yield* Queue.sliding<void>(1);
   const signal = () => void Queue.offerUnsafe(wake, undefined);
 
@@ -89,6 +90,8 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   let isStoppedByListener = false;
   /** How often sharing failed since it last worked or the listener used this device. */
   let failures = 0;
+  /** When the listener last used this device, and whether the server could have been told then. */
+  let claimed = { at: 0, isLate: false };
   /** What the others played when this device last looked as the latest. */
   let others: ReadonlyMap<string, NowPlaying> = new Map();
   let reported: NowPlaying | undefined;
@@ -104,6 +107,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   const isOwnName = (name: string) => name === ownName() || ownNames.has(name);
 
   function claim() {
+    claimed = { at: clock.currentTimeMillisUnsafe(), isLate: false };
     role = "claiming";
     stopped = undefined;
     isStoppedByListener = false;
@@ -204,6 +208,18 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     return ahead === undefined || isPlayedLater(found, queue.leftAt, sharing.get(), ahead);
   });
 
+  /**
+   * Whether another device that plays now could have started after the listener used this one, which the server
+   * couldn't be told at the time. One that has stopped since is older than what is heard here.
+   */
+  const isClaimOutdated = Effect.fnUntraced(function* (entries: ReadonlyArray<NowPlaying>) {
+    if (!claimed.isLate || entries.length === 0) return false;
+    const found = yield* latest;
+    if (!found || isOwnName(found.device) || found.savedAt === sharing.get().seen) return false;
+    const ahead = yield* source.clockAhead ?? Effect.undefined;
+    return ahead === undefined || found.savedAt - ahead > claimed.at;
+  });
+
   const shareStop = Effect.fnUntraced(function* (stop: Stop) {
     const isLatest = stop.isLate
       ? !(yield* isOutdated(stop))
@@ -222,7 +238,14 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     if (isClaim) {
       // The listener can use it again during the requests, and then it claims once more.
       role = "settling";
-      others = new Map((yield* readOthers).map((entry) => [entry.device, entry]));
+      const entries = yield* readOthers;
+      const isOutdone = yield* isClaimOutdated(entries);
+      if (role !== "settling") return;
+      if (isOutdone) {
+        fallSilent();
+        return yield* withdraw;
+      }
+      others = new Map(entries.map((entry) => [entry.device, entry]));
     } else if (yield* isOvertaken(role)) {
       // Unless it was used meanwhile.
       if (role === "claiming") return;
@@ -252,7 +275,8 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   const share = Effect.suspend(() => {
     const queue = stopped?.queue ?? own;
     if (!queue || !isSignedIn(queue)) {
-      stopped = undefined;
+      // Signed out, it waits. Another account has nothing to do with it.
+      if (connection.getState().source) stopped = undefined;
       return Effect.void;
     }
     if (stopped) return shareStop(stopped);
@@ -261,6 +285,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
 
   /** How long until it looks again by itself, if it does. */
   const nextLook = Effect.map(Clock.currentTimeMillis, (now) => {
+    if (stopped && !isSignedIn(stopped.queue)) return undefined;
     if (stopped)
       return failures < 2
         ? LOOK_AGAIN_MILLIS
@@ -283,6 +308,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       if (Result.isSuccess(result)) failures = 0;
       else {
         failures += 1;
+        if (role === "claiming") claimed = { ...claimed, isLate: true };
         if (stop && stopped === stop) stopped = { ...stop, isLate: true };
       }
     }),
@@ -306,7 +332,8 @@ export const startSharedQueue = Effect.fnUntraced(function* (
         return;
       }
       if (!own || !before?.isPlaying) return;
-      if (role !== "silent" || isStoppedByListener) stopWith({ queue: own, role, isLate: false });
+      if (role !== "silent" || isStoppedByListener)
+        stopWith({ queue: own, role, isLate: role === "claiming" && claimed.isLate });
       role = "silent";
       isStoppedByListener = false;
     },

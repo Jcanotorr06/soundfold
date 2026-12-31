@@ -439,18 +439,6 @@ export function isDismissed(
   return progress.updatedAt >= (place?.serverTime ?? -Infinity);
 }
 
-/** The server's Place that the one here couldn't be ordered against, or a later one. */
-export function unsettledServerPlace(
-  place: SpokenPlace | undefined,
-  progress: Progress | undefined,
-) {
-  const { unsettled } = place ?? {};
-  // The library copy can still have what the server said before.
-  return unsettled && progress && progress.updatedAt > (unsettled.updatedAt ?? -Infinity)
-    ? progress
-    : unsettled;
-}
-
 /** Where a Book or an Episode goes on, by what the device and the server know about it. */
 export function whereItGoesOn(
   { durationSeconds }: Pick<Spoken, "durationSeconds">,
@@ -459,7 +447,7 @@ export function whereItGoesOn(
   /** How far the server's clock is ahead of this device's, where that is known. */
   clockAhead?: number,
 ) {
-  const unsettled = unsettledServerPlace(place, progress);
+  const unsettled = place?.unsettled;
   const { serverTime, placeTime } = place?.dismissed ?? {};
   /** The Place is as old as it was before this device Dismissed it. */
   const listened =

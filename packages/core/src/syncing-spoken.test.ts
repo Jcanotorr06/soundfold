@@ -11,7 +11,7 @@ import {
   pass,
   type Server,
   shown,
-} from "./listening-devices.ts";
+} from "./pretend-devices.ts";
 import { placeToRecover } from "./listening.ts";
 import type { BooksAndShowsSourceService, Progress, SpokenMedia } from "./sources.ts";
 
@@ -317,3 +317,131 @@ for (const isElsewhere of [false, true]) {
     }),
   );
 }
+
+it.effect("a press without a connection doesn't win over what was played elsewhere after it", () =>
+  Effect.gen(function* () {
+    const { server, saved } = yield* openServer;
+    const desk = yield* openDevice(server, "Desk");
+    yield* desk.start("audiobook");
+    yield* pass(20, desk);
+    yield* desk.cut;
+    yield* pass(300, desk);
+    yield* desk.seek(400);
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.start("audiobook");
+    yield* phone.seek(1000);
+    yield* pass(30, desk, phone);
+    yield* phone.pause;
+    yield* pass(5, desk);
+    yield* desk.reconnect();
+    yield* pass(10, desk);
+    expect(yield* saved(tides)).toBe(1030);
+    yield* desk.pause;
+    yield* pass(1);
+    expect(offer(desk, tides)).toBe("445 or 1030");
+  }),
+);
+
+it.effect(
+  "an offer follows what is played elsewhere later, however wrong the server's time is",
+  () =>
+    Effect.gen(function* () {
+      const { server, saved } = yield* openServer;
+      let isOther = false;
+      const { spoken } = watched((progress) =>
+        isOther ? { ...progress, updatedAt: progress.updatedAt - 5 * HOUR } : progress,
+      );
+      const { desk, phone } = yield* playApart(server, "audiobook", { spoken });
+      yield* desk.pause;
+      yield* pass(60);
+      yield* desk.reconnect();
+      expect(offer(desk, tides)).toBe("300 or 1100");
+      yield* phone.seek(2000);
+      yield* phone.play;
+      yield* pass(20, phone);
+      yield* phone.pause;
+      yield* pass(1);
+      isOther = true;
+      yield* desk.lookElsewhere;
+      expect(offer(desk, tides)).toBe("300 or 2020");
+      yield* desk.play;
+      expect(shown(desk)).toBe("tides playing @1990");
+      expect(yield* saved(tides)).toBe(2020);
+    }),
+);
+
+it.effect("moving in what is paused keeps the offer, and playing goes on from there", () =>
+  Effect.gen(function* () {
+    for (const isRestarted of [false, true]) {
+      const { server, saved } = yield* openServer;
+      const { desk: first } = yield* playApart(server, "audiobook");
+      yield* first.pause;
+      yield* pass(60);
+      yield* first.reconnect();
+      if (isRestarted) yield* first.cut;
+      const desk = isRestarted
+        ? yield* openDevice(server, "Desk", { storage: first.storage })
+        : first;
+      yield* pass(60);
+      yield* desk.lookElsewhere;
+      expect(shown(desk)).toBe("tides paused @1100");
+      yield* desk.seek(1130);
+      yield* pass(90);
+      expect(offer(desk, tides)).toBe("300 or 1100");
+      expect(yield* saved(tides)).toBe(1100);
+      // The first Play of a run asks both servers, and an empty Queue is read twice.
+      yield* Effect.forkChild(desk.play);
+      yield* pass(1);
+      yield* pass(20, desk);
+      yield* desk.pause;
+      yield* pass(1);
+      expect(shown(desk)).toMatch(/^tides paused @11[2-5]/u);
+      expect(offer(desk, tides)).toBeUndefined();
+      expect(yield* saved(tides)).toBeGreaterThan(1110);
+    }
+  }),
+);
+
+it.effect("the Place on this device resumes without a connection, whatever the server had", () =>
+  Effect.gen(function* () {
+    const { server } = yield* openServer;
+    const { desk, phone } = yield* playApart(server, "audiobook");
+    yield* desk.pause;
+    yield* pass(60);
+    yield* desk.reconnect();
+    yield* phone.play;
+    yield* phone.seek(2000);
+    yield* pass(20, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    yield* desk.lookElsewhere;
+    yield* desk.cut;
+    yield* desk.resumeFromDevice(tides);
+    expect(shown(desk)).toBe("tides playing @290");
+  }),
+);
+
+it.effect("progress that can't be read says nothing about the Place on the server", () =>
+  Effect.gen(function* () {
+    const { server, saved } = yield* openServer;
+    let isUnreadable = false;
+    const desk = yield* openDevice(server, "Desk", {
+      spoken: (source) => ({
+        ...source,
+        readAllProgress: Effect.map(source.readAllProgress, (all) =>
+          isUnreadable ? { items: [], unreadable: [tides] } : all,
+        ),
+      }),
+    });
+    yield* desk.start("audiobook");
+    yield* pass(20, desk);
+    yield* desk.cut;
+    yield* pass(200, desk);
+    yield* desk.pause;
+    yield* pass(60);
+    isUnreadable = true;
+    yield* desk.reconnect();
+    expect(offer(desk, tides)).toBeUndefined();
+    expect(yield* saved(tides)).toBe(220);
+  }),
+);

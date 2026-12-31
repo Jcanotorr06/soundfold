@@ -25,18 +25,18 @@ export interface Elsewhere {
 /**
  * Whether the server's Queue was played after the one here. If the server had what was heard here, any other
  * save is newer, however wrong its clock is. Otherwise the clocks have to say. Their difference is in
- * `clockAhead`.
+ * `clockAhead`, if it can be read.
  */
 export function isPlayedLater(
   { savedAt }: SharedQueue,
   leftAt: KeptQueue["leftAt"],
   { at, seen }: QueueSharingState,
-  clockAhead: number,
+  clockAhead: number | undefined,
 ) {
   if (savedAt === seen) return false;
   if (leftAt === undefined) return true;
-  if (at !== undefined && leftAt - at <= SHARED_WITHIN_MILLIS) return true;
-  return savedAt - clockAhead > leftAt;
+  if (clockAhead !== undefined) return savedAt - clockAhead > leftAt;
+  return (at !== undefined && leftAt - at <= SHARED_WITHIN_MILLIS) || savedAt > leftAt;
 }
 
 export const hasSameTracks = (

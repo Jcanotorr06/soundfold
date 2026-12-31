@@ -18,7 +18,7 @@ import {
   pass,
   settle,
   shown,
-} from "./listening-devices.ts";
+} from "./pretend-devices.ts";
 import type { Medium } from "./player.ts";
 import {
   type BooksAndShowsSourceService,

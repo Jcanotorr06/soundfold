@@ -782,10 +782,6 @@ msgstr "Favourite: {title}"
 msgid "Favourites"
 msgstr "Favourites"
 
-#: packages/text/src/index.ts
-msgid "finished"
-msgstr "finished"
-
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/episode-list.tsx
 msgid "Finished"
@@ -1889,11 +1885,17 @@ msgstr "This device is offline. Showing your saved library from {name}."
 msgid "This device was offline, so {name} couldn't be reached."
 msgstr "This device was offline, so {name} couldn't be reached."
 
-#. placeholder {0}: where(device)
-#. placeholder {1}: where(server)
 #: packages/text/src/index.ts
-msgid "This device: {0}. Server: {1}."
-msgstr "This device: {0}. Server: {1}."
+msgid "This device: {device}. Server: {server}."
+msgstr "This device: {device}. Server: {server}."
+
+#: packages/text/src/index.ts
+msgid "This device: {device}. Server: finished."
+msgstr "This device: {device}. Server: finished."
+
+#: packages/text/src/index.ts
+msgid "This device: finished. Server: {server}."
+msgstr "This device: finished. Server: {server}."
 
 #: apps/android/src/library/episode-notes.tsx
 #: apps/web/src/library/episode-notes.tsx
