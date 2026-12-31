@@ -143,6 +143,14 @@ const SpokenPlace = Schema.Struct({
       sent: Schema.optionalKey(PlaceOnServer),
     }),
   ),
+  /**
+   * What the server has while nobody can tell whether that or the Place here was heard last. The server's is
+   * the one that is shared. The one here is kept and offered, until the listener plays on from either.
+   * docs/failures-and-diagnostics.md#progress-cant-be-verified
+   */
+  unsettled: Schema.optionalKey(
+    Schema.Struct({ ...PlaceOnServer.fields, updatedAt: Schema.NullOr(Schema.Finite) }),
+  ),
   /** Missing while the Book has no speed of its own. An Episode has that of its Show. */
   speed: Schema.optionalKey(Schema.Finite),
 });
@@ -321,6 +329,8 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
           .filter((place) => place.item.kind === kind && isSameAccount(place, owner))
           .map((place) => [place.item.id, place]),
       ),
+    ofAccount: (owner: SourceDetails): ReadonlyArray<SpokenPlace> =>
+      places.filter((place) => isSameAccount(place, owner)),
     unsent: (owner: SourceDetails): ReadonlyArray<SpokenPlace> =>
       places.filter(
         (place) =>
@@ -429,6 +439,18 @@ export function isDismissed(
   return progress.updatedAt >= (place?.serverTime ?? -Infinity);
 }
 
+/** The server's Place that the one here couldn't be ordered against, or a later one. */
+export function unsettledServerPlace(
+  place: SpokenPlace | undefined,
+  progress: Progress | undefined,
+) {
+  const { unsettled } = place ?? {};
+  // The library copy can still have what the server said before.
+  return unsettled && progress && progress.updatedAt > (unsettled.updatedAt ?? -Infinity)
+    ? progress
+    : unsettled;
+}
+
 /** Where a Book or an Episode goes on, by what the device and the server know about it. */
 export function whereItGoesOn(
   { durationSeconds }: Pick<Spoken, "durationSeconds">,
@@ -437,6 +459,7 @@ export function whereItGoesOn(
   /** How far the server's clock is ahead of this device's, where that is known. */
   clockAhead?: number,
 ) {
+  const unsettled = unsettledServerPlace(place, progress);
   const { serverTime, placeTime } = place?.dismissed ?? {};
   /** The Place is as old as it was before this device Dismissed it. */
   const listened =
@@ -446,7 +469,7 @@ export function whereItGoesOn(
   // Only what the server hadn't said before can be newer, however wrong its clock is. If it had all that was
   // heard here, that is enough. Otherwise the clocks have to say which came later.
   const isAllSent = place?.serverTime !== undefined && !place.pending;
-  const isElsewhere =
+  const isLater =
     listened !== undefined &&
     (!place ||
       (isLaterThan(
@@ -456,7 +479,9 @@ export function whereItGoesOn(
         clockAhead,
       ) &&
         !isOnlyDismissed(listened, place.serverPlace)));
-  const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
+  const isElsewhere = unsettled !== undefined || isLater;
+  const { positionSeconds = 0, finished = false } =
+    unsettled ?? (isElsewhere ? progress : place) ?? {};
   const isOver =
     finished || ((isElsewhere || !place?.slept) && isAtEnd(durationSeconds, positionSeconds));
   return {

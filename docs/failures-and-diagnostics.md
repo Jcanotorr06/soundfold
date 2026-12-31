@@ -86,6 +86,7 @@ A Download the listener started gives one notice if it fails or runs out of spac
 This happens when [the order of listening is unclear, or the saved position doesn't read back as sent](listening.md#syncing-listening-after-reconnecting). It can happen on any client that lost its connection while playing, not only after offline listening on the phone.
 
 - Offer **Resume from this device** on the Book's or Episode's page, and in the player when it is opened. Show both positions: "This device: 3:12:40. Server: 2:58:05."
+- Leave it out while that item plays on this device.
 - Give no notice, because the listener can't act on it until they return to that item.
 - Drop the offer once they play on from either position or mark the item finished.
 - Progress that is only waiting for a connection isn't a problem. It just counts towards what is waiting in Settings.

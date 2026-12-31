@@ -4,6 +4,8 @@ import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import type { StoreApi } from "zustand/vanilla";
 
+import { isPlayedLater, SHARE_EVERY_MILLIS } from "./latest-listening.ts";
+import type { QueueSharingState } from "./music-queue.ts";
 import { logOperation } from "./observability.ts";
 import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import type { NowPlaying, QueueSharing, SharedQueue, Track } from "./sources.ts";
@@ -16,9 +18,10 @@ const sharedNameOf = (deviceName: string) => `${PREFIX}${deviceName}`;
 export const deviceOf = (sharedName: string) =>
   (sharedName.startsWith(PREFIX) ? sharedName.slice(PREFIX.length) : sharedName) || undefined;
 
-export const SHARE_EVERY_MILLIS = 30_000;
 /** Two devices can start at the same moment, and a request can be lost, so it soon looks again. */
 const LOOK_AGAIN_MILLIS = 5000;
+/** A Place that can't be saved after playing is tried less and less often, up to this. */
+const LONGEST_WAIT_MILLIS = 300_000;
 /** How long a Queue that reads as empty may take to be there after all. */
 const EMPTY_WAIT = "250 millis";
 /** Two reads of where a device is differ by about as long as the requests took. */
@@ -31,13 +34,16 @@ export interface OwnQueue {
   readonly index: number;
   readonly positionSeconds: number;
   readonly isPlaying: boolean;
+  /** When it was last heard. */
+  readonly leftAt: number | undefined;
 }
 
 /** Where music stopped on this device, until the others know. */
 interface Stop {
   readonly queue: OwnQueue;
   readonly role: Role;
-  readonly isRetry: boolean;
+  /** Others can have played and stopped in the meantime, so the Queue that the server has is compared first. */
+  readonly isLate: boolean;
 }
 
 /**
@@ -63,8 +69,15 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   source: QueueSharing,
   connection: Pick<StoreApi<SourceStatus>, "getState">,
   deviceName: () => string,
-  /** Hears that the server now has the Queue as it is here. */
-  onSaved: Effect.Effect<void>,
+  sharing: {
+    readonly get: () => QueueSharingState;
+    /** Keeps whether the server lacks what is heard here. */
+    readonly setUnsent: (isUnsent: boolean) => void;
+    /** Hears that the server now has the Queue as it is here. */
+    readonly onSaved: Effect.Effect<void>;
+    /** The Queue stopped here, and the server has it, or another one is the latest. */
+    readonly onSettled: Effect.Effect<void>;
+  },
 ) {
   const wake = yield* Queue.sliding<void>(1);
   const signal = () => void Queue.offerUnsafe(wake, undefined);
@@ -95,6 +108,17 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     stopped = undefined;
     isStoppedByListener = false;
     failures = 0;
+    sharing.setUnsent(true);
+    signal();
+  }
+  function fallSilent() {
+    role = "silent";
+    sharing.setUnsent(false);
+  }
+  function stopWith(stop: Stop) {
+    stopped = stop;
+    failures = 0;
+    sharing.setUnsent(true);
     signal();
   }
 
@@ -157,15 +181,40 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       device: ownName(),
     });
     saved = { queue, at: yield* Clock.currentTimeMillis };
-    yield* onSaved;
+    yield* sharing.onSaved;
+  });
+
+  /** Who saved last, and what. One that is empty is read again before it is believed. */
+  const latest = Effect.gen(function* () {
+    const found: SharedQueue | undefined = yield* source.readQueue;
+    if (found) return found;
+    yield* Effect.sleep(EMPTY_WAIT);
+    return yield* source.readQueue;
+  }).pipe((read) => logOperation("command.queue.read-shared", read));
+
+  /** Whether another device played after this one stopped, or could have. */
+  const isOutdated = Effect.fnUntraced(function* ({ queue }: Stop) {
+    const found = yield* latest;
+    if (!found || isOwnName(found.device)) return false;
+    const { seen } = sharing.get();
+    if (found.savedAt === seen) return false;
+    const ahead = yield* source.clockAhead ?? Effect.undefined;
+    // The server's Queue can have been played long before it was saved, but never after. So only an earlier
+    // save is sure to be older, and only if the server's clock can be read.
+    return ahead === undefined || isPlayedLater(found, queue.leftAt, sharing.get(), ahead);
   });
 
   const shareStop = Effect.fnUntraced(function* (stop: Stop) {
-    const isLatest = stop.role === "claiming" || !(yield* isOvertaken(stop.role));
+    const isLatest = stop.isLate
+      ? !(yield* isOutdated(stop))
+      : stop.role === "claiming" || !(yield* isOvertaken(stop.role));
     yield* withdraw;
     // As it was when it stopped, because later changes stay on this device.
     if (isLatest && stopped === stop) yield* save(stop.queue);
-    if (stopped === stop) stopped = undefined;
+    if (stopped !== stop) return;
+    stopped = undefined;
+    sharing.setUnsent(false);
+    yield* sharing.onSettled;
   });
 
   const sharePlaying = Effect.gen(function* () {
@@ -177,7 +226,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     } else if (yield* isOvertaken(role)) {
       // Unless it was used meanwhile.
       if (role === "claiming") return;
-      role = "silent";
+      fallSilent();
       return yield* withdraw;
     } else if (role === "settling") role = "saving";
     // It may have changed since, and this runs again if it stopped.
@@ -212,7 +261,10 @@ export const startSharedQueue = Effect.fnUntraced(function* (
 
   /** How long until it looks again by itself, if it does. */
   const nextLook = Effect.map(Clock.currentTimeMillis, (now) => {
-    if (stopped) return LOOK_AGAIN_MILLIS;
+    if (stopped)
+      return failures < 2
+        ? LOOK_AGAIN_MILLIS
+        : Math.min(SHARE_EVERY_MILLIS * 2 ** (failures - 2), LONGEST_WAIT_MILLIS);
     if (role === "silent" || !own?.isPlaying) return undefined;
     if (failures > 0) return failures === 1 ? LOOK_AGAIN_MILLIS : SHARE_EVERY_MILLIS;
     if (role !== "saving") return LOOK_AGAIN_MILLIS;
@@ -231,9 +283,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       if (Result.isSuccess(result)) failures = 0;
       else {
         failures += 1;
-        // Only once more, because another device can play and stop in the meantime.
-        if (stop && stopped === stop)
-          stopped = stop.isRetry ? undefined : { ...stop, isRetry: true };
+        if (stop && stopped === stop) stopped = { ...stop, isLate: true };
       }
     }),
   ).pipe(Effect.forkScoped);
@@ -256,11 +306,21 @@ export const startSharedQueue = Effect.fnUntraced(function* (
         return;
       }
       if (!own || !before?.isPlaying) return;
-      if (role !== "silent" || isStoppedByListener) stopped = { queue: own, role, isRetry: false };
+      if (role !== "silent" || isStoppedByListener) stopWith({ queue: own, role, isLate: false });
       role = "silent";
       isStoppedByListener = false;
-      signal();
     },
+    /** An earlier run was killed before the server had where this Queue stopped. */
+    goOnWith: (queue: OwnQueue) => {
+      if (!stopped && !own?.isPlaying) stopWith({ queue, role: "claiming", isLate: true });
+    },
+    /** This device goes on from another one's Queue, so where its own stopped isn't the latest. */
+    giveUp: () => {
+      stopped = undefined;
+      sharing.setUnsent(false);
+    },
+    /** A Source can be reached again. */
+    retry: Effect.sync(signal),
     /** The listener did something with what plays here, so this device takes over again. */
     takeOver: Effect.sync(() => {
       if (own?.isPlaying) claim();
@@ -271,12 +331,6 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     }),
     isOwnName,
     clockAhead: source.clockAhead ?? Effect.undefined,
-    /** Who saved last, and what. One that is empty is read again before it is believed. */
-    latest: Effect.gen(function* () {
-      const found: SharedQueue | undefined = yield* source.readQueue;
-      if (found) return found;
-      yield* Effect.sleep(EMPTY_WAIT);
-      return yield* source.readQueue;
-    }).pipe((read) => logOperation("command.queue.read-shared", read)),
+    latest,
   };
 });

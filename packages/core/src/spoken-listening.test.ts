@@ -14,7 +14,7 @@ import { createStore } from "zustand/vanilla";
 import { SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
 import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { startCore } from "./core.ts";
-import { playerCover } from "./listening.ts";
+import { placeToRecover, playerCover } from "./listening.ts";
 import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { Player } from "./player.ts";
@@ -1468,13 +1468,13 @@ it.effect("a Dismissal elsewhere takes nothing from what this device plays", () 
   }),
 );
 
-it.effect("a Dismissal makes no older Place from another device the latest", () =>
+it.effect("a Dismissal keeps the Place here that couldn't be put in order", () =>
   Effect.gen(function* () {
     const server = yield* makePretendServer;
     const storage = yield* makePretendStorage;
     const phone = yield* openDevice(server, storage);
     yield* parkTides(phone);
-    // Heard elsewhere first, and then for longer on the phone, which doesn't know.
+    // Heard elsewhere first, and then for longer on the phone, which doesn't know. Only the clocks would.
     const { source } = yield* openDevice(server, yield* makePretendStorage);
     yield* source.saveProgress(tides, {
       positionSeconds: 300,
@@ -1500,8 +1500,9 @@ it.effect("a Dismissal makes no older Place from another device the latest", () 
     yield* again.refresh;
     expect(yield* source.readProgress(tides)).toMatchObject({ dismissed: true });
     expect(parkedIn(again)).toEqual([]);
+    expect(placeToRecover(again.state(), tides)?.device.positionSeconds).toBeGreaterThan(450);
     yield* again.playBook("tides");
-    expect((yield* again.player.snapshot).positionSeconds).toBeGreaterThan(450);
+    expect((yield* again.player.snapshot).positionSeconds).toBe(270);
   }),
 );
 

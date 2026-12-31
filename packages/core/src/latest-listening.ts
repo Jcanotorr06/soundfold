@@ -1,5 +1,4 @@
 import type { KeptQueue, QueueSharingState } from "./music-queue.ts";
-import { SHARE_EVERY_MILLIS } from "./shared-queue.ts";
 import type { Progress, SharedQueue, SpokenItem } from "./sources.ts";
 
 /** Resuming this soon is instant. After that, a newer Place is looked for first. */
@@ -11,6 +10,8 @@ export const NOTICEABLE_SECONDS = 30;
 /** Coming back to the app again and again doesn't ask the servers each time. */
 export const LOOK_EVERY_MILLIS = 30_000;
 
+/** How often a playing device saves the Queue for the others. */
+export const SHARE_EVERY_MILLIS = 30_000;
 /** What was heard is this much ahead of what the server has at most: the time between two saves, and a little. */
 const SHARED_WITHIN_MILLIS = SHARE_EVERY_MILLIS + 10_000;
 

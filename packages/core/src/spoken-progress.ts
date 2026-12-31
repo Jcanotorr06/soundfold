@@ -44,6 +44,12 @@ interface Claim {
   isSilent?: true;
 }
 
+/** Whether the server still has what this device knew, or what it sent. Then the Place here is newer. */
+const isKnown = ({ serverTime, serverPlace, pending }: SpokenPlace, remote?: Progress) =>
+  (remote?.updatedAt ?? null) === (serverTime ?? null) ||
+  isOnlyDismissed(remote, serverPlace) ||
+  (pending?.sent !== undefined && hasPlace(remote, pending.sent));
+
 /** Sends saved Places one at a time. The device keeps the most recent Place and the last attempt. */
 export const startSpokenProgress = Effect.fnUntraced(function* (
   device: SpokenOnDeviceService,
@@ -62,7 +68,11 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   let claim: Claim | undefined;
   const claimOf = (item: SpokenItem) => (claim && isSameItem(claim.item, item) ? claim : undefined);
 
-  /** Which device started later, when another one has saved while this one plays. */
+  /**
+   * Which device started later, when another one has saved while this one plays. The clocks don't say. The
+   * server's time is when it was told, which can be long after, and Audiobookshelf misreads some.
+   * docs/listening.md#syncing-listening-after-reconnecting
+   */
   const orderOf = Effect.fnUntraced(function* (item: SpokenItem) {
     const own = claimOf(item);
     if (!own) return "unclear";
@@ -77,6 +87,59 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     return active !== undefined && isSameAccount(active, owner);
   };
 
+  /** The server's Place stays shared. The one here isn't sent, and the listener can still go on from it. */
+  const keepUnsettled = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    { pending: _pending, ...place }: SpokenPlace,
+    remote: Progress | undefined,
+  ) {
+    const { positionSeconds = 0, finished = false, updatedAt = null } = remote ?? {};
+    places.put(owner, { ...place, unsettled: { positionSeconds, finished, updatedAt } });
+    const own = claimOf(place.item);
+    if (own) own.isSilent = true;
+    changed(owner, place.item.kind);
+    yield* places.save;
+  });
+
+  /** Compares what the server has now with the Place that this device had when it asked. */
+  const compare = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    place: SpokenPlace,
+    remote: Progress | undefined,
+  ) {
+    const { item, serverTime, serverPlace, pending } = place;
+    if (places.get(owner, item) !== place || hasPlace(remote, place)) return;
+    if (pending) {
+      if (!isKnown(place, remote) && (yield* orderOf(item)) === "unclear")
+        yield* keepUnsettled(owner, place, remote);
+      return;
+    }
+    // It had all that was heard here, so this is newer. A server outside UTC can say an earlier time for it.
+    if (remote && serverTime && remote.updatedAt < serverTime && !hasPlace(remote, serverPlace)) {
+      const { serverPlace: _place, ...kept } = place;
+      places.put(owner, { ...kept, serverTime: null });
+      changed(owner, item.kind);
+      yield* places.save;
+    }
+  });
+
+  /** Reads the server, and compares each Place that didn't change meanwhile before anyone uses the answer. */
+  const compared = <A>(
+    read: Effect.Effect<A, SourceFailure>,
+    placesNow: (owner: SourceDetails) => ReadonlyArray<SpokenPlace>,
+    progressIn: (answer: A, item: SpokenItem) => Progress | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const owner = device.connection.getState().source;
+      const before = owner ? placesNow(owner) : [];
+      const answer = yield* read;
+      // A place that couldn't be saved is still compared, and is saved with the next one.
+      if (owner && isSignedIn(owner))
+        for (const place of before)
+          yield* Effect.ignore(compare(owner, place, progressIn(answer, place.item)));
+      return answer;
+    });
+
   /** Gives what the server has afterwards, which is another device's Place if that wrote in the meantime. */
   const sendPlace = Effect.fnUntraced(function* (
     owner: SourceDetails,
@@ -84,7 +147,7 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     pending: NonNullable<SpokenPlace["pending"]>,
     found: Progress | undefined,
   ) {
-    const { item, positionSeconds, finished, serverTime, serverPlace } = place;
+    const { item, positionSeconds, finished } = place;
     const { durationSeconds } = pending;
     // Another device infers completion at 100%. Keep the exact Place here and send it
     // just inside the item so that resuming elsewhere still goes back from the end.
@@ -101,15 +164,13 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
       remote?.dismissed !== dismissed ||
       (sleepsAtEnd && remote && isAtEnd(durationSeconds, remote.positionSeconds))
     ) {
-      const sameServerPlace =
-        (remote?.updatedAt ?? null) === (serverTime ?? null) ||
-        isOnlyDismissed(remote, serverPlace);
-      if (!sameServerPlace && !(pending.sent && hasPlace(remote, pending.sent))) {
+      if (!isKnown(place, remote)) {
         const later = yield* orderOf(item);
         if (later !== "here") {
-          // The Place stays on the device. If nobody knows which one is newer, it also stays to be sent.
+          // The Place stays on the device.
           const own = claimOf(item);
-          if (later === "elsewhere" && own && local) {
+          if (later === "unclear" && local) yield* keepUnsettled(owner, local, remote);
+          else if (own && local) {
             own.isSilent = true;
             const { pending: _pending, serverTime: _time, serverPlace: _place, ...kept } = local;
             // Without what the server had, only the clocks say which was heard last.
@@ -126,8 +187,15 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
       if (!isSignedIn(owner)) return remote;
       yield* saveProgress(item, { ...sent, durationSeconds, dismissed });
       remote = yield* readProgress(item);
-      if (!hasPlace(remote, sent)) return yield* new SourceFailure({ reason: "invalid-reply" });
       local = places.get(owner, item);
+      if (!hasPlace(remote, sent)) {
+        // Another device wrote in the meantime, which the next try sorts out. Otherwise the server didn't
+        // take it, and wouldn't the next time.
+        if (!local?.pending || remote?.updatedAt !== found?.updatedAt)
+          return yield* new SourceFailure({ reason: "invalid-reply" });
+        yield* keepUnsettled(owner, local, remote);
+        return remote;
+      }
       const own = claimOf(item);
       if (own) own.reachedAt = yield* Clock.currentTimeMillis;
     }
@@ -211,8 +279,20 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   );
   return {
     signal,
-    read: (item: SpokenMedia) => readProgress(item),
-    readAll: source.readAllProgress,
+    read: (item: SpokenMedia) =>
+      compared(
+        readProgress(item),
+        (owner) => {
+          const place = places.get(owner, item);
+          return place ? [place] : [];
+        },
+        (progress) => progress,
+      ),
+    readAll:
+      source.readAllProgress &&
+      compared(source.readAllProgress, places.ofAccount, ({ items }, item) =>
+        items.find((one) => isSameItem(one, item)),
+      ),
     clockAhead: source.clockAhead ?? Effect.undefined,
     /** The listener plays it here, or did something with it, so this device is the latest. */
     claim: (item: SpokenItem) =>

@@ -145,7 +145,8 @@ export const startCore = Effect.gen(function* () {
     playerAction(name, Effect.tap(action, listening.takeOver));
   const { playTracks, playShuffled, prepare, play, pause, setSleepTimer } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
-  const { playSpoken, markFinished, goToChapter, skipChapter } = listening.commands;
+  const { playSpoken, resumeFromDevice, markFinished, goToChapter, skipChapter } =
+    listening.commands;
   const { setShowSpeed, setAutoPlay } = listening.commands;
   const { goToBookmark, resume, dismiss, pickUp } = listening.commands;
   const bookmarkPosition = logOperation(
@@ -201,6 +202,9 @@ export const startCore = Effect.gen(function* () {
         const episode = { kind: "episode", id } as const;
         return playerAction("play-episode", playSpoken(episode), episode);
       },
+      /** Goes on from the Place that `placeToRecover` gives for this device. */
+      resumeFromDevice: (item: SpokenItem) =>
+        playerAction("resume-from-device", resumeFromDevice(item), item),
       markFinished: (item: SpokenItem, finished: boolean) =>
         playerAction("mark-finished", markFinished(item, finished)),
       setShowSpeed: (showId: string, speed: number) =>
@@ -344,6 +348,8 @@ export const startCore = Effect.gen(function* () {
     commands,
     /** Shows what was listened to last on any device, unless something plays. For when the app comes back. */
     lookElsewhere: listening.lookElsewhere,
+    /** A Queue that couldn't be saved for the other devices is compared and saved now. */
+    retryQueue: listening.retryQueue,
     upNext: upNext && {
       state: upNext.state,
       refresh: upNext.refresh,

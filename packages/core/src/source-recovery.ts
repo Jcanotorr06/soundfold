@@ -12,7 +12,9 @@ export const followSourceRetries = Effect.fnUntraced(function* (
   core: RunningCore,
 ) {
   yield* sources.music.followRetries(
-    Effect.all([music.retryLibrary, music.refreshEdits, core.lookElsewhere], { discard: true }),
+    Effect.all([music.retryLibrary, music.refreshEdits, core.retryQueue, core.lookElsewhere], {
+      discard: true,
+    }),
   );
   yield* sources["books-and-shows"].followRetries(
     Effect.all(
