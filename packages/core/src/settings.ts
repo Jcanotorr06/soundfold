@@ -1,4 +1,6 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { createStore } from "zustand/vanilla";
 import { logOperation } from "./observability.ts";
@@ -30,6 +32,8 @@ export interface Settings {
    * then the app knows a name. docs/listening.md#the-shared-queue
    */
   readonly deviceName: string;
+  /** Those of a server's libraries that this device leaves out of its lists, by their keys. */
+  readonly hiddenLibraries: ReadonlyArray<string>;
 }
 
 /** The longest name for a device, in characters. */
@@ -56,6 +60,9 @@ const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
 const replayGains: ReadonlyArray<ReplayGain> = ["automatic", "album", "track", "off"];
 
+const HiddenLibraries = Schema.fromJsonString(Schema.Array(Schema.String));
+const none: ReadonlyArray<string> = [];
+
 const record = (key: keyof Settings) => ({ area: "settings", key }) as const;
 
 /**
@@ -81,6 +88,7 @@ export const makeSettings = Effect.gen(function* () {
       showForwardSeconds: defaultSkips.forwardSeconds,
       goBackOnResume: true,
       deviceName: "",
+      hiddenLibraries: none,
       saved: true,
     }),
   );
@@ -98,7 +106,7 @@ export const makeSettings = Effect.gen(function* () {
         Object.entries(saving).map(([key, value]): StorageChange => ({
           area: "settings",
           key,
-          value: String(value),
+          value: typeof value === "object" ? JSON.stringify(value) : String(value),
         })),
       )
       .pipe(
@@ -141,6 +149,7 @@ export const makeSettings = Effect.gen(function* () {
       );
       const goBack = yield* opened.read(record("goBackOnResume"));
       const deviceName = yield* opened.read(record("deviceName"));
+      const hidden = yield* opened.read(record("hiddenLibraries"));
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
@@ -156,6 +165,10 @@ export const makeSettings = Effect.gen(function* () {
         showForwardSeconds,
         goBackOnResume: goBack !== "false",
         deviceName: deviceName ?? "",
+        hiddenLibraries: Option.getOrElse(
+          Schema.decodeUnknownOption(HiddenLibraries)(hidden),
+          () => none,
+        ),
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

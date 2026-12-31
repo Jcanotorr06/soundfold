@@ -10,6 +10,8 @@ import { createStore } from "zustand/vanilla";
 import { startMusicLibrary } from "./music-library.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { type FollowedSettings, withLibraryHidden } from "./server-libraries.ts";
+import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { SourceFailure, type MusicLibraryPart, type MusicScan } from "./sources.ts";
 import { StorageFailure, type StorageService } from "./storage.ts";
@@ -87,6 +89,7 @@ const start = Effect.fnUntraced(function* (
   source: ReturnType<typeof makeServer>["source"],
   storage: StorageService,
   signedIn: SourceDetails = account,
+  settings?: FollowedSettings,
 ) {
   const connection = createStore<SourceStatus>(() => ({
     source: signedIn,
@@ -95,6 +98,7 @@ const start = Effect.fnUntraced(function* (
   const library = yield* startMusicLibrary(source, connection, {
     storage,
     openCovers: () => makePretendCovers,
+    ...(settings && { settings }),
   });
   return { ...library, connection };
 });
@@ -544,6 +548,88 @@ it.effect("going back to the first account keeps what is stored for it", () =>
     yield* whole(again);
     expect(shown(again)).toHaveLength(700);
     expect(server.reads).toBe(reads);
+  }),
+);
+
+it.effect("a library that is hidden on this device leaves the lists, and can still be opened", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const settings = createStore<Pick<Settings, "hiddenLibraries">>(() => ({
+      hiddenLibraries: [],
+    }));
+    server.parts = [
+      part({
+        libraries: [
+          { id: "1", title: "Music" },
+          { id: "2", title: "Children" },
+        ],
+        artists: [
+          { id: "artist", title: "Artist" },
+          { id: "singer", title: "Singer" },
+        ],
+        albums: [
+          { ...album("1"), libraryId: "1", genres: ["Folk"] },
+          { ...album("2"), libraryId: "2", genres: ["Songs"], artistIds: ["singer"] },
+        ],
+        tracks: [
+          { ...track("a", "1", 1), libraryId: "1" },
+          { ...track("c", "2", 1), libraryId: "2", artistIds: ["singer"] },
+        ],
+      }),
+    ];
+    const storage = yield* makePretendStorage;
+    const library = yield* start(source, storage, account, settings);
+    yield* whole(library);
+    const listed = (from: Library) => ({
+      albums: shown(from),
+      tracks: from.tracks("name").map(({ id }) => id),
+      artists: from.artists("name").map(({ title }) => title),
+      genres: from.genres("name").map(({ title }) => title),
+      searched: from.everything().albums.map(({ id }) => id),
+    });
+    const all = {
+      albums: ["Album 1", "Album 2"],
+      tracks: ["a", "c"],
+      artists: ["Artist", "Singer"],
+      genres: ["Folk", "Songs"],
+      searched: ["1", "2"],
+    };
+    expect(listed(library)).toEqual(all);
+
+    const [children, music] = library.serverLibraries();
+    if (!children || !music) return yield* Effect.die("both libraries should be known");
+    expect([children.title, music.title]).toEqual(["Children", "Music"]);
+    const { version } = library.state.getState();
+    settings.setState(withLibraryHidden([], children, true));
+    expect(library.state.getState().version).toBeGreaterThan(version);
+    const one = {
+      albums: ["Album 1"],
+      tracks: ["a"],
+      artists: ["Artist"],
+      genres: ["Folk"],
+      searched: ["1"],
+    };
+    expect(listed(library)).toEqual(one);
+    expect(library.serverLibraries().map(({ isHidden }) => isHidden)).toEqual([true, false]);
+    // What plays, a Queue or a playlist can still lead to it.
+    expect(tracksOf(library, "2")).toEqual(["c"]);
+    expect(library.track("c")).toBeDefined();
+
+    const again = yield* start(source, storage, account, settings);
+    yield* whole(again);
+    expect(listed(again)).toEqual(one);
+
+    // The one that was still listed is gone from the server.
+    server.scan = { finishedAt: 2, trackCount: 1 };
+    server.parts = [
+      part({
+        libraries: [{ id: "2", title: "Children" }],
+        albums: [{ ...album("2"), libraryId: "2" }],
+        tracks: [{ ...track("c", "2", 1), libraryId: "2" }],
+      }),
+    ];
+    yield* again.checkAll;
+    expect(shown(again)).toEqual(["Album 2"]);
   }),
 );
 

@@ -9,7 +9,7 @@ import {
   sortEpisodes,
   sortItems,
 } from "./sorting.ts";
-import type { Episode, Show } from "./sources.ts";
+import type { Episode, LibraryName, Show } from "./sources.ts";
 import { type EpisodeInShow, howFar, type SpokenPlace } from "./spoken-places.ts";
 
 const HOUR = 3_600_000;
@@ -48,7 +48,10 @@ export function makeShowViews(
   kept: { readonly shows: Kept<Show>; readonly progress: Kept<KeptProgress> },
   /** Up to an hour ago. */
   now: () => number,
+  /** Whether it is in a library that this device doesn't list. Its own page still shows it. */
+  isHidden: (item: Pick<LibraryName, "libraryId">) => boolean = () => false,
 ) {
+  const shows = () => kept.shows.all().filter((show) => !isHidden(show));
   const lists = makeMemo<LibraryOrder, ReadonlyArray<Show>>();
   const byId = makeMemo<"all", ReadonlyMap<string, Episode>>();
   const shown = makeMemo<string, EpisodeOfShow | undefined>();
@@ -111,14 +114,14 @@ export function makeShowViews(
     shows: (order: LibraryOrder) =>
       lists.get(order, () => {
         const played = new Map<string, number>();
-        for (const show of kept.shows.all()) {
+        for (const show of shows()) {
           const last = show.episodes.reduce<number | undefined>(
             (latest, { id }) => later(latest, progressOf(id)?.updatedAt),
             undefined,
           );
           if (last !== undefined) played.set(show.id, last);
         }
-        return sortItems(sortByName(kept.shows.all()), order, played);
+        return sortItems(sortByName(shows()), order, played);
       }),
     show: kept.shows.get,
     /** The Episodes of a Show, the newest first. "Unfinished only" keeps those that weren't started. */
@@ -138,6 +141,7 @@ export function makeShowViews(
         const [since, soon] = [now() - NEW_FOR_MILLIS, now() + HOUR];
         const listed = Array.from(episodes().values()).filter(
           (one) =>
+            !isHidden(one) &&
             one.publishedAt !== undefined &&
             one.publishedAt >= since &&
             // A feed can have a date that is years away.
@@ -153,7 +157,7 @@ export function makeShowViews(
         const listed = Array.from(new Set([...known, ...places.keys()]))
           .flatMap((id) => {
             const one = episodes().get(id);
-            if (!one) return [];
+            if (!one || isHidden(one)) return [];
             const { begun, dismissed, lastHeardAt = 0 } = howFarIn(one);
             return begun && !dismissed ? [{ id, at: lastHeardAt }] : [];
           })

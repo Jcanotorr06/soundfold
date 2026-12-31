@@ -95,6 +95,7 @@ export {
   type SearchResult,
   type SearchState,
 } from "./search.ts";
+export { type ServerLibrary, withLibraryHidden } from "./server-libraries.ts";
 export * from "./settings.ts";
 export * from "./sources.ts";
 export { bookItem, episodeItem } from "./spoken-items.ts";

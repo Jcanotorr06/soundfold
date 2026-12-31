@@ -107,11 +107,13 @@ export const activeTab = Effect.runSync(
           clearNotice: notices.clear,
           reportPending: music.reportPending,
           reportProblem: music.reportLibraryProblem,
+          settings: settings.state,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
           openCovers: openBrowserCovers("book-covers"),
           reportProblem: spoken.reportLibraryProblem,
+          settings: settings.state,
         });
         const runLibrary = yield* FiberSet.makeRuntime();
         let retryProgress = Effect.void;

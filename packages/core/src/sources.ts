@@ -112,6 +112,8 @@ export type MusicLibraryPart = {
   readonly tracks: ReadonlyArray<Track>;
   readonly albums: ReadonlyArray<Album>;
   readonly artists: ReadonlyArray<LibraryName>;
+  /** Which libraries the server divides its music into, once they are known. */
+  readonly libraries?: ReadonlyArray<LibraryName>;
   /** What the server listed but Soundfold couldn't read, by its ID if it had one. */
   readonly unreadable: ReadonlyArray<string | undefined>;
 };
@@ -262,6 +264,8 @@ export type BookCollection = typeof BookCollection.Type;
 
 /** Part of a Library, so that its first items can be used while the rest arrive. */
 export type LibraryPart = {
+  /** Which libraries the server divides them into, once they are known. */
+  readonly libraries?: ReadonlyArray<LibraryName>;
   /** The Books or Shows that the device already has as they are now, by ID. */
   readonly unchanged: ReadonlyArray<string>;
   /** What the server listed but Soundfold couldn't read, by its ID if it had one. */

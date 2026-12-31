@@ -100,7 +100,11 @@ export function makeLibraryViews(
   tracks: Kept<Track>,
   artists: Kept<LibraryName>,
   onDevice: OnDevice,
+  /** Whether it is in a library that this device doesn't list. Its own page still shows it. */
+  isHidden: (item: Pick<LibraryName, "libraryId">) => boolean = () => false,
 ) {
+  const listed = <Item extends LibraryName>(items: ReadonlyArray<Item>) =>
+    items.filter((item) => !isHidden(item));
   const albumLists = makeMemo<AlbumOrder, ReadonlyArray<Album>>();
   const trackLists = makeMemo<TrackOrder, ReadonlyArray<Track>>();
   const reversedTrackLists = makeMemo<TrackOrder, ReadonlyArray<Track>>();
@@ -120,6 +124,7 @@ export function makeLibraryViews(
   let tracksByAlbum: Map<string, Array<Track>> | undefined;
   let artistGroups: ReadonlyMap<string, AlbumGroup> | undefined;
   let genreGroups: ReadonlyMap<string, AlbumGroup> | undefined;
+  let hiddenArtists: ReadonlySet<string> | undefined;
   let playlistsById: ReadonlyMap<string, PlaylistWithTracks> | undefined;
 
   const playTimes = () => (playedHere ??= onDevice.played());
@@ -127,7 +132,7 @@ export function makeLibraryViews(
   const albumsIn = (order: AlbumOrder): ReadonlyArray<Album> =>
     albumLists.get(order, () =>
       order === "name"
-        ? sortByName(albums.all())
+        ? sortByName(listed(albums.all()))
         : sortAlbums(albumsIn("name"), order, playTimes().albums),
     );
 
@@ -142,7 +147,7 @@ export function makeLibraryViews(
   const tracksIn = (order: TrackOrder, reversed = false): ReadonlyArray<Track> =>
     (reversed ? reversedTrackLists : trackLists).get(order, () =>
       order === "name" && !reversed
-        ? (tracksByName = sortAgainByName(tracksByName, tracks.all()))
+        ? (tracksByName = sortAgainByName(tracksByName, listed(tracks.all())))
         : sorted(tracksIn("name"), order, reversed),
     );
 
@@ -164,8 +169,8 @@ export function makeLibraryViews(
         noteTime(played, id, playedAt);
       }
     }
-    for (const album of albums.all()) note(album.artistIds, album, album.playedAt);
-    for (const { artistIds, albumId, playedAt } of tracks.all()) {
+    for (const album of listed(albums.all())) note(album.artistIds, album, album.playedAt);
+    for (const { artistIds, albumId, playedAt } of listed(tracks.all())) {
       const album = albums.get(albumId);
       if (album) note(artistIds, album, playedAt);
     }
@@ -194,6 +199,11 @@ export function makeLibraryViews(
     );
   }
 
+  /** Whether all albums of an artist are in libraries that aren't listed. */
+  const hasOnlyHidden = (id: string) => {
+    hiddenArtists ??= new Set(albums.all().flatMap((one) => (isHidden(one) ? one.artistIds : [])));
+    return hiddenArtists.has(id) && artist(id)?.albums.length === 0;
+  };
   const artist = (id: string) => (artistGroups ??= groupByArtist()).get(id);
   const genre = (id: string) => (genreGroups ??= groupByGenre()).get(id);
 
@@ -237,7 +247,11 @@ export function makeLibraryViews(
   return {
     albums: albumsIn,
     /** All albums and Tracks in no order, which takes no time. It is another one once an item has changed. */
-    everything: () => (everything ??= { albums: albums.all(), tracks: tracks.all() }),
+    everything: () =>
+      (everything ??= {
+        albums: listed(albums.all()),
+        tracks: listed(tracks.all()),
+      }),
     /** When this device last played each album and Track. It is another one once something was played. */
     playTimes,
     playedGroups,
@@ -265,9 +279,11 @@ export function makeLibraryViews(
       favouriteLists.get(order, () => {
         const ids = onDevice.favourites();
         const shown = {
-          tracks: sortByName(itemsWithIds(ids?.trackIds, tracks.get)),
-          albums: sortByName(itemsWithIds(ids?.albumIds, albums.get)),
-          artists: sortByName(itemsWithIds(ids?.artistIds, artist)),
+          tracks: sortByName(listed(itemsWithIds(ids?.trackIds, tracks.get))),
+          albums: sortByName(listed(itemsWithIds(ids?.albumIds, albums.get))),
+          artists: sortByName(
+            itemsWithIds(ids?.artistIds, artist).filter(({ id }) => !hasOnlyHidden(id)),
+          ),
         };
         return {
           tracks: sortItems(shown.tracks, order, playTimes().tracks),
@@ -346,6 +362,7 @@ export function makeLibraryViews(
         if (changed.albums || changed.tracks) pages.forget();
         if (changed.tracks) forgetPlaylists();
         artistGroups = undefined;
+        hiddenArtists = undefined;
         artistLists.forget();
         if (changed.albums) {
           genreGroups = undefined;

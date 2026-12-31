@@ -123,11 +123,13 @@ export const appOpened = Effect.runPromise(
       clearNotice: notices.clear,
       reportPending: music.reportPending,
       reportProblem: music.reportLibraryProblem,
+      settings: settings.state,
     });
     const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
       storage,
       openCovers: openDeviceCovers("book-covers"),
       reportProblem: spoken.reportLibraryProblem,
+      settings: settings.state,
     });
     const run = yield* FiberSet.makeRuntime();
     yield* diagnostics.setForeground(AppState.currentState === "active");

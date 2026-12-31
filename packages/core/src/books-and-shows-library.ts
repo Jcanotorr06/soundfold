@@ -14,6 +14,7 @@ import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
 import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
+import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
   accountsOf,
   type ReportLibraryProblem,
@@ -64,6 +65,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
   device: {
     readonly storage: StorageService;
     readonly openCovers: OpenCovers;
+    /** Which of the server's libraries this device doesn't list. */
+    readonly settings?: FollowedSettings;
     readonly reportProblem?: ReportLibraryProblem;
   },
 ) {
@@ -76,7 +79,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
 
   const names = Schema.fromJsonString(Schema.Array(LibraryName));
   const bookKinds = {
-    // The Books first, because the library opens on them.
+    // They say what is listed, and then the Books come first, because the library opens on them.
+    libraries: makeKeptItems("books/libraries", names),
     books: makeKeptItems("books/books", Schema.fromJsonString(Schema.Array(Book))),
     // Also of Episodes, because the server gives both at once.
     progress: makeKeptItems(
@@ -91,44 +95,75 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     ),
   };
   const { progress } = bookKinds;
-  const { forget: forgetBooks, ...bookViews } = makeBookViews(bookKinds);
+  const bookLibraries = makeServerLibraries(
+    "books-and-shows",
+    bookKinds.libraries,
+    device.settings,
+  );
+  const { forget: forgetBooks, ...bookViews } = makeBookViews(bookKinds, bookLibraries.isHidden);
   const books = yield* makeCheckedLibrary({
     name: "books",
     storage,
     kinds: bookKinds,
-    listed: [bookKinds.books, bookKinds.authors, bookKinds.series, bookKinds.collections],
+    listed: [
+      bookKinds.books,
+      bookKinds.authors,
+      bookKinds.series,
+      bookKinds.collections,
+      bookKinds.libraries,
+    ],
     readFirst: readBooksForHome && (() => readBooksForHome),
     read: () => source.readBooks(bookKinds.books.get),
     put(part: BooksLibraryPart, put) {
+      put(bookKinds.libraries, part.libraries ?? []);
       put(bookKinds.books, part.books);
       put(bookKinds.authors, part.authors);
       put(bookKinds.series, part.series);
       put(bookKinds.collections, part.collections);
     },
-    forget: forgetBooks,
+    forget: () => {
+      bookLibraries.forget();
+      forgetBooks();
+    },
     reportProblem: device.reportProblem,
   });
 
   // Each brings along hundreds of Episodes.
   const shows = makeKeptItems("shows/shows", Schema.fromJsonString(Schema.Array(Show)), 10);
+  const libraries = makeKeptItems("shows/libraries", names);
+  const showLibraries = makeServerLibraries("books-and-shows", libraries, device.settings);
   /** To the hour, so that Episodes stop being new without all lists being worked out every time. */
   let now = 0;
   const {
     forget: forgetShows,
     setPlaces,
     ...showViews
-  } = makeShowViews({ shows, progress }, () => now);
+  } = makeShowViews({ shows, progress }, () => now, showLibraries.isHidden);
   const showsLibrary = yield* makeCheckedLibrary({
     name: "shows",
     storage,
-    kinds: { shows },
-    listed: [shows],
+    kinds: { libraries, shows },
+    listed: [shows, libraries],
     readFirst: readShowsForHome && (() => readShowsForHome(now - NEW_FOR_MILLIS, shows.get)),
     read: () => source.readShows(shows.get),
-    put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
-    forget: forgetShows,
+    put(part: ShowsLibraryPart, put) {
+      put(libraries, part.libraries ?? []);
+      put(shows, part.shows);
+    },
+    forget: () => {
+      showLibraries.forget();
+      forgetShows();
+    },
     reportProblem: device.reportProblem,
   });
+
+  yield* Effect.acquireRelease(
+    Effect.sync(() => [
+      bookLibraries.subscribe(() => books.changed()),
+      showLibraries.subscribe(() => showsLibrary.changed()),
+    ]),
+    (stops) => Effect.sync(() => stops.forEach((stop) => stop())),
+  );
 
   const noteTime = Effect.map(Clock.currentTimeMillis, (time) => {
     const hour = Math.floor(time / HOUR) * HOUR;
@@ -235,6 +270,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     yield* noteTime;
     yield* covers.open(device.openCovers(owner));
+    bookLibraries.open(owner.address);
+    showLibraries.open(owner.address);
     const keepBooks = Effect.andThen(
       // Progress is loaded with the Books.
       books.open(owner, () => showsLibrary.changed()),
@@ -255,10 +292,18 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
 
   const ownCovers = { shown: covers.shown, load: covers.load };
   return {
-    books: { state: books.state, ...bookViews, covers: ownCovers },
+    books: {
+      state: books.state,
+      ...bookViews,
+      /** Those that the server divides its Books into, by name, and whether this device lists them. */
+      serverLibraries: bookLibraries.all,
+      covers: ownCovers,
+    },
     shows: {
       state: showsLibrary.state,
       ...showViews,
+      /** The same of its Shows. */
+      serverLibraries: showLibraries.all,
       covers: ownCovers,
       /** Shows how far each Episode was heard on this device, before the server knows. */
       followPlaces: (places: Parameters<typeof setPlaces>[0]) => {

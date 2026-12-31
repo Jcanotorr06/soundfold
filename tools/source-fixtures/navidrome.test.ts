@@ -76,11 +76,22 @@ for (const credentials of signIns) {
 const byId = (one: { readonly id: string }, other: { readonly id: string }) =>
   one.id < other.id ? -1 : 1;
 
+function withoutLibrary<Item extends { readonly libraryId?: string }>(item: Item) {
+  const { libraryId, ...rest } = item;
+  expect(libraryId).toBe("1");
+  return rest;
+}
+
 fixture("the newest albums and their Tracks are the same as in the whole library", () =>
   Effect.gen(function* () {
     const source = yield* makeNavidrome(network);
     yield* source.signIn(address, password, () => Effect.void);
-    const whole = yield* Stream.runCollect(source.readLibrary);
+    const inLibraries = yield* Stream.runCollect(source.readLibrary);
+    // Only a full read asks which of the server's libraries each is in.
+    const whole = inLibraries.map((part) => ({
+      albums: part.albums.map(withoutLibrary),
+      tracks: part.tracks.map(withoutLibrary),
+    }));
     const [first, ...others] = yield* Stream.runCollect(source.readMusicForHome);
     const albums = whole.flatMap((part) => part.albums);
     expect(first?.albums).toEqual(

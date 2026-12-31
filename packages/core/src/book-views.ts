@@ -70,13 +70,19 @@ export const chaptersOf = ({ chapters, durationSeconds }: Book) =>
  * What the screens show of the Books. Each list is worked out when a screen asks for it, and is the same
  * one until something in it changes, so that screens can compare them.
  */
-export function makeBookViews(kept: {
-  readonly books: Kept<Book>;
-  readonly authors: Kept<LibraryName>;
-  readonly series: Kept<LibraryName>;
-  readonly collections: Kept<BookCollection>;
-  readonly progress: Kept<KeptProgress>;
-}) {
+export function makeBookViews(
+  kept: {
+    readonly books: Kept<Book>;
+    readonly authors: Kept<LibraryName>;
+    readonly series: Kept<LibraryName>;
+    readonly collections: Kept<BookCollection>;
+    readonly progress: Kept<KeptProgress>;
+  },
+  /** Whether it is in a library that this device doesn't list. Its own page still shows it. */
+  isHidden: (item: Pick<LibraryName, "libraryId">) => boolean = () => false,
+) {
+  const listed = (books: ReadonlyArray<Book>) => books.filter((book) => !isHidden(book));
+
   type Kind = "authors" | "series" | "collections";
   const lists = makeMemo<LibraryOrder, ReadonlyArray<Book>>();
   const groups = makeMemo<Kind, ReadonlyMap<string, BookGroup>>();
@@ -98,7 +104,7 @@ export function makeBookViews(kept: {
   const booksIn = (order: LibraryOrder): ReadonlyArray<Book> =>
     lists.get(order, () =>
       order === "name"
-        ? sortByName(kept.books.all())
+        ? sortByName(listed(kept.books.all()))
         : sortItems(booksIn("name"), order, playTimes(booksIn("name"))),
     );
 
@@ -148,7 +154,7 @@ export function makeBookViews(kept: {
     collections: () =>
       new Map(
         kept.collections.all().flatMap(({ bookIds, ...name }) => {
-          const books = bookIds.flatMap((id) => kept.books.get(id) ?? []);
+          const books = listed(bookIds.flatMap((id) => kept.books.get(id) ?? []));
           return books.length === 0 ? [] : [[name.id, group(name, books)] as const];
         }),
       ),

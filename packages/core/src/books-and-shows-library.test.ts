@@ -12,6 +12,8 @@ import { chaptersOf } from "./book-views.ts";
 import { startBooksAndShows } from "./books-and-shows-library.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { type FollowedSettings, withLibraryHidden } from "./server-libraries.ts";
+import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
   type Book,
@@ -164,6 +166,7 @@ const start = Effect.fnUntraced(function* (
   source: ReturnType<typeof makeServer>["source"],
   storage: StorageService,
   signedIn: SourceDetails = account,
+  settings?: FollowedSettings,
 ) {
   const connection = createStore<SourceStatus>(() => ({
     source: signedIn,
@@ -172,6 +175,7 @@ const start = Effect.fnUntraced(function* (
   const { books, shows, ...both } = yield* startBooksAndShows(source, connection, {
     storage,
     openCovers: () => makePretendCovers,
+    ...(settings && { settings }),
   });
   return { ...books, shows, ...both };
 });
@@ -498,6 +502,73 @@ it.effect("an author or a series in two of the server's libraries is one", () =>
     expect(titles(voyages?.books ?? [])).toEqual(["Book 2", "Book 1", "Book 3"]);
     expect(voyages?.sortTitle).toBe("Voyages, The");
     expect(titles(library.authorsOf(["ana núñez", "Ben Ode"]))).toEqual(["Ana Núñez", "Ben Ode"]);
+  }),
+);
+
+it.effect("a library that is hidden on this device leaves browsing and Home", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const settings = createStore<Pick<Settings, "hiddenLibraries">>(() => ({
+      hiddenLibraries: [],
+    }));
+    const adults = { id: "adults", title: "Adults" };
+    const children = { id: "children", title: "Children" };
+    server.parts = [
+      part({
+        libraries: [adults, children],
+        books: [
+          book("1", { libraryId: "adults", authors: ["Ana"] }),
+          book("2", { libraryId: "children", authors: ["Ben"] }),
+        ],
+        collections: [
+          { id: "both", title: "Both", bookIds: ["1", "2"] },
+          { id: "small", title: "Small", bookIds: ["2"] },
+        ],
+      }),
+    ];
+    const publishedAt = 0;
+    server.shows = [
+      showsPart({
+        libraries: [
+          { id: "news", title: "News" },
+          { id: "tales", title: "Tales" },
+        ],
+        shows: [
+          show("daily", [episode("a", { libraryId: "news", publishedAt })], { libraryId: "news" }),
+          show(
+            "bedtime",
+            [
+              episode("b", { libraryId: "tales", publishedAt }),
+              episode("c", { libraryId: "tales", publishedAt }),
+            ],
+            { libraryId: "tales" },
+          ),
+        ],
+      }),
+    ];
+    server.progress = [listenedTo("2"), listenedTo("c", { kind: "episode" })];
+    const library = yield* start(source, yield* makePretendStorage, account, settings);
+    yield* whole(library);
+    yield* until(() => library.shows.unfinished().length > 0 && library.unfinished().length > 0);
+
+    const hide = (from: { serverLibraries: typeof library.serverLibraries }, title: string) => {
+      const one = from.serverLibraries().find((known) => known.title === title);
+      if (one) settings.setState(withLibraryHidden(settings.getState().hiddenLibraries, one, true));
+    };
+    hide(library, "Children");
+    expect(shown(library)).toEqual(["Book 1"]);
+    expect(titles(library.authors("name"))).toEqual(["Ana"]);
+    expect(library.collections("name").map(({ books }) => titles(books))).toEqual([["Book 1"]]);
+    expect(library.unfinished()).toEqual([]);
+    expect(library.book("2")).toBeDefined();
+    // The Shows have libraries of their own.
+    expect(titles(library.shows.shows("name"))).toEqual(["Show bedtime", "Show daily"]);
+
+    hide(library.shows, "Tales");
+    expect(titles(library.shows.shows("name"))).toEqual(["Show daily"]);
+    expect(idsOf(library.shows.newEpisodes("published"))).toEqual(["a"]);
+    expect(library.shows.unfinished()).toEqual([]);
+    expect(idsOf(library.shows.episodesOf("bedtime"))).toHaveLength(2);
   }),
 );
 

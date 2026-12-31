@@ -17,6 +17,19 @@ import { reader } from "./read-items.ts";
 
 /** The parts of a reply that hold the library. Its items are checked one by one, later. */
 export const libraryReply = {
+  musicFolders: Schema.optional(
+    Schema.Struct({
+      musicFolder: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            // Navidrome gives a number, where the API has a text.
+            id: Schema.Union([Schema.NonEmptyString, Schema.Int]),
+            name: Schema.optional(Schema.String),
+          }),
+        ),
+      ),
+    }),
+  ),
   scanStatus: Schema.optional(
     Schema.Struct({
       scanning: Schema.Boolean,
@@ -122,7 +135,12 @@ const readArtists = reader("artist", RawArtist, nameOf);
 const readAlbums = reader("album", RawAlbum, toAlbum);
 export const readTracks = reader("track", RawSong, toTrack);
 
-export type LibraryEndpoint = "search3" | "getScanStatus" | "getAlbumList2" | "getAlbum";
+export type LibraryEndpoint =
+  | "getMusicFolders"
+  | "search3"
+  | "getScanStatus"
+  | "getAlbumList2"
+  | "getAlbum";
 type Send = (
   endpoint: LibraryEndpoint,
   params?: Readonly<Record<string, string>>,
@@ -147,10 +165,37 @@ type Kind = (typeof kinds)[number];
 /** Where to read on. A kind that has been read to its end is missing. */
 type Next = Partial<Record<Kind, number>>;
 
-/** Reads everything with an empty search, which Navidrome recommends for a full copy. */
+/**
+ * Reads everything with an empty search, which Navidrome recommends for a full copy. An item doesn't say
+ * which of the server's libraries it is in, so when there are several, each is read by itself.
+ */
 export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceFailure> {
+  return Stream.unwrap(
+    Effect.map(send("getMusicFolders"), ({ musicFolders }) => {
+      const folders = musicFolders?.musicFolder ?? [];
+      const libraries = folders.map(({ id, name }) => ({ id: String(id), title: name ?? "" }));
+      const [first, ...others] = libraries;
+      if (!first) return readFolder(send);
+      const inLibrary = ({ id }: LibraryName) =>
+        readFolder(send, others.length > 0 ? id : undefined).pipe(
+          Stream.map((part) => ({
+            ...part,
+            libraries,
+            albums: part.albums.map((album) => ({ ...album, libraryId: id })),
+            tracks: part.tracks.map((track) => ({ ...track, libraryId: id })),
+          })),
+        );
+      return Stream.flatMap(Stream.fromIterable(libraries), inLibrary);
+    }),
+  );
+}
+
+/** Reads one library, or everything. */
+function readFolder(send: Send, folderId?: string): Stream.Stream<MusicLibraryPart, SourceFailure> {
+  const inFolder = folderId === undefined ? {} : { musicFolderId: folderId };
   const search = (from: Next, count: number) =>
     send("search3", {
+      ...inFolder,
       query: "",
       ...Object.fromEntries(
         kinds.flatMap((kind) => [
@@ -170,6 +215,16 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
    * Tracks, so nothing at all is only right when the server counts none.
    */
   const checkEnd = Effect.fnUntraced(function* (kind: Kind, offset: number) {
+    if (offset === 0 && folderId !== undefined) {
+      // The scan counts all libraries together. This list doesn't hide its errors.
+      const { albumList2 } = yield* send("getAlbumList2", {
+        ...inFolder,
+        type: "newest",
+        size: "1",
+      });
+      if (!albumList2 || albumList2.album?.length) return yield* invalidReply;
+      return;
+    }
     if (offset === 0) {
       const { trackCount } = yield* readScan(send);
       if (trackCount > 0) return yield* invalidReply;

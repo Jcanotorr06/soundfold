@@ -31,6 +31,7 @@ it.effect("settings are as the listener left them after a restart", () =>
       showForwardSeconds: 30,
       goBackOnResume: true,
       deviceName: "",
+      hiddenLibraries: [],
       saved: true,
     });
     yield* first.change({ theme: "dark" });
@@ -38,6 +39,7 @@ it.effect("settings are as the listener left them after a restart", () =>
     yield* first.change({ libraryMedium: "podcast", volume: 0.35, replayGain: "off" });
     yield* first.change({ bookSpeed: 1.3, bookBackSeconds: 5, bookForwardSeconds: 60 });
     yield* first.change({ goBackOnResume: false, deviceName: "Küche" });
+    yield* first.change({ hiddenLibraries: ["one", "two"] });
 
     const second = yield* start(storage);
     expect(second.state.getState()).toEqual({
@@ -54,6 +56,7 @@ it.effect("settings are as the listener left them after a restart", () =>
       showForwardSeconds: 30,
       goBackOnResume: false,
       deviceName: "Küche",
+      hiddenLibraries: ["one", "two"],
       saved: true,
     });
   }),
@@ -123,6 +126,7 @@ it.effect("settings start on their defaults when storage is refused", () =>
       showForwardSeconds: 30,
       goBackOnResume: true,
       deviceName: "",
+      hiddenLibraries: [],
       saved: false,
     });
     yield* Effect.flip(settings.change({ theme: "dark" }));
