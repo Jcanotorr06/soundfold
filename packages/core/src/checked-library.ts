@@ -126,7 +126,9 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     /** Goes on trying until the copy is as the server has it. */
     check: (owner: SourceDetails) =>
       retry.run(
-        logOperation(`command.library.check-${name}`, check),
+        Effect.annotateLogs(logOperation(`command.library.check-${name}`, check), {
+          source: "books-and-shows",
+        }),
         ({ reason }) => reason !== "sign-in-required",
         (error) => reportProblem?.(owner, name, error?.reason),
       ),

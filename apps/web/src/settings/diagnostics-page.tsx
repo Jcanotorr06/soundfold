@@ -1,6 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { describeEntry, type DiagnosticsEntry, type SourceKind } from "@soundfold/core";
-import { problemText, problemTime, type RecentProblem, recentProblems } from "@soundfold/text";
+import {
+  describeEntry,
+  type DiagnosticsEntry,
+  type RecentProblem,
+  recentProblems,
+  type SourceKind,
+} from "@soundfold/core";
+import { problemText, problemTime } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 import * as Result from "effect/Result";
 import { useId, useState, useSyncExternalStore } from "react";
@@ -74,7 +80,7 @@ function Problems({ entries }: { readonly entries: ReadonlyArray<DiagnosticsEntr
   const heading = useId();
   const now = useNow();
   const [shown, setShown] = useState(AT_A_TIME);
-  const problems = recentProblems(entries);
+  const problems = recentProblems(entries, (entry) => problemText(entry));
   return (
     <section className="mt-section">
       <h2 id={heading} className="text-heading">

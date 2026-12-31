@@ -190,6 +190,8 @@ export const appOpened = Effect.runPromise(
       ),
       (listener) => Effect.sync(() => listener.remove()),
     );
+    // The app may have been left while it started, before anything listened for that.
+    yield* diagnostics.setForeground(AppState.currentState === "active");
     yield* Effect.acquireRelease(
       Effect.sync(() => showExtraButtons(core.state)),
       (stop) => Effect.sync(stop),

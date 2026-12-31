@@ -10,6 +10,7 @@ import {
   makeNotices,
   makeSearch,
   makeSettings,
+  noStorage,
   MusicOnDevice,
   MusicSource,
   Player,
@@ -95,7 +96,8 @@ export const activeTab = Effect.runSync(
             ...accountWords([music.state, spoken.state]),
             deviceNameOf(settings.state.getState(), defaultDeviceName),
           ],
-          openRunMark(tookOver),
+          // Without storage, tabs run side by side, and would take each other's mark for a crash.
+          storage === noStorage ? undefined : openRunMark(tookOver),
         );
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,

@@ -68,6 +68,8 @@ export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
     | "sign-in-required";
   /** What the browser or a library said about it, which can hold an address or a title. */
   readonly detail?: Redacted.Redacted;
+  /** What it is about, if that isn't the current item but one that is loaded ahead. */
+  readonly item?: PlaybackItem;
 }> {}
 
 export const playerFailure = (reason: PlayerFailure["reason"], detail?: string) =>

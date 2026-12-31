@@ -54,6 +54,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
+| Run mark | The core, in Storage. The browser app keeps its own | Whether the app is in use, for the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
 | Cover store | Each client | Fetching the images of covers, keeping them on the device, and giving each one a local address that a screen can show and read colors from |
 | Secure storage | Each client, as set out in [Connecting Sources](connecting-sources.md#signing-in) | Credentials only |
 | Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |

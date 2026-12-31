@@ -20,6 +20,7 @@ export {
   makeDiagnostics,
   type RunMark,
 } from "./diagnostics.ts";
+export * from "./recent-problems.ts";
 export * from "./downloader.ts";
 export {
   type JustAddedItem,

@@ -53,7 +53,7 @@ export type ProblemNotice = Exclude<
 >;
 
 const isProblem = (notice: Notice): notice is ProblemNotice =>
-  // Whoever skips a Track notes it, with its ID.
+  // What skips a Track has to log that itself, because the notice has only a title and no ID.
   !("action" in notice) && notice.type !== "queue-full" && notice.type !== "track-skipped";
 
 export type ShownNotice = Notice & { readonly id: number };

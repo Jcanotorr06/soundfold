@@ -18,11 +18,17 @@ const wordPattern = (word: string) =>
 export function stripMessage(message: string, privateWords: ReadonlyArray<string>): string {
   let text = message.replaceAll(/\s+/gu, " ").trim();
   // The longest first, because one can be part of another.
-  for (const word of [...privateWords].sort((one, other) => other.length - one.length))
-    if (word.trim() !== "") text = text.replaceAll(wordPattern(word.trim()), `$1${REMOVED}`);
+  const words = privateWords.map((word) => word.replaceAll(/\s+/gu, " ").trim());
+  for (const word of words.sort((one, other) => other.length - one.length))
+    if (word !== "") text = text.replaceAll(wordPattern(word), `$1${REMOVED}`);
   text = text
     // From the first quote to the last, because a title can have quotes of its own.
-    .replaceAll(/["“”„«»`].*["“”„«»`]/gu, REMOVED)
+    .replaceAll(/["“”„«»‹›‘`].*["“”„«»‹›’`]/gu, REMOVED)
+    // An apostrophe isn't the first quote if there is a better one.
+    .replaceAll(/(^|[\s([=:,])'.*'/gu, `$1${REMOVED}`)
+    // One that was cut off has no last quote.
+    .replaceAll(/["“”„«»‹›‘`].*/gu, REMOVED)
+    .replaceAll(/(^|[\s([=:,])'.*/gu, `$1${REMOVED}`)
     .replaceAll(/'.*'/gu, REMOVED)
     // Addresses.
     .replaceAll(/\b[a-z][\w+.-]*:\/\/.*/giu, REMOVED)
@@ -42,7 +48,9 @@ export function stripMessage(message: string, privateWords: ReadonlyArray<string
     .replaceAll(/\b(?=\w*\d)(?=\w*[a-z])[\w-]{20,}/giu, REMOVED);
   // What is left of a path has no start to go by, so a title with spaces could stay in part.
   const rest = text.replaceAll(/\b(?:application|audio|text|video)\/[\w.+-]+/gu, "");
-  if (/[^\s\\/][\\/][^\s\\/]|\.(?:aac|flac|m4[ab]|mp[34]|og[ga]|opus|wav|wma|webm)\b/iu.test(rest))
-    return REMOVED;
+  if (/[^\s\\/][\\/][^\s\\/]/u.test(rest)) return REMOVED;
+  // The same goes for a file's name. The name of a host looks like one, but that of a class in Java ends
+  // in a capital.
+  if (/\w\.(?:[a-z][a-z\d]+|[A-Z][A-Z\d]{1,4})(?![.\w])/u.test(rest)) return REMOVED;
   return text.slice(0, MOST);
 }

@@ -1,3 +1,4 @@
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -11,7 +12,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { isPlaying, type ListeningState } from "./listening.ts";
-import { logOperation, Problem } from "./observability.ts";
+import { isNoted, logOperation, logProblem, Problem } from "./observability.ts";
 import type { SourceStatus } from "./source-connection.ts";
 import { Storage, type StorageChange, type StorageKey, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -21,10 +22,10 @@ const HOUR = 3_600_000;
 const LONGEST = 7 * 24 * HOUR;
 /** Counted in bytes, as the files of a database hold them. */
 const MOST = 5_000_000;
-/** Few enough in a record that writing one for each problem costs little. */
-const RECORD_SIZE = 32_000;
+/** Small enough that writing one for each problem costs little. */
+const CHUNK_SIZE = 32_000;
 /** Retries are at most 5 minutes apart, so a problem that goes on stays one entry. */
-const TOGETHER = 600_000;
+export const TOGETHER = 600_000;
 /** What can wait until storage is open. */
 const MOST_WAITING = 1000;
 
@@ -52,7 +53,7 @@ type Noted = Omit<DiagnosticsEntry, "time" | "until" | "times">;
 
 const Entries = Schema.fromJsonString(Schema.Array(Entry));
 const HEAD: StorageKey = { area: "diagnostics", key: "head" };
-/** Which numbered records there are. */
+/** Which numbered chunks there are. */
 const Head = Schema.fromJsonString(Schema.Struct({ first: Schema.Int, count: Schema.Int }));
 const keyOf = (id: number): StorageKey => ({ area: "diagnostics", key: `entries/${id}` });
 const RUNNING: StorageKey = { area: "diagnostics", key: "running" };
@@ -91,7 +92,8 @@ const sizeOf = (entry: DiagnosticsEntry) =>
 const sameness = ({ time: _time, until: _until, times: _times, ...rest }: DiagnosticsEntry) =>
   JSON.stringify(rest);
 
-interface Record {
+/** Entries that are saved together. */
+interface Chunk {
   readonly id: number;
   readonly entries: Array<DiagnosticsEntry>;
   /** Where the latest entry about each problem is. */
@@ -99,7 +101,7 @@ interface Record {
   size: number;
 }
 
-const makeRecord = (id: number, entries: ReadonlyArray<DiagnosticsEntry> = []): Record => ({
+const makeChunk = (id: number, entries: ReadonlyArray<DiagnosticsEntry> = []): Chunk => ({
   id,
   entries: [...entries],
   latest: new Map(entries.map((entry, index) => [sameness(entry), index])),
@@ -119,9 +121,11 @@ export const makeDiagnostics = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   let privateWords: (() => ReadonlyArray<string>) | undefined;
   let waiting: Array<{ readonly time: number; readonly noted: Noted }> = [];
-  let records: Array<Record> = [];
+  let chunks: Array<Chunk> = [];
   let storage: StorageService | undefined;
-  /** The records that storage doesn't have as they are now, also those that are gone. */
+  /** Until then nothing is saved, because that would replace what is stored. */
+  let isLoaded = false;
+  /** The chunks that storage doesn't have as they are now, also those that are gone. */
   const unsaved = new Set<number>();
 
   let mark: RunMark | undefined;
@@ -152,20 +156,20 @@ export const makeDiagnostics = Effect.gen(function* () {
     Queue.offerUnsafe(wake, undefined);
   });
 
-  function keep(time: number, noted: Noted) {
-    const entry = { time, until: time, times: 1, ...noted };
-    let last = records.at(-1);
+  function keep(entry: DiagnosticsEntry) {
+    const { time, until, times } = entry;
+    let last = chunks.at(-1);
     const same = sameness(entry);
     const at = last?.latest.get(same) ?? -1;
     const before = last?.entries[at];
     if (last && before && Math.abs(time - before.until) <= TOGETHER) {
-      const now = { ...before, until: time, times: before.times + 1 };
+      const now = { ...before, until: Math.max(until, before.until), times: before.times + times };
       last.entries[at] = now;
       last.size += sizeOf(now) - sizeOf(before);
     } else {
-      if (!last || last.size >= RECORD_SIZE) {
-        last = makeRecord((last?.id ?? -1) + 1);
-        records.push(last);
+      if (!last || last.size >= CHUNK_SIZE) {
+        last = makeChunk((last?.id ?? -1) + 1);
+        chunks.push(last);
       }
       last.latest.set(same, last.entries.length);
       last.entries.push(entry);
@@ -177,70 +181,80 @@ export const makeDiagnostics = Effect.gen(function* () {
   /** Lets go of what is too old or too much. Says whether there was any. */
   function trim(now: number) {
     let trimmed = false;
-    let size = records.reduce((sum, record) => sum + record.size, 0);
-    while (records[0]) {
-      const [record] = records;
-      const kept = record.entries.filter(({ until }) => now - until < LONGEST);
+    let size = chunks.reduce((sum, chunk) => sum + chunk.size, 0);
+    while (chunks[0]) {
+      const [chunk] = chunks;
+      const kept = chunk.entries.filter(({ until }) => now - until < LONGEST);
       const isGone = kept.length === 0 || size > MOST;
-      if (!isGone && kept.length === record.entries.length) break;
+      if (!isGone && kept.length === chunk.entries.length) break;
       trimmed = true;
-      unsaved.add(record.id);
-      size -= record.size;
+      unsaved.add(chunk.id);
+      size -= chunk.size;
       if (isGone) {
-        records.shift();
+        chunks.shift();
         continue;
       }
-      records[0] = makeRecord(record.id, kept);
+      chunks[0] = makeChunk(chunk.id, kept);
       break;
     }
     return trimmed;
   }
 
-  const publish = () => store.setState({ entries: records.flatMap(({ entries }) => entries) });
+  const publish = () => store.setState({ entries: chunks.flatMap(({ entries }) => entries) });
 
   const save = Effect.suspend(() => {
-    if (!storage || unsaved.size === 0) return Effect.void;
+    if (!storage || !isLoaded || unsaved.size === 0) return Effect.void;
     const saving = Array.from(unsaved);
     unsaved.clear();
-    const [first] = records;
+    const [first] = chunks;
     const changes = saving.map((id): StorageChange => {
-      const record = records.find((one) => one.id === id);
-      return { ...keyOf(id), value: record && JSON.stringify(record.entries) };
+      const chunk = chunks.find((one) => one.id === id);
+      return { ...keyOf(id), value: chunk && JSON.stringify(chunk.entries) };
     });
-    const head = first && JSON.stringify({ first: first.id, count: records.length });
+    const head = first && JSON.stringify({ first: first.id, count: chunks.length });
     return storage.write([...changes, { ...HEAD, value: head }]).pipe(
       // Saved with the next problem. Noting this one would only make another.
       Effect.catch(() => Effect.sync(() => saving.forEach((id) => unsaved.add(id)))),
     );
   });
 
+  /** Takes in what is stored. It is tried again with the next problem if storage can't be read. */
+  const load = Effect.gen(function* () {
+    if (!storage || isLoaded) return;
+    const head = Schema.decodeUnknownOption(Head)(yield* storage.read(HEAD));
+    const stored: Array<Chunk> = [];
+    if (Option.isSome(head)) {
+      const { first, count } = head.value;
+      for (let id = first; id < first + count; id += 1) {
+        // A damaged one is left out, and later overwritten or removed.
+        const entries = Schema.decodeUnknownOption(Entries)(yield* storage.read(keyOf(id)));
+        stored.push(
+          makeChunk(
+            id,
+            Option.getOrElse(entries, () => []),
+          ),
+        );
+      }
+    }
+    const early = chunks.flatMap(({ entries }) => entries);
+    chunks = stored;
+    unsaved.clear();
+    for (const entry of early) keep(entry);
+    isLoaded = true;
+    publish();
+  });
+
   const settle = lock.withPermit(
     Effect.gen(function* () {
+      yield* Effect.ignore(load);
       const arrived = waiting;
       waiting = [];
-      for (const { time, noted } of arrived) keep(time, noted);
+      for (const { time, noted } of arrived) keep({ time, until: time, times: 1, ...noted });
       const trimmed = trim(yield* Clock.currentTimeMillis);
       if (arrived.length > 0 || trimmed) publish();
       yield* save;
     }),
   );
-
-  const load = Effect.fnUntraced(function* (opened: StorageService) {
-    records = [];
-    unsaved.clear();
-    const head = Schema.decodeUnknownOption(Head)(
-      Option.getOrUndefined(yield* Effect.option(opened.read(HEAD))),
-    );
-    if (Option.isNone(head)) return;
-    const { first, count } = head.value;
-    for (let id = first; id < first + count; id += 1) {
-      const stored = Option.getOrUndefined(yield* Effect.option(opened.read(keyOf(id))));
-      // What can't be read is left out, and later overwritten or removed.
-      const entries = Option.getOrElse(Schema.decodeUnknownOption(Entries)(stored), () => []);
-      records.push(makeRecord(id, entries));
-    }
-    publish();
-  });
 
   const updateMark = Effect.suspend(() => {
     const inUse = !use.leaving && (use.visible || use.playing);
@@ -256,10 +270,17 @@ export const makeDiagnostics = Effect.gen(function* () {
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
-    /** Runs something whose problems belong in the record: starting the app, and each command. */
+    /**
+     * Runs something whose problems belong in the record: starting the app, and each command. A failure
+     * that nothing in it logged is noted here.
+     */
     record: <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Effect.updateService(
-        work,
+        Effect.tapCause(work, (cause) => {
+          const error = Cause.squash(cause);
+          if (Cause.hasInterruptsOnly(cause) || isNoted(error)) return Effect.void;
+          return logProblem("command.unnamed", { error });
+        }),
         Logger.CurrentLoggers,
         (loggers: ReadonlySet<Logger.Logger<unknown, unknown>>) => new Set([...loggers, logger]),
       ),
@@ -293,9 +314,13 @@ export const makeDiagnostics = Effect.gen(function* () {
         if (!opened) return;
         const running = ownMark ?? markIn(opened);
         const wasLeft = yield* running.wasLeft;
-        yield* load(opened);
+        // What an earlier turn of this tab had is stored, and another tab may have added to it.
+        chunks = [];
+        isLoaded = false;
+        yield* Effect.ignore(load);
         if (wasLeft) {
-          keep(yield* Clock.currentTimeMillis, { operation: "app.closed-unexpectedly" });
+          const time = yield* Clock.currentTimeMillis;
+          keep({ time, until: time, times: 1, operation: "app.closed-unexpectedly" });
           publish();
           // Before the mark goes, so that a crash in between can't hide the first one.
           yield* save;
@@ -345,15 +370,16 @@ export const makeDiagnostics = Effect.gen(function* () {
       "command.diagnostics.clear",
       lock.withPermit(
         Effect.gen(function* () {
+          yield* load;
           if (storage) {
-            const ids = new Set([...unsaved, ...records.map(({ id }) => id)]);
+            const ids = new Set([...unsaved, ...chunks.map(({ id }) => id)]);
             yield* storage.write([
               ...Array.from(ids, (id) => ({ ...keyOf(id), value: undefined })),
               { ...HEAD, value: undefined },
             ]);
           }
           waiting = [];
-          records = [];
+          chunks = [];
           unsaved.clear();
           publish();
         }),

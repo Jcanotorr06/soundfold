@@ -8,8 +8,24 @@ msgstr ""
 "Language: en\n"
 
 #: packages/text/src/index.ts
-msgid "“{title}”"
-msgstr "“{title}”"
+msgid "“{title}” couldn't be played: the file is broken or not supported here."
+msgstr "“{title}” couldn't be played: the file is broken or not supported here."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played: the server doesn't have the file."
+msgstr "“{title}” couldn't be played: the server doesn't have the file."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played: the server rejected the sign-in."
+msgstr "“{title}” couldn't be played: the server rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played."
+msgstr "“{title}” couldn't be played."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't go on, because the connection was lost."
+msgstr "“{title}” couldn't go on, because the connection was lost."
 
 #. placeholder {0}: albums.length
 #. placeholder {0}: result.item.albums.length
@@ -150,28 +166,8 @@ msgid "{name} couldn't answer the check. Showing your saved library."
 msgstr "{name} couldn't answer the check. Showing your saved library."
 
 #: packages/text/src/index.ts
-msgid "{name} couldn't be played: the file is broken or not supported here."
-msgstr "{name} couldn't be played: the file is broken or not supported here."
-
-#: packages/text/src/index.ts
-msgid "{name} couldn't be played: the server doesn't have the file."
-msgstr "{name} couldn't be played: the server doesn't have the file."
-
-#: packages/text/src/index.ts
-msgid "{name} couldn't be played: the server rejected the sign-in."
-msgstr "{name} couldn't be played: the server rejected the sign-in."
-
-#: packages/text/src/index.ts
-msgid "{name} couldn't be played."
-msgstr "{name} couldn't be played."
-
-#: packages/text/src/index.ts
 msgid "{name} couldn't be reached."
 msgstr "{name} couldn't be reached."
-
-#: packages/text/src/index.ts
-msgid "{name} couldn't go on, because the connection was lost."
-msgstr "{name} couldn't go on, because the connection was lost."
 
 #: packages/text/src/index.ts
 msgid "{name} didn't give the expected reply. Check the server address and configuration."
@@ -283,14 +279,6 @@ msgstr "{title} has ended"
 msgid "{total} s"
 msgstr "{total} s"
 
-#: packages/text/src/index.ts
-msgid "A Book"
-msgstr "A Book"
-
-#: packages/text/src/index.ts
-msgid "A Track"
-msgstr "A Track"
-
 #: apps/android/src/settings/about-screen.tsx
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/about-page.tsx
@@ -391,10 +379,6 @@ msgstr "Always by Track"
 #: apps/web/src/settings/settings-page.tsx
 msgid "Always on"
 msgstr "Always on"
-
-#: packages/text/src/index.ts
-msgid "An Episode"
-msgstr "An Episode"
 
 #: apps/android/src/settings/about-screen.tsx
 msgid "Android libraries"
@@ -1573,8 +1557,24 @@ msgid "Some Recent Queues could not be read on this device."
 msgstr "Some Recent Queues could not be read on this device."
 
 #: packages/text/src/index.ts
-msgid "Something"
-msgstr "Something"
+msgid "Something couldn't be played: the file is broken or not supported here."
+msgstr "Something couldn't be played: the file is broken or not supported here."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played: the server doesn't have the file."
+msgstr "Something couldn't be played: the server doesn't have the file."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played: the server rejected the sign-in."
+msgstr "Something couldn't be played: the server rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played."
+msgstr "Something couldn't be played."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't go on, because the connection was lost."
+msgstr "Something couldn't go on, because the connection was lost."
 
 #: packages/text/src/index.ts
 msgid "Something that Soundfold had saved on this device was damaged."

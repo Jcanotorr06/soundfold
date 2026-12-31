@@ -579,6 +579,14 @@ export async function startAndroidEngine(
     look();
   }
 
+  /** A failure of what Android loads ahead has to say so. */
+  const failureOf = (entry: Entry | undefined, { reason, detail }: PlayerFailure) =>
+    new PlayerFailure({
+      reason,
+      ...(detail && { detail }),
+      ...(entry && entry !== entries[index] && { item: entry.item }),
+    });
+
   async function findReason(): Promise<PlayerFailure> {
     const error = getPlaybackError();
     const said = error && `${error.code}: ${error.message}`;
@@ -586,7 +594,7 @@ export async function startAndroidEngine(
     const failed = [entries[index], entries[nextIndex() ?? index]].find(
       (entry) => entry?.found instanceof PlayerFailure,
     );
-    if (failed?.found instanceof PlayerFailure) return failed.found;
+    if (failed?.found instanceof PlayerFailure) return failureOf(failed, failed.found);
     switch (error?.kind) {
       case "offline":
       case "unreachable":
@@ -599,12 +607,17 @@ export async function startAndroidEngine(
       case "unplayable":
       case "unknown":
       case undefined: {
-        const file = entries[(isAtJoin() ? nextIndex() : undefined) ?? index]?.found;
-        if (!file || file instanceof PlayerFailure) return failure("unavailable", said);
+        const entry = entries[(isAtJoin() ? nextIndex() : undefined) ?? index];
+        const file = entry?.found;
+        if (!file || file instanceof PlayerFailure)
+          return failureOf(entry, failure("unavailable", said));
         return ask(file).then(
-          () => failure("unsupported-media", said),
+          () => failureOf(entry, failure("unsupported-media", said)),
           (reason: unknown) =>
-            reason instanceof PlayerFailure ? reason : failure("unavailable", said),
+            failureOf(
+              entry,
+              reason instanceof PlayerFailure ? reason : failure("unavailable", said),
+            ),
         );
       }
     }

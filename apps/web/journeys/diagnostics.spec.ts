@@ -47,11 +47,12 @@ test("a problem is told by its title and time, kept after a reload, and cleared"
   const title = /“(.+)”/u.exec(await problem.innerText())?.[1] ?? "";
   await expectNoAxeViolations(page);
 
-  await page.getByRole("button", { name: "Technical entries" }).click();
+  await page.getByRole("button", { name: "Technical entries" }).press("Enter");
   const entries = page.getByRole("list", { name: "Technical entries" });
   await expect(entries).toContainText("player.failed · PlayerFailure · media-missing");
   await expect(entries).not.toContainText(title);
   await expect(entries).not.toContainText("navidrome.test");
+  await expectNoAxeViolations(page);
 
   const size = page.viewportSize() ?? { width: 1280, height: 720 };
   await page.setViewportSize({ width: 320, height: 640 });

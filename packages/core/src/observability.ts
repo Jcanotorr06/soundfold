@@ -2,6 +2,11 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
+const noted = new WeakSet<object>();
+/** Whether a problem was already logged with this error. */
+export const isNoted = (error: unknown) =>
+  typeof error === "object" && error !== null && noted.has(error);
+
 /** Something that went wrong, as the diagnostics record takes it. It has nothing private in the open. */
 export class Problem {
   /** What was being done. It is always a fixed name. */
@@ -15,6 +20,7 @@ export class Problem {
   readonly detail: Redacted.Redacted<ProblemDetail> | undefined;
 
   constructor(operation: string, { error, status, item, detail }: AboutProblem = {}) {
+    if (typeof error === "object" && error !== null) noted.add(error);
     this.operation = operation;
     this.status = status;
     this.item = item;
@@ -49,8 +55,8 @@ export const logProblem = (operation: string, about?: AboutProblem) =>
   Effect.logWarning(new Problem(operation, about));
 
 /**
- * Supply a fixed operation name. Request data and error messages do not enter this log. A failure goes
- * into the diagnostics record.
+ * Supply a fixed operation name. Request data does not enter this log. A failure goes into the
+ * diagnostics record, with a message only if it is of a mistake in code.
  */
 export function logOperation<A, E, R>(
   name: string,

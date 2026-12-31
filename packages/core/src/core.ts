@@ -301,7 +301,7 @@ export const startCore = Effect.gen(function* () {
 
   /** The one place that keeps what a player said, because the names that could be in it are known here. */
   const logPlaybackFailure = (error: PlayerFailure) => {
-    const { item } = listening.state.getState().player;
+    const item = error.item ?? listening.state.getState().player.item;
     return logProblem("player.failed", {
       error,
       item: item && { kind: kindOfMedium[item.medium], id: item.id },

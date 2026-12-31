@@ -64,7 +64,8 @@ type Tab<Running> =
 /**
  * Runs the app in one tab at a time, because only one may use what is stored. `prepare` runs in every
  * tab, and can only read what is stored when the app is open in another one. `start` runs when it is
- * this tab's turn, and its scope closes when another tab takes over. When the browser refuses storage,
+ * this tab's turn, and hears whether the app was still open in another tab. Its scope closes when another
+ * tab takes over. When the browser refuses storage,
  * tabs can't disturb each other, so each one runs without it.
  */
 export const makeActiveTab = Effect.fnUntraced(function* <Running>(
@@ -87,31 +88,33 @@ export const makeActiveTab = Effect.fnUntraced(function* <Running>(
     const others = yield* takeLock(`${NAME}-turns`, {});
     if (typeof others === "object") yield* Effect.addFinalizer(() => Effect.sync(others.release));
 
-    let turn = yield* takeLock(NAME, steal ? { steal } : { ifAvailable: true });
+    let turn = yield* takeLock(NAME, { ifAvailable: true });
+    const tookOver = steal && turn === "elsewhere";
+    if (tookOver) turn = yield* takeLock(NAME, { steal });
     // Start the grace period only after finding a holder. A busy browser can take longer to
     // answer even when the lock is free.
     if (turn === "elsewhere") {
       turn = yield* takeLock(NAME, { signal: AbortSignal.timeout(CLOSE_GRACE_MS) });
     }
-    if (turn === "refused") return { storage: noStorage, turn: undefined };
+    if (turn === "refused") return { storage: noStorage, turn: undefined, tookOver };
     if (turn !== "elsewhere") yield* Scope.addFinalizer(scope, Effect.sync(turn.release));
     const open = turn === "elsewhere" ? readBrowserStorage : openBrowserStorage;
     const storage = yield* open(NAME).pipe(
       Scope.provide(scope),
       Effect.orElseSucceed(() => noStorage),
     );
-    return { storage, turn };
+    return { storage, turn, tookOver };
   }, Effect.scoped);
 
   const take = (steal: boolean) =>
     Effect.gen(function* () {
       if (store.getState().status === "active") return;
       const scope = yield* Scope.fork(page);
-      const { storage, turn } = yield* getTurn(steal, scope);
+      const { storage, turn, tookOver } = yield* getTurn(steal, scope);
       yield* prepare(storage);
       if (turn === "elsewhere") return yield* stop(scope, false);
 
-      const running = yield* Scope.provide(start(storage, steal), scope);
+      const running = yield* Scope.provide(start(storage, tookOver), scope);
       store.setState({ status: "active", tookOver: steal, running }, true);
       if (turn) {
         yield* turn.lost.pipe(

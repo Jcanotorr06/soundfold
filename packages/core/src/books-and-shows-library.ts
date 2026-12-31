@@ -165,7 +165,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     while (true) {
       yield* noteTime;
       const result = yield* Effect.result(
-        logOperation("command.library.read-progress", readProgress),
+        Effect.annotateLogs(logOperation("command.library.read-progress", readProgress), {
+          source: "books-and-shows",
+        }),
       );
       const again =
         Result.isFailure(result) && result.failure.reason !== "sign-in-required"

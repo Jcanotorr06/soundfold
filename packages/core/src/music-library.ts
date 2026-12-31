@@ -199,7 +199,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     hasFirst = false;
     publish({ albums: false, tracks: true, artists: true });
     yield* retry.run(
-      logOperation("command.library.check", check),
+      Effect.annotateLogs(logOperation("command.library.check", check), { source: "music" }),
       (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
       (error) =>
         device.reportProblem?.(

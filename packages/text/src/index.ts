@@ -4,6 +4,7 @@ import { plural, t } from "@lingui/core/macro";
 import type {
   BookmarkSpot,
   DiagnosticsEntry,
+  RecentProblem,
   Medium,
   Notice,
   ProblemNotice,
@@ -557,53 +558,6 @@ export function sourceSignInError(
   }
 }
 
-/** One problem in Settings → Diagnostics. Entries that come down to the same are one. */
-export type RecentProblem = {
-  /** The entry to get the words from. */
-  readonly entry: DiagnosticsEntry;
-  readonly from: number;
-  readonly until: number;
-};
-
-/** A problem that is back within this time never really went away. */
-const SAME_PROBLEM_MILLIS = 600_000;
-/** What fails together is noted within this time. */
-const AT_ONCE_MILLIS = 2000;
-
-/** What went wrong lately, the latest first. What only says something to a developer is left out. */
-export function recentProblems(
-  entries: ReadonlyArray<DiagnosticsEntry>,
-): ReadonlyArray<RecentProblem> {
-  const told = entries.filter((entry) => problemText(entry) !== undefined);
-  const found: Array<RecentProblem> = [];
-  const latest = new Map<string, number>();
-  for (const entry of [...told].sort((one, other) => one.time - other.time)) {
-    const { time, until, item, error, reason } = entry;
-    // A command that fails because of what plays doesn't always know what that is, but the player does.
-    const isToldBetter =
-      error === "PlayerFailure" &&
-      item === undefined &&
-      told.some(
-        (other) =>
-          other.error === error &&
-          other.item !== undefined &&
-          other.reason === reason &&
-          Math.abs(other.until - until) <= AT_ONCE_MILLIS,
-      );
-    if (isToldBetter) continue;
-    const key = JSON.stringify([problemText(entry), item]);
-    const index = latest.get(key);
-    const before = index === undefined ? undefined : found[index];
-    if (index !== undefined && before && time - before.until <= SAME_PROBLEM_MILLIS) {
-      found[index] = { ...before, until: Math.max(before.until, until) };
-    } else {
-      latest.set(key, found.length);
-      found.push({ entry, from: time, until });
-    }
-  }
-  return found.sort((one, other) => other.until - one.until);
-}
-
 /** When a problem was there, as in "Today at 14:02" or "Yesterday at 23:50 to Today at 0:10". */
 export function problemTime({ from, until }: RecentProblem, now: number): string {
   const moment = (time: number) => {
@@ -627,7 +581,7 @@ export function problemText(entry: DiagnosticsEntry, title?: string): string | u
     case undefined:
       return undefined;
     case "PlayerFailure":
-      return playbackProblem(reason, playedName(entry, title));
+      return playbackProblem(reason, title);
     case "SourceFailure":
       // A server also rejects a sign-in that only has to be renewed.
       if (reason === "sign-in-required" && operation.startsWith("server.")) return undefined;
@@ -675,40 +629,35 @@ function noticeProblem(type: string): string | undefined {
   return notice && noticeWords(notice).message;
 }
 
-/** By its title if the library still has it. */
-function playedName({ item }: DiagnosticsEntry, title: string | undefined): string {
-  if (title !== undefined) return t`“${title}”`;
-  switch (item?.kind) {
-    case "track":
-      return t`A Track`;
-    case "book":
-      return t`A Book`;
-    case "episode":
-      return t`An Episode`;
-    case undefined:
-    default:
-      return t`Something`;
-  }
-}
-
 // The reasons below come from storage, so one from another version of Soundfold can be among them.
 
-function playbackProblem(reason: string | undefined, name: string): string | undefined {
+/** Without a title, the library no longer has it, or nobody knows which one it was. */
+function playbackProblem(reason: string | undefined, title: string | undefined) {
   switch (reason) {
     case "connection":
-      return t`${name} couldn't go on, because the connection was lost.`;
+      return title === undefined
+        ? t`Something couldn't go on, because the connection was lost.`
+        : t`“${title}” couldn't go on, because the connection was lost.`;
     case "media-missing":
-      return t`${name} couldn't be played: the server doesn't have the file.`;
+      return title === undefined
+        ? t`Something couldn't be played: the server doesn't have the file.`
+        : t`“${title}” couldn't be played: the server doesn't have the file.`;
     case "unsupported-media":
-      return t`${name} couldn't be played: the file is broken or not supported here.`;
+      return title === undefined
+        ? t`Something couldn't be played: the file is broken or not supported here.`
+        : t`“${title}” couldn't be played: the file is broken or not supported here.`;
     case "sign-in-required":
-      return t`${name} couldn't be played: the server rejected the sign-in.`;
+      return title === undefined
+        ? t`Something couldn't be played: the server rejected the sign-in.`
+        : t`“${title}” couldn't be played: the server rejected the sign-in.`;
     // A mistake of our own, which the technical entries have.
     case "invalid-position":
       return undefined;
     case undefined:
     default:
-      return t`${name} couldn't be played.`;
+      return title === undefined
+        ? t`Something couldn't be played.`
+        : t`“${title}” couldn't be played.`;
   }
 }
 

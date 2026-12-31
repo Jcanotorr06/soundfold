@@ -1,6 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import { describeEntry, type DiagnosticsEntry, type SourceKind } from "@soundfold/core";
-import { problemText, problemTime, type RecentProblem, recentProblems } from "@soundfold/text";
+import {
+  describeEntry,
+  type DiagnosticsEntry,
+  type RecentProblem,
+  recentProblems,
+  type SourceKind,
+} from "@soundfold/core";
+import { problemText, problemTime } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
@@ -97,7 +103,7 @@ function Problems({ entries }: { readonly entries: ReadonlyArray<DiagnosticsEntr
   const { t } = useLingui();
   const now = useNow();
   const [shown, setShown] = useState(AT_A_TIME);
-  const problems = recentProblems(entries);
+  const problems = recentProblems(entries, (entry) => problemText(entry));
   return (
     <View className="mt-section">
       <Heading text={t`Recent problems`} />

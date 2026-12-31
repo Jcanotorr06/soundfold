@@ -117,7 +117,7 @@ Keep private details out when writing, not only when exporting. One missed field
 
 - An entry is made of fixed, named fields. The only free text is a library's own error message.
 - It never holds credentials, titles, people's names, search words, playlist names or Episode notes.
-- Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "Skipped 'Title'" while the record holds only the ID.
+- Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "“Title” couldn't be played" while the record holds only the ID.
 - Strip addresses, account names and file paths from those error messages first. Take out too much rather than too little: whatever follows the start of an address or a path goes too, and so does anything in quotes. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
 
 ### What an export holds

@@ -3,16 +3,18 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 import { startCore } from "./core.ts";
-import { describeEntry, makeDiagnostics } from "./diagnostics.ts";
+import { describeEntry, type DiagnosticsEntry, makeDiagnostics } from "./diagnostics.ts";
 import { Network, requestServer } from "./network.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import type { ListeningState } from "./listening.ts";
-import { idlePlayer, Player, playerFailure } from "./player.ts";
+import { idlePlayer, Player, PlayerFailure, playerFailure } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { recentProblems } from "./recent-problems.ts";
 import { MusicSource, SourceFailure } from "./sources.ts";
 import { StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 
@@ -249,6 +251,131 @@ it.effect("an app that closed while it was in use is noted at the next start", (
   }),
 );
 
+it.effect(
+  "a failure that nothing in a command logged is recorded, and one that was only once",
+  () =>
+    Effect.gen(function* () {
+      const record = yield* openRecord(yield* makePretendStorage);
+      const failure = new SourceFailure({ reason: "refused" });
+      yield* Effect.ignore(record.record(Effect.fail(failure)));
+      yield* Effect.ignore(record.record(logOperation("command.known", unreachable)));
+      yield* Effect.exit(record.record(Effect.interrupt));
+      yield* TestClock.adjust(0);
+      expect(record.entries().map(({ operation, reason }) => [operation, reason])).toEqual([
+        ["command.unnamed", "refused"],
+        ["command.known", "unreachable"],
+      ]);
+    }),
+);
+
+it.effect(
+  "a record that can't be read for a while is neither replaced nor said to be cleared",
+  () =>
+    Effect.gen(function* () {
+      const inner = yield* makePretendStorage;
+      const first = yield* openRecord(inner);
+      yield* first.note(logOperation("command.first", unreachable));
+      yield* first.close;
+
+      let refuses = true;
+      const second = yield* openRecord({
+        ...inner,
+        read: (key) =>
+          refuses && key.area === "diagnostics"
+            ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+            : inner.read(key),
+      });
+      yield* second.note(logOperation("command.second", unreachable));
+      expect(second.entries().map(({ operation }) => operation)).toEqual(["command.second"]);
+      expect(Exit.isFailure(yield* Effect.exit(second.clear))).toBe(true);
+      refuses = false;
+      yield* second.note(logOperation("command.third", unreachable));
+
+      const operations = (yield* openRecord(inner)).entries().map(({ operation }) => operation);
+      expect(operations).toEqual(["command.first", "command.second", "command.third"]);
+    }),
+);
+
+const makeItem = (id: string) => ({
+  id,
+  medium: "music" as const,
+  title: `Hidden ${id}`,
+  durationSeconds: 60,
+  gainDb: 0,
+  speed: 1,
+});
+
+it.effect("a failure of what is loaded ahead names that, and not what plays", () =>
+  Effect.gen(function* () {
+    const record = yield* openRecord(yield* makePretendStorage);
+    const { player } = yield* makePretendPlayer;
+    const error = new PlayerFailure({
+      reason: "media-missing",
+      detail: Redacted.make("No Hidden next"),
+      item: makeItem("next"),
+    });
+    yield* record.note(
+      Effect.gen(function* () {
+        const core = yield* startCore.pipe(
+          Effect.provideService(Player, {
+            ...player,
+            observe: Effect.map(player.observe, (updates) =>
+              Stream.merge(
+                updates,
+                Stream.fromEffect(
+                  Effect.delay(Effect.succeed({ type: "failure" as const, error }), 10),
+                ),
+              ),
+            ),
+          }),
+        );
+        yield* Effect.ignore(
+          core.commands.player.prepare([makeItem("current")], { index: 0, positionSeconds: 0 }),
+        );
+        yield* TestClock.adjust(10);
+        yield* TestClock.adjust(0);
+      }).pipe(Effect.scoped),
+    );
+    // Without a Source, the current one failed before.
+    expect(record.entries().at(-1)).toMatchObject({
+      operation: "player.failed",
+      item: { kind: "track", id: "next" },
+      detail: "No […]",
+    });
+  }),
+);
+
+const entry = (minute: number, operation: string, more: Partial<DiagnosticsEntry> = {}) => ({
+  time: minute * 60_000,
+  until: minute * 60_000,
+  times: 1,
+  operation,
+  ...more,
+});
+
+it.effect("the recent problems group what is told alike, and tell what fails together once", () =>
+  Effect.sync(() => {
+    const item = { kind: "track", id: "track-1" };
+    const played = { error: "PlayerFailure", reason: "media-missing" };
+    const problems = recentProblems(
+      [
+        entry(0, "server.one"),
+        entry(5, "server.two"),
+        entry(5, "for.developers"),
+        entry(30, "server.one"),
+        entry(40, "player.failed", { ...played, item }),
+        entry(40, "command.play", played),
+      ],
+      ({ operation }) => (operation === "for.developers" ? undefined : operation.split(".")[0]),
+    );
+    expect(problems.map(({ from, until }) => [from / 60_000, until / 60_000])).toEqual([
+      [40, 40],
+      [30, 30],
+      [0, 5],
+    ]);
+  }),
+);
+
 it.effect("no private detail of a playback error, a Source reply or a bug reaches the record", () =>
   Effect.gen(function* () {
     const stored: Array<string> = [];
@@ -274,6 +401,13 @@ it.effect("no private detail of a playback error, a Source reply or a bug reache
       "Hidden Artist/Hidden Track.flac can't be decoded",
       "can't decode Hidden Track by Hidden Artist for ROSALIND on Hidden Device",
       `Unexpected token 'H', "Hidden "quoted" Note" is not valid JSON`,
+      "Rejected ‘Hidden Note’",
+      `Unexpected end of "Hidden Note that was cut`,
+      "Couldn't read 'Hidden Note that was cut",
+      "can't decode 01_Hidden_Track.ape",
+      "can't decode Hidden Track.WV",
+      "Unable to connect to other.hidden.example.org",
+      "can't decode Hidden\u00a0 Track",
       "Rejected “Hidden Note” for someone@private.example",
       "apiKey=keysecret password: passsecret Authorization: Bearer bearersecret",
       "token 0f3a9b8c7d6e5f4a3b2c1d0e9f8a7b6c was rejected",
