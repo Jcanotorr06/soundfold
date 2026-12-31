@@ -224,8 +224,11 @@ test("the Queue, its Place and the volume are there after a restart, paused", as
   const place = await position(page);
   expect(place).toBeGreaterThan(4);
   await volume(page).press("PageDown");
+  // Each save starts once the one before it is done, so that only one can be waited for at a time.
+  await waitUntilSaved(page);
   await volume(page).press("ArrowDown");
   await expect(volume(page)).toHaveAttribute("aria-valuetext", "75%");
+  await waitUntilSaved(page);
 
   await page.reload();
   await signInForShell(page, server.address);
