@@ -39,7 +39,8 @@ services:
       fixtures:
         condition: service_completed_successfully
     environment:
-      TZ: UTC
+      # Outside UTC, because Audiobookshelf then misreads some times.
+      TZ: "${AUDIOBOOKSHELF_TZ:-America/Panama}"
     ports:
       - "127.0.0.1:14378:80"
     volumes:
