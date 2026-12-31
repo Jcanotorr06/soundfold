@@ -115,7 +115,11 @@ Each unfinished Book or Episode in the row shows its progress as a line, and how
 
 An Episode in a list shows when it was published, then how long it is, how much is left, or that it is finished. It also names its Show, except on the page of that Show or of one of its Episodes. An Episode's own page has a button that opens its Show.
 
-Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year. New Episodes start with the latest published, and also sort by name or recently added. Up Next keeps its own order. In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out. On a Show's page, it holds **Unfinished only**.
+Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year. New Episodes start with the latest published, and also sort by name or recently added. Up Next keeps its own order.
+
+One button, **Sort by**, chooses the order. It is an outlined pill with ⇅ and the current order, such as "⇅ Name", which keeps it apart from the filled pills that switch what is shown. On the phone, a screen reader says "Sort by, Name". It is at the end of its own line, below the views. In Favourites it shares the line with Tracks, Albums and Artists when there is room. On the phone it opens a sheet like an item's menu, with the current order checked, and in the browser and on Windows the browser's own list.
+
+In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out. On a Show's page, it holds **Unfinished only**.
 
 ### The table of Tracks
 

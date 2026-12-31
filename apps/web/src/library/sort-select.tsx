@@ -28,6 +28,7 @@ export function SortSelect({
   };
   return (
     <NativeSelect
+      variant="sort"
       aria-label={t`Sort by`}
       value={value}
       onChange={({ target }) => {

@@ -12,11 +12,12 @@ name: Browses artists, genres and Tracks, and makes an artist a favourite
     element: Artists
 - tapOn: Artists
 - scrollUntilVisible:
-    element: Recently played
+    element: Sort by, Name
+    centerElement: true
+- tapOn: Sort by, Name
 - tapOn: Recently played
-- assertVisible:
-    text: Recently played
-    checked: true
+- scrollUntilVisible:
+    element: Sort by, Recently played
 - scrollUntilVisible:
     element: Les Étincelles, 5 albums
     centerElement: true

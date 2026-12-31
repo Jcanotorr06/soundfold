@@ -47,10 +47,7 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
     end: 97%, 80%
 - tapOn: ^New Episodes$
 - scrollUntilVisible:
-    element: Recently published
-- assertVisible:
-    text: Recently published
-    checked: true
+    element: Sort by, Recently published
 - scrollUntilVisible:
     element: Épisode 10, The Signal 2, Yesterday, 20 seconds
     centerElement: true
