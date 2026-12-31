@@ -15,6 +15,7 @@ import { RecentQueuesRow } from "../playback/recent-queues.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useSetting } from "../settings/use-setting.ts";
 import { Screen } from "../shell/screen.tsx";
+import { PullToRefresh } from "../sources/pull-to-refresh.tsx";
 import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
@@ -61,9 +62,19 @@ export function LibraryScreen() {
       {medium && <SourceLibraryStatus kind={sourceKindOf(medium)} />}
     </>
   );
-  if (medium === "music") return <Music>{heading}</Music>;
-  if (medium === "audiobook") return <Books>{heading}</Books>;
-  if (medium === "podcast") return <Shows>{heading}</Shows>;
+  if (medium)
+    return (
+      // Another Medium can have another Source, which isn't being refreshed.
+      <PullToRefresh key={sourceKindOf(medium)} kind={sourceKindOf(medium)}>
+        {medium === "music" ? (
+          <Music>{heading}</Music>
+        ) : medium === "audiobook" ? (
+          <Books>{heading}</Books>
+        ) : (
+          <Shows>{heading}</Shows>
+        )}
+      </PullToRefresh>
+    );
   return (
     <Screen heading={t`Library`}>
       {choice}

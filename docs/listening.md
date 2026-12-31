@@ -43,6 +43,15 @@ A Dismissal made offline is sent later, unless the Book or Episode was played on
 - **Repeat** goes from off to the whole Queue, to the current Track, and back to off. Next and Previous still change Track while one repeats. While the Queue repeats, Next on the last Track goes to the first.
 - **After the Queue has ended,** a change leaves it paused at its first Track, or at the first one that was added. It is current again, so nothing is offered in its place any more.
 
+### What the server no longer has
+
+- **Tracks** leave the current Queue, the Parked one and the Recent Queues, once [their removal is certain](library-data.md#keeping-the-copy-up-to-date). A Queue without any Tracks left goes.
+- **A Book or an Episode** is no longer Parked. If it was paused, the Parked Queue takes its place.
+- **What is playing** isn't cut off. It leaves when it ends, or when it is paused. The saved Queue already lacks it, so it isn't there after a restart.
+- **Places** stay on the device but are no longer sent, because the server has nothing to keep them for.
+
+This isn't a change by the listener, so it never makes this device's Queue the latest one.
+
 ### Instant mix
 
 An instant mix is a new Queue of about 50 Tracks similar to a Track, album, artist, playlist or genre. It replaces the Queue like any other new music, ends like any other Queue, and needs a connection.
@@ -165,6 +174,7 @@ The most recent listening wins here too. This section applies to any client that
 | [Auto-play](#episodes-and-up-next) | Each Show | On | On or off |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
+| [Hidden libraries](screens.md#hiding-a-servers-libraries) | The device | None | Any of a server's libraries but the last one of a Medium |
 | Device name | The device | The model of the phone, or the browser and its system, such as "Firefox (Windows)" | Up to 60 characters |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
 

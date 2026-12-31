@@ -1,19 +1,21 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
-import { makeKeptItems } from "./kept-items.ts";
+import { findEmptied, makeKeptItems } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { startPlaylists } from "./playlists.ts";
-import { makeLibraryRetry } from "./retrying.ts";
+import { makeLibraryChecks } from "./retrying.ts";
+import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
   accountsOf,
   type ReportLibraryProblem,
@@ -31,6 +33,12 @@ import {
 } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
+
+/** Tracks that an account's server no longer has. */
+export type RemovedTracks = {
+  readonly owner: SourceDetails;
+  readonly trackIds: ReadonlySet<string>;
+};
 
 /** The server is looking for changed files, or did so while its library was being read. */
 class ServerBusy extends Data.TaggedError("ServerBusy")<{}> {}
@@ -56,6 +64,8 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   device: {
     readonly storage: StorageService;
     readonly openCovers: OpenCovers;
+    /** Which of the server's libraries this device doesn't list. */
+    readonly settings?: FollowedSettings;
     readonly tell?: (notice: Notice) => Effect.Effect<void>;
     readonly clearNotice?: (cause: string) => Effect.Effect<void>;
     readonly reportPending?: ReportSourceWork;
@@ -71,8 +81,13 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   const albums = makeKeptItems("music/albums", Schema.fromJsonString(Schema.Array(Album)));
   const tracks = makeKeptItems("music/tracks", Schema.fromJsonString(Schema.Array(Track)));
   const artists = makeKeptItems("music/artists", Schema.fromJsonString(Schema.Array(LibraryName)));
-  // The albums first, because the library opens on them.
-  const copy = yield* makeLibraryCopy("music", storage, { albums, tracks, artists });
+  const libraries = makeKeptItems(
+    "music/libraries",
+    Schema.fromJsonString(Schema.Array(LibraryName)),
+  );
+  // The libraries say what is listed, and then the albums come first, because the library opens on them.
+  const copy = yield* makeLibraryCopy("music", storage, { libraries, albums, tracks, artists });
+  const serverLibraries = makeServerLibraries("music", libraries, device.settings);
 
   const { readFavourites, setFavourite } = source;
   const favourites =
@@ -114,29 +129,43 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           device.clearNotice,
         )
       : undefined;
-  const { forget, ...views } = makeLibraryViews(albums, tracks, artists, {
-    played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
-    favourites: () => favourites?.state.getState(),
-    playlists: () => playlists?.state.getState().all,
-  });
+  const { forget, ...views } = makeLibraryViews(
+    albums,
+    tracks,
+    artists,
+    {
+      played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
+      favourites: () => favourites?.state.getState(),
+      playlists: () => playlists?.state.getState().all,
+    },
+    serverLibraries.isHidden,
+  );
+  const everything = { libraries: true, albums: true, tracks: true, artists: true };
+  const nothing = { libraries: false, albums: false, tracks: false, artists: false };
 
   function publish(
-    changed: Parameters<typeof forget.items>[0],
+    changed: Readonly<Record<keyof typeof everything, boolean>>,
     status: LibraryState["status"] = copy.scannedAt() === undefined ? "loading" : "whole",
     share = 0,
   ) {
-    forget.items(changed);
+    if (changed.libraries) serverLibraries.forget();
+    // Another library can change what is listed of everything.
+    forget.items(changed.libraries ? everything : changed);
     store.setState(({ version }) => ({ version: version + 1, status, share }));
   }
 
   /** Keeps what arrived, and gives which kinds changed. */
   function put(part: MusicLibraryPart) {
-    const changed = { albums: false, tracks: false, artists: false };
+    const changed = { ...nothing };
+    for (const library of part.libraries ?? [])
+      if (libraries.put(library)) changed.libraries = true;
     for (const album of part.albums) if (albums.put(album)) changed.albums = true;
     for (const track of part.tracks) if (tracks.put(track)) changed.tracks = true;
     for (const artist of part.artists) if (artists.put(artist)) changed.artists = true;
     return changed;
   }
+
+  const removedTracks = yield* Queue.unbounded<RemovedTracks>();
 
   /** Whether this run has read everything once, even if a scan made it miss something. */
   let readOnce = false;
@@ -144,17 +173,18 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
   let hasFirst = false;
 
-  const check = Effect.gen(function* () {
+  const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (source.readMusicForHome && copy.scannedAt() === undefined && !readOnce && !hasFirst)
       hasFirst = yield* readForHome("music", source.readMusicForHome, (part) => publish(put(part)));
     const before = yield* source.readScan;
     const scannedAt = copy.scannedAt();
-    if (scannedAt !== undefined && scannedAt === before.finishedAt) return;
+    if (!isAsked && scannedAt !== undefined && scannedAt === before.finishedAt) return;
     // A scan moves things to other pages. There is no hurry once there is something to show.
     if (before.finishedAt === undefined && (readOnce || scannedAt !== undefined))
       return yield* new ServerBusy();
 
     const seen = {
+      libraries: new Set<string>(),
       albums: new Set<string>(),
       tracks: new Set<string>(),
       artists: new Set<string>(),
@@ -162,6 +192,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     const unreadable = new Set<string | undefined>();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: MusicLibraryPart) {
+      for (const { id } of part.libraries ?? []) seen.libraries.add(id);
       for (const { id } of part.albums) seen.albums.add(id);
       for (const { id } of part.tracks) seen.tracks.add(id);
       for (const { id } of part.artists) seen.artists.add(id);
@@ -178,12 +209,23 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       return yield* new ServerBusy();
     // An unreadable item keeps its last good copy. One without an ID could be any of them. And a
     // library that is suddenly empty is more likely a disk that isn't there.
-    const gone = { albums: false, tracks: false, artists: false };
+    const gone = { ...nothing };
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
-      gone.albums = albums.keepOnly((id) => present(seen.albums, id));
-      gone.tracks = tracks.keepOnly((id) => present(seen.tracks, id));
-      gone.artists = artists.keepOnly((id) => present(seen.artists, id));
+      gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id)).length > 0;
+      const { stays } = findEmptied(tracks.all(), seen.libraries, (id) => present(seen.tracks, id));
+      const keepOnly = <Item extends LibraryName>(
+        kind: Pick<ReturnType<typeof makeKeptItems<Item>>, "keepOnly">,
+        ids: ReadonlySet<string>,
+      ) => kind.keepOnly((id, item) => present(ids, id) || stays(item));
+      gone.albums = keepOnly(albums, seen.albums).length > 0;
+      gone.artists = keepOnly(artists, seen.artists).length > 0;
+      const trackIds = keepOnly(tracks, seen.tracks);
+      gone.tracks = trackIds.length > 0;
+      const { source: owner } = connection.getState();
+      // Before the copy is saved, because another run wouldn't find them again.
+      if (owner && gone.tracks)
+        yield* Queue.offer(removedTracks, { owner, trackIds: new Set(trackIds) });
     }
     copy.complete(before.finishedAt);
     yield* Effect.ignore(copy.save);
@@ -192,14 +234,16 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
 
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     yield* covers.open(device.openCovers(owner));
-    yield* copy.open(owner, () =>
-      publish({ albums: true, tracks: true, artists: true }, "opening"),
-    );
+    serverLibraries.open(owner.address);
+    yield* copy.open(owner, () => publish(everything, "opening"));
     readOnce = false;
     hasFirst = false;
-    publish({ albums: false, tracks: true, artists: true });
-    yield* retry.run(
-      Effect.annotateLogs(logOperation("command.library.check", check), { source: "music" }),
+    publish({ ...everything, libraries: false, albums: false });
+    return yield* checks.run(
+      (isAsked) =>
+        Effect.annotateLogs(logOperation("command.library.check", check(isAsked)), {
+          source: "music",
+        }),
       (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
       (error) =>
         device.reportProblem?.(
@@ -210,7 +254,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     );
   });
 
-  const retry = yield* makeLibraryRetry;
+  const checks = yield* makeLibraryChecks;
   yield* accountsOf(connection).pipe(
     Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
     Stream.runDrain,
@@ -232,6 +276,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     );
   yield* followEdits(favourites?.state, forget.favourites);
   yield* followEdits(playlists?.state, forget.playlists);
+  yield* followEdits(serverLibraries, () => forget.items(everything));
 
   const none = Effect.void;
   return {
@@ -239,7 +284,9 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     favourites,
     /** Missing where the Source has no playlists. */
     addToPlaylist: playlists?.add,
-    retryLibrary: retry.wake,
+    retryLibrary: checks.wake,
+    /** Reads the whole library again, and waits until that has succeeded or failed. */
+    checkAll: checks.checkAll,
     plays: plays && { record: plays.record, refresh: plays.refresh },
     refreshEdits: Effect.all(
       [favourites?.refresh ?? none, playlists?.refresh ?? none, plays?.refresh ?? none],
@@ -248,6 +295,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     setForeground: (visible: boolean) =>
       Effect.all(
         [
+          checks.setForeground(visible),
           favourites?.setForeground(visible) ?? none,
           playlists?.setForeground(visible) ?? none,
           visible ? (plays?.refresh ?? none) : none,
@@ -255,6 +303,10 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         { discard: true },
       ),
     ...views,
+    /** Whatever leaves the library because the server no longer has it. Only one can follow this. */
+    removedTracks: Stream.fromQueue(removedTracks),
+    /** Those that the server divides its music into, by name, and whether this device lists them. */
+    serverLibraries: serverLibraries.all,
     covers: { shown: covers.shown, load: covers.load },
   };
 });

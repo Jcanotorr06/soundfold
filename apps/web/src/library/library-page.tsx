@@ -16,6 +16,7 @@ import { RecentQueuesRow } from "../player/recent-queues.tsx";
 import { useCore } from "../player/use-player.ts";
 import { useSetting } from "../settings/use-setting.ts";
 import { Page } from "../shell/page.tsx";
+import { RefreshButton } from "../sources/refresh-button.tsx";
 import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { settings } from "../start-up.ts";
@@ -54,7 +55,7 @@ export function LibraryPage() {
     if (hasChoice && medium !== undefined) keepMedium(medium, asked);
   }, [hasChoice, medium, asked]);
   return (
-    <Page name={t`Library`} wide>
+    <Page name={t`Library`} wide action={medium && <RefreshButton kind={sourceKindOf(medium)} />}>
       <Tabs
         className="mt-8"
         value={medium}

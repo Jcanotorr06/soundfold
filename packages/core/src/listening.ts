@@ -20,9 +20,11 @@ import {
   openKeptQueue,
   type QueueChange,
   type QueueSharingState,
+  queueWithout,
   type RecentQueue,
   type TrackListening,
 } from "./music-queue.ts";
+import type { RemovedTracks } from "./music-library.ts";
 import type { Notice, NoticeCause } from "./notices.ts";
 import { logProblem } from "./observability.ts";
 import {
@@ -45,6 +47,7 @@ import { accountsOf, isSameAccount, type SourceDetails } from "./source-connecti
 import {
   type AddedWhere,
   addTracks,
+  leaveOut,
   MOST_TRACKS,
   moveTrack,
   type QueueOrder,
@@ -393,7 +396,7 @@ const changesOf = <State, Value>(
 /** Where this device was before it went on from a Place that another one left. */
 type Origin =
   | {
-      readonly queue: KeptQueue;
+      queue: KeptQueue;
       /** What it became if another Queue took its place. */
       recent?: RecentQueue | undefined;
       /** The listener doesn't want the way back. */
@@ -577,6 +580,11 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** The finished Episodes that are only in Up Next because they couldn't be taken out. */
   const stuckInUpNext = new Set<string>();
+
+  /** The Tracks that the server no longer has, while one of them still plays. */
+  let leavingTracks: ReadonlySet<string> = new Set();
+  /** The Book or the Episode that still plays although the server no longer has it. */
+  let leavingSpoken: SpokenItem | undefined;
 
   /** Whether an Episode has ended and the next one is about to play. */
   let isCarryingOn = false;
@@ -907,14 +915,25 @@ export const startListening = Effect.fnUntraced(function* (
       yield* savePlaces;
     });
 
-  const withSharing = (queue: KeptQueue): KeptQueue =>
-    account && isSameAccount(queue.owner, account) ? { ...queue, sharing: queueSharing } : queue;
+  /** Without what plays although the server no longer has it. It isn't to be found again later. */
+  const withoutLeaving = (queue: KeptQueue): KeptQueue =>
+    leavingTracks.size === 0
+      ? queue
+      : (queueWithout(queue, leavingTracks) ?? { ...emptyQueue, owner: queue.owner });
+
+  /** The Queue as it goes to storage. */
+  const toSave = (queue: KeptQueue): KeptQueue => {
+    const rest = withoutLeaving(queue);
+    return account && isSameAccount(rest.owner, account)
+      ? { ...rest, sharing: queueSharing }
+      : rest;
+  };
 
   const save = (next: KeptQueue) =>
     Effect.suspend(() => {
       if (!kept) return Effect.void;
       lastKept = next;
-      const saving = Effect.catch(kept.save(withSharing(next)), (error) => {
+      const saving = Effect.catch(kept.save(toSave(next)), (error) => {
         // So that the next change is saved, however small it is.
         if (lastKept === next) lastKept = undefined;
         return logProblem("queue.save", { error });
@@ -1368,9 +1387,11 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** Makes the Queue a Recent Queue, before another one takes over. */
   const setAside = Effect.gen(function* () {
-    const replaced = toKeep() ?? heldBack;
+    const own = toKeep();
+    const replaced = own ? withoutLeaving(own) : heldBack;
     heldBack = undefined;
-    return replaced && (yield* kept?.setAside(replaced) ?? Effect.undefined);
+    if (!replaced || replaced.tracks.length === 0) return undefined;
+    return yield* kept?.setAside(replaced) ?? Effect.undefined;
   });
 
   /** Shows another Queue in place of the current one, which becomes a Recent Queue. */
@@ -1441,11 +1462,13 @@ export const startListening = Effect.fnUntraced(function* (
     : Effect.void;
 
   const bringBack = Effect.fnUntraced(function* (
-    recent: RecentQueue,
+    wanted: RecentQueue,
     undoTo?: "paused" | "playing",
   ) {
     if (!kept) return;
     const unavailable = new PlayerFailure({ reason: "unavailable" });
+    // It can have lost some Tracks since the notice was shown.
+    const recent = kept.recent().find(({ id }) => id === wanted.id) ?? wanted;
     const found = yield* kept.readTracks(recent).pipe(
       Effect.tapError(() => tellUnreadable),
       Effect.mapError(() => unavailable),
@@ -1618,7 +1641,8 @@ export const startListening = Effect.fnUntraced(function* (
   function queueOrigin(): Extract<Origin, { queue: KeptQueue }> | undefined {
     if (continued && "queue" in continued.from) return continued.from;
     const isOwn = !unheardHere || currentSpoken(store.getState()) !== undefined;
-    const queue = isOwn ? (toKeep() ?? parkedQueue()) : undefined;
+    const own = toKeep();
+    const queue = isOwn ? (own ? withoutLeaving(own) : parkedQueue()) : undefined;
     return queue && queue.tracks.length > 0 ? { queue } : undefined;
   }
 
@@ -2037,8 +2061,132 @@ export const startListening = Effect.fnUntraced(function* (
     }
   });
 
+  const tellGone = ({ title }: { readonly title: string }) =>
+    notices?.show({ type: "gone-from-server", title }) ?? Effect.void;
+
+  /** Takes Tracks out of the current Queue. One that plays stays until something else does, or a pause. */
+  const leaveQueue = Effect.fnUntraced(function* (alsoGone?: ReadonlySet<string>) {
+    const trackIds = new Set([...leavingTracks, ...(alsoGone ?? [])]);
+    leavingTracks = new Set();
+    if (!store.getState().queue) return;
+    const now = yield* here;
+    const before = orderAt(now.index);
+    const current = before.tracks[now.index];
+    const isCurrentOut = current !== undefined && trackIds.has(current.id);
+    const stays = isCurrentOut && willPause({ ...store.getState(), player: now });
+    if (stays) leavingTracks = new Set([current.id]);
+    const rest = leaveOut(before, ({ id }, at) => trackIds.has(id) && !(stays && at === now.index));
+    if (rest === before) {
+      const own = stays && toKeep();
+      return own ? yield* save(own) : undefined;
+    }
+    if (rest.tracks.length === 0) return yield* empty;
+    if (now.status === "ended") {
+      choose(rest, "ended");
+      return yield* keep();
+    }
+    const item = items?.[now.index];
+    if (isCurrentOut && !stays) {
+      const isReloading = isLoaded;
+      yield* cancelSleepEnd;
+      choose(rest, "paused");
+      yield* keep();
+      if (isReloading) yield* reload(loadQueue);
+      return;
+    }
+    const list = show(rest, item);
+    showPlayer({ ...now, index: rest.index, item });
+    yield* keep();
+    if (isLoaded) yield* Effect.ignore(player.changeList(list, rest.index));
+  });
+
+  /** What the server no longer has leaves every Queue, which the listener didn't ask for. */
+  const followRemovedTracks = Effect.fnUntraced(function* ({ owner: of, trackIds }: RemovedTracks) {
+    yield* FiberHandle.awaitEmpty(finding);
+    if (!kept || !account || !isSameAccount(of, account)) return;
+    const { queue, player: now } = store.getState();
+    const parked = parkedQueue();
+    const current = queue ? queue[now.index] : parked?.tracks[parked.place.index];
+    yield* leaveQueue(trackIds);
+    const rest = parked && queueWithout(parked, trackIds);
+    if (parked && rest !== parked && heldBack === parked) {
+      heldBack = rest;
+      showParked();
+      yield* save(rest ?? { ...emptyQueue, owner: parked.owner });
+    }
+    const origin = continued?.from;
+    if (origin && "queue" in origin) {
+      const left = queueWithout(origin.queue, trackIds);
+      if (left) origin.queue = left;
+      else yield* forgetContinued;
+    }
+    const recent = kept.recent();
+    yield* kept.leaveOut(of, trackIds);
+    if (recent !== kept.recent()) {
+      showRecent();
+      yield* kept.save().pipe(Effect.catch((error) => logProblem("queue.save", { error })));
+    }
+    if (current && trackIds.has(current.id)) yield* tellGone(current);
+  });
+
+  const isGone = (item: SpokenMedia, forAccount: SourceDetails) =>
+    (item.kind === "book"
+      ? spokenDevice?.library.books.isGone?.(item.id, forAccount)
+      : spokenDevice?.library.shows.isGone?.(item, forAccount)) === true;
+
+  /** A Place that the server has nothing for can't be sent. It stays on the device. */
+  function giveUpSending(forAccount: SourceDetails) {
+    for (const { pending: _pending, dismissed, ...place } of places?.unsent(forAccount) ?? []) {
+      if (!isGone(place.item, forAccount)) continue;
+      places?.put(forAccount, {
+        ...place,
+        ...(dismissed && { dismissed: { serverTime: 0, ...dismissed } }),
+      });
+    }
+    showPlaces(forAccount);
+  }
+
+  /** What the server no longer has isn't Parked, nor current once it doesn't play. */
+  const leaveGoneSpoken = Effect.gen(function* () {
+    const forAccount = signedInTo(spokenOwner, spokenDevice);
+    if (!places || !forAccount || isCarryingOn) return;
+    let hasLeft = false;
+    for (const medium of ["audiobook", "podcast"] as const) {
+      const spoken = places.last(forAccount, medium);
+      if (!spoken || !isGone(mediaOf(spoken), forAccount)) continue;
+      const item = mediaOf(spoken);
+      const isTold = leavingSpoken !== undefined && isSameItem(leavingSpoken, item);
+      const isShown = parkedOf(medium) !== undefined;
+      if (isCurrentSpoken(item)) {
+        const state = store.getState();
+        if (willPause(state)) {
+          leavingSpoken = item;
+          if (!isTold) yield* tellGone(spoken);
+          continue;
+        }
+        // The listener is choosing what comes after it.
+        if (state.offers.length > 0) continue;
+        yield* leaveSpoken;
+        yield* drop;
+        const queue = parkedQueue();
+        if (queue) {
+          heldBack = undefined;
+          showKept(queue);
+        }
+      }
+      if (isTold) leavingSpoken = undefined;
+      else if (isShown) yield* tellGone(spoken);
+      places.forgetLast(forAccount, medium);
+      hasLeft = true;
+    }
+    const isWaitingToSend = places.unsent(forAccount).some(({ item }) => isGone(item, forAccount));
+    if (isWaitingToSend) giveUpSending(forAccount);
+    if (hasLeft) showParked();
+    if (hasLeft || isWaitingToSend) yield* savePlaces;
+  });
+
   // The Book or the Episode first, because the Queue is Parked when there is a current one.
-  const find = Effect.andThen(findKeptSpoken, findQueue);
+  const find = Effect.andThen(Effect.andThen(findKeptSpoken, findQueue), leaveGoneSpoken);
   let looks = 0;
   /** Also ends the look before, which then no longer says when it is over. */
   const look = Effect.suspend(() => {
@@ -2120,7 +2268,7 @@ export const startListening = Effect.fnUntraced(function* (
       yield* Effect.ignore(player.pause);
       if (isLoaded) showPlayer(yield* player.snapshot);
       const last = toKeep() ?? heldBack;
-      if (kept && last) yield* Effect.ignore(kept.save(withSharing(last)));
+      if (kept && last) yield* Effect.ignore(kept.save(toSave(last)));
       if (!currentSpoken(store.getState())) return;
       yield* keepSpoken(true);
       if (places) yield* Effect.ignore(places.save);
@@ -2138,6 +2286,8 @@ export const startListening = Effect.fnUntraced(function* (
       ),
     );
   if (device) yield* Effect.forkScoped(followReplayGain(device), { startImmediately: true });
+  if (device?.removedTracks)
+    yield* Effect.forkScoped(Stream.runForEach(device.removedTracks, followRemovedTracks));
 
   /** The current Book or Episode takes new skip lengths, and a new speed unless it has its own. */
   const followSpokenSettings = Effect.gen(function* () {
@@ -2195,7 +2345,10 @@ export const startListening = Effect.fnUntraced(function* (
     const followLibrary = Effect.suspend(() => {
       showRecoverable();
       showParked();
-      return stillWantsMissing?.() && isIdle() ? continueLatest(elsewhere) : Effect.void;
+      const goOn = stillWantsMissing?.() && isIdle() ? continueLatest(elsewhere) : Effect.void;
+      // What is still being looked for is checked once it was found.
+      const isFinding = Option.isSome(FiberHandle.getUnsafe(finding));
+      return isFinding ? goOn : Effect.andThen(leaveGoneSpoken, goOn);
     });
     for (const { state } of [books, shows]) {
       yield* changesOf(state, () => undefined).pipe(
@@ -2601,7 +2754,8 @@ export const startListening = Effect.fnUntraced(function* (
     const queue = toKeep();
     if (queue) {
       yield* save(queue);
-      heldBack = queue;
+      const rest = withoutLeaving(queue);
+      heldBack = rest.tracks.length > 0 ? rest : undefined;
     }
     yield* leaveSpoken;
     if (device) yield* device.notices.clear("queue-replaced");
@@ -2800,7 +2954,7 @@ export const startListening = Effect.fnUntraced(function* (
     pass = { ...pass, playedAt };
     const saving = toKeep();
     // Give a resumed Queue the same play identity even if the app is killed just after enqueuing.
-    const savePass = kept && saving ? Effect.ignore(kept.save(withSharing(saving))) : Effect.void;
+    const savePass = kept && saving ? Effect.ignore(kept.save(toSave(saving))) : Effect.void;
     yield* Effect.forkIn(
       Effect.andThen(savePass, device.plays.record(signedIn, item, playedAt, id)),
       scope,
@@ -2950,6 +3104,10 @@ export const startListening = Effect.fnUntraced(function* (
         yield* countPlay(state);
         yield* keep();
         if (next) yield* playFollowing(next);
+        const isOther = state.item !== undefined && !leavingTracks.has(state.item.id);
+        const isOver = state.status === "paused" || state.status === "ended";
+        if (leavingTracks.size > 0 && (isOther || isOver)) yield* leaveQueue();
+        if (leavingSpoken && state.status === "paused") yield* leaveGoneSpoken;
         if (!items || !outdated || state.item === outdated || state.status === "ended") return;
         // It gets its new gain now, for when it comes again.
         outdated = undefined;

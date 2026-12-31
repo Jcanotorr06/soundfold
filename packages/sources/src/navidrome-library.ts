@@ -15,8 +15,24 @@ import * as Stream from "effect/Stream";
 
 import { reader } from "./read-items.ts";
 
-/** The parts of a reply that hold the library. Its items are checked one by one, later. */
+/**
+ * The parts of a reply that hold the library. Its items are checked one by one, later. But without one of
+ * the libraries, everything in it would seem to be gone, so one that can't be read fails them all.
+ */
 export const libraryReply = {
+  musicFolders: Schema.optional(
+    Schema.Struct({
+      musicFolder: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            // Navidrome gives a number, where the API has a text.
+            id: Schema.Union([Schema.NonEmptyString, Schema.Int]),
+            name: Schema.optional(Schema.String),
+          }),
+        ),
+      ),
+    }),
+  ),
   scanStatus: Schema.optional(
     Schema.Struct({
       scanning: Schema.Boolean,
@@ -122,7 +138,12 @@ const readArtists = reader("artist", RawArtist, nameOf);
 const readAlbums = reader("album", RawAlbum, toAlbum);
 export const readTracks = reader("track", RawSong, toTrack);
 
-export type LibraryEndpoint = "search3" | "getScanStatus" | "getAlbumList2" | "getAlbum";
+export type LibraryEndpoint =
+  | "getMusicFolders"
+  | "search3"
+  | "getScanStatus"
+  | "getAlbumList2"
+  | "getAlbum";
 type Send = (
   endpoint: LibraryEndpoint,
   params?: Readonly<Record<string, string>>,
@@ -147,10 +168,40 @@ type Kind = (typeof kinds)[number];
 /** Where to read on. A kind that has been read to its end is missing. */
 type Next = Partial<Record<Kind, number>>;
 
-/** Reads everything with an empty search, which Navidrome recommends for a full copy. */
+/**
+ * Reads everything with an empty search, which Navidrome recommends for a full copy. An item doesn't say
+ * which of the server's libraries it is in, so when there are several, each is read by itself.
+ */
 export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceFailure> {
+  return Stream.unwrap(
+    Effect.map(send("getMusicFolders"), ({ musicFolders }) => {
+      const folders = musicFolders?.musicFolder ?? [];
+      const libraries = folders.map(({ id, name }) => ({
+        id: String(id),
+        title: name || String(id),
+      }));
+      const [first, ...others] = libraries;
+      if (!first) return readFolder(send);
+      const inLibrary = ({ id }: LibraryName) =>
+        readFolder(send, others.length > 0 ? id : undefined).pipe(
+          Stream.map((part) => ({
+            ...part,
+            libraries,
+            albums: part.albums.map((album) => ({ ...album, libraryId: id })),
+            tracks: part.tracks.map((track) => ({ ...track, libraryId: id })),
+          })),
+        );
+      return Stream.flatMap(Stream.fromIterable(libraries), inLibrary);
+    }),
+  );
+}
+
+/** Reads one library, or everything. */
+function readFolder(send: Send, folderId?: string): Stream.Stream<MusicLibraryPart, SourceFailure> {
+  const inFolder = folderId === undefined ? {} : { musicFolderId: folderId };
   const search = (from: Next, count: number) =>
     send("search3", {
+      ...inFolder,
       query: "",
       ...Object.fromEntries(
         kinds.flatMap((kind) => [
@@ -165,18 +216,32 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
     );
 
   /**
-   * A search that failed inside Navidrome also answers "ok" with nothing in it. After the last item,
-   * asking for that item again tells the two apart. A library always has artists and albums if it has
-   * Tracks, so nothing at all is only right when the server counts none.
+   * A search that failed inside Navidrome also answers "ok" with nothing in it. A library always has
+   * artists and albums if it has Tracks, so nothing at all is only right when the server has none.
    */
-  const checkEnd = Effect.fnUntraced(function* (kind: Kind, offset: number) {
-    if (offset === 0) {
+  const checkNothing = Effect.gen(function* () {
+    if (folderId === undefined) {
       const { trackCount } = yield* readScan(send);
       if (trackCount > 0) return yield* invalidReply;
       return;
     }
-    const last = yield* search({ [kind]: offset - 1 }, 1);
-    if (!last[kind]?.length) return yield* invalidReply;
+    // The scan counts all libraries together. This list doesn't hide its errors.
+    const { albumList2 } = yield* send("getAlbumList2", { ...inFolder, type: "newest", size: "1" });
+    if (!albumList2 || albumList2.album?.length) return yield* invalidReply;
+  });
+
+  /**
+   * Whether these really are where each kind ends. Asking for the last item again, and the one after it,
+   * tells that from a hidden error and from a page that lacked some.
+   */
+  const checkEnds = Effect.fnUntraced(function* (ends: Next) {
+    const kindsWithItems = kinds.filter((kind) => ends[kind]);
+    if (kindsWithItems.length < Object.keys(ends).length) yield* checkNothing;
+    if (kindsWithItems.length === 0) return;
+    const from: Next = {};
+    for (const kind of kindsWithItems) from[kind] = (ends[kind] ?? 0) - 1;
+    const last = yield* search(from, 2);
+    if (kindsWithItems.some((kind) => last[kind]?.length !== 1)) return yield* invalidReply;
   });
 
   const start: Next = { artist: 0, album: 0, song: 0 };
@@ -184,13 +249,15 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
     Effect.gen(function* () {
       const found = yield* search(from, PAGE);
       const next: Next = {};
+      const ends: Next = {};
       for (const kind of kinds) {
         const offset = from[kind];
         if (offset === undefined) continue;
         const { length } = found[kind] ?? [];
-        if (length === 0) yield* checkEnd(kind, offset);
-        else if (length === PAGE) next[kind] = offset + PAGE;
+        if (length === PAGE) next[kind] = offset + PAGE;
+        else ends[kind] = offset + length;
       }
+      if (Object.keys(ends).length > 0) yield* checkEnds(ends);
       const [artists, albums, tracks] = [
         yield* readArtists(found.artist ?? []),
         yield* readAlbums(found.album ?? []),

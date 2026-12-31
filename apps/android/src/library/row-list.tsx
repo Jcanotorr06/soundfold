@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
 import { useCoveredScroller } from "../shell/bar-heights.ts";
+import { usePullToRefresh } from "../sources/pull-to-refresh.tsx";
+import { useSteadyPlace } from "./use-steady-place.ts";
 
 /**
  * How high a row is, in dp, with one line for its title and some smaller ones below it. A multiple of 8
@@ -20,6 +22,7 @@ export function RowList<Item extends { readonly id: string }>({
   smallLines = 1,
   extraOf,
   header,
+  isSearch = false,
   children,
 }: {
   readonly items: ReadonlyArray<Item>;
@@ -31,14 +34,20 @@ export function RowList<Item extends { readonly id: string }>({
   readonly extraOf?: (item: Item) => number;
   /** As wide as the screen. */
   readonly header: ReactElement;
+  /** Its rows change with each letter that is typed, and then start at the top. */
+  readonly isSearch?: boolean;
   readonly children: (item: Item, index: number) => ReactNode;
 }) {
   const { covered, ref, onFocus, onBlur } = useCoveredScroller<LegendListRef>();
+  const pull = usePullToRefresh();
+  const steady = useSteadyPlace(ref);
   const { fontScale } = useWindowDimensions();
   return (
     <View className="flex-1 bg-background" onFocus={onFocus} onBlur={onBlur}>
       <LegendList
         ref={ref}
+        {...pull}
+        {...(isSearch ? {} : steady)}
         data={items}
         keyExtractor={({ id }, index) => keys?.[index] ?? id}
         recycleItems

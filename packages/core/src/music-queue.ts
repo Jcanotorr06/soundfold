@@ -9,7 +9,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { Notice, NoticeCause } from "./notices.ts";
 import type { PlaybackStart, Repeat } from "./player.ts";
-import type { QueueOrder } from "./queue-order.ts";
+import { leaveOut, type QueueOrder } from "./queue-order.ts";
 import type { Settings } from "./settings.ts";
 import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
 import { Track } from "./sources.ts";
@@ -34,6 +34,8 @@ export interface MusicOnDeviceService {
     readonly isHeld?: (type: Notice["type"]) => boolean;
   };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
+  /** Tracks that the server no longer has. */
+  readonly removedTracks?: RunningMusicLibrary["removedTracks"];
   /** What the listener calls this device, such as "Pixel 9". */
   readonly deviceName: () => string;
 }
@@ -145,6 +147,25 @@ const RecentRecord = Schema.fromJsonString(Schema.Array(RecentQueue));
 
 type QueueTracks = Pick<KeptQueue, "tracks" | "unshuffled">;
 
+/** A Queue without some Tracks, or nothing if none are left. One that has none of them stays the same. */
+export function queueWithout(
+  queue: KeptQueue,
+  trackIds: ReadonlySet<string>,
+): KeptQueue | undefined {
+  const { tracks, unshuffled, place } = queue;
+  const rest = leaveOut({ tracks, index: place.index, unshuffled }, ({ id }) => trackIds.has(id));
+  if (rest.tracks === tracks) return queue;
+  if (rest.tracks.length === 0) return undefined;
+  const { listening: _listening, ...withoutListening } = queue;
+  const isCurrentOut = trackIds.has(tracks[place.index]?.id ?? "");
+  return {
+    ...(isCurrentOut ? withoutListening : queue),
+    tracks: rest.tracks,
+    unshuffled: rest.unshuffled,
+    place: { index: rest.index, positionSeconds: isCurrentOut ? 0 : place.positionSeconds },
+  };
+}
+
 /** Without numbers for every Track, the order from before shuffling is lost. */
 const orderOf = ({ tracks, unshuffled }: typeof TracksRecord.Type): QueueTracks => ({
   tracks,
@@ -185,7 +206,8 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
   function recentChanges(): ReadonlyArray<StorageChange> {
     if (recent === savedRecent) return [];
     const came = recent.filter((queue) => !savedRecent.includes(queue));
-    const went = savedRecent.filter((queue) => !recent.includes(queue));
+    // One that lost some of its Tracks keeps its ID, and its record was written just now.
+    const went = savedRecent.filter(({ id }) => !recent.some((queue) => queue.id === id));
     return [
       { ...RECENT, value: JSON.stringify(recent) },
       ...came.map((queue) => changeTracks(queue, replacedTracks.get(queue))),
@@ -241,6 +263,15 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         }),
       ),
     );
+  });
+
+  /** The Tracks of a Recent Queue, or nothing if they were damaged. */
+  const readTracks = Effect.fnUntraced(function* (queue: RecentQueue) {
+    const known = replacedTracks.get(queue);
+    if (known) return known;
+    const stored = yield* storage.read(tracksOf(queue));
+    const record = Option.getOrUndefined(Schema.decodeUnknownOption(TracksRecord)(stored));
+    return record?.tracks[queue.place.index] && orderOf(record);
   });
 
   return {
@@ -313,13 +344,31 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     takeOut: (queue: RecentQueue) => {
       recent = recent.filter((other) => other !== queue);
     },
-    /** Its Tracks, or nothing if they were damaged. */
-    readTracks: Effect.fnUntraced(function* (queue: RecentQueue) {
-      const known = replacedTracks.get(queue);
-      if (known) return known;
-      const stored = yield* storage.read(tracksOf(queue));
-      const record = Option.getOrUndefined(Schema.decodeUnknownOption(TracksRecord)(stored));
-      return record?.tracks[queue.place.index] && orderOf(record);
+    readTracks,
+    /** Takes Tracks out of an account's Recent Queues. The next save has them. */
+    leaveOut: Effect.fnUntraced(function* (owner: SourceDetails, trackIds: ReadonlySet<string>) {
+      for (const queue of recent) {
+        if (!isSameAccount(queue.owner, owner)) continue;
+        // One that can't be read says so when the listener wants it.
+        const found = Option.getOrUndefined(yield* Effect.option(readTracks(queue)));
+        if (!found) continue;
+        const { repeat, place, listening } = queue;
+        const before = { owner, ...found, repeat, place, ...(listening && { listening }) };
+        const rest = queueWithout(before, trackIds);
+        if (rest === before) continue;
+        const track = rest?.tracks[rest.place.index];
+        const { listening: _listening, ...kept } = queue;
+        const next = rest &&
+          track && {
+            ...kept,
+            track,
+            trackCount: rest.tracks.length,
+            place: rest.place,
+            ...(rest.listening && { listening: rest.listening }),
+          };
+        if (next) replacedTracks.set(next, { tracks: rest.tracks, unshuffled: rest.unshuffled });
+        recent = recent.flatMap((one) => (one === queue ? (next ?? []) : one));
+      }
     }),
   };
 });

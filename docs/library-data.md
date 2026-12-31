@@ -6,7 +6,7 @@ How each device holds, refreshes, searches and changes what is in a **Library**.
 
 Tracks, albums, Books, Shows and Episodes each keep their own types, fields and rules. Where Mediums mix, as in home, search and Parked covers, they share only a small summary: Medium, title, second line, cover, dates and what a tap does. Only the code that talks to a server knows that server's formats. The rules are shared TypeScript, and each app supplies storage and network access.
 
-- **One Library per Medium.** Merge a server's separate libraries of the same kind. A setting on each device can hide one of them from browsing, search and home.
+- **One Library per Medium.** Merge a server's separate libraries of the same kind. A [setting on each device](screens.md#hiding-a-servers-libraries) can hide one of them from browsing, search and home.
 - **Ebooks.** Leave out Audiobookshelf items that have no audio.
 - **Other people's playlists.** Show Navidrome playlists that others made public, with the owner's name. They can be played but not edited, and don't appear on home. Navidrome also sends an administrator everybody's private playlists. Leave those out.
 
@@ -36,22 +36,22 @@ Cache covers by the server's cover ID or the item's last change, not by address.
 
 ## Keeping the copy up to date
 
-Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, forces a full check. Background checks are limited to Shows with automatic Downloads turned on.
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, [forces a full check](screens.md#refreshing), which asks for everything in the table without waiting for its time. Books and Shows are still compared first, and only those that changed are read in full. Background checks are limited to Shows with automatic Downloads turned on.
 
 | Data | When it is read again |
 | --- | --- |
 | Progress, bookmarks, favourites, the Queue, Up Next and playlists | Every time the app is opened or returned to |
 | The Tracks of a playlist | When its `changed` date differs. Whenever the app is opened or returned to for the listener's own smart playlist, which gets a new date each time it is read, and for a playlist that lists fewer Tracks than it counts |
 | The music list | When Navidrome's `getScanStatus` shows that a new scan has finished |
-| The Books and Shows lists | At most once an hour, comparing each item's `updatedAt` |
+| The Books and Shows lists | At most once an hour, comparing each item's `updatedAt`, unless a live event says that something changed |
 
-While the app is open, listen to Audiobookshelf's live events and ask Navidrome every few minutes. Events can be missed, so treat them only as a prompt to check. Read a Show's Episodes again only when the Show itself has changed.
+While the app is open and visible, listen to Audiobookshelf's live events and ask Navidrome every 3 minutes whether a scan has finished. Events can be missed, so treat them only as a prompt to check, and still check once an hour. Events come in bursts: check 10 seconds after the first, and at most about once a minute while they go on. Audiobookshelf tells only the account that changed a collection, so other accounts see that change at the hourly check. Read a Show's Episodes again only when the Show itself has changed.
 
-Add and update items as each part of the list arrives. Remove what is missing only after reading the whole list, and only if the server finished no scan meanwhile. An item that couldn't be read keeps its last good version.
+Add and update items as each part of the list arrives. What the listener looks at stays where it is on the screen. At the top of a list, what is new appears there. Remove what is missing only after reading the whole list, and only if the server finished no scan meanwhile. An item that couldn't be read keeps its last good version.
 
-Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, and its order of artist roles changes between reads, so sort those before comparing.
+Never treat a failed or unexpectedly empty reply as "everything was deleted". That also goes for a single one of a server's libraries: if it had something and is suddenly empty, its disk is probably missing, so everything in it stays until the library has something again or is itself removed. Navidrome's search hides its own errors, so at the end of each list ask for the last item again and the one after it. Its order of artist roles changes between reads, so sort those before comparing.
 
-When something is gone from the server, it quietly leaves lists, Queues and home. If it was playing or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
+When something is gone from the server, it quietly leaves lists, [Queues](listening.md#what-the-server-no-longer-has) and home. If it was current or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
 
 ## Search
 

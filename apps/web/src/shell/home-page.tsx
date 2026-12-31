@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "#components/ui/button.tsx";
 
 import { useListening } from "../player/use-player.ts";
+import { RefreshButton } from "../sources/refresh-button.tsx";
 import { SourceLibraryStatus } from "../sources/source-library-status.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { HomeSections } from "./home-sections.tsx";
@@ -20,13 +21,14 @@ export function HomePage() {
   const isLooking = useListening((state) => state.isLooking) ?? true;
   // Neither for a moment at the start, so that a welcome doesn't flash.
   const isWelcome = !isListening && !isLooking;
-  const settings = (
-    // The bottom bar has no room for it. In a wide window it is at the top.
-    <p className="mt-section md:hidden">
-      <Link to="/settings" className={buttonVariants({ variant: "secondary" })}>
+  const buttons = (
+    <div className="mt-section flex flex-wrap gap-3">
+      <RefreshButton />
+      {/* The bottom bar has no room for it. In a wide window it is at the top. */}
+      <Link to="/settings" className={`${buttonVariants({ variant: "secondary" })} md:hidden`}>
         <Trans>Settings</Trans>
       </Link>
-    </p>
+    </div>
   );
   // The same page either way, so that its heading keeps focus when the last line goes.
   return (
@@ -50,7 +52,7 @@ export function HomePage() {
       <SourceLibraryStatus kind="music" onHome />
       <SourceLibraryStatus kind="books-and-shows" onHome />
       {(isListening || isWelcome) && <HomeSections />}
-      {(isListening || isWelcome) && settings}
+      {(isListening || isWelcome) && buttons}
     </Page>
   );
 }

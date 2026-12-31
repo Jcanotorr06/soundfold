@@ -3,19 +3,26 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
-import type { makeKeptItems, StoredKind } from "./kept-items.ts";
+import { findEmptied, type makeKeptItems, type StoredKind } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
-import { makeLibraryRetry } from "./retrying.ts";
-import type { ReportLibraryProblem, SourceDetails } from "./source-connection.ts";
-import type { LibraryPart, SourceFailure } from "./sources.ts";
+import { makeLibraryChecks } from "./retrying.ts";
+import {
+  isSameAccount,
+  type ReportLibraryProblem,
+  type SourceDetails,
+} from "./source-connection.ts";
+import type { LibraryName, LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 /** The list of a library is read again at most this often. */
 const HOUR = 3_600_000;
 
 /** What is needed of a kind that the server lists, whatever its items are. */
-type ListedKind = Pick<ReturnType<typeof makeKeptItems>, "keepOnly">;
+type ListedKind = Pick<
+  ReturnType<typeof makeKeptItems<Pick<LibraryName, "id" | "libraryId">>>,
+  "all" | "keepOnly" | "size"
+>;
 /** Keeps what arrived of one kind. */
 export type Put = <Item extends { readonly id: string }>(
   kind: ListedKind & { readonly put: (item: Item) => boolean },
@@ -24,7 +31,8 @@ export type Put = <Item extends { readonly id: string }>(
 
 /**
  * The device's own copy of a library of Books or of Shows. It is held in memory, and storage only saves
- * and loads it. Once an hour at most, it is compared with the server's list.
+ * and loads it. Once an hour at most, it is compared with the server's list, unless something says that
+ * there is a reason to.
  */
 export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends LibraryPart>({
   name,
@@ -75,19 +83,28 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
   let hasFirst = false;
 
-  const check = Effect.gen(function* () {
+  /** What the last reading listed but couldn't read. */
+  let unreadable = new Set<string | undefined>();
+  /** Those of the server's libraries that it said were empty, although something was in them. */
+  let emptied: ReadonlySet<string> = new Set();
+  /** Whose copy this is. Missing while another account's is being opened. */
+  let openedFor: SourceDetails | undefined;
+
+  const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (readFirst && !hasFirst && copy.scannedAt() === undefined)
       hasFirst = yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
     const startedAt = yield* Clock.currentTimeMillis;
     const age = startedAt - (copy.scannedAt() ?? Number.NEGATIVE_INFINITY);
     // A clock that was turned back says nothing.
-    if (age >= 0 && age < HOUR) return;
+    if (!isAsked && age >= 0 && age < HOUR) return;
 
     const seen = new Map(listed.map((kind) => [kind, new Set<string>()]));
-    const unreadable = new Set<string | undefined>();
+    const libraryIds = new Set<string>();
+    unreadable = new Set();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: Arriving) {
       const changed = keep(part, (kind, id) => seen.get(kind)?.add(id));
+      for (const { id } of part.libraries ?? []) libraryIds.add(id);
       for (const id of part.unchanged) seen.get(listed[0])?.add(id);
       for (const id of part.unreadable) unreadable.add(id);
       publish(changed, { status: status(), share: part.share });
@@ -100,38 +117,71 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     // library that is suddenly empty is more likely a disk that isn't there.
     let gone = false;
     if (seen.get(listed[0])?.size !== 0 && !unreadable.has(undefined)) {
-      for (const [kind, ids] of seen)
-        if (kind.keepOnly((id) => ids.has(id) || unreadable.has(id))) gone = true;
+      const mainIds = seen.get(listed[0]);
+      const found = findEmptied(
+        listed[0].all(),
+        libraryIds,
+        (id) => mainIds?.has(id) === true || unreadable.has(id),
+      );
+      emptied = found.emptied;
+      for (const [kind, ids] of seen) {
+        const removed = kind.keepOnly(
+          (id, item) => ids.has(id) || unreadable.has(id) || found.stays(item),
+        );
+        if (removed.length > 0) gone = true;
+      }
     }
     copy.complete(startedAt);
     yield* Effect.ignore(copy.save);
     publish(gone, { status: "whole" });
   });
 
-  const retry = yield* makeLibraryRetry;
+  const checks = yield* makeLibraryChecks;
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
+    /**
+     * Whether this account's server doesn't have what this copy lacks. That isn't known before everything
+     * was read, nor of what couldn't be read, nor from an empty list.
+     */
+    isMissing: (id: string, owner: SourceDetails) =>
+      openedFor !== undefined &&
+      isSameAccount(openedFor, owner) &&
+      store.getState().status === "whole" &&
+      emptied.size === 0 &&
+      listed[0].size() > 0 &&
+      !unreadable.has(undefined) &&
+      !unreadable.has(id),
     /** Says that something in it changed. Its lists can have been worked out again already. */
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
       hasFirst = false;
+      unreadable = new Set();
+      emptied = new Set();
+      openedFor = undefined;
       yield* copy.open(owner, () => {
         publish(true, { status: "opening", share: 0 });
         loaded();
       });
+      openedFor = owner;
       publish(false, { status: status() });
     }),
-    /** Goes on trying until the copy is as the server has it. */
+    /** Goes on checking whether the copy is as the server has it. */
     check: (owner: SourceDetails) =>
-      retry.run(
-        Effect.annotateLogs(logOperation(`command.library.check-${name}`, check), {
-          source: "books-and-shows",
-        }),
+      checks.run(
+        (isAsked) =>
+          Effect.annotateLogs(logOperation(`command.library.check-${name}`, check(isAsked)), {
+            source: "books-and-shows",
+          }),
         ({ reason }) => reason !== "sign-in-required",
         (error) => reportProblem?.(owner, name, error?.reason),
       ),
-    retry: retry.wake,
+    retry: checks.wake,
+    /** Reads the server's list although the hour isn't over. */
+    ask: checks.ask,
+    /** Does so too, and waits until that has succeeded or failed. */
+    checkAll: checks.checkAll,
+    setForeground: checks.setForeground,
   };
 });

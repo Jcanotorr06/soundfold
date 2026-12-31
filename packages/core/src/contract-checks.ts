@@ -969,6 +969,16 @@ export const checkBookBookmarks = Effect.fnUntraced(function* (
   );
 });
 
+/** Changes something in a signed-in Source's libraries, and waits until it says so. */
+export const checkLibraryChanges = Effect.fnUntraced(function* <E>(
+  source: Pick<BooksAndShowsSourceService, "libraryChanges">,
+  changeLibrary: Effect.Effect<void, E>,
+) {
+  const changes = yield* source.libraryChanges;
+  yield* changeLibrary;
+  yield* check(Option.isSome(yield* Stream.runHead(changes)), "report-library-change");
+});
+
 export function checkBooksAndShowsSource(input: {
   readonly source: BooksAndShowsSourceService;
   readonly signIn: readonly [string, Parameters<BooksAndShowsSourceService["signIn"]>[1]];
@@ -978,11 +988,7 @@ export function checkBooksAndShowsSource(input: {
   return Effect.scoped(
     Effect.gen(function* () {
       const session = yield* checkSourceConnection(input);
-      if (changeLibrary) {
-        const changes = yield* source.libraryChanges;
-        yield* changeLibrary;
-        yield* check(Option.isSome(yield* Stream.runHead(changes)), "report-library-change");
-      }
+      if (changeLibrary) yield* checkLibraryChanges(source, changeLibrary);
       const book = yield* checkBooksLibrary(source);
       const episode = yield* checkShowsLibrary(source);
       const item = { kind: "book", id: book.id } as const;

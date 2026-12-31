@@ -8,6 +8,7 @@ import {
   makeFetchNetwork,
   makeHome,
   makeNotices,
+  makeRefresh,
   makeSearch,
   makeSettings,
   noStorage,
@@ -72,6 +73,7 @@ export const activeTab = Effect.runSync(
             };
           },
           () => (navigator.onLine ? "unreachable" : "offline"),
+          (address) => new WebSocket(address),
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
@@ -106,11 +108,13 @@ export const activeTab = Effect.runSync(
           clearNotice: notices.clear,
           reportPending: music.reportPending,
           reportProblem: music.reportLibraryProblem,
+          settings: settings.state,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
           storage,
           openCovers: openBrowserCovers("book-covers"),
           reportProblem: spoken.reportLibraryProblem,
+          settings: settings.state,
         });
         const runLibrary = yield* FiberSet.makeRuntime();
         let retryProgress = Effect.void;
@@ -162,6 +166,7 @@ export const activeTab = Effect.runSync(
         );
         yield* diagnostics.setForeground(!document.hidden);
         yield* musicLibrary.setForeground(!document.hidden);
+        yield* booksAndShows.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
         const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
         const setVolume = ({ volume }: { readonly volume: number }) =>
@@ -183,6 +188,7 @@ export const activeTab = Effect.runSync(
             notices,
             deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
             ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
+            removedTracks: musicLibrary.removedTracks,
           }),
           Effect.provideService(SpokenOnDevice, {
             connection: spoken.state,
@@ -212,6 +218,7 @@ export const activeTab = Effect.runSync(
         return {
           core,
           libraries,
+          refresh: makeRefresh(musicLibrary, booksAndShows, core),
           home: makeHome(libraries, core.state, connections),
           search: yield* makeSearch(libraries, connections),
           sources,

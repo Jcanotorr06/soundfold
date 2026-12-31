@@ -24,6 +24,11 @@ const page = (all: ReadonlyArray<unknown>, query: Query, kind: string) => {
   return all.slice(offset, offset + Number(query.get(`${kind}Count`)));
 };
 
+const artistAndAlbum = (query: Query) => ({
+  artist: page([{ id: "artist", name: "Artist" }], query, "artist"),
+  album: page([album], query, "album"),
+});
+
 /** A server with made-up Tracks and one album, which answers `search3` in pages as Navidrome does. */
 const signedIn = Effect.fnUntraced(function* (
   songs: ReadonlyArray<unknown>,
@@ -48,8 +53,7 @@ const signedIn = Effect.fnUntraced(function* (
               },
               ...(query.has("songCount") && {
                 searchResult3: reply(query) ?? {
-                  artist: page([{ id: "artist", name: "Artist" }], query, "artist"),
-                  album: page([album], query, "album"),
+                  ...artistAndAlbum(query),
                   song: page(songs, query, "song"),
                 },
               }),
@@ -122,6 +126,17 @@ it.effect("an empty page that may hide an error is a failure, not the end", () =
   }),
 );
 
+it.effect("a page that lacks some items is a failure, not the end", () =>
+  Effect.gen(function* () {
+    const source = yield* signedIn(songs(8), (query) =>
+      query.get("songOffset") === "0" ? { ...artistAndAlbum(query), song: songs(5) } : undefined,
+    );
+    expect(yield* Effect.flip(Stream.runCollect(source.readLibrary))).toMatchObject({
+      reason: "invalid-reply",
+    });
+  }),
+);
+
 it.effect("no albums beside Tracks is a failure", () =>
   Effect.gen(function* () {
     const source = yield* signedIn(songs(3), (query) =>
@@ -168,5 +183,86 @@ it.effect("a reply without lists of items is a failure", () =>
     expect(yield* Effect.flip(Stream.runCollect(source.readLibrary))).toMatchObject({
       reason: "invalid-reply",
     });
+  }),
+);
+
+/** Two libraries, of which `search3` and `getAlbumList2` give one each. */
+const twoLibraries = (
+  albumsIn: Readonly<Record<string, ReadonlyArray<object>>>,
+  songsIn: Readonly<Record<string, ReadonlyArray<object>>>,
+  listedIn = albumsIn,
+) =>
+  Effect.gen(function* () {
+    const source = yield* makeNavidrome({
+      fetch: (request) =>
+        Effect.sync(() => {
+          const query = queryOf(request);
+          const folder = query.get("musicFolderId") ?? "none";
+          return {
+            status: 200,
+            body: {
+              "subsonic-response": {
+                status: "ok",
+                type: "navidrome",
+                serverVersion: "0.66.0",
+                tokenInfo: { username: "fixture" },
+                scanStatus: { scanning: false, count: 2, lastScan: "2026-12-25T18:40:03Z" },
+                musicFolders: {
+                  musicFolder: [
+                    { id: 1, name: "Music Library" },
+                    { id: 2, name: "Children" },
+                  ],
+                },
+                albumList2: { album: listedIn[folder] },
+                searchResult3: {
+                  artist: page(
+                    songsIn[folder]?.length ? [{ id: "artist", name: "Artist" }] : [],
+                    query,
+                    "artist",
+                  ),
+                  album: page(albumsIn[folder] ?? [], query, "album"),
+                  song: page(songsIn[folder] ?? [], query, "song"),
+                },
+              },
+            },
+          };
+        }),
+    });
+    yield* source.signIn(
+      "https://music.example",
+      { kind: "api-key", key: Redacted.make("fixture-key") },
+      () => Effect.void,
+    );
+    return yield* Stream.runCollect(source.readLibrary);
+  });
+
+const where = (items: ReadonlyArray<{ readonly id: string; readonly libraryId?: string }>) =>
+  items.map(({ id, libraryId }) => `${id} in ${libraryId}`);
+
+it.effect("says which of the server's libraries each album and Track is in", () =>
+  Effect.gen(function* () {
+    const parts = yield* twoLibraries(
+      { 1: [album], 2: [{ ...album, id: "other" }] },
+      { 1: [song("a")], 2: [song("b"), song("c")] },
+    );
+    expect(parts[0]?.libraries).toEqual([
+      { id: "1", title: "Music Library" },
+      { id: "2", title: "Children" },
+    ]);
+    expect(where(parts.flatMap(({ albums }) => albums))).toEqual(["album in 1", "other in 2"]);
+    expect(where(parts.flatMap(({ tracks }) => tracks))).toEqual(["a in 1", "b in 2", "c in 2"]);
+  }),
+);
+
+it.effect("one of several libraries can be empty, but not when the server still lists albums", () =>
+  Effect.gen(function* () {
+    const parts = yield* twoLibraries({ 1: [album] }, { 1: [song("a")] });
+    expect(parts.flatMap(({ tracks }) => tracks)).toHaveLength(1);
+    const hiddenError = twoLibraries(
+      { 1: [album] },
+      { 1: [song("a")] },
+      { 1: [album], 2: [album] },
+    );
+    expect((yield* Effect.flip(hiddenError)).reason).toBe("invalid-reply");
   }),
 );

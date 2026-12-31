@@ -7,6 +7,7 @@ import { Button } from "#components/ui/button.tsx";
 import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-page.tsx";
+import { ServerLibraries } from "./server-libraries.tsx";
 import { useSource } from "./use-source.ts";
 
 export function SourceSettings() {
@@ -94,6 +95,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           }}
         />
       )}
+      {source && <ServerLibraries kind={kind} />}
       {source && storageUnavailable && (
         <p className="text-body text-muted-foreground">
           <Trans>This browser couldn't remember the server address and account name.</Trans>

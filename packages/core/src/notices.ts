@@ -45,6 +45,8 @@ export type Notice =
     }
   /** So many Tracks couldn't be added. */
   | { readonly type: "queue-full"; readonly leftOut: number }
+  /** What played or was Parked. */
+  | { readonly type: "gone-from-server"; readonly title: string }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure)
   /** It stays at its Place. The action tries again, and is missing where that can't help. */
@@ -62,15 +64,18 @@ export type NoticeCause = Notice["type"] | "playback" | `track:${string}`;
 /** Those with a title, so what they are about has to be logged by whoever shows them. */
 const withTitle = ["track-skipped", "playback-stopped"] as const;
 
+/** Those that only say what happened. */
+const news = ["queue-full", "gone-from-server"] as const;
+
 /** Those that say that something went wrong, all with their type. */
 export type ProblemNotice = Exclude<
   Notice,
-  Offer | { readonly type: "queue-full" | (typeof withTitle)[number] }
+  Offer | { readonly type: (typeof news)[number] | (typeof withTitle)[number] }
 >;
 
 const isProblem = (notice: Notice): notice is ProblemNotice =>
   !("action" in notice) &&
-  notice.type !== "queue-full" &&
+  !news.some((type) => type === notice.type) &&
   !withTitle.some((type) => type === notice.type);
 
 export type ShownNotice = Notice & { readonly id: number };

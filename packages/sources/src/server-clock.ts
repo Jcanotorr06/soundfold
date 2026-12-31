@@ -10,6 +10,7 @@ export function followServerClock(network: NetworkService) {
   let ahead: number | undefined;
   return {
     network: {
+      ...network,
       fetch: (request) =>
         Effect.tap(network.fetch(request), ({ sentAt }) =>
           sentAt === undefined

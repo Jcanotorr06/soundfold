@@ -2,13 +2,16 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 
 import { startCore } from "./core.ts";
 import { isLastTrack, type ListeningState } from "./listening.ts";
+import type { RemovedTracks } from "./music-library.ts";
 import { MusicOnDevice, type MusicOnDeviceService } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { type PlaybackItem, Player, type PlayerService } from "./player.ts";
@@ -53,6 +56,7 @@ const openApp = Effect.fnUntraced(function* (
     source: account ?? undefined,
     storageUnavailable: false,
   }));
+  const removed = yield* Queue.unbounded<RemovedTracks>();
   const device = yield* makePretendPlayer;
   const notices = yield* makeNotices;
   const settings = createStore<Pick<Settings, "replayGain">>(() => ({ replayGain: "automatic" }));
@@ -87,6 +91,7 @@ const openApp = Effect.fnUntraced(function* (
       settings,
       notices,
       deviceName: () => "Pixel 9",
+      removedTracks: Stream.fromQueue(removed),
     }),
   );
   // It asks the server for the Queue twice, because that has none yet.
@@ -100,6 +105,12 @@ const openApp = Effect.fnUntraced(function* (
     notices,
     notice: () => notices.state.getState().notice,
     state: core.state.getState,
+    /** The server no longer has them. */
+    remove: (...trackIds: ReadonlyArray<string>) =>
+      Effect.andThen(
+        Queue.offer(removed, { owner: account ?? emile, trackIds: new Set(trackIds) }),
+        TestClock.adjust(0),
+      ),
   };
 });
 
@@ -1041,5 +1052,154 @@ it.effect("without storage, Undo and Recent Queues work until the app closes", (
     expect(ids(app.state())).toBe("1 2 3");
     yield* app.core.commands.player.resumeQueue(app.state().recentQueues[0]?.id ?? "");
     expect(ids(app.state())).toBe("a b");
+  }),
+);
+
+it.effect("what the server no longer has leaves the Queue around what plays", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const { core, player, state, advance, remove, notice } = yield* openApp(storage);
+    yield* core.commands.player.playAlbum(album, 1);
+    yield* advance(5);
+    yield* remove("1", "elsewhere");
+    expect(state().queue).toEqual([album[1], album[2]]);
+    expect(yield* player.snapshot).toMatchObject({
+      status: "playing",
+      index: 0,
+      positionSeconds: 5,
+      item: { id: "2" },
+    });
+    expect(notice()).toBeUndefined();
+    expect((yield* openApp(storage)).state().queue).toEqual([album[1], album[2]]);
+  }),
+);
+
+it.effect("a Track that plays while the server loses it goes on to its end, and then leaves", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.remove("2");
+    expect(app.state().queue).toEqual(album);
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Track 2" });
+    yield* app.advance(61);
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[0], album[2]]);
+    expect(yield* app.player.snapshot).toMatchObject({
+      status: "playing",
+      index: 1,
+      positionSeconds: 1,
+    });
+  }),
+);
+
+it.effect("a Track that plays while the server loses it leaves when it is paused", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.remove("2");
+    yield* app.advance(5);
+    yield* app.core.commands.player.pause;
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[0], album[2]]);
+    expect(app.state().player).toMatchObject({
+      status: "paused",
+      index: 1,
+      positionSeconds: 0,
+      item: { id: "3" },
+    });
+    yield* app.core.commands.player.play;
+    expect(yield* app.player.snapshot).toMatchObject({ status: "playing", item: { id: "3" } });
+  }),
+);
+
+it.effect("a paused Queue that the server lost altogether goes, with a notice", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage);
+    yield* app.core.commands.player.playAlbum(album);
+    yield* app.core.commands.player.pause;
+    yield* app.remove("1", "2", "3");
+    expect(app.state().queue).toBeUndefined();
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Track 1" });
+    expect((yield* openApp(storage)).state().queue).toBeUndefined();
+  }),
+);
+
+it.effect("what the server no longer has leaves the Recent Queues, and an empty one goes", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage);
+    const { playAlbum } = app.core.commands.player;
+    yield* playAlbum([track("x")]);
+    yield* playAlbum(album, 1);
+    yield* app.advance(7);
+    yield* playAlbum([track("y")]);
+    expect(recentIds(app.state())).toBe("2@7 x@0");
+    yield* app.remove("x", "1");
+    expect(recentIds(app.state())).toBe("2@7");
+    expect(app.state().recentQueues).toMatchObject([{ trackCount: 2, place: { index: 0 } }]);
+
+    // Its record keeps its ID, so the next save mustn't remove it.
+    yield* app.core.commands.player.pause;
+    yield* TestClock.adjust(0);
+    const restarted = yield* openApp(storage);
+    yield* restarted.core.commands.player.resumeQueue(restarted.state().recentQueues[0]?.id ?? "");
+    expect(restarted.state().queue).toEqual([album[1], album[2]]);
+    expect(restarted.state().player).toMatchObject({ index: 0, positionSeconds: 7 });
+  }),
+);
+
+it.effect("a Track that still plays after the server lost it isn't there after a restart", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.advance(5);
+    yield* app.remove("2");
+    expect(app.state().queue).toEqual(album);
+    // Nothing says that the app is killed.
+    const { queue, player } = (yield* openApp(storage)).state();
+    expect(queue).toEqual([album[0], album[2]]);
+    expect(player).toMatchObject({ index: 1, positionSeconds: 0 });
+  }),
+);
+
+it.effect("a Track that plays while the server loses it also leaves when more is lost", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.remove("2");
+    yield* app.remove("1");
+    expect(app.state().queue).toEqual([album[1], album[2]]);
+    yield* app.advance(61);
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[2]]);
+  }),
+);
+
+it.effect("the last Track of the Queue leaves at its end if the server lost it", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 2);
+    yield* app.remove("3");
+    yield* app.advance(61);
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[0], album[1]]);
+    expect(app.state().player.status).toBe("ended");
+  }),
+);
+
+it.effect("a Queue that is replaced while its Track is lost is kept without that Track", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { playAlbum } = app.core.commands.player;
+    yield* playAlbum(album, 1);
+    yield* app.remove("2");
+    yield* playAlbum([track("x")]);
+    expect(recentIds(app.state())).toBe("3@0");
+    expect(app.state().recentQueues).toMatchObject([{ trackCount: 2 }]);
+    yield* app.remove("x");
+    yield* playAlbum([track("y")]);
+    expect(recentIds(app.state())).toBe("3@0");
   }),
 );

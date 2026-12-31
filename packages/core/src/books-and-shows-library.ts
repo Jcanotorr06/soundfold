@@ -5,6 +5,7 @@ import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { StoreApi } from "zustand/vanilla";
 import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { makeCheckedLibrary } from "./checked-library.ts";
@@ -13,6 +14,7 @@ import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
 import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
+import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
   accountsOf,
   type ReportLibraryProblem,
@@ -34,6 +36,10 @@ import { openStoredData } from "./stored-data.ts";
 
 const HOUR = 3_600_000;
 
+/** A change seldom comes alone, and a scan can report hundreds. */
+const CHANGES_SETTLE = "10 seconds";
+const CHANGES_REST = "50 seconds";
+
 const KeptProgressSchema = Schema.Struct({
   id: Schema.String,
   positionSeconds: Schema.Finite,
@@ -52,11 +58,15 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     BooksAndShowsSourceService,
     "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
   > &
-    Partial<Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome">>,
+    Partial<
+      Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome" | "libraryChanges">
+    >,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   device: {
     readonly storage: StorageService;
     readonly openCovers: OpenCovers;
+    /** Which of the server's libraries this device doesn't list. */
+    readonly settings?: FollowedSettings;
     readonly reportProblem?: ReportLibraryProblem;
   },
 ) {
@@ -69,7 +79,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
 
   const names = Schema.fromJsonString(Schema.Array(LibraryName));
   const bookKinds = {
-    // The Books first, because the library opens on them.
+    // They say what is listed, and then the Books come first, because the library opens on them.
+    libraries: makeKeptItems("books/libraries", names),
     books: makeKeptItems("books/books", Schema.fromJsonString(Schema.Array(Book))),
     // Also of Episodes, because the server gives both at once.
     progress: makeKeptItems(
@@ -84,44 +95,75 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     ),
   };
   const { progress } = bookKinds;
-  const { forget: forgetBooks, ...bookViews } = makeBookViews(bookKinds);
+  const bookLibraries = makeServerLibraries(
+    "books-and-shows",
+    bookKinds.libraries,
+    device.settings,
+  );
+  const { forget: forgetBooks, ...bookViews } = makeBookViews(bookKinds, bookLibraries.isHidden);
   const books = yield* makeCheckedLibrary({
     name: "books",
     storage,
     kinds: bookKinds,
-    listed: [bookKinds.books, bookKinds.authors, bookKinds.series, bookKinds.collections],
+    listed: [
+      bookKinds.books,
+      bookKinds.authors,
+      bookKinds.series,
+      bookKinds.collections,
+      bookKinds.libraries,
+    ],
     readFirst: readBooksForHome && (() => readBooksForHome),
     read: () => source.readBooks(bookKinds.books.get),
     put(part: BooksLibraryPart, put) {
+      put(bookKinds.libraries, part.libraries ?? []);
       put(bookKinds.books, part.books);
       put(bookKinds.authors, part.authors);
       put(bookKinds.series, part.series);
       put(bookKinds.collections, part.collections);
     },
-    forget: forgetBooks,
+    forget: () => {
+      bookLibraries.forget();
+      forgetBooks();
+    },
     reportProblem: device.reportProblem,
   });
 
   // Each brings along hundreds of Episodes.
   const shows = makeKeptItems("shows/shows", Schema.fromJsonString(Schema.Array(Show)), 10);
+  const libraries = makeKeptItems("shows/libraries", names);
+  const showLibraries = makeServerLibraries("books-and-shows", libraries, device.settings);
   /** To the hour, so that Episodes stop being new without all lists being worked out every time. */
   let now = 0;
   const {
     forget: forgetShows,
     setPlaces,
     ...showViews
-  } = makeShowViews({ shows, progress }, () => now);
+  } = makeShowViews({ shows, progress }, () => now, showLibraries.isHidden);
   const showsLibrary = yield* makeCheckedLibrary({
     name: "shows",
     storage,
-    kinds: { shows },
-    listed: [shows],
+    kinds: { libraries, shows },
+    listed: [shows, libraries],
     readFirst: readShowsForHome && (() => readShowsForHome(now - NEW_FOR_MILLIS, shows.get)),
     read: () => source.readShows(shows.get),
-    put: (part: ShowsLibraryPart, put) => put(shows, part.shows),
-    forget: forgetShows,
+    put(part: ShowsLibraryPart, put) {
+      put(libraries, part.libraries ?? []);
+      put(shows, part.shows);
+    },
+    forget: () => {
+      showLibraries.forget();
+      forgetShows();
+    },
     reportProblem: device.reportProblem,
   });
+
+  yield* Effect.acquireRelease(
+    Effect.sync(() => [
+      bookLibraries.subscribe(() => books.changed()),
+      showLibraries.subscribe(() => showsLibrary.changed()),
+    ]),
+    (stops) => Effect.sync(() => stops.forEach((stop) => stop())),
+  );
 
   const noteTime = Effect.map(Clock.currentTimeMillis, (time) => {
     const hour = Math.floor(time / HOUR) * HOUR;
@@ -147,7 +189,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       if (progress.put({ id: key, positionSeconds, updatedAt, finished, dismissed }))
         changed = true;
     }
-    if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id))) changed = true;
+    if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id)).length > 0) changed = true;
     // Those who hear of it also look at what is known now.
     yield* PubSub.publishAll(finishedEpisodes, finishedNow);
     if (!changed) return;
@@ -178,16 +220,68 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     }
   });
 
+  const isForeground = yield* SubscriptionRef.make(true);
+  const { libraryChanges } = source;
+
+  /** Checks the libraries soon after something changed in them, but not again for every single change. */
+  const followChanges = Effect.gen(function* () {
+    if (!libraryChanges) return;
+    const changed = yield* Queue.sliding<void>(1);
+    /** Connects again and again, less and less often while that fails. */
+    const listen = Effect.gen(function* () {
+      let delay = 1000;
+      while (true) {
+        const startedAt = yield* Clock.currentTimeMillis;
+        const listening = Effect.gen(function* () {
+          const changes = yield* libraryChanges;
+          yield* Stream.runForEach(changes, () => Queue.offer(changed, undefined));
+        });
+        const result = yield* Effect.result(
+          Effect.annotateLogs(
+            logOperation("command.library.follow-changes", Effect.scoped(listening)),
+            { source: "books-and-shows" },
+          ),
+        );
+        // The next account, or coming back to the app, starts this again.
+        if (Result.isFailure(result) && result.failure.reason === "sign-in-required") return;
+        // Something between here and the server can also accept a connection, and end it right away.
+        const hasLasted = (yield* Clock.currentTimeMillis) - startedAt > 60_000;
+        delay = hasLasted ? 1000 : Math.min(delay * 2, 300_000);
+        yield* Effect.sleep(delay);
+      }
+    });
+    const check = Effect.gen(function* () {
+      yield* Queue.take(changed);
+      yield* Effect.sleep(CHANGES_SETTLE);
+      yield* Queue.clear(changed);
+      yield* Effect.andThen(books.ask, showsLibrary.ask);
+      yield* Effect.sleep(CHANGES_REST);
+    });
+    yield* Effect.raceFirst(
+      SubscriptionRef.changes(isForeground).pipe(
+        Stream.changes,
+        Stream.switchMap((visible) => (visible ? Stream.fromEffectDrain(listen) : Stream.empty)),
+        Stream.runDrain,
+      ),
+      Effect.forever(check),
+    );
+  });
+
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     yield* noteTime;
     yield* covers.open(device.openCovers(owner));
+    bookLibraries.open(owner.address);
+    showLibraries.open(owner.address);
     const keepBooks = Effect.andThen(
       // Progress is loaded with the Books.
       books.open(owner, () => showsLibrary.changed()),
       Effect.all([books.check(owner), followProgress], { concurrency: "unbounded", discard: true }),
     );
     const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check(owner));
-    yield* Effect.all([keepBooks, keepShows], { concurrency: "unbounded", discard: true });
+    yield* Effect.all([keepBooks, keepShows, followChanges], {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   yield* accountsOf(connection).pipe(
@@ -198,10 +292,24 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
 
   const ownCovers = { shown: covers.shown, load: covers.load };
   return {
-    books: { state: books.state, ...bookViews, covers: ownCovers },
+    books: {
+      state: books.state,
+      ...bookViews,
+      /** Whether this account's server no longer has it. */
+      isGone: (id: string, owner: SourceDetails) =>
+        bookViews.book(id) === undefined && books.isMissing(id, owner),
+      /** Those that the server divides its Books into, by name, and whether this device lists them. */
+      serverLibraries: bookLibraries.all,
+      covers: ownCovers,
+    },
     shows: {
       state: showsLibrary.state,
       ...showViews,
+      /** Whether this account's server no longer has the Episode. */
+      isGone: ({ id, showId }: Pick<Episode, "id" | "showId">, owner: SourceDetails) =>
+        showViews.episode(id) === undefined && showsLibrary.isMissing(showId, owner),
+      /** The same of its Shows. */
+      serverLibraries: showLibraries.all,
       covers: ownCovers,
       /** Shows how far each Episode was heard on this device, before the server knows. */
       followPlaces: (places: Parameters<typeof setPlaces>[0]) => {
@@ -219,7 +327,21 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     /** Reads progress again. */
     refresh,
     retryLibraries: Effect.andThen(books.retry, showsLibrary.retry),
-    setForeground: (visible: boolean) => (visible ? refresh : Effect.void),
+    /** Reads everything again, and waits until that has succeeded or failed. */
+    checkAll: Effect.all([refresh, books.checkAll, showsLibrary.checkAll], {
+      concurrency: "unbounded",
+      discard: true,
+    }),
+    setForeground: (visible: boolean) =>
+      Effect.all(
+        [
+          visible ? refresh : Effect.void,
+          books.setForeground(visible),
+          showsLibrary.setForeground(visible),
+          SubscriptionRef.set(isForeground, visible),
+        ],
+        { discard: true },
+      ),
   };
 });
 

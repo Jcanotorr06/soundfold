@@ -20,4 +20,5 @@ export const deviceNetwork = makeFetchNetwork(
     }
     return isDeviceOnline() ? "unreachable" : "offline";
   },
+  (address) => new WebSocket(address),
 );

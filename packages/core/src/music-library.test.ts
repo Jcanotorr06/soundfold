@@ -10,6 +10,8 @@ import { createStore } from "zustand/vanilla";
 import { startMusicLibrary } from "./music-library.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { type FollowedSettings, withLibraryHidden } from "./server-libraries.ts";
+import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import { SourceFailure, type MusicLibraryPart, type MusicScan } from "./sources.ts";
 import { StorageFailure, type StorageService } from "./storage.ts";
@@ -49,13 +51,17 @@ function makeServer() {
     /** Happens while the library is being read. */
     whileReading: Effect.void,
     reads: 0,
+    scanReads: 0,
     /** What a new device gets first, and what happens after it. */
     forHome: [] as ReadonlyArray<MusicLibraryPart>,
     home: Effect.void as Effect.Effect<void, SourceFailure>,
     homeReads: 0,
   };
   const source = {
-    readScan: Effect.suspend(() => Effect.succeed(server.scan)),
+    readScan: Effect.sync(() => {
+      server.scanReads += 1;
+      return server.scan;
+    }),
     readLibrary: Stream.suspend(() => {
       server.reads += 1;
       const { failure } = server;
@@ -83,6 +89,7 @@ const start = Effect.fnUntraced(function* (
   source: ReturnType<typeof makeServer>["source"],
   storage: StorageService,
   signedIn: SourceDetails = account,
+  settings?: FollowedSettings,
 ) {
   const connection = createStore<SourceStatus>(() => ({
     source: signedIn,
@@ -91,6 +98,7 @@ const start = Effect.fnUntraced(function* (
   const library = yield* startMusicLibrary(source, connection, {
     storage,
     openCovers: () => makePretendCovers,
+    ...(settings && { settings }),
   });
   return { ...library, connection };
 });
@@ -230,6 +238,8 @@ it.effect("after a new scan the copy changes in place, and what is gone leaves",
     expect(shown(library)).toEqual(["Renamed"]);
     expect(library.album("2")).toBeUndefined();
     expect(tracksOf(library, "1")).toEqual(["b"]);
+    const [removed] = yield* Stream.runCollect(Stream.take(library.removedTracks, 1));
+    expect(removed).toEqual({ owner: account, trackIds: new Set(["a", "c"]) });
     // The progress line is only for the first time.
     expect(statuses).not.toContain("loading");
 
@@ -237,6 +247,85 @@ it.effect("after a new scan the copy changes in place, and what is gone leaves",
     yield* whole(again);
     expect(shown(again)).toEqual(["Renamed"]);
     expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("while the app is open, a new scan is noticed within minutes", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    yield* TestClock.adjust("30 minutes");
+    // Asking about the scan is enough while there is none.
+    expect(server.reads).toBe(1);
+
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    server.parts = [first, second, part({ albums: [album("3")], tracks: [track("d", "3", 1)] })];
+    yield* TestClock.adjust("5 minutes");
+    expect(shown(library)).toEqual(["Album 1", "Album 2", "Album 3"]);
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("nothing is asked while the app is hidden, and everything on coming back", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    yield* library.setForeground(false);
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    const { scanReads } = server;
+    yield* TestClock.adjust("1 hour");
+    expect(server.scanReads).toBe(scanReads);
+    yield* library.setForeground(true);
+    yield* TestClock.adjust("1 second");
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("a full check reads everything, also without a new scan, and ends once it has", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ albums: [album("1", "Renamed")], tracks: [track("b", "1", 2)] })];
+    server.whileReading = Effect.sleep("10 seconds");
+    const checking = yield* Effect.forkChild(library.checkAll);
+    yield* TestClock.adjust("9 seconds");
+    expect(checking.pollUnsafe()).toBeUndefined();
+    yield* TestClock.adjust("2 seconds");
+    expect(checking.pollUnsafe()).toBeDefined();
+    expect(shown(library)).toEqual(["Renamed"]);
+    // The next one is an ordinary check again.
+    yield* TestClock.adjust("1 hour");
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("a full check that fails ends too, and is made up for once the server answers", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.failure = "unreachable";
+    server.parts = [];
+    const checking = yield* Effect.forkChild(library.checkAll);
+    yield* TestClock.adjust("1 millis");
+    expect(checking.pollUnsafe()).toBeDefined();
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    server.failure = undefined;
+    server.parts = [first];
+    yield* until(() => shown(library).length === 2 && tracksOf(library, "1")?.length === 1);
+  }),
+);
+
+it.effect("a full check ends at once while no account is signed in", () =>
+  Effect.gen(function* () {
+    const { source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    library.connection.setState({ source: undefined });
+    yield* TestClock.adjust("1 second");
+    yield* library.checkAll;
   }),
 );
 
@@ -255,9 +344,11 @@ for (const [name, mishap] of [
       Object.assign(server, mishap, { scan: { finishedAt: 2, trackCount: 3 } });
       const library = yield* start(source, storage);
       yield* until(() => server.reads > 1);
+      const removed = yield* Effect.forkChild(Stream.runHead(library.removedTracks));
       yield* TestClock.adjust("1 minute");
       expect(shown(library)).toEqual(["Album 1", "Album 2"]);
       expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+      expect(removed.pollUnsafe()).toBeUndefined();
     }),
   );
 }
@@ -464,6 +555,88 @@ it.effect("going back to the first account keeps what is stored for it", () =>
   }),
 );
 
+it.effect("a library that is hidden on this device leaves the lists, and can still be opened", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const settings = createStore<Pick<Settings, "hiddenLibraries">>(() => ({
+      hiddenLibraries: [],
+    }));
+    server.parts = [
+      part({
+        libraries: [
+          { id: "1", title: "Music" },
+          { id: "2", title: "Children" },
+        ],
+        artists: [
+          { id: "artist", title: "Artist" },
+          { id: "singer", title: "Singer" },
+        ],
+        albums: [
+          { ...album("1"), libraryId: "1", genres: ["Folk"] },
+          { ...album("2"), libraryId: "2", genres: ["Songs"], artistIds: ["singer"] },
+        ],
+        tracks: [
+          { ...track("a", "1", 1), libraryId: "1" },
+          { ...track("c", "2", 1), libraryId: "2", artistIds: ["singer"] },
+        ],
+      }),
+    ];
+    const storage = yield* makePretendStorage;
+    const library = yield* start(source, storage, account, settings);
+    yield* whole(library);
+    const listed = (from: Library) => ({
+      albums: shown(from),
+      tracks: from.tracks("name").map(({ id }) => id),
+      artists: from.artists("name").map(({ title }) => title),
+      genres: from.genres("name").map(({ title }) => title),
+      searched: from.everything().albums.map(({ id }) => id),
+    });
+    const all = {
+      albums: ["Album 1", "Album 2"],
+      tracks: ["a", "c"],
+      artists: ["Artist", "Singer"],
+      genres: ["Folk", "Songs"],
+      searched: ["1", "2"],
+    };
+    expect(listed(library)).toEqual(all);
+
+    const [children, music] = library.serverLibraries();
+    if (!children || !music) return yield* Effect.die("both libraries should be known");
+    expect([children.title, music.title]).toEqual(["Children", "Music"]);
+    const { version } = library.state.getState();
+    settings.setState(withLibraryHidden([], children, true));
+    expect(library.state.getState().version).toBeGreaterThan(version);
+    const one = {
+      albums: ["Album 1"],
+      tracks: ["a"],
+      artists: ["Artist"],
+      genres: ["Folk"],
+      searched: ["1"],
+    };
+    expect(listed(library)).toEqual(one);
+    expect(library.serverLibraries().map(({ isHidden }) => isHidden)).toEqual([true, false]);
+    // What plays, a Queue or a playlist can still lead to it.
+    expect(tracksOf(library, "2")).toEqual(["c"]);
+    expect(library.track("c")).toBeDefined();
+
+    const again = yield* start(source, storage, account, settings);
+    yield* whole(again);
+    expect(listed(again)).toEqual(one);
+
+    // The one that was still listed is gone from the server.
+    server.scan = { finishedAt: 2, trackCount: 1 };
+    server.parts = [
+      part({
+        libraries: [{ id: "2", title: "Children" }],
+        albums: [{ ...album("2"), libraryId: "2" }],
+        tracks: [{ ...track("c", "2", 1), libraryId: "2" }],
+      }),
+    ];
+    yield* again.checkAll;
+    expect(shown(again)).toEqual(["Album 2"]);
+  }),
+);
+
 it.effect("an album knows its discs and its length", () =>
   Effect.gen(function* () {
     const { server, source } = makeServer();
@@ -481,5 +654,57 @@ it.effect("an album knows its discs and its length", () =>
       [1, "a"],
       [2, "b"],
     ]);
+  }),
+);
+
+it.effect("one of the server's libraries that is suddenly empty keeps its music", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const libraries = [
+      { id: "1", title: "Music" },
+      { id: "2", title: "Children" },
+    ];
+    const music = part({
+      libraries,
+      artists: [{ id: "artist", title: "Artist" }],
+      albums: [{ ...album("1"), libraryId: "1" }],
+      tracks: [{ ...track("a", "1", 1), libraryId: "1" }],
+    });
+    server.parts = [
+      music,
+      part({
+        libraries,
+        artists: [{ id: "singer", title: "Singer" }],
+        albums: [{ ...album("2"), artistIds: ["singer"], libraryId: "2" }],
+        tracks: [{ ...track("c", "2", 1), libraryId: "2" }],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    const removed = yield* Effect.forkChild(Stream.runHead(library.removedTracks));
+    server.parts = [music];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    expect(tracksOf(library, "2")).toEqual(["c"]);
+    expect(library.artists("name").map(({ title }) => title)).toEqual(["Artist", "Singer"]);
+    expect(removed.pollUnsafe()).toBeUndefined();
+  }),
+);
+
+it.effect("a check that fails isn't tried again while the app is hidden", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.failure = "unreachable";
+    yield* library.checkAll;
+    yield* library.setForeground(false);
+    yield* TestClock.adjust("10 minutes");
+    const { reads } = server;
+    yield* TestClock.adjust("1 hour");
+    expect(server.reads).toBe(reads);
+    server.failure = undefined;
+    yield* library.setForeground(true);
+    yield* until(() => server.reads > reads);
   }),
 );

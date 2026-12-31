@@ -377,6 +377,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
           other: "The Queue is full, so # Tracks weren't added",
         }),
       };
+    case "gone-from-server":
+      return { message: t`“${notice.title}” is no longer on your server.` };
     case "play-refused":
       return { message: t`Your server could not record the play.` };
     case "play-unsaved":

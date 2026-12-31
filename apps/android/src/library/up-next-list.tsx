@@ -11,6 +11,7 @@ import { Text } from "../components/text.tsx";
 import { useCore, useUpNext } from "../playback/use-player.ts";
 import { useRowDrag } from "../playback/use-row-drag.ts";
 import { useCoveredScroller } from "../shell/bar-heights.ts";
+import { usePullToRefresh } from "../sources/pull-to-refresh.tsx";
 import { useCommand } from "../use-command.ts";
 import { EpisodeLink, PlayEpisode } from "./episode-list.tsx";
 import { useShowsLibrary } from "./use-shows-library.ts";
@@ -28,6 +29,7 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
   const box = useRef<HostInstance>(null);
   const headerHeight = useRef(0);
   const { fontScale } = useWindowDimensions();
+  const pull = usePullToRefresh();
   const { ref, covered, onFocus, onBlur } = useCoveredScroller<LegendListRef>();
 
   async function move(from: number, to: number) {
@@ -64,6 +66,7 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
     >
       <LegendList
         ref={ref}
+        {...pull}
         nestedScrollEnabled
         data={episodes}
         keyExtractor={({ id }) => id}

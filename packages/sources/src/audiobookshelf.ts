@@ -19,6 +19,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 
 import {
   readAllBookmarks,
@@ -26,6 +27,7 @@ import {
   removeBookmark,
   saveBookmark,
 } from "./audiobookshelf-bookmarks.ts";
+import { watchLibraries } from "./audiobookshelf-events.ts";
 import {
   readAllProgress,
   readBooks,
@@ -310,6 +312,14 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
           ? Effect.fail(fail("missing"))
           : Effect.succeed(Redacted.make(current.address + path));
       }),
+    libraryChanges: Effect.gen(function* () {
+      const { openSocket } = network;
+      if (!openSocket) return Stream.never;
+      // This renews the session if it must, which the live connection can't.
+      yield* ask("api.authorize", "/api/authorize", {});
+      const { current, token } = yield* signedIn;
+      return yield* watchLibraries(openSocket, current.address, token);
+    }),
     maintainSession: refreshWhenDue,
     signIn: (address, credentials, save) =>
       lock.withPermit(
@@ -380,6 +390,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
   } satisfies SourceAccountConnection &
     Pick<
       BooksAndShowsSourceService,
+      | "libraryChanges"
       | "readBooks"
       | "readShows"
       | "readBooksForHome"

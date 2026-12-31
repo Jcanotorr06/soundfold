@@ -21,6 +21,7 @@ const Libraries = Schema.Struct({
   libraries: Schema.Array(
     Schema.Struct({
       id: Schema.NonEmptyString,
+      name: text,
       mediaType: Schema.String,
       lastScan: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
     }),
@@ -104,13 +105,14 @@ export const everyLibrary = <Part extends { readonly share: number }>(
   return Stream.unwrap(
     Effect.map(readLibraries, (libraries) => {
       let share = 0;
+      const names = libraries.map(({ id, name }) => ({ id, title: name || id }));
       const parts = Stream.fromIterable(libraries.entries()).pipe(
         Stream.flatMap(([index, { id }]) =>
           readLibrary(libraryPath(id)).pipe(
             Stream.map((part) => {
               // Never goes back, also where a part doesn't say.
               share = Math.max(share, (index + part.share) / libraries.length);
-              return { ...part, share };
+              return { ...part, share, libraries: names };
             }),
           ),
         ),

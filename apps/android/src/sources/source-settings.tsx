@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "../components/text.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-screen.tsx";
+import { ServerLibraries } from "./server-libraries.tsx";
 import { useSource } from "./use-source.ts";
 
 export function SourceSettings() {
@@ -84,6 +85,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       >
         <Text className="text-lg text-foreground">{action}</Text>
       </Pressable>
+      {source && <ServerLibraries kind={kind} />}
       {!source && editing && (
         <ConnectForm
           kind={kind}

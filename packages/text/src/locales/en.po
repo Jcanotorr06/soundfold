@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: notice.title
+#: packages/text/src/index.ts
+msgid "“{0}” is no longer on your server."
+msgstr "“{0}” is no longer on your server."
+
 #: packages/text/src/index.ts
 msgid "“{title}” couldn't be played: the file is broken or not supported here."
 msgstr "“{title}” couldn't be played: the file is broken or not supported here."
@@ -481,6 +486,11 @@ msgstr "Book"
 msgid "Book {sequence} of {title}"
 msgstr "Book {sequence} of {title}"
 
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Book libraries"
+msgstr "Book libraries"
+
 #: packages/text/src/index.ts
 msgid "Bookmark at {time}"
 msgstr "Bookmark at {time}"
@@ -787,6 +797,10 @@ msgstr "Favourites"
 msgid "Finished"
 msgstr "Finished"
 
+#: apps/web/src/sources/refresh-button.tsx
+msgid "Finished looking for changes"
+msgstr "Finished looking for changes"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Follow the device"
@@ -1003,6 +1017,11 @@ msgstr "Moved to {0} of {1}"
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Music libraries"
+msgstr "Music libraries"
 
 #: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
@@ -1343,6 +1362,10 @@ msgstr "Reconnecting…"
 msgid "Reduce motion"
 msgstr "Reduce motion"
 
+#: apps/web/src/sources/refresh-button.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
 #: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/up-next-list.tsx
@@ -1494,6 +1517,11 @@ msgstr "Settings"
 #: packages/text/src/index.ts
 msgid "Show"
 msgstr "Show"
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Show libraries"
+msgstr "Show libraries"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -2110,6 +2138,11 @@ msgstr "You moved to another Chapter"
 #: packages/text/src/index.ts
 msgid "Your library is still loading. Search covers what has arrived so far."
 msgstr "Your library is still loading. Search covers what has arrived so far."
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Your library, Search and Home show the checked ones on this device. At least one stays checked."
+msgstr "Your library, Search and Home show the checked ones on this device. At least one stays checked."
 
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."

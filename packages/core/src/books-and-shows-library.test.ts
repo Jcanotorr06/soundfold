@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -11,6 +12,8 @@ import { chaptersOf } from "./book-views.ts";
 import { startBooksAndShows } from "./books-and-shows-library.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
+import { type FollowedSettings, withLibraryHidden } from "./server-libraries.ts";
+import type { Settings } from "./settings.ts";
 import type { SourceDetails, SourceStatus } from "./source-connection.ts";
 import {
   type Book,
@@ -163,6 +166,7 @@ const start = Effect.fnUntraced(function* (
   source: ReturnType<typeof makeServer>["source"],
   storage: StorageService,
   signedIn: SourceDetails = account,
+  settings?: FollowedSettings,
 ) {
   const connection = createStore<SourceStatus>(() => ({
     source: signedIn,
@@ -171,6 +175,7 @@ const start = Effect.fnUntraced(function* (
   const { books, shows, ...both } = yield* startBooksAndShows(source, connection, {
     storage,
     openCovers: () => makePretendCovers,
+    ...(settings && { settings }),
   });
   return { ...books, shows, ...both };
 });
@@ -274,6 +279,11 @@ it.effect("after an hour a changed Book changes in place, and one that is gone l
     const library = yield* start(source, storage);
     yield* until(() => shown(library).includes("Book 3") && !shown(library).includes("Book 2"));
     expect(shown(library)).toEqual(["Book 1", "Book 3"]);
+    const goneFor = (owner: SourceDetails) =>
+      ["1", "2", "3"].filter((id) => library.isGone(id, owner));
+    expect(goneFor(account)).toEqual(["2"]);
+    // While accounts change, this copy says nothing about the other one's Books.
+    expect(goneFor({ ...account, address: "https://other.example" })).toEqual([]);
     // The Source reads only what the device doesn't have yet.
     expect(server.known).toEqual([[], ["1", "2"]]);
   }),
@@ -301,9 +311,127 @@ for (const [name, mishap] of [
       yield* until(() => server.reads > 1);
       yield* TestClock.adjust("1 minute");
       expect(shown(library)).toEqual(["Book 1", "Book 2"]);
+      expect(["1", "2"].filter((id) => library.isGone(id, account))).toEqual([]);
     }),
   );
 }
+
+it.effect("while the app is open, the lists are read again once an hour", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    for (const _ of Array.from({ length: 5 })) {
+      yield* TestClock.adjust("10 minutes");
+      // Coming back to the app is no reason to read them more often.
+      yield* library.setForeground(false);
+      yield* library.setForeground(true);
+    }
+    expect([server.reads, server.showReads]).toEqual([1, 1]);
+    server.parts = [part({ books: [book("3")] })];
+    yield* TestClock.adjust("15 minutes");
+    expect(shown(library)).toEqual(["Book 3"]);
+    expect([server.reads, server.showReads]).toEqual([2, 2]);
+  }),
+);
+
+it.effect("a full check doesn't wait for the hour", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ books: [book("3")] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 3"]);
+    expect(server.showReads).toBe(2);
+  }),
+);
+
+/** A server that says when its libraries change, and what became of the connections to it. */
+const makeLiveServer = Effect.gen(function* () {
+  const { server, source } = makeServer();
+  const live = { opened: 0, open: 0, failure: undefined as SourceFailure["reason"] | undefined };
+  const events = yield* PubSub.unbounded<void>();
+  const cut = yield* PubSub.unbounded<void>();
+  const libraryChanges = Effect.gen(function* () {
+    live.opened += 1;
+    if (live.failure) return yield* new SourceFailure({ reason: live.failure });
+    yield* Effect.acquireRelease(
+      Effect.sync(() => (live.open += 1)),
+      () => Effect.sync(() => (live.open -= 1)),
+    );
+    const heard = yield* PubSub.subscribe(events);
+    const lost = yield* PubSub.subscribe(cut);
+    return Stream.merge(
+      Stream.fromSubscription(heard),
+      Stream.fromEffect(
+        Effect.andThen(
+          PubSub.take(lost),
+          Effect.fail(new SourceFailure({ reason: "unreachable" })),
+        ),
+      ),
+    );
+  });
+  return {
+    server,
+    live,
+    source: { ...source, libraryChanges },
+    change: PubSub.publish(events, undefined),
+    cut: PubSub.publish(cut, undefined),
+  };
+});
+
+it.effect("a change on the server is read soon, and many changes at once only once", () =>
+  Effect.gen(function* () {
+    const { server, source, change } = yield* makeLiveServer;
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ unchanged: ["1", "2"] }), part({ books: [book("3")] })];
+    for (const _ of Array.from({ length: 50 })) {
+      yield* change;
+      yield* TestClock.adjust("100 millis");
+    }
+    yield* TestClock.adjust("20 seconds");
+    expect(shown(library)).toEqual(["Book 1", "Book 2", "Book 3"]);
+    expect([server.reads, server.showReads]).toEqual([2, 2]);
+    // A scan that goes on is followed about once a minute.
+    for (const _ of Array.from({ length: 60 })) {
+      yield* change;
+      yield* TestClock.adjust("5 seconds");
+    }
+    expect(server.reads).toBeGreaterThan(5);
+    expect(server.reads).toBeLessThan(9);
+  }),
+);
+
+it.effect(
+  "changes are followed only while the app is open, and again after a lost connection",
+  () =>
+    Effect.gen(function* () {
+      const { live, server, source, change, cut } = yield* makeLiveServer;
+      const library = yield* start(source, yield* makePretendStorage);
+      yield* whole(library);
+      yield* until(() => live.open === 1);
+      yield* library.setForeground(false);
+      yield* until(() => live.open === 0);
+      yield* TestClock.adjust("30 minutes");
+      expect(live.opened).toBe(1);
+      yield* library.setForeground(true);
+      yield* until(() => live.open === 1);
+
+      live.failure = "unreachable";
+      yield* cut;
+      yield* TestClock.adjust("20 minutes");
+      expect(live.opened).toBeLessThan(15);
+      live.failure = undefined;
+      yield* until(() => live.open === 1);
+      const { reads } = server;
+      yield* change;
+      yield* until(() => server.reads > reads);
+      // The library itself never failed.
+      expect(library.state.getState().status).toBe("whole");
+    }),
+);
 
 it.effect("a first read that was cut off goes on with the Books that are missing", () =>
   Effect.gen(function* () {
@@ -380,6 +508,73 @@ it.effect("an author or a series in two of the server's libraries is one", () =>
     expect(titles(voyages?.books ?? [])).toEqual(["Book 2", "Book 1", "Book 3"]);
     expect(voyages?.sortTitle).toBe("Voyages, The");
     expect(titles(library.authorsOf(["ana núñez", "Ben Ode"]))).toEqual(["Ana Núñez", "Ben Ode"]);
+  }),
+);
+
+it.effect("a library that is hidden on this device leaves browsing and Home", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const settings = createStore<Pick<Settings, "hiddenLibraries">>(() => ({
+      hiddenLibraries: [],
+    }));
+    const adults = { id: "adults", title: "Adults" };
+    const children = { id: "children", title: "Children" };
+    server.parts = [
+      part({
+        libraries: [adults, children],
+        books: [
+          book("1", { libraryId: "adults", authors: ["Ana"] }),
+          book("2", { libraryId: "children", authors: ["Ben"] }),
+        ],
+        collections: [
+          { id: "both", title: "Both", bookIds: ["1", "2"] },
+          { id: "small", title: "Small", bookIds: ["2"] },
+        ],
+      }),
+    ];
+    const publishedAt = 0;
+    server.shows = [
+      showsPart({
+        libraries: [
+          { id: "news", title: "News" },
+          { id: "tales", title: "Tales" },
+        ],
+        shows: [
+          show("daily", [episode("a", { libraryId: "news", publishedAt })], { libraryId: "news" }),
+          show(
+            "bedtime",
+            [
+              episode("b", { libraryId: "tales", publishedAt }),
+              episode("c", { libraryId: "tales", publishedAt }),
+            ],
+            { libraryId: "tales" },
+          ),
+        ],
+      }),
+    ];
+    server.progress = [listenedTo("2"), listenedTo("c", { kind: "episode" })];
+    const library = yield* start(source, yield* makePretendStorage, account, settings);
+    yield* whole(library);
+    yield* until(() => library.shows.unfinished().length > 0 && library.unfinished().length > 0);
+
+    const hide = (from: { serverLibraries: typeof library.serverLibraries }, title: string) => {
+      const one = from.serverLibraries().find((known) => known.title === title);
+      if (one) settings.setState(withLibraryHidden(settings.getState().hiddenLibraries, one, true));
+    };
+    hide(library, "Children");
+    expect(shown(library)).toEqual(["Book 1"]);
+    expect(titles(library.authors("name"))).toEqual(["Ana"]);
+    expect(library.collections("name").map(({ books }) => titles(books))).toEqual([["Book 1"]]);
+    expect(library.unfinished()).toEqual([]);
+    expect(library.book("2")).toBeDefined();
+    // The Shows have libraries of their own.
+    expect(titles(library.shows.shows("name"))).toEqual(["Show bedtime", "Show daily"]);
+
+    hide(library.shows, "Tales");
+    expect(titles(library.shows.shows("name"))).toEqual(["Show daily"]);
+    expect(idsOf(library.shows.newEpisodes("published"))).toEqual(["a"]);
+    expect(library.shows.unfinished()).toEqual([]);
+    expect(idsOf(library.shows.episodesOf("bedtime"))).toHaveLength(2);
   }),
 );
 
@@ -640,6 +835,8 @@ it.effect("a Show that changed loses the Episodes that are gone, and the others 
     const library = yield* start(source, storage);
     yield* until(() => library.shows.episode("4") !== undefined);
     expect(library.shows.episode("1")).toBeUndefined();
+    expect(library.shows.isGone({ id: "1", showId: "a" }, account)).toBe(true);
+    expect(library.shows.isGone({ id: "2", showId: "a" }, account)).toBe(false);
     expect(titles(library.shows.episodesOf("a"))).toEqual(["Episode 2", "Episode 4"]);
     expect(titles(library.shows.episodesOf("b"))).toEqual(["Episode 3"]);
   }),
@@ -727,4 +924,33 @@ it.effect(
       yield* until(() => told.length > 1);
       expect(told).toEqual(["begun", "new"]);
     }),
+);
+
+it.effect("one of the server's libraries that is suddenly empty keeps its Books", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const libraries = [
+      { id: "adults", title: "Adults" },
+      { id: "children", title: "Children" },
+    ];
+    const adult = book("1", { libraryId: "adults" });
+    server.parts = [
+      part({
+        libraries,
+        books: [adult, book("2", { libraryId: "children" }), book("3", { libraryId: "adults" })],
+        series: [{ id: "tales", title: "Tales" }],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ libraries, unchanged: ["1"] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 1", "Book 2"]);
+    expect(library.isGone("4", account)).toBe(false);
+    // A library that the server doesn't list anymore isn't one that is empty.
+    server.parts = [part({ libraries: libraries.slice(0, 1), unchanged: ["1"] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 1"]);
+    expect(library.isGone("2", account)).toBe(true);
+  }),
 );

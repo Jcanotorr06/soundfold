@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { keepHeights, keptHeights } from "./kept-heights.ts";
 import { usePlace } from "./use-place.ts";
+import { useSteadyPlace } from "./use-steady-place.ts";
 
 declare module "react" {
   // React's types leave CSS variables out.
@@ -20,6 +21,8 @@ const observeCurrentOffset: typeof observeWindowOffset = (instance, changed) => 
   if (instance.scrollElement) changed(instance.scrollElement.scrollY, false);
   return stop;
 };
+
+const idOf = ({ id }: { readonly id: string }) => id;
 
 /** Covers side by side. Only the rows near the window are drawn, so that a large library stays quick. */
 export function CoverGrid<Item extends { readonly id: string }>({
@@ -49,6 +52,7 @@ export function CoverGrid<Item extends { readonly id: string }>({
     observeElementOffset: observeCurrentOffset,
   });
   useEffect(() => () => keepHeights(items, shape, virtualizer), [virtualizer, items, shape]);
+  useSteadyPlace(virtualizer, { items, keyOf: idOf, columns, top });
   const rows = virtualizer.getVirtualItems();
   const [first, last] = [rows[0], rows.at(-1)];
   const start = (first?.index ?? 0) * columns;

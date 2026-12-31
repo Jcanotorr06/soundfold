@@ -4,6 +4,7 @@ import {
   BooksAndShowsSource,
   checkBookBookmarks,
   checkBooksLibrary,
+  checkLibraryChanges,
   checkShowsLibrary,
   checkSourceConnection,
   checkSpokenProgress,
@@ -48,6 +49,7 @@ const network = makeFetchNetwork(
     };
   },
   () => "unreachable",
+  (url) => new WebSocket(url),
 );
 
 const titles = (items: ReadonlyArray<{ readonly title: string }>) =>
@@ -113,6 +115,55 @@ fixture("what a new device gets first is the same as in the whole libraries", ()
         .toSorted(byId),
     );
   }),
+);
+
+const sendToServer = (path: string, method: string, headers: object, body?: object) =>
+  Effect.promise(() =>
+    fetch(address + path, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      ...(body && { body: JSON.stringify(body) }),
+    }).then((reply) => {
+      expect(reply.ok).toBe(true);
+      return reply.json().catch(() => undefined);
+    }),
+  );
+
+/** Asks as an administrator would in the server's own app. */
+const adminRequest = Effect.fnUntraced(function* (path: string, method: string, body?: object) {
+  const { user } = yield* sendToServer(
+    "/login",
+    "POST",
+    { "x-return-tokens": "true" },
+    { username: "fixture-admin", password: "soundfold-test" },
+  ).pipe(
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(
+        Schema.Struct({ user: Schema.Struct({ accessToken: Schema.String }) }),
+      ),
+    ),
+  );
+  return yield* sendToServer(path, method, { authorization: `Bearer ${user.accessToken}` }, body);
+});
+
+fixture("Audiobookshelf says so when something in its libraries changes", () =>
+  Effect.gen(function* () {
+    const source = yield* makeAudiobookshelf(network);
+    // The server tells only the account that changed a collection.
+    yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
+    const parts = yield* Stream.runCollect(source.readBooks(() => undefined));
+    const book = parts.flatMap(({ books }) => books)[0];
+    if (!book) return yield* Effect.die("The fixtures need a Book");
+    const { id: collectionId } = yield* adminRequest("/api/collections", "POST", {
+      libraryId: book.libraryId,
+      name: "Made during a test",
+      books: [book.id],
+    }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))));
+    yield* checkLibraryChanges(
+      source,
+      Effect.asVoid(adminRequest(`/api/collections/${collectionId}`, "DELETE")),
+    );
+  }).pipe(Effect.scoped),
 );
 
 fixture("Audiobookshelf shares a Book bookmark's position and title across sessions", () =>

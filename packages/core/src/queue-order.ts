@@ -64,6 +64,27 @@ export function moveTrack(queue: QueueOrder, from: number, to: number | "next"):
 export const removeTrack = (queue: QueueOrder, position: number) =>
   reorder(queue, without(queue, position));
 
+/** Without some Tracks. If the current one is among them, the next that stays takes its place. */
+export function leaveOut(
+  queue: QueueOrder,
+  isOut: (track: Track, position: number) => boolean,
+): QueueOrder {
+  const positions = Array.from(queue.tracks.keys()).filter((at) => {
+    const track = queue.tracks[at];
+    return track && !isOut(track, at);
+  });
+  if (positions.length === queue.tracks.length) return queue;
+  const rest = reorder(queue, positions);
+  if (rest.index >= 0) return rest;
+  return {
+    ...rest,
+    index: Math.max(
+      0,
+      positions.findIndex((at) => at > queue.index),
+    ),
+  };
+}
+
 /** Starts with the current Track, so that all the others are still to come. */
 export function shuffleTracks(
   queue: QueueOrder,

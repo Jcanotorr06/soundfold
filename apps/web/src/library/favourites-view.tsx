@@ -14,6 +14,7 @@ import { SortSelect } from "./sort-select.tsx";
 import { TrackRow } from "./track-row.tsx";
 import { useMusicLibrary } from "./use-music-library.ts";
 import { usePlace } from "./use-place.ts";
+import { useSteadyPlace } from "./use-steady-place.ts";
 
 /** What the listener marked with a heart: the Tracks, the albums and the artists, in a list each. */
 export function FavouritesView() {
@@ -99,6 +100,7 @@ function FavouriteTracks({ tracks }: { readonly tracks: ReadonlyArray<Track> }) 
     scrollMargin: top,
     getItemKey: (index) => tracks[index]?.id ?? index,
   });
+  useSteadyPlace(virtual, { items: tracks, keyOf: ({ id }) => id, columns: 1, top });
   const rows = virtual.getVirtualItems();
   const first = rows[0];
   const last = rows.at(-1);

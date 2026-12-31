@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
 import { useCoveredScroller } from "../shell/bar-heights.ts";
+import { usePullToRefresh } from "../sources/pull-to-refresh.tsx";
+import { useSteadyPlace } from "./use-steady-place.ts";
 
 const GUTTER = 24;
 const GAP = 16;
@@ -22,6 +24,8 @@ export function CoverGrid<Item extends { readonly id: string }>({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const { covered, ref, onFocus, onBlur } = useCoveredScroller<LegendListRef>();
+  const pull = usePullToRefresh();
+  const steady = useSteadyPlace(ref);
   const room = width - 2 * GUTTER;
   const columns = Math.max(1, Math.floor((room + GAP) / (COLUMN * fontScale + GAP)));
   const column = (room - GAP * (columns - 1)) / columns;
@@ -31,6 +35,8 @@ export function CoverGrid<Item extends { readonly id: string }>({
     <View className="flex-1 bg-background" onFocus={onFocus} onBlur={onBlur}>
       <LegendList
         ref={ref}
+        {...pull}
+        {...steady}
         // A list can't change its number of columns.
         key={columns}
         data={items}

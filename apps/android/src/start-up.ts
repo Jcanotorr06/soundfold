@@ -15,6 +15,7 @@ import {
   makeHome,
   makeNotices,
   makePretendPlayer,
+  makeRefresh,
   makeSearch,
   makeSettings,
   MusicOnDevice,
@@ -123,15 +124,18 @@ export const appOpened = Effect.runPromise(
       clearNotice: notices.clear,
       reportPending: music.reportPending,
       reportProblem: music.reportLibraryProblem,
+      settings: settings.state,
     });
     const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
       storage,
       openCovers: openDeviceCovers("book-covers"),
       reportProblem: spoken.reportLibraryProblem,
+      settings: settings.state,
     });
     const run = yield* FiberSet.makeRuntime();
     yield* diagnostics.setForeground(AppState.currentState === "active");
     yield* musicLibrary.setForeground(AppState.currentState === "active");
+    yield* booksAndShows.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
@@ -145,6 +149,7 @@ export const appOpened = Effect.runPromise(
         notices,
         deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
+        removedTracks: musicLibrary.removedTracks,
       }),
       Effect.provideService(SpokenOnDevice, {
         connection: spoken.state,
@@ -207,6 +212,7 @@ export const appOpened = Effect.runPromise(
     return {
       core,
       libraries,
+      refresh: makeRefresh(musicLibrary, booksAndShows, core),
       home: makeHome(libraries, core.state, connections),
       search: yield* makeSearch(libraries, connections, SEARCH_TURN_MILLIS),
       sources,
