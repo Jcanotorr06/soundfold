@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { type LibraryOrder, libraryOrders } from "@soundfold/core";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { BookGrid } from "./book-grid.tsx";
 import { AuthorGrid, CollectionGrid, SeriesGrid } from "./book-group-grid.tsx";
@@ -15,6 +15,7 @@ export function Books({ children }: { readonly children: ReactNode }) {
   const { t } = useLingui();
   const [view, setView] = useState<BookView>("all");
   const [order, setOrder] = useState<LibraryOrder>("name");
+  const scrolledRef = useRef(0);
   const header = (
     <>
       <LibraryTop
@@ -28,6 +29,7 @@ export function Books({ children }: { readonly children: ReactNode }) {
           { value: "series", label: t`Series` },
           { value: "collections", label: t`Collections` },
         ]}
+        scrolledRef={scrolledRef}
         onChange={(chosen) => {
           setView(chosen);
           // Each view starts in its usual order.

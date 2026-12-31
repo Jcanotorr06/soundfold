@@ -23,7 +23,7 @@ export function FavouritesView() {
   const lists = useMusicLibrary((library) => library.favouriteLists(order));
   return (
     <Tabs className="mt-4" value={list} onValueChange={(chosen) => change({ list: chosen })}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <TabsList aria-label={t`Favourites`}>
           <TabsTrigger value="tracks">
             <Trans>Tracks</Trans>
@@ -35,11 +35,13 @@ export function FavouritesView() {
             <Trans>Artists</Trans>
           </TabsTrigger>
         </TabsList>
-        <SortSelect
-          orders={libraryOrders}
-          value={order}
-          onChange={(chosen) => change({ sort: chosen })}
-        />
+        <div className="ms-auto">
+          <SortSelect
+            orders={libraryOrders}
+            value={order}
+            onChange={(chosen) => change({ sort: chosen })}
+          />
+        </div>
       </div>
       <TabsContent value="tracks" tabIndex={-1}>
         {lists?.tracks.length ? (

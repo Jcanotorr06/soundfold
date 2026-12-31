@@ -36,10 +36,12 @@ tags:
 - tapOn: Add first in Up Next
 - back
 - back
-- scrollUntilVisible:
-    element: ^Up Next$
-    direction: UP
-- tapOn: ^Up Next$
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Up Next
 - scrollUntilVisible:
     element: More for Épisode 2
     centerElement: true

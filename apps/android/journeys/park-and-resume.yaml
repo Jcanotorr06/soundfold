@@ -32,14 +32,12 @@ tags:
 # The Episode lasts for 20 seconds, so it goes slowly until it is Parked.
 # The library is still scrolled down, far with large text.
 - openLink: soundfold://library
-- scrollUntilVisible:
-    element: ^Shows$
-    direction: UP
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn:
-    text: ^Shows$
-    waitToSettleTimeoutMs: 500
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Shows
 - scrollUntilVisible:
     element: The Signal 2, Ana Núñez
     centerElement: true
@@ -72,14 +70,12 @@ tags:
     timeout: 5000
 
 - openLink: soundfold://library
-- scrollUntilVisible:
-    element: ^Music$
-    direction: UP
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn:
-    text: ^Music$
-    waitToSettleTimeoutMs: 500
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Music
 - scrollUntilVisible:
     element: La Brújula 2, Les Étincelles
     centerElement: true
@@ -222,27 +218,23 @@ tags:
     element: Resume The Départ .*, Queue · Les Étincelles, Track . of 2
     centerElement: true
 - openLink: soundfold://library
-- scrollUntilVisible:
-    element: ^Music$
-    direction: UP
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn:
-    text: ^Music$
-    waitToSettleTimeoutMs: 500
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Music
 - extendedWaitUntil:
     visible: The Départ .*, Les Étincelles, Track . of 2
     timeout: 5000
 
 # Other journeys need the Episode as new as it was.
-- scrollUntilVisible:
-    element: ^Shows$
-    direction: UP
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn:
-    text: ^Shows$
-    waitToSettleTimeoutMs: 500
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Shows
 - scrollUntilVisible:
     element: The Signal 2, Ana Núñez
     centerElement: true

@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { connectedMediums, type Medium } from "@soundfold/core";
-import { libraryHeading, searchStatus } from "@soundfold/text";
+import { searchStatus } from "@soundfold/text";
 import { useEffect, useEffectEvent } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 import { LoadingShare } from "../library/loading-line.tsx";
+import { MediumTab } from "../library/medium-tab.tsx";
 import { RowList } from "../library/row-list.tsx";
 import { Page } from "../shell/page.tsx";
 import { useHome } from "../shell/use-home.ts";
@@ -74,9 +75,7 @@ export function SearchPage() {
           <TabsList aria-label={t`Medium`}>
             <TabsTrigger value={everything}>{t`All`}</TabsTrigger>
             {mediums.map((connected) => (
-              <TabsTrigger key={connected} value={connected}>
-                {libraryHeading(connected)}
-              </TabsTrigger>
+              <MediumTab key={connected} medium={connected} isChosen={connected === medium} />
             ))}
           </TabsList>
         )}

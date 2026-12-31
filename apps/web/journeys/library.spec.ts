@@ -1,8 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
+import { pressTimes } from "./keyboard.ts";
+import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
 import { answerAsNavidrome, holdBackLibrary } from "./made-up-library.ts";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
@@ -245,4 +247,71 @@ test("the Library, Favourites and player show the same hearts", async ({ page })
   await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "true");
   await heart("Track 2 of Album 02").click();
   await expect(heart("Track 2 of Album 02")).toHaveAttribute("aria-pressed", "false");
+});
+
+/** How far a tab is from the edge of the window. Its focus outline takes 4 pixels. */
+const roomFor = (chosen: Locator) =>
+  chosen.evaluate((one) => {
+    const { left, right } = one.getBoundingClientRect();
+    return Math.min(left, document.documentElement.clientWidth - right);
+  });
+
+test("a row of tabs stays on one line, and scrolls until the chosen one is in view", async ({
+  page,
+}) => {
+  await routeAudiobookshelf(page);
+  await openShell(page, "/settings");
+  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await signInForBooks(page);
+  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await page.getByRole("link", { name: "Library" }).click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await enlargeText(page);
+
+  const row = (name: string) => page.getByRole("tablist", { name });
+  const tab = (list: string, name: string) => row(list).getByRole("tab", { name });
+  /** All on one line, in a row that a cut-off tab leaves at the edges of the window. */
+  async function expectOneLine(name: string) {
+    const tops = await row(name)
+      .getByRole("tab")
+      .evaluateAll((tabs) => tabs.map((one) => one.getBoundingClientRect().top));
+    expect(new Set(tops).size, name).toBe(1);
+    expect(await row(name).boundingBox(), name).toMatchObject({ x: 0, width: 320 });
+    expect(await tooWide(page), name).toBe(0);
+  }
+
+  await tab("Medium", "Music").click();
+  await expectOneLine("Medium");
+  await expectOneLine("View");
+  await tab("View", "Albums").focus();
+  await pressTimes(page, "ArrowRight", 5);
+  const favourites = tab("View", "Favourites");
+  await expect(favourites).toBeFocused();
+  await expect.poll(() => roomFor(favourites)).toBeGreaterThanOrEqual(4);
+  await page.keyboard.press("Enter");
+  await expectOneLine("Favourites");
+  await tab("Favourites", "Artists").click();
+  await expect.poll(() => roomFor(tab("Favourites", "Artists"))).toBeGreaterThanOrEqual(4);
+
+  await page.getByRole("link", { name: "Search" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await expectOneLine("Medium");
+  await tab("Medium", "Shows").click();
+  await expect.poll(() => roomFor(tab("Medium", "Shows"))).toBeGreaterThanOrEqual(4);
+
+  // The rows are drawn again, with the tabs that were chosen.
+  await page.goBack();
+  for (const [list, name] of [
+    ["Medium", "Music"],
+    ["View", "Favourites"],
+    ["Favourites", "Artists"],
+  ] as const) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- They are on the same page.
+    await expect(tab(list, name)).toHaveAttribute("aria-selected", "true");
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await expect.poll(() => roomFor(tab(list, name)), list).toBeGreaterThanOrEqual(4);
+  }
+  await page.goForward();
+  await expect(tab("Medium", "Shows")).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => roomFor(tab("Medium", "Shows"))).toBeGreaterThanOrEqual(4);
 });

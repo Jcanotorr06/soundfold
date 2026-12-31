@@ -7,8 +7,7 @@ import {
   mediumToBrowse,
   sourceKindOf,
 } from "@soundfold/core";
-import { libraryHeading } from "@soundfold/text";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { Text } from "../components/text.tsx";
@@ -22,7 +21,7 @@ import { settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
 import { Books } from "./books.tsx";
-import { ChoiceRow } from "./choice-row.tsx";
+import { ChoiceRow, mediumOption } from "./choice-row.tsx";
 import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
 import { LibraryTop, SortRow, SortSelect, ViewHeader, type ViewProps } from "./library-views.tsx";
@@ -39,13 +38,16 @@ export function LibraryScreen() {
   const last = useSetting((state) => state.libraryMedium);
   const mediums = connectedMediums(music.state, spoken.state);
   const medium = mediumToBrowse(mediums, last);
+  const scrolledRef = useRef(0);
   // With one Medium there is nothing to choose.
   const choice = mediums.length > 1 && (
     <View className="mt-8">
       <ChoiceRow
         name={t`Medium`}
+        testID="mediums"
         value={medium}
-        options={mediums.map((value) => ({ value, label: libraryHeading(value) }))}
+        options={mediums.map(mediumOption)}
+        scrolledRef={scrolledRef}
         onChange={(libraryMedium) => void run(settings.change({ libraryMedium }))}
       />
     </View>
@@ -78,6 +80,7 @@ function Music({ children }: { readonly children: ReactNode }) {
   const { t } = useLingui();
   const [view, setView] = useState<LibraryView>("albums");
   const [order, setOrder] = useState<AlbumOrder>("name");
+  const scrolledRef = useRef(0);
   // Only albums have a year of their own.
   const shared = order === "year" ? "name" : order;
   const top = (
@@ -93,6 +96,7 @@ function Music({ children }: { readonly children: ReactNode }) {
         { value: "genres", label: t`Genres` },
         { value: "favourites", label: t`Favourites` },
       ]}
+      scrolledRef={scrolledRef}
       onChange={(chosen) => {
         setView(chosen);
         // Each view starts in its usual order.

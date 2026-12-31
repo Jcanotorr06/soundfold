@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { AlbumOrder, EpisodeOrder, LibraryOrder } from "@soundfold/core";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { View } from "react-native";
 
 import { Select } from "../components/select.tsx";
@@ -22,6 +22,7 @@ export function LibraryTop<Name extends string>({
   row,
   view,
   views,
+  scrolledRef,
   onChange,
 }: {
   readonly library?: LibraryKind;
@@ -29,6 +30,8 @@ export function LibraryTop<Name extends string>({
   readonly row: ReactNode;
   readonly view: Name;
   readonly views: ReadonlyArray<{ readonly value: Name; readonly label: string }>;
+  /** How far the row of views has scrolled. */
+  readonly scrolledRef: RefObject<number>;
   readonly onChange: (view: Name) => void;
 }) {
   const { t } = useLingui();
@@ -40,9 +43,11 @@ export function LibraryTop<Name extends string>({
         {row}
         <ChoiceRow
           name={t`View`}
+          testID="views"
           look="underline"
           value={view}
           options={views}
+          scrolledRef={scrolledRef}
           onChange={onChange}
         />
       </View>

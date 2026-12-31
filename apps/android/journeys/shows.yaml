@@ -38,14 +38,12 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
     element: Épisode 2, .*2019, 20 seconds
     centerElement: true
 - back
-- scrollUntilVisible:
-    element: ^New Episodes$
-    direction: UP
-# It can still be behind the status bar.
-- swipe:
-    start: 97%, 40%
-    end: 97%, 80%
-- tapOn: ^New Episodes$
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: New Episodes
 - scrollUntilVisible:
     element: Sort by, Recently published
 - scrollUntilVisible:
