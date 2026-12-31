@@ -34,6 +34,7 @@ export {
   currentItem,
   currentSpoken,
   currentTrack,
+  hasFailed,
   isLastTrack,
   isPlaying,
   placeToRecover,

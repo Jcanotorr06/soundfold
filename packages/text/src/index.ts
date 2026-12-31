@@ -8,6 +8,7 @@ import type {
   RecoverablePlace,
   Medium,
   Notice,
+  PlayerSnapshot,
   ProblemNotice,
   Offer,
   SearchResult,
@@ -384,7 +385,34 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Saved plays were damaged. Some unsent plays may have been lost.` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
+    case "playback-stopped":
+      return {
+        message: stoppedMessage(notice),
+        ...(notice.action && { action: t`Try again` }),
+      };
   }
+}
+
+function stoppedMessage({
+  reason,
+  medium,
+  title,
+}: Extract<Notice, { type: "playback-stopped" }>): string {
+  if (reason === "several-broken")
+    return t`Playback stopped, because several Tracks in a row can't be played.`;
+  if (reason !== "sign-in-required")
+    return playbackProblem(reason, title) ?? t`“${title}” couldn't be played.`;
+  const name = sourceName(medium === "music" ? "music" : "books-and-shows");
+  return t`${name} rejected the sign-in. Sign in again in Settings.`;
+}
+
+/**
+ * What stands in place of the artist, the author or the Show while playback has a problem, on screens, the
+ * lock screen and in the car.
+ */
+export function playbackStatusText(status: PlayerSnapshot["status"]): string | undefined {
+  if (status === "reconnecting") return t`Reconnecting…`;
+  return status === "failed" ? t`Try again` : undefined;
 }
 
 /** Why an Episode's notes aren't there. */

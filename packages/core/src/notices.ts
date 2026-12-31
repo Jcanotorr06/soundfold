@@ -2,6 +2,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { createStore } from "zustand/vanilla";
 import { logOperation, logProblem } from "./observability.ts";
+import type { Medium, PlayerFailure } from "./player.ts";
 
 interface Offer {
   /** Does what the notice offers. If that can fail, it shows a notice of its own. */
@@ -45,17 +46,29 @@ export type Notice =
   /** So many Tracks couldn't be added. */
   | { readonly type: "queue-full"; readonly leftOut: number }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
-  | ({ readonly type: "track-skipped"; readonly title: string } & Failure);
+  | ({ readonly type: "track-skipped"; readonly title: string } & Failure)
+  /** It stays at its Place. The action tries again, and is missing where that can't help. */
+  | ({
+      readonly type: "playback-stopped";
+      readonly reason: PlayerFailure["reason"] | "several-broken";
+      readonly medium: Medium;
+      readonly title: string;
+    } & Partial<Offer> &
+      Failure);
+
+/** Those with a title, so what they are about has to be logged by whoever shows them. */
+const withTitle = ["track-skipped", "playback-stopped"] as const;
 
 /** Those that say that something went wrong, all with their type. */
 export type ProblemNotice = Exclude<
   Notice,
-  Offer | { readonly type: "queue-full" | "track-skipped" }
+  Offer | { readonly type: "queue-full" | (typeof withTitle)[number] }
 >;
 
 const isProblem = (notice: Notice): notice is ProblemNotice =>
-  // What skips a Track has to log that itself, because the notice has only a title and no ID.
-  !("action" in notice) && notice.type !== "queue-full" && notice.type !== "track-skipped";
+  !("action" in notice) &&
+  notice.type !== "queue-full" &&
+  !withTitle.some((type) => type === notice.type);
 
 export type ShownNotice = Notice & { readonly id: number };
 

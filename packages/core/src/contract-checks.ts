@@ -290,10 +290,14 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       yield* fixture.finishItem;
       yield* check((yield* player.snapshot).status === "failed", step);
       step = "report-stream-failure";
-      const failure = yield* Stream.runHead(
-        Stream.filter(errors, (event) => event.type === "failure"),
+      const told = yield* Stream.runCollect(
+        Stream.takeUntil(errors, (event) => event.type === "failure"),
       );
-      yield* check(Option.isSome(failure) && failure.value.error.reason === "connection", step);
+      const failure = told.at(-1);
+      yield* check(failure?.type === "failure" && failure.error.reason === "connection", step);
+      step = "report-that-it-stopped-before-why";
+      const stopped = told.findLast((event) => event.type === "state");
+      yield* check(stopped?.type === "state" && stopped.state.status === "failed", step);
       step = "return-typed-player-failure";
       const retry = yield* Effect.result(player.play);
       yield* check(Result.isFailure(retry) && retry.failure.reason === "connection", step);

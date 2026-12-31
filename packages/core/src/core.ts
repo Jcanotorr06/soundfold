@@ -13,13 +13,15 @@ import {
   Player,
   PlayerFailure,
   type RemoteCommand,
+  silenceLimits,
 } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
   type BookBookmark,
   type QueueSharing,
-  type SourceFailure,
+  type SourceEffect,
+  SourceFailure,
   type SpokenItem,
   type SpokenMedia,
   type BooksAndShowsSourceService,
@@ -68,6 +70,27 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
       return new PlayerFailure({ reason: "unavailable" });
   }
 }
+
+/**
+ * What is wrong with a Source, if anything is. Only a check with the account can tell, because Navidrome
+ * answers a request for audio in the same way when the file is gone and when the sign-in is rejected.
+ */
+const askSource = (source: { readonly checkReachability?: SourceEffect<void> } | undefined) =>
+  (source?.checkReachability ?? Effect.void).pipe(
+    Effect.timeoutOrElse({
+      duration: silenceLimits.server,
+      orElse: () => Effect.fail(new SourceFailure({ reason: "unreachable" })),
+    }),
+    Effect.as(undefined),
+    // Whatever it answers instead, the file isn't to blame.
+    Effect.catch(({ reason }) =>
+      Effect.succeed(
+        new PlayerFailure({
+          reason: reason === "sign-in-required" ? "sign-in-required" : "connection",
+        }),
+      ),
+    ),
+  );
 
 /** Nothing if the Source can't share it. */
 const queueSharingOf = (source: typeof MusicSource.Service): QueueSharing | undefined => {
@@ -139,6 +162,10 @@ export const startCore = Effect.gen(function* () {
       ),
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
+    (medium) =>
+      medium === "music"
+        ? askSource(Option.getOrUndefined(music))
+        : askSource(Option.getOrUndefined(booksAndShows)),
   );
   /** For what the listener does with something that goes on playing, other than changing the Queue. */
   const takingOver = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
@@ -331,10 +358,7 @@ export const startCore = Effect.gen(function* () {
       case "sleep-timer":
         return listening.showSleepTimer(event.timer);
       case "failure":
-        return Effect.andThen(
-          logPlaybackFailure(event.error),
-          Effect.sync(() => listening.fail(event.error)),
-        );
+        return listening.followFailure(event.error, logPlaybackFailure);
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
         return remote(event.command).pipe(

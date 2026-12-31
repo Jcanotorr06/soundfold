@@ -23,9 +23,11 @@ import {
   type RecentQueue,
   type TrackListening,
 } from "./music-queue.ts";
+import type { Notice } from "./notices.ts";
 import { logProblem } from "./observability.ts";
 import {
   idlePlayer,
+  isAboutFile,
   type Medium,
   mediums,
   type PlaybackItem,
@@ -200,6 +202,10 @@ export function sleepTimerEnd(
 export const isLastTrack = ({ queue, player, repeat }: ListeningState) =>
   queue === undefined || (repeat !== "queue" && player.index + 1 >= queue.length);
 
+/** Whether playback stopped because of a problem, so that Play tries again. */
+export const hasFailed = ({ player, isChecking }: ListeningState) =>
+  player.status === "failed" && !isChecking;
+
 /** Whether something is meant to be heard, also while the connection is down. */
 export const isPlaying = ({ player: { status } }: Pick<ListeningState, "player">) =>
   status === "playing" || status === "reconnecting";
@@ -229,6 +235,10 @@ export const playedShare = ({
 
 /** While something plays, its Place is saved each time it has moved this far. */
 const SAVE_EVERY_SECONDS = 5;
+/** Something bigger is wrong when this many Tracks in a row are broken. */
+const MOST_BROKEN = 3;
+/** The cause of the notice that playback stopped. There is one at a time. */
+const STOPPED = "playback";
 /** A cover for the lock screen isn't worth a longer silence. */
 const COVER_WAIT = "500 millis";
 
@@ -426,6 +436,8 @@ export const startListening = Effect.fnUntraced(function* (
   resolve: PlaybackPlan["resolve"],
   upNext?: Pick<Effect.Success<ReturnType<typeof startUpNext>>, "state" | "edit">,
   sharing?: QueueSharing,
+  /** What is wrong with the Source of a Medium, if anything is. */
+  askSource: (medium: Medium) => Effect.Effect<PlayerFailure | undefined> = () => Effect.undefined,
 ) {
   const scope = yield* Effect.scope;
   const player = yield* Player;
@@ -540,6 +552,12 @@ export const startListening = Effect.fnUntraced(function* (
   /** Where this device was before it went on from another one's Place, and how much was heard since. */
   let continued: Continued | undefined;
   let previous = initial;
+  /** Whether something was meant to be heard when the player gave up. */
+  let wasCutOff = false;
+  /** The Tracks that were broken since anything was heard, by the causes of their notices. */
+  let brokenInARow: ReadonlyArray<string> = [];
+  /** What was said to be broken and hasn't been heard since. */
+  const toldBroken = new Set<string>();
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
 
@@ -2028,10 +2046,20 @@ export const startListening = Effect.fnUntraced(function* (
     if (!currentSpoken(store.getState())) yield* drop;
   });
 
+  /** The listener has signed in again, so the notice about that has done its work. */
+  const clearSignIn = Effect.suspend(() =>
+    store.getState().playbackFailure?.reason === "sign-in-required" && notices
+      ? notices.clear(STOPPED)
+      : Effect.void,
+  );
+
   const followAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
     if (!next) return;
     // Signed in again, which can be after its Queue stopped here.
-    if (account && isSameAccount(account, next)) return yield* shared?.retry ?? Effect.void;
+    if (account && isSameAccount(account, next)) {
+      yield* clearSignIn;
+      return yield* shared?.retry ?? Effect.void;
+    }
     if (account) yield* forget;
     account = next;
     answeredAt = undefined;
@@ -2042,7 +2070,8 @@ export const startListening = Effect.fnUntraced(function* (
   });
 
   const followSpokenAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
-    if (!next || (spokenOwner && isSameAccount(spokenOwner, next))) return;
+    if (!next) return;
+    if (spokenOwner && isSameAccount(spokenOwner, next)) return yield* clearSignIn;
     if (currentSpoken(store.getState())) {
       yield* refreshPlace;
       yield* leaveSpoken;
@@ -2067,6 +2096,7 @@ export const startListening = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       // Another run of the app can't do it.
       yield* device?.notices.clear("queue-replaced") ?? Effect.void;
+      yield* notices?.clear(STOPPED) ?? Effect.void;
       yield* forgetWayBack;
       yield* forgetContinued;
       yield* Effect.ignore(player.pause);
@@ -2356,6 +2386,119 @@ export const startListening = Effect.fnUntraced(function* (
   });
   /** Before any was heard, this can go on with another Medium. */
   const play = playCurrent(false);
+
+  /** One notice for whatever stopped it. Playing again takes that away. */
+  const tellStopped = Effect.fnUntraced(function* (
+    { medium, title }: PlaybackItem,
+    reason: Extract<Notice, { type: "playback-stopped" }>["reason"],
+  ) {
+    brokenInARow = [];
+    if (!notices) return;
+    // It has come back, however soon that is.
+    yield* notices.clear(STOPPED);
+    const tryAgain = play.pipe(Effect.catch((error) => logProblem("player.try-again", { error })));
+    yield* notices.show({
+      type: "playback-stopped",
+      cause: STOPPED,
+      reason,
+      medium,
+      title,
+      // Signing in comes first.
+      ...(reason === "sign-in-required" ? {} : { action: tryAgain }),
+    });
+  });
+
+  /** Goes on with the Track after a broken one, or ends the Queue. */
+  const skipBroken = Effect.fnUntraced(function* (item: PlaybackItem, index: number) {
+    const cause = `track:${item.id}`;
+    const inARow = [...brokenInARow, cause];
+    if (inARow.length >= MOST_BROKEN) {
+      for (const one of inARow) {
+        toldBroken.delete(one);
+        yield* notices?.clear(one) ?? Effect.void;
+      }
+      return yield* tellStopped(item, "several-broken");
+    }
+    brokenInARow = inARow;
+    toldBroken.add(cause);
+    yield* notices?.show({ type: "track-skipped", cause, title: item.title }) ?? Effect.void;
+    const { queue = [], repeat } = store.getState();
+    const next = index + 1 < queue.length ? index + 1 : repeat === "queue" ? 0 : undefined;
+    if (next !== undefined) return yield* together(player.skipTo(next), player.play);
+    yield* cancelSleepEnd;
+    choose(orderAt(index), "ended");
+    yield* keep();
+    yield* player.pause;
+  });
+
+  /** Finds out whether the file or its Source is to blame, and skips a Track or stops. */
+  const examine = Effect.fnUntraced(function* (
+    error: PlayerFailure,
+    item: PlaybackItem,
+    log: (error: PlayerFailure) => Effect.Effect<void>,
+  ) {
+    const { item: shownItem } = store.getState().player;
+    const found = yield* checking(askSource(item.medium)).pipe(
+      Effect.onInterrupt(() => log(error)),
+    );
+    const reason = found?.reason ?? error.reason;
+    const { detail } = error;
+    const cause = found ? new PlayerFailure({ reason, item, ...(detail && { detail }) }) : error;
+    yield* log(cause);
+    const { player: now, queue } = store.getState();
+    // Another item was chosen meanwhile, or this one was tried again.
+    if (now.status !== "failed" || now.item !== shownItem) return;
+    const index = items?.indexOf(item) ?? -1;
+    if (!found && queue && index >= 0) return yield* skipBroken(item, index);
+    fail(cause);
+    yield* tellStopped(item, reason);
+  });
+
+  /** Decides what comes of it when the player gave up. docs/failures-and-diagnostics.md#playback-stops */
+  const followFailure = Effect.fnUntraced(function* (
+    error: PlayerFailure,
+    log: (error: PlayerFailure) => Effect.Effect<void>,
+  ) {
+    fail(error);
+    const { player: now } = store.getState();
+    const item = error.item ?? now.item;
+    // One that only failed to load while paused is looked into when the listener plays it.
+    if (!item || !items?.includes(item) || now.status !== "failed" || !wasCutOff)
+      return yield* log(error);
+    if (isAboutFile(error)) {
+      // The player must be heard meanwhile, so nobody waits for it.
+      const work = Effect.ignore(start(examine(error, item, log)), { log: false });
+      yield* Effect.forkIn(work, scope, { startImmediately: true });
+      return;
+    }
+    yield* log(error);
+    yield* tellStopped(item, error.reason);
+  });
+
+  /** Something is heard, so what was wrong with it is over. */
+  const forgetBroken = Effect.fnUntraced(function* (now: PlayerSnapshot) {
+    if (
+      !isPlaying({ player: now }) ||
+      now.item !== previous.item ||
+      now.positionRevision !== previous.positionRevision ||
+      now.positionSeconds <= previous.positionSeconds
+    )
+      return;
+    brokenInARow = [];
+    const cause = `track:${now.item?.id}`;
+    if (now.item?.medium === "music" && toldBroken.delete(cause))
+      yield* notices?.clear(cause) ?? Effect.void;
+  });
+
+  // Also when something else takes its place.
+  if (notices)
+    yield* changesOf(store, (state) => state.playbackFailure === undefined).pipe(
+      Stream.changes,
+      Stream.runForEach(() =>
+        store.getState().playbackFailure === undefined ? notices.clear(STOPPED) : Effect.void,
+      ),
+      Effect.forkScoped({ startImmediately: true }),
+    );
 
   const setSleepTimer = Effect.fnUntraced(function* (choice: SleepTimerChoice) {
     if (choice === "off") return yield* player.setSleepTimer(undefined);
@@ -2712,6 +2855,7 @@ export const startListening = Effect.fnUntraced(function* (
     state: { getState: store.getState, subscribe: store.subscribe },
     retryProgress: progressSync?.signal ?? Effect.void,
     fail,
+    followFailure,
     lookElsewhere,
     retryQueue: shared?.retry ?? Effect.void,
     /** After a command that changes neither the Queue nor whether it plays, which it notices by itself. */
@@ -2746,12 +2890,15 @@ export const startListening = Effect.fnUntraced(function* (
           if (spoken && !isPlaying({ player: before }))
             yield* progressSync?.claim(mediaOf(spoken)) ?? Effect.void;
         }
+        if (state.status === "failed" && before.status !== "failed")
+          wasCutOff = isPlaying({ player: before });
         store.setState({
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
         });
         if (store.getState().queue && isPlaying({ player: state }))
           queueLeftAt = queueUsedAt = yield* Clock.currentTimeMillis;
+        yield* forgetBroken(state);
         yield* countWayBack(state);
         yield* countPlay(state);
         yield* keep();

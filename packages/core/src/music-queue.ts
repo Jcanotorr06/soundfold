@@ -30,7 +30,7 @@ export interface MusicOnDeviceService {
   readonly settings: Pick<StoreApi<Pick<Settings, "replayGain">>, "getState" | "subscribe">;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
-    readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly clear: (cause: string) => Effect.Effect<void>;
     readonly isHeld?: (type: Notice["type"]) => boolean;
   };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;

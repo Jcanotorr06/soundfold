@@ -100,7 +100,7 @@ export interface SpokenOnDeviceService {
   readonly bookmarkTitle?: (spot: BookmarkSpot) => string;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
-    readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly clear: (cause: string) => Effect.Effect<void>;
     readonly isHeld?: (type: Notice["type"]) => boolean;
   };
 }

@@ -28,7 +28,10 @@ export function recentProblems(
       error === "PlayerFailure" &&
       item === undefined &&
       playerProblems.some(
-        (other) => other.reason === reason && Math.abs(other.until - until) <= AT_ONCE_MILLIS,
+        (other) =>
+          // The player's own is written once the Source was asked, and can then name another reason.
+          (other.reason === reason || reason === "unavailable") &&
+          Math.abs(other.until - until) <= AT_ONCE_MILLIS,
       );
     if (isToldBetter) continue;
     const key = JSON.stringify([wordsOf(entry), item]);

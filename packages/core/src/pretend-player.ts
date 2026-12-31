@@ -208,6 +208,14 @@ export const makePretendPlayer = Effect.gen(function* () {
   return {
     player,
     advance,
+    /** Gives up, as after a lost connection. It can be about an item that is loaded ahead. */
+    fail: (reason: PlayerFailure["reason"], index = state.index) =>
+      Effect.gen(function* () {
+        const item = index === state.index ? undefined : plan?.items[index];
+        const error = new PlayerFailure({ reason, ...(item && { item }) });
+        yield* publish({ ...state, status: "failed" });
+        yield* PubSub.publish(events, { type: "failure", error });
+      }),
     press: (command: RemoteCommand) =>
       Effect.asVoid(PubSub.publish(events, { type: "remote", command })),
   };

@@ -1,4 +1,3 @@
-import { t } from "@lingui/core/macro";
 import {
   audioReplyFailure,
   defaultSkips,
@@ -20,6 +19,7 @@ import {
   sleepFadeSeconds,
   type SleepTimer,
 } from "@soundfold/core";
+import { playbackStatusText } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import { fetch } from "expo/fetch";
 import { AppState } from "react-native";
@@ -399,12 +399,7 @@ export async function startAndroidEngine(
     if (same) return;
     // The library drops the words when the Track changes.
     const shown = state.index === published.index ? words : undefined;
-    words =
-      state.status === "reconnecting"
-        ? t`Reconnecting…`
-        : state.status === "failed"
-          ? t`Try again`
-          : undefined;
+    words = playbackStatusText(state.status);
     if (words !== shown) updateNowPlaying(words === undefined ? null : { artist: words });
     published = state;
     emit({ type: "state", state });
@@ -550,6 +545,8 @@ export async function startAndroidEngine(
   function fail(error: PlayerFailure) {
     stopped = error;
     pause();
+    // The core has to know first that it stopped.
+    publish();
     emit({ type: "failure", error });
   }
 

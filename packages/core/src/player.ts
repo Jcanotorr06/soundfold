@@ -142,6 +142,7 @@ export type RemoteCommand =
 export type PlayerEvent =
   | { readonly type: "state"; readonly state: PlayerSnapshot }
   | { readonly type: "sleep-timer"; readonly timer: SleepTimer | undefined }
+  /** It gave up. If that is about what plays, a state that says so comes first. */
   | { readonly type: "failure"; readonly error: PlayerFailure }
   | { readonly type: "remote"; readonly command: RemoteCommand };
 
@@ -217,6 +218,10 @@ export const silenceLimits = {
   server: 10_000,
 } as const;
 
+/** Whether it seems to be the file's fault. Only its Source can tell, so that has to be asked first. */
+export const isAboutFile = ({ reason }: PlayerFailure) =>
+  reason === "media-missing" || reason === "unsupported-media" || reason === "unavailable";
+
 /**
  * Why a server's reply to a request for audio is no audio, if it isn't. Every player and download has to
  * ask this, because Navidrome also answers "200 OK" when something went wrong, with a document that says
@@ -229,7 +234,8 @@ export function audioReplyFailure(
   const failure = (reason: PlayerFailure["reason"]) => new PlayerFailure({ reason });
   if (status === 401 || status === 403) return failure("sign-in-required");
   if (status === 404 || status === 410) return failure("media-missing");
-  if (status >= 500) return failure("connection");
+  // The last two ask to try again later, which says nothing about the file.
+  if (status >= 500 || status === 408 || status === 429) return failure("connection");
   if (status < 200 || status > 299 || /json|xml|^text\//u.test(contentType ?? ""))
     return failure("unavailable");
   return undefined;
