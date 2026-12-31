@@ -10,7 +10,7 @@ import { currentItem } from "./listening.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
-import { type Medium, Player } from "./player.ts";
+import { type Medium, type PlaybackItem, Player, PlayerFailure } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServerWith } from "./pretend-server.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
@@ -108,6 +108,7 @@ export const openDevice = Effect.fnUntraced(function* (
     music: changeMusic = (source) => source,
     spoken: changeSpoken = (source) => source,
     shelf = createStore<ReadonlyArray<Book>>(() => books),
+    failsOn = () => undefined,
   }: {
     /** That of an earlier run, to restart it. */
     readonly storage?: StorageService;
@@ -115,6 +116,8 @@ export const openDevice = Effect.fnUntraced(function* (
     readonly spoken?: (source: BooksAndShowsSourceService) => BooksAndShowsSourceService;
     /** The Books that the library has by now. */
     readonly shelf?: Pick<ReturnType<typeof makeShelf>, "getState" | "subscribe">;
+    /** Why the player can't play an item, if it can't. */
+    readonly failsOn?: (item: PlaybackItem) => PlayerFailure["reason"] | undefined;
   } = {},
 ) {
   const [music, spoken] = [server.music(), server.booksAndShows()];
@@ -153,7 +156,20 @@ export const openDevice = Effect.fnUntraced(function* (
   const media = { files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }] } as const;
   const covers = { shown: () => undefined, load: () => Effect.succeed("device://cover") };
   const core = yield* startCore.pipe(
-    Effect.provideService(Player, device.player),
+    Effect.provideService(Player, {
+      ...device.player,
+      prepare: (plan) =>
+        device.player.prepare({
+          ...plan,
+          resolve: (item) => {
+            const reason = failsOn(item);
+            // Never at once, because a real player looks it up while it is told to play.
+            return reason
+              ? Effect.andThen(Effect.yieldNow, Effect.fail(new PlayerFailure({ reason })))
+              : plan.resolve(item);
+          },
+        }),
+    }),
     Effect.provideService(MusicSource, musicSource),
     Effect.provideService(BooksAndShowsSource, {
       ...spokenSource,

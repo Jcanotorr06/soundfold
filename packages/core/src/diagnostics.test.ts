@@ -365,10 +365,14 @@ it.effect("the recent problems group what is told alike, and tell what fails tog
         entry(30, "server.one"),
         entry(40, "player.failed", { ...played, item }),
         entry(40, "command.play", played),
+        // Its Source was asked first, and named another reason.
+        entry(50, "command.play", played),
+        entry(50.15, "player.failed", { error: "PlayerFailure", reason: "connection", item }),
       ],
       ({ operation }) => (operation === "for.developers" ? undefined : operation.split(".")[0]),
     );
     expect(problems.map(({ from, until }) => [from / 60_000, until / 60_000])).toEqual([
+      [50.15, 50.15],
       [40, 40],
       [30, 30],
       [0, 5],

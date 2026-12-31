@@ -69,7 +69,7 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 Two sign-ins to Navidrome also share a Queue under two device names, and tell each other's playing apart.
 
-The Navidrome fixture tests also read play counts after dropping a submission reply and after an "ok" for a missing Track. They check that the next play still goes through and that Soundfold sends each submission only once.
+The Navidrome fixture tests also check that a key that is rejected during playback shows as a sign-in problem, and that a Track the server doesn't have is skipped. They read play counts after dropping a submission reply and after an "ok" for a missing Track. They check that the next play still goes through and that Soundfold sends each submission only once.
 
 Navidrome's fixtures have a playlist of the listener's own, a smart one, and a public one by `fixture-admin`. Before each Android journey round, the fixtures clear the test account's favourites and restore its own playlist to the original Tracks. The tests make other playlists and delete them again. They add 12,000 Tracks in parts, losing one of the replies, and check that a request over Navidrome's limit changes nothing.
 

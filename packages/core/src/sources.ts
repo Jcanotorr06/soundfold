@@ -417,13 +417,15 @@ export type QueueSharing = Pick<
   "readQueue" | "saveQueue" | "readNowPlaying" | "reportNowPlaying" | "reportStopped" | "clockAhead"
 >;
 /** What the core uses of a music Source. Playback alone also works, as in player checks. */
-type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> & Partial<QueueSharing>;
+type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
+  Partial<QueueSharing & Pick<MusicSourceService, "checkReachability">>;
 export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
 /** What the core uses of a spoken Source. Playback alone also works in player checks. */
 type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
   Partial<
     Pick<
       BooksAndShowsSourceService,
+      | "checkReachability"
       | "readProgress"
       | "readAllProgress"
       | "clockAhead"

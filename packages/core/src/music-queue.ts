@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 import type { RunningMusicLibrary } from "./music-library.ts";
-import type { Notice } from "./notices.ts";
+import type { Notice, NoticeCause } from "./notices.ts";
 import type { PlaybackStart, Repeat } from "./player.ts";
 import type { QueueOrder } from "./queue-order.ts";
 import type { Settings } from "./settings.ts";
@@ -30,7 +30,7 @@ export interface MusicOnDeviceService {
   readonly settings: Pick<StoreApi<Pick<Settings, "replayGain">>, "getState" | "subscribe">;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
-    readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
+    readonly clear: (cause: NoticeCause) => Effect.Effect<void>;
     readonly isHeld?: (type: Notice["type"]) => boolean;
   };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;

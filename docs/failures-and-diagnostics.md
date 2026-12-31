@@ -48,7 +48,7 @@ A browser hides the reason for a failed request. There, Settings lists the likel
 1. Show "Reconnecting…" and carry on by itself if the connection returns in time. The limit is 12 seconds if the item never started, or 2 minutes of silence if it had been playing.
 2. After that, pause, keep the Place and offer **Try again**. Playback never starts by itself later, even if the server comes back.
 
-The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
+“Reconnecting…”, and after the limit “Try again”, stand in place of the artist, the author or the Show. That is so in the player, the bottom bar, the current item on Home, the lock screen, the browser's media controls and the car. A notice also says why it stopped and offers **Try again**, and the play button does the same. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
 
 A Book or an Episode can take longer to start, because the player may first [read a long MP3 up to the Place](playback-engines.md#android-playback). While that arrives, the 12 seconds don't run.
 
@@ -64,10 +64,16 @@ In Chromium and Firefox, a cut of 100 seconds during playback carried on from th
 
 The Source works, but this file is missing or can't be played.
 
-- **Track:** skip it with a notice, such as "Skipped 'Title': the file can't be played". After three in a row, stop, because something bigger is wrong.
+- **Track:** skip it with a notice, such as "Skipped 'Title': the file can't be played". After three in a row, stop, because something bigger is wrong. One notice then replaces the others. A Track that breaks partway counts too. A broken last Track ends the Queue. A [sleep timer](listening.md#sleep-timer) that would have ended by then, or with that Track, still stops the music.
 - **Book or Episode:** stop, keep the Place and say why. Never skip part of a story.
 
 **Ask the Source before calling a Track broken.** Navidrome answers a failed stream with [HTTP 200 and an error document](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/api.go), so a rejected key looks like audio that can't be played. Downloads need the same check, or the error document is saved as audio.
+
+The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
+
+Something that only failed to load while it was paused gives no notice, and nothing is skipped until the listener plays it. If the phone slept during the check, playback stops instead of going on with the next Track much later.
+
+While the Source is asked, usually for less than a second, the lock screen, the browser's media controls and the car already show “Try again”. The app waits for the answer.
 
 ## A Download stalls
 

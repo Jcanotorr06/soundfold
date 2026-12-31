@@ -1216,6 +1216,10 @@ msgstr "Play {title}"
 msgid "Play next"
 msgstr "Play next"
 
+#: packages/text/src/index.ts
+msgid "Playback stopped, because several Tracks in a row can't be played."
+msgstr "Playback stopped, because several Tracks in a row can't be played."
+
 #: apps/web/src/library/track-table.tsx
 msgid "Played"
 msgstr "Played"
@@ -1330,7 +1334,7 @@ msgstr "Recently played"
 msgid "Recently published"
 msgstr "Recently published"
 
-#: apps/android/src/playback/android-engine.ts
+#: packages/text/src/index.ts
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
@@ -1965,10 +1969,14 @@ msgid "Tracks"
 msgstr "Tracks"
 
 #: apps/android/src/library/episode-notes.tsx
-#: apps/android/src/playback/android-engine.ts
+#: apps/android/src/playback/player-controls.tsx
+#: apps/android/src/shell/listening-lines.tsx
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/library/episode-notes.tsx
+#: apps/web/src/player/player-controls.tsx
+#: apps/web/src/shell/listening-lines.tsx
 #: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
 msgid "Try again"
 msgstr "Try again"
 

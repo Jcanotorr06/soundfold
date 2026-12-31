@@ -1,4 +1,5 @@
 import { type DiagnosticsEntry, TOGETHER } from "./diagnostics.ts";
+import { silenceLimits } from "./player.ts";
 
 /** One problem in Settings → Diagnostics. Entries that come down to the same are one. */
 export type RecentProblem = {
@@ -10,6 +11,8 @@ export type RecentProblem = {
 
 /** What fails together is noted within this time. */
 const AT_ONCE_MILLIS = 2000;
+/** Asking a Source about a broken file takes no longer than this. */
+const ASKING_MILLIS = silenceLimits.neverStarted;
 
 /** What went wrong lately, the latest first. */
 export function recentProblems(
@@ -28,7 +31,10 @@ export function recentProblems(
       error === "PlayerFailure" &&
       item === undefined &&
       playerProblems.some(
-        (other) => other.reason === reason && Math.abs(other.until - until) <= AT_ONCE_MILLIS,
+        (other) =>
+          (other.reason === reason && Math.abs(other.until - until) <= AT_ONCE_MILLIS) ||
+          // The player's own is written once the Source was asked, and can then name another reason.
+          (other.until >= until && other.until - until <= ASKING_MILLIS),
       );
     if (isToldBetter) continue;
     const key = JSON.stringify([wordsOf(entry), item]);

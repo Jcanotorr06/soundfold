@@ -53,6 +53,7 @@ import {
   useCurrentEpisode,
   useCurrentTrack,
   useListening,
+  useStatusText,
 } from "./use-player.ts";
 
 const GUTTER = 24;
@@ -198,6 +199,7 @@ function Playing({
   readonly extraList?: { readonly name: string; readonly content: ReactNode };
 }) {
   const address = useCover(coverId, library);
+  const status = useStatusText();
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const [open, showList] = useState<"main" | "extra">();
@@ -235,7 +237,7 @@ function Playing({
         </Text>
         {besideTitle}
       </View>
-      <Text className="mt-2 text-title text-muted-foreground">{secondLine}</Text>
+      <Text className="mt-2 text-title text-muted-foreground">{status ?? secondLine}</Text>
       {children}
       <View className="mt-6">
         <ProgressLine />

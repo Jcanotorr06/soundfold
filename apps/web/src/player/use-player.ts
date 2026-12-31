@@ -1,5 +1,5 @@
-import { currentChapter, currentTrack, type ListeningState } from "@soundfold/core";
-import { chapterText } from "@soundfold/text";
+import { currentChapter, currentTrack, type ListeningState, shownStatus } from "@soundfold/core";
+import { chapterText, playbackStatusText } from "@soundfold/text";
 import { useSyncExternalStore } from "react";
 
 import { activeTab } from "../start-up.ts";
@@ -48,3 +48,6 @@ export function useChapterName() {
 }
 
 export const useCurrentTrack = () => useListening(currentTrack);
+
+/** What stands in place of the artist, the author or the Show while playback has a problem. */
+export const useStatusText = () => useListening((state) => playbackStatusText(shownStatus(state)));

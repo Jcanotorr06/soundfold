@@ -21,6 +21,7 @@ import {
   useCurrentEpisode,
   useCurrentTrack,
   useListening,
+  useStatusText,
 } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
@@ -144,6 +145,7 @@ function Bar({
   const [cover, isTextLarger] = useLargerText<HTMLAnchorElement>();
   const section = useKeptFocus<HTMLElement>();
   const hasParked = useParked().length > 0;
+  const status = useStatusText();
   const { columnsClassName, whoClassName, secondRowClassName, buttonsClassName } =
     layouts[library === undefined ? "music" : "spoken"][hasParked ? "withParked" : "alone"];
   const line = isTextLarger ? "" : "max-md:truncate";
@@ -167,7 +169,7 @@ function Bar({
           </Link>
           <div className="min-w-0 wrap-anywhere">
             <p className={`text-caption font-bold ${line}`}>{title}</p>
-            <p className={`text-caption text-muted-foreground ${line}`}>{secondLine}</p>
+            <p className={`text-caption text-muted-foreground ${line}`}>{status ?? secondLine}</p>
           </div>
         </div>
         <PlayerControls collapsed />

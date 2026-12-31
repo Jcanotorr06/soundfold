@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import {
   type AudioCapabilities,
+  audioReplyFailure,
   checkMusicLibrary,
   checkMusicFavourites,
   checkMusicPlaylists,
@@ -9,13 +10,19 @@ import {
   checkSourceConnection,
   makeFetchNetwork,
   makePretendCovers,
+  makePretendPlayer,
   makePretendStorage,
   NetworkFailure,
   type NetworkService,
+  MusicOnDevice,
+  MusicSource,
   type Notice,
+  Player,
+  startCore,
   startMusicLibrary,
   startSourceConnection,
   type SourceSignIn,
+  type Track,
 } from "@soundfold/core";
 import { makeNavidrome } from "@soundfold/sources";
 import * as Deferred from "effect/Deferred";
@@ -515,4 +522,94 @@ fixture("says so when Navidrome silently leaves out what was added", () =>
     expect(notices).toEqual(["playlist-refused"]);
     expect((yield* source.readPlaylist(id)).trackIds).toEqual([]);
   }),
+);
+
+const withWrongKey = (text: string) => text.replaceAll(navidromeFixtureKey, "nds_wrong");
+
+/** Plays Tracks up to where a player finds out whether the server's reply is audio. */
+const playFrom = Effect.fnUntraced(function* (
+  choose: (tracks: ReadonlyArray<Track>) => ReadonlyArray<Track>,
+  /** Whether the server stops accepting the key once it has said how to play the first one. */
+  losesKey: boolean,
+) {
+  let isRejected = false;
+  const source = yield* makeNavidrome({
+    fetch: (request) =>
+      network.fetch(
+        isRejected && request.body
+          ? { ...request, body: Redacted.make(withWrongKey(Redacted.value(request.body))) }
+          : request,
+      ),
+  });
+  const key = Redacted.make(navidromeFixtureKey);
+  const session = yield* source.signIn(address, { kind: "api-key", key }, (signedIn) =>
+    Effect.succeed(signedIn),
+  );
+  const parts = yield* Stream.runCollect(source.readLibrary);
+  const tracks = choose(parts.flatMap((part) => part.tracks));
+
+  const replies: Array<string | null> = [];
+  const { player } = yield* makePretendPlayer;
+  const shown: Array<Notice> = [];
+  const account = { address, username: source.accountName(session) ?? "" };
+  const core = yield* startCore.pipe(
+    Effect.provideService(MusicSource, source),
+    Effect.provideService(MusicOnDevice, {
+      connection: {
+        getState: () => ({ source: account, storageUnavailable: false }),
+        subscribe: () => () => {},
+      },
+      covers: { shown: () => undefined, load: () => Effect.succeed("") },
+      storage: yield* makePretendStorage,
+      settings: { getState: () => ({ replayGain: "off" }), subscribe: () => () => {} },
+      notices: {
+        show: (notice) => Effect.sync(() => void shown.push(notice)),
+        clear: () => Effect.void,
+      },
+      deviceName: () => "Fixture",
+    }),
+    Effect.provideService(Player, {
+      ...player,
+      prepare: (plan) =>
+        player.prepare({
+          ...plan,
+          resolve: Effect.fnUntraced(function* (item) {
+            const media = yield* plan.resolve(item);
+            isRejected = losesKey;
+            const url = Redacted.value(media.files[0].url);
+            const reply = yield* Effect.promise(() => fetch(isRejected ? withWrongKey(url) : url));
+            yield* Effect.promise(async () => reply.body?.cancel());
+            const type = reply.headers.get("content-type");
+            replies.push(type);
+            const failure = audioReplyFailure(reply.status, type);
+            return failure ? yield* failure : media;
+          }),
+        }),
+    }),
+  );
+  yield* Effect.ignore(core.commands.player.playTracks(tracks, 0));
+  yield* settled(() => shown.length > 0);
+  return { shown, replies, player: () => core.state.getState().player };
+});
+
+fixture("a key that is rejected while playing isn't taken for a broken Track", () =>
+  Effect.gen(function* () {
+    const { shown, replies, player } = yield* playFrom((tracks) => tracks.slice(0, 3), true);
+    // It looks like a file that can't be played.
+    expect(replies).toEqual(["application/json"]);
+    expect(shown).toMatchObject([{ type: "playback-stopped", reason: "sign-in-required" }]);
+    expect(player()).toMatchObject({ index: 0, status: "failed" });
+  }).pipe(TestClock.withLive),
+);
+
+fixture("a Track that the server doesn't have is skipped", () =>
+  Effect.gen(function* () {
+    const { shown, player } = yield* playFrom(
+      ([first, second]) =>
+        first && second ? [{ ...first, id: "not-a-track", title: "Gone" }, second] : [],
+      false,
+    );
+    expect(shown).toMatchObject([{ type: "track-skipped", title: "Gone" }]);
+    yield* settled(() => player().index === 1 && player().status === "playing");
+  }).pipe(TestClock.withLive),
 );

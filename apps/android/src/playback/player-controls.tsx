@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { currentSpoken, defaultSkips, isLastTrack, willPause } from "@soundfold/core";
+import { currentSpoken, defaultSkips, hasFailed, isLastTrack, willPause } from "@soundfold/core";
 import { skipText } from "@soundfold/text";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -20,6 +20,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const run = useCommand();
   const core = useCore();
   const playing = useListening(willPause);
+  const failed = useListening(hasFailed);
   const isChecking = useListening((state) => state.isChecking) ?? false;
   const isLast = useListening(isLastTrack) ?? true;
   const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
@@ -47,7 +48,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         </ControlButton>
       )}
       <ControlButton
-        name={playing ? t`Pause` : t`Play`}
+        name={playing ? t`Pause` : failed ? t`Try again` : t`Play`}
         large={large}
         main
         busy={isChecking}

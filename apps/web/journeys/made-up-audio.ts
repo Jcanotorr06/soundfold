@@ -92,6 +92,7 @@ export async function startAudioServer(
   const open = new Set<ServerResponse>();
   const requests: Array<string> = [];
   let isDown = false;
+  let isRejecting = false;
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://audio");
     const isNavidrome = url.pathname.startsWith("/rest/");
@@ -108,6 +109,19 @@ export async function startAudioServer(
       response.writeHead(204, cors).end();
       return;
     }
+    const file = name === null ? undefined : files[name];
+    // Navidrome answers a request for audio in the same way when the file is gone.
+    if (isNavidrome && (isRejecting || (url.pathname === "/rest/stream" && !file))) {
+      const reply = {
+        status: "failed",
+        type: "navidrome",
+        serverVersion: "0.66.0",
+        error: { code: isRejecting ? 44 : 0, message: "Made up" },
+      };
+      response.writeHead(200, { ...cors, "content-type": "application/json" });
+      response.end(JSON.stringify({ "subsonic-response": reply }));
+      return;
+    }
     if (isNavidrome && url.pathname !== "/rest/stream") {
       const isCover = url.pathname === "/rest/getCoverArt";
       response.writeHead(200, {
@@ -121,7 +135,6 @@ export async function startAudioServer(
       );
       return;
     }
-    const file = name === null ? undefined : files[name];
     if (name === null || !file) {
       response.writeHead(404, cors).end();
       return;
@@ -159,6 +172,10 @@ export async function startAudioServer(
     restore: () => {
       isDown = false;
       shares.clear();
+    },
+    /** Navidrome refuses the key from now on. */
+    rejectSignIn: () => {
+      isRejecting = true;
     },
     close: async () => {
       server.closeAllConnections();

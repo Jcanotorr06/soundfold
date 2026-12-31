@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import {
   coversOf,
   currentItem,
+  hasFailed,
   type ListeningLine,
   listeningLine,
   type Medium,
@@ -32,7 +33,7 @@ import { useEndedText, useOffers } from "../player/offers.tsx";
 import { ResumeButton, useParked } from "../player/parked-covers.tsx";
 import { PlayedShape } from "../player/played-shape.tsx";
 import { PlayPauseIcon } from "../player/play-pause-icon.tsx";
-import { useCore, useListening } from "../player/use-player.ts";
+import { useCore, useListening, useStatusText } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { announce } from "./announcer.tsx";
 import { useKeptFocus } from "./page.tsx";
@@ -93,10 +94,13 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
   const positionSeconds = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
   const playing = useListening(willPause) ?? false;
+  const failed = useListening(hasFailed) ?? false;
+  const status = useStatusText();
   const isChecking = useListening((state) => state.isChecking);
   if (!core) return null;
   const { play, pause } = core.commands.player;
-  const line = listeningLine(item, positionSeconds);
+  const about = listeningLine(item, positionSeconds);
+  const line = { ...about, by: status ?? about.by };
   return (
     <BigLine
       line={line}
@@ -109,7 +113,7 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
       button={
         <Button
           size="icon-lg"
-          aria-label={playing ? t`Pause` : resumeText(line.title)}
+          aria-label={playing ? t`Pause` : failed ? t`Try again` : resumeText(line.title)}
           aria-busy={isChecking}
           onClick={() => void run(playing ? pause : play)}
         >
