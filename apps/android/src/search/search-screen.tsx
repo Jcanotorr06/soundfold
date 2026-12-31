@@ -90,7 +90,6 @@ export function SearchScreen() {
             <View className="mt-4">
               <ChoiceRow
                 name={t`Medium`}
-                kind="tab"
                 value={medium ?? everything}
                 options={[
                   { value: everything, label: t`All` },

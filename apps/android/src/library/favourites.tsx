@@ -21,6 +21,7 @@ export function Favourites({
   readonly order: LibraryOrder;
   /** What is above the choice of a list. */
   readonly top: ReactElement;
+  /** The button for the order, which goes beside that choice when there is room. */
   readonly sort: ReactElement;
 }) {
   const { t } = useLingui();
@@ -41,9 +42,8 @@ export function Favourites({
   const header = (
     <>
       {top}
-      <View className="px-gutter pb-4">
+      <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2 px-gutter pb-4">
         <ChoiceRow
-          kind="tab"
           name={t`Favourites`}
           value={list}
           options={[
@@ -53,8 +53,8 @@ export function Favourites({
           ]}
           onChange={show}
         />
+        <View className="ms-auto">{sort}</View>
       </View>
-      {sort}
       {isKnown && !lists?.[list].length && (
         <Text className="px-gutter text-body text-muted-foreground">{empty[list]}</Text>
       )}

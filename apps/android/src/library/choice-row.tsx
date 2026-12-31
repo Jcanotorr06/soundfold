@@ -18,18 +18,15 @@ const looks = {
   },
 } as const;
 
-/** A few options side by side, of which one is chosen. */
+/** A few options side by side, of which one is chosen. They change what the screen shows. */
 export function ChoiceRow<Value extends string>({
   name,
-  kind,
   look = "filled",
   value,
   options,
   onChange,
 }: {
   readonly name: string;
-  /** Tabs change what the screen shows. Radio buttons change how. */
-  readonly kind: "tab" | "radio";
   readonly look?: keyof typeof looks;
   readonly value: Value | undefined;
   readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
@@ -38,7 +35,7 @@ export function ChoiceRow<Value extends string>({
   const { rowClassName, className, chosen: chosenLook, other: otherLook } = looks[look];
   return (
     <View
-      accessibilityRole={kind === "tab" ? "tablist" : "radiogroup"}
+      accessibilityRole="tablist"
       accessibilityLabel={name}
       className={`flex-row flex-wrap ${rowClassName}`}
     >
@@ -48,9 +45,9 @@ export function ChoiceRow<Value extends string>({
         return (
           <Pressable
             key={option.value}
-            accessibilityRole={kind}
+            accessibilityRole="tab"
             accessibilityLabel={option.label}
-            accessibilityState={kind === "tab" ? { selected: chosen } : { checked: chosen }}
+            accessibilityState={{ selected: chosen }}
             className={`min-h-12 justify-center py-2 active:opacity-80 ${className} ${colors.className}`}
             onPress={() => onChange(option.value)}
           >

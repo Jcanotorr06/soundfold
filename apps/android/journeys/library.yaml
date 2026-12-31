@@ -8,15 +8,18 @@ name: Browses albums, opens one, and has them all at once after a restart
 - extendedWaitUntil:
     visible: La Brújula 2, Les Étincelles
     timeout: 15000
+- assertVisible: Sort by, Name
+- takeScreenshot: albums
+- tapOn: Sort by, Name
+- assertVisible: Sort by
 - assertVisible:
     text: Name
     checked: true
-- takeScreenshot: albums
+- takeScreenshot: album-orders
 # The newest one, which is last by name.
 - tapOn: Year
-- assertVisible:
-    text: Year
-    checked: true
+- assertVisible: Sort by, Year
+- assertNotVisible: Close the menu
 - scrollUntilVisible:
     element: La Brújula 2, Les Étincelles
     centerElement: true

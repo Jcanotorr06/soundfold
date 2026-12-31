@@ -6,13 +6,15 @@ import { useCSSVariable } from "uniwind";
 export function Icon({
   name,
   color = "--foreground",
+  size = 24,
 }: {
   readonly name: IconName;
   readonly color?: "--foreground" | "--muted-foreground" | "--primary" | "--primary-foreground";
+  readonly size?: number;
 }) {
   const fill = String(useCSSVariable(color));
   return (
-    <Svg viewBox={iconViewBox} width={24} height={24} fill={fill}>
+    <Svg viewBox={iconViewBox} width={size} height={size} fill={fill}>
       <Path d={iconPaths[name]} />
     </Svg>
   );

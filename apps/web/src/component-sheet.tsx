@@ -125,11 +125,16 @@ const tabs = (["default", "underline"] as const).map((variant) => (
   </Tabs>
 ));
 
-const selects = [false, true].map((disabled) => (
-  <NativeSelect key={String(disabled)} aria-label={String(disabled)} disabled={disabled}>
-    <NativeSelectOption>{String(disabled)}</NativeSelectOption>
-  </NativeSelect>
-));
+const selects = (["default", "sort"] as const).flatMap((variant) =>
+  [false, true].map((disabled) => {
+    const name = `${variant} ${disabled}`;
+    return (
+      <NativeSelect key={name} variant={variant} aria-label={name} disabled={disabled}>
+        <NativeSelectOption>{name}</NativeSelectOption>
+      </NativeSelect>
+    );
+  }),
+);
 
 const sliders = [false, true].map((disabled) => (
   <Slider

@@ -25,7 +25,7 @@ import { Books } from "./books.tsx";
 import { ChoiceRow } from "./choice-row.tsx";
 import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
-import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
+import { LibraryTop, SortRow, SortSelect, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
 import { Shows } from "./shows.tsx";
 import { TrackList } from "./track-list.tsx";
@@ -44,7 +44,6 @@ export function LibraryScreen() {
     <View className="mt-8">
       <ChoiceRow
         name={t`Medium`}
-        kind="tab"
         value={medium}
         options={mediums.map((value) => ({ value, label: libraryHeading(value) }))}
         onChange={(libraryMedium) => void run(settings.change({ libraryMedium }))}
@@ -101,17 +100,15 @@ function Music({ children }: { readonly children: ReactNode }) {
       }}
     />
   );
-  const sort = (
-    <SortRow
-      orders={view === "albums" ? albumOrders : libraryOrders}
-      order={order}
-      onChange={setOrder}
-    />
-  );
+  const sorting = {
+    orders: view === "albums" ? albumOrders : libraryOrders,
+    order,
+    onChange: setOrder,
+  };
   const header = (
     <>
       {top}
-      {sort}
+      <SortRow {...sorting} />
     </>
   );
   // Another order starts at its top.
@@ -127,7 +124,7 @@ function Music({ children }: { readonly children: ReactNode }) {
     case "genres":
       return <Genres key={order} order={shared} header={header} />;
     case "favourites":
-      return <Favourites order={shared} top={top} sort={sort} />;
+      return <Favourites order={shared} top={top} sort={<SortSelect {...sorting} />} />;
   }
 }
 

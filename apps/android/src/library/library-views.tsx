@@ -3,6 +3,7 @@ import type { AlbumOrder, EpisodeOrder, LibraryOrder } from "@soundfold/core";
 import type { ReactElement, ReactNode } from "react";
 import { View } from "react-native";
 
+import { Select } from "../components/select.tsx";
 import { Text } from "../components/text.tsx";
 import { ChoiceRow } from "./choice-row.tsx";
 import { LoadingLine } from "./loading-line.tsx";
@@ -39,7 +40,6 @@ export function LibraryTop<Name extends string>({
         {row}
         <ChoiceRow
           name={t`View`}
-          kind="tab"
           look="underline"
           value={view}
           options={views}
@@ -50,15 +50,18 @@ export function LibraryTop<Name extends string>({
   );
 }
 
-export function SortRow<Order extends AlbumOrder | EpisodeOrder>({
-  orders,
-  order,
-  onChange,
-}: {
+interface SortProps<Order> {
   readonly orders: ReadonlyArray<Order>;
   readonly order: Order;
   readonly onChange: (order: Order) => void;
-}) {
+}
+
+/** Chooses the order of a view. */
+export function SortSelect<Order extends AlbumOrder | EpisodeOrder>({
+  orders,
+  order,
+  onChange,
+}: SortProps<Order>) {
   const { t } = useLingui();
   const names: Readonly<Record<AlbumOrder | EpisodeOrder, string>> = {
     published: t`Recently published`,
@@ -68,14 +71,21 @@ export function SortRow<Order extends AlbumOrder | EpisodeOrder>({
     "recently-played": t`Recently played`,
   };
   return (
-    <View className="px-gutter pb-6">
-      <ChoiceRow
-        name={t`Sort by`}
-        kind="radio"
-        value={order}
-        options={orders.map((one) => ({ value: one, label: names[one] }))}
-        onChange={onChange}
-      />
+    <Select
+      name={t`Sort by`}
+      look="sort"
+      value={order}
+      options={orders.map((one) => ({ value: one, label: names[one] }))}
+      onChange={onChange}
+    />
+  );
+}
+
+/** The order of a view on a line of its own, below the views. */
+export function SortRow<Order extends AlbumOrder | EpisodeOrder>(props: SortProps<Order>) {
+  return (
+    <View className="items-end px-gutter pb-4">
+      <SortSelect {...props} />
     </View>
   );
 }

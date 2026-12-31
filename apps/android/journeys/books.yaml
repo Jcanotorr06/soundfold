@@ -75,13 +75,13 @@ name: Browses Books, authors, series and collections, and finds them there after
     direction: UP
 - tapOn: ^Collections$
 - scrollUntilVisible:
-    element: Recently added
+    element: Sort by, Name
+    centerElement: true
+- tapOn: Sort by, Name
 - tapOn: Recently added
 # Another order starts at the top, where the row of unfinished Books leaves no room with large text.
 - scrollUntilVisible:
-    element:
-      text: Recently added
-      checked: true
+    element: Sort by, Recently added
 - scrollUntilVisible:
     element: Fixture Collection, 2 Books
     centerElement: true
