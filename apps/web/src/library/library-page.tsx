@@ -8,10 +8,9 @@ import {
   sourceKindOf,
   trackOrders,
 } from "@soundfold/core";
-import { libraryHeading } from "@soundfold/text";
 import { useEffect, useEffectEvent } from "react";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
+import { Tabs, TabsContent, TabsList } from "#components/ui/tabs.tsx";
 
 import { RecentQueuesRow } from "../player/recent-queues.tsx";
 import { useCore } from "../player/use-player.ts";
@@ -28,6 +27,7 @@ import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
 import { libraryViews, oneOf, useLibrarySearch } from "./library-search.ts";
 import { OneList, ViewTabs } from "./library-views.tsx";
 import { LoadingLine } from "./loading-line.tsx";
+import { MediumTab } from "./medium-tab.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
 import { Shows } from "./shows-view.tsx";
 import { TrackTable } from "./track-table.tsx";
@@ -66,9 +66,7 @@ export function LibraryPage() {
         {hasChoice && (
           <TabsList aria-label={t`Medium`} className="mb-8">
             {mediums.map((connected) => (
-              <TabsTrigger key={connected} value={connected}>
-                {libraryHeading(connected)}
-              </TabsTrigger>
+              <MediumTab key={connected} medium={connected} isChosen={connected === medium} />
             ))}
           </TabsList>
         )}

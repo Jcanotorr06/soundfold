@@ -1,12 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { connectedMediums, type Medium, type SearchResult } from "@soundfold/core";
-import { libraryHeading, searchStatus } from "@soundfold/text";
+import { searchStatus } from "@soundfold/text";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
-import { ChoiceRow } from "../library/choice-row.tsx";
+import { ChoiceRow, mediumOption } from "../library/choice-row.tsx";
 import { LoadingShare } from "../library/loading-line.tsx";
 import { RowList } from "../library/row-list.tsx";
 import { ScreenHeading } from "../shell/screen.tsx";
@@ -31,6 +31,7 @@ export function SearchScreen() {
   const music = useSource("music", (status) => status?.source);
   const spoken = useSource("books-and-shows", (status) => status?.source);
   const box = useRef<TextInputInstance>(null);
+  const scrolledRef = useRef(0);
   const mediums = connectedMediums(music.state, spoken.state);
   const words = state?.words ?? "";
   const medium = state?.medium;
@@ -90,11 +91,10 @@ export function SearchScreen() {
             <View className="mt-4">
               <ChoiceRow
                 name={t`Medium`}
+                testID="mediums"
                 value={medium ?? everything}
-                options={[
-                  { value: everything, label: t`All` },
-                  ...mediums.map((value) => ({ value, label: libraryHeading(value) })),
-                ]}
+                options={[{ value: everything, label: t`All` }, ...mediums.map(mediumOption)]}
+                scrolledRef={scrolledRef}
                 onChange={(chosen) => search(words, chosen === everything ? undefined : chosen)}
               />
             </View>

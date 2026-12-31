@@ -99,6 +99,8 @@ A playlist the listener owns can also be renamed and deleted.
 
 One tab, switching between Music, Books and Shows at the top. It reopens on the Medium last browsed.
 
+A row of tabs or pills stays on one line. When it doesn't fit, it scrolls sideways to the edges of the screen, like a row of covers, and a cut-off tab shows that there is more. Choosing a tab, or going back to one, brings all of it into view, unless it is wider than the screen. In the browser and on Windows, a tab that gets keyboard focus does the same, and the row has no scrollbar. The filters in [Search](#search) work the same way.
+
 | Library | Row at the top | Views |
 | --- | --- | --- |
 | Music | Recent Queues | Albums, Artists, Tracks, Playlists, Genres, Favourites |
@@ -117,7 +119,7 @@ An Episode in a list shows when it was published, then how long it is, how much 
 
 Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year. New Episodes start with the latest published, and also sort by name or recently added. Up Next keeps its own order.
 
-One button, **Sort by**, chooses the order. It is an outlined pill with ⇅ and the current order, such as "⇅ Name", which keeps it apart from the filled pills that switch what is shown. On the phone, a screen reader says "Sort by, Name". It is at the end of its own line, below the views. In Favourites it shares the line with Tracks, Albums and Artists when there is room. On the phone it opens a sheet like an item's menu, with the current order checked, and in the browser and on Windows the browser's own list.
+One button, **Sort by**, chooses the order. It is an outlined pill with ⇅ and the current order, such as "⇅ Name", which keeps it apart from the filled pills that switch what is shown. On the phone, a screen reader says "Sort by, Name". It is at the end of its own line, below the views. In Favourites it shares the line with Tracks, Albums and Artists when there is room, and otherwise drops below them. On the phone it opens a sheet like an item's menu, with the current order checked, and in the browser and on Windows the browser's own list.
 
 In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out. On a Show's page, it holds **Unfinished only**.
 

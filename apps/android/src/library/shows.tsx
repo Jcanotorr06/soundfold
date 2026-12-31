@@ -5,7 +5,7 @@ import {
   type LibraryOrder,
   libraryOrders,
 } from "@soundfold/core";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { EpisodeList } from "./episode-list.tsx";
 import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
@@ -20,6 +20,7 @@ export function Shows({ children }: { readonly children: ReactNode }) {
   const [view, setView] = useState<"shows" | "new-episodes" | "up-next">("shows");
   const [order, setOrder] = useState<LibraryOrder>("name");
   const [episodeOrder, setEpisodeOrder] = useState<EpisodeOrder>("published");
+  const scrolledRef = useRef(0);
   const top = (
     <LibraryTop
       library="shows"
@@ -31,6 +32,7 @@ export function Shows({ children }: { readonly children: ReactNode }) {
         { value: "new-episodes", label: t`New Episodes` },
         { value: "up-next", label: t`Up Next` },
       ]}
+      scrolledRef={scrolledRef}
       onChange={(chosen) => {
         setView(chosen);
         // Each view starts in its usual order.

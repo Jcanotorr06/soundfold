@@ -9,8 +9,13 @@ name: Browses artists, genres and Tracks, and makes an artist a favourite
     visible: La Brújula 2, Les Étincelles
     timeout: 15000
 - scrollUntilVisible:
-    element: Artists
-- tapOn: Artists
+    element:
+      id: views
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Artists
 - scrollUntilVisible:
     element: Sort by, Name
     centerElement: true
@@ -44,7 +49,11 @@ name: Browses artists, genres and Tracks, and makes an artist a favourite
 - back
 - back
 - runFlow: flows/go-to-views.yaml
-- tapOn: Genres
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Genres
 - scrollUntilVisible:
     element: Folk, 2 albums
     centerElement: true
@@ -59,7 +68,11 @@ name: Browses artists, genres and Tracks, and makes an artist a favourite
 - back
 # Tapping a Track queues the whole view.
 - runFlow: flows/go-to-views.yaml
-- tapOn: ^Tracks$
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Tracks
 - scrollUntilVisible:
     element: The Départ 2, Les Étincelles, 5 seconds
     centerElement: true
@@ -88,7 +101,11 @@ name: Browses artists, genres and Tracks, and makes an artist a favourite
     element: "Favourite: Les Étincelles"
 - back
 - runFlow: flows/go-to-views.yaml
-- tapOn: Favourites
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Favourites
 - scrollUntilVisible:
     element: No favourite Tracks yet.
 - takeScreenshot: favourites

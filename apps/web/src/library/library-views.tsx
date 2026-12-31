@@ -28,7 +28,7 @@ export function ViewTabs<View extends AnyView>({
       // Each view starts in its usual order.
       onValueChange={(view) => change({ view, sort: undefined, reversed: undefined })}
     >
-      <TabsList aria-label={t`View`} className="-mx-3">
+      <TabsList aria-label={t`View`} variant="underline">
         {views.map(({ view, name }) => (
           <TabsTrigger key={view} value={view} variant="underline">
             {name}

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { LibraryOrder } from "@soundfold/core";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { Text } from "../components/text.tsx";
@@ -28,6 +28,7 @@ export function Favourites({
   const run = useCommand();
   const core = useCore();
   const [list, show] = useState<"tracks" | "albums" | "artists">("tracks");
+  const scrolledRef = useRef(0);
   const lists = useMusicLibrary((library) => library.favouriteLists(order));
   const isKnown = useMusicLibrary(
     (library) =>
@@ -45,12 +46,14 @@ export function Favourites({
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2 px-gutter pb-4">
         <ChoiceRow
           name={t`Favourites`}
+          testID="favourites"
           value={list}
           options={[
             { value: "tracks", label: t`Tracks` },
             { value: "albums", label: t`Albums` },
             { value: "artists", label: t`Artists` },
           ]}
+          scrolledRef={scrolledRef}
           onChange={show}
         />
         <View className="ms-auto">{sort}</View>

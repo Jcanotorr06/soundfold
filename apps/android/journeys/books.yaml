@@ -60,20 +60,20 @@ name: Browses Books, authors, series and collections, and finds them there after
     element: First Light, Ana Núñez
 - back
 - back
-- scrollUntilVisible:
-    element: ^Series$
-    direction: UP
-# It can still be behind the status bar.
-- swipe:
-    start: 97%, 40%
-    end: 97%, 80%
-- tapOn: ^Series$
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Series
 - scrollUntilVisible:
     element: The Voyages, 2 Books
-- scrollUntilVisible:
-    element: ^Collections$
-    direction: UP
-- tapOn: ^Collections$
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Collections
 - scrollUntilVisible:
     element: Sort by, Name
     centerElement: true

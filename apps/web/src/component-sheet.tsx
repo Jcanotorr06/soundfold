@@ -110,9 +110,10 @@ const checkboxes = (
 const tabNames = ["active", "waiting"];
 const tabs = (["default", "underline"] as const).map((variant) => (
   <Tabs key={variant} defaultValue="active">
-    <TabsList aria-label={variant}>
+    <TabsList aria-label={variant} variant={variant}>
       {tabNames.map((name) => (
         <TabsTrigger key={name} value={name} variant={variant}>
+          {variant === "default" && <Icon name="musicNotes" className="size-5 shrink-0" />}
           {name}
         </TabsTrigger>
       ))}

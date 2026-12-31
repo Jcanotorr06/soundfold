@@ -67,14 +67,12 @@ tags:
 
 # A Book of 20 seconds, with another one after it in the series.
 - openLink: soundfold://library
-- scrollUntilVisible:
-    element: ^Books$
-    direction: UP
-    timeout: 60000
-- waitForAnimationToEnd
-- tapOn:
-    text: ^Books$
-    waitToSettleTimeoutMs: 500
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Books
 - scrollUntilVisible:
     element: First Light, Ana Núñez
     centerElement: true

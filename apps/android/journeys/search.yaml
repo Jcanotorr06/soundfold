@@ -25,13 +25,15 @@ tags:
 - scrollUntilVisible:
     element: La Brújula 10, Album · Les Étincelles
 - scrollUntilVisible:
-    element: ^Books$
+    element:
+      id: mediums
     direction: UP
     centerElement: true
-- tapOn: ^Books$
-- assertVisible:
-    text: ^Books$
-    selected: true
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Books
 - scrollUntilVisible:
     element: Nothing found
 - tapOn: ^All$
