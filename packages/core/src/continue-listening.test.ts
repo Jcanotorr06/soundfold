@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
@@ -163,6 +164,8 @@ const openDevice = Effect.fnUntraced(function* (
       Effect.andThen(core.lookElsewhere),
       Effect.andThen(TestClock.adjust("1 second")),
     ),
+    /** As when a Source can be reached again. */
+    lookNow: Effect.andThen(core.lookElsewhere, TestClock.adjust("1 second")),
     notice: () => notices.state.getState().notice,
     actOnNotice: Effect.suspend(() => notices.act(notices.state.getState().notice?.id ?? 0)).pipe(
       Effect.andThen(settle),
@@ -238,7 +241,9 @@ for (const [medium, id] of mediums) {
         // It never had a Place of its own that it could go back to.
         expect(device.notice()).toBeUndefined();
       }
-      yield* late.play;
+      yield* pressPlay(late);
+      // By now it asks once more, and an empty Queue is read twice.
+      yield* TestClock.adjust("1 second");
       expect(shown(late)).toBe(`${id} playing @${back(medium, 100)}`);
     }),
   );
@@ -659,6 +664,27 @@ it.effect("a Book that the library doesn't have yet is shown once it does", () =
   }),
 );
 
+it.effect("nothing older is shown while the library still loads what was played last", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.start("music");
+    yield* pass(40, phone);
+    yield* phone.start("audiobook");
+    yield* pass(40, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    const shelf = makeShelf();
+    shelf.setState([], true);
+    const desk = yield* openDevice(server, "Desk", { shelf });
+    expect(currentItem(desk.state())).toBeUndefined();
+    shelf.setState(books, true);
+    yield* settle;
+    expect(shown(desk)).toBe("tides paused @40");
+    expect(desk.state().parked).toEqual([]);
+  }),
+);
+
 it.effect("Pause stops the check, and what the listener chooses meanwhile stays", () =>
   Effect.gen(function* () {
     const server = yield* makeServer;
@@ -690,5 +716,216 @@ it.effect("Pause stops the check, and what the listener chooses meanwhile stays"
     yield* TestClock.adjust("500 millis");
     yield* Fiber.join(playing);
     expect(shown(desk)).toBe("1 playing @100");
+  }),
+);
+
+/** Answers late, once it is told to. */
+const makeSlow = (duration: Duration.Input) => {
+  const slow = { is: false };
+  const slowly = <A, E>(read: Effect.Effect<A, E>) =>
+    Effect.suspend(() => (slow.is ? Effect.delay(read, duration) : read));
+  return Object.assign(slow, {
+    music: (source: MusicSourceService): MusicSourceService => ({
+      ...source,
+      readQueue: slowly(source.readQueue ?? Effect.undefined),
+    }),
+    spoken: (source: BooksAndShowsSourceService): BooksAndShowsSourceService => ({
+      ...source,
+      readAllProgress: slowly(source.readAllProgress),
+      readProgress: (item) => slowly(source.readProgress(item)),
+    }),
+  });
+};
+
+it.effect("a Book that is chosen by name plays, whatever was played last elsewhere", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const slow = makeSlow("1700 millis");
+    const before = yield* openDevice(server, "Desk", slow);
+    yield* before.start("audiobook");
+    yield* pass(50, before);
+    yield* before.pause;
+    yield* pass(1);
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.playAlbum(otherAlbum, 0);
+    yield* pass(40, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    slow.is = true;
+    const desk = yield* openDevice(server, "Desk", { ...slow, storage: before.storage });
+    expect(shown(desk)).toBe("tides paused @50");
+    const playing = yield* Effect.forkChild(desk.playBook("tides"), { startImmediately: true });
+    yield* pass(3);
+    yield* Fiber.join(playing);
+    expect(currentItem(desk.state())?.id).toBe("tides");
+    expect(desk.state().player.status).toBe("playing");
+  }),
+);
+
+for (const status of ["paused", "playing"] as const) {
+  it.effect(`the way back to another Book leads to its Place here while ${status}`, () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer;
+      const desk = yield* openDevice(server, "Desk");
+      yield* desk.start("audiobook");
+      yield* pass(20, desk);
+      yield* desk.pause;
+      yield* pass(1);
+      const phone = yield* openDevice(server, "Pixel 9");
+      yield* phone.start("audiobook");
+      yield* phone.seek(1000);
+      yield* pass(40, phone);
+      yield* phone.playBook("light");
+      yield* pass(60, phone);
+      yield* phone.pause;
+      yield* pass(1);
+      yield* desk.lookElsewhere;
+      expect(shown(desk)).toBe("light paused @60");
+      if (status === "playing") {
+        yield* desk.play;
+        yield* pass(1, desk);
+      }
+      yield* desk.actOnNotice;
+      expect(shown(desk)).toBe(`tides ${status} @20`);
+      if (status === "playing") {
+        yield* pass(1, desk);
+        yield* desk.pause;
+      }
+      yield* pass(2 * MINUTE);
+      yield* desk.lookElsewhere;
+      expect(currentItem(desk.state())?.id).toBe("tides");
+      yield* desk.play;
+      expect(shown(desk)).toBe(`tides playing @${status === "playing" ? 11 : 10}`);
+    }),
+  );
+}
+
+it.effect("a server clock that is behind doesn't hide a newer Place in the same Book", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const HOUR = 3_600_000;
+    const behind = {
+      spoken: (source: BooksAndShowsSourceService): BooksAndShowsSourceService => ({
+        ...source,
+        readAllProgress: Effect.map(source.readAllProgress, ({ items, unreadable }) => ({
+          items: items.map((item) => ({ ...item, updatedAt: item.updatedAt - HOUR })),
+          unreadable,
+        })),
+        readProgress: (item) =>
+          Effect.map(
+            source.readProgress(item),
+            (found) => found && { ...found, updatedAt: found.updatedAt - HOUR },
+          ),
+        clockAhead: Effect.succeed(-HOUR),
+      }),
+    };
+    const desk = yield* openDevice(server, "Desk", behind);
+    const phone = yield* openDevice(server, "Pixel 9", behind);
+    yield* desk.start("audiobook");
+    yield* pass(60, desk);
+    yield* phone.start("audiobook");
+    yield* phone.seek(1000);
+    yield* pass(60, desk, phone);
+    // It has stopped saving by now, so the server never had this.
+    yield* desk.pause;
+    yield* pass(5 * MINUTE, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    const { positionSeconds } = yield* phone.player.snapshot;
+    yield* desk.lookElsewhere;
+    expect(shown(desk)).toBe(`tides paused @${positionSeconds}`);
+  }),
+);
+
+it.effect("a Book that the library lacks doesn't hide a newer Queue at the first Play", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const slow = makeSlow("1700 millis");
+    const shelf = makeShelf();
+    shelf.setState([], true);
+    const before = yield* openDevice(server, "Desk", { ...slow, shelf });
+    yield* before.start("music");
+    yield* pass(10, before);
+    yield* before.pause;
+    yield* pass(1);
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.playAlbum(album, 1);
+    yield* pass(100, phone);
+    yield* phone.playBook("light");
+    yield* pass(20, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    slow.is = true;
+    const desk = yield* openDevice(server, "Desk", { ...slow, shelf, storage: before.storage });
+    yield* pressPlay(desk);
+    yield* TestClock.adjust("1 second");
+    expect(shown(desk)).toBe("2 playing @100");
+    expect(desk.notice()?.type).toBe("continued");
+  }),
+);
+
+it.effect("a look that failed is made again as soon as a Source can be reached", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    let isAway = false;
+    const away = Effect.fail(new SourceFailure({ reason: "unreachable" }));
+    const desk = yield* openDevice(server, "Desk", {
+      music: (source) => ({
+        ...source,
+        readQueue: Effect.suspend(() => (isAway ? away : (source.readQueue ?? Effect.undefined))),
+      }),
+    });
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.start("music");
+    yield* pass(40, phone);
+    yield* phone.pause;
+    isAway = true;
+    yield* desk.lookElsewhere;
+    expect(currentItem(desk.state())).toBeUndefined();
+    isAway = false;
+    yield* desk.lookNow;
+    expect(shown(desk)).toBe("1 paused @40");
+  }),
+);
+
+it.effect("the first Play long after the start asks once more what was played last", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const before = yield* openDevice(server, "Desk");
+    yield* before.start("music");
+    yield* pass(10, before);
+    yield* before.pause;
+    yield* pass(1);
+    const desk = yield* openDevice(server, "Desk", { storage: before.storage });
+    const phone = yield* openDevice(server, "Pixel 9");
+    yield* phone.start("audiobook");
+    yield* pass(2 * MINUTE, phone);
+    yield* phone.pause;
+    yield* pass(1);
+    expect(shown(desk)).toBe("1 paused @10");
+    yield* desk.play;
+    expect(shown(desk)).toBe("tides playing @90");
+  }),
+);
+
+it.effect("resuming what is Parked shows as loading while it checks", () =>
+  Effect.gen(function* () {
+    const server = yield* makeServer;
+    const slow = makeSlow("500 millis");
+    const desk = yield* openDevice(server, "Desk", slow);
+    yield* desk.start("audiobook");
+    yield* pass(10, desk);
+    yield* desk.start("music");
+    yield* pass(5, desk);
+    yield* desk.pause;
+    yield* pass(1);
+    slow.is = true;
+    yield* Effect.forkChild(desk.resume("audiobook"), { startImmediately: true });
+    yield* settle;
+    expect(desk.state().isChecking).toBe(true);
+    yield* TestClock.adjust("500 millis");
+    expect(desk.state().isChecking).toBe(false);
+    expect(currentItem(desk.state())?.id).toBe("tides");
+    expect(desk.state().player.status).toBe("playing");
   }),
 );

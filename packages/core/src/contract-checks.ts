@@ -693,6 +693,7 @@ export const checkSharedQueue = Effect.fnUntraced(function* (
       first.device === phone,
     "read-written-queue",
   );
+  yield* checkServerClock(source);
   yield* otherSource.saveQueue({ ...place, index: 0, device: browser });
   const second = yield* source.readQueue;
   yield* check(
@@ -862,6 +863,14 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
   return episode;
 });
 
+/** Runs on the same computer as the server, so a reply that says its time says about the same as this clock. */
+const checkServerClock = Effect.fnUntraced(function* ({
+  clockAhead = Effect.undefined,
+}: Pick<BooksAndShowsSourceService, "clockAhead">) {
+  const ahead = yield* clockAhead;
+  yield* check(ahead !== undefined && Math.abs(ahead) < 60_000, "read-the-server-clock");
+});
+
 /**
  * Writes the Place in a Book or an Episode, also finishing it, replaying it, marking it unfinished and
  * Dismissing it.
@@ -869,7 +878,7 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
 export const checkSpokenProgress = Effect.fnUntraced(function* (
   source: Pick<
     BooksAndShowsSourceService,
-    "readProgress" | "saveProgress" | "readAllProgress" | "dismiss"
+    "readProgress" | "saveProgress" | "readAllProgress" | "dismiss" | "clockAhead"
   >,
   item: SpokenMedia,
   durationSeconds: number,
@@ -910,6 +919,7 @@ export const checkSpokenProgress = Effect.fnUntraced(function* (
     ),
     "read-all-written-progress",
   );
+  yield* checkServerClock(source);
 });
 
 type BookmarkSource = Pick<

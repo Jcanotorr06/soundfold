@@ -394,8 +394,12 @@ export const isUnsentDismissal = ({ dismissed }: Pick<SpokenPlace, "dismissed">)
   dismissed !== undefined && dismissed.serverTime === undefined;
 
 /** Whether the server has something later than this device had seen when it did something at that time. */
-const isLaterThan = ({ updatedAt }: Progress, { serverTime }: SpokenPlace, at: number) =>
-  updatedAt > (serverTime ?? -Infinity) && updatedAt > at;
+const isLaterThan = (
+  { updatedAt }: Progress,
+  { serverTime }: SpokenPlace,
+  at: number,
+  clockAhead = 0,
+) => updatedAt > (serverTime ?? -Infinity) && updatedAt - clockAhead > at;
 
 /** Whether the server says that it was finished otherwise than by what this device told it. */
 export const isFinishedElsewhere = (
@@ -406,16 +410,22 @@ export const isFinishedElsewhere = (
   (progress !== undefined && !place.pending && isLaterThan(progress, place, -Infinity));
 
 /** Whether resuming it is no longer offered. Playing it, on any device, brings it back. */
-export function isDismissed(place: SpokenPlace | undefined, progress: Progress | undefined) {
+export function isDismissed(
+  place: SpokenPlace | undefined,
+  progress: Progress | undefined,
+  clockAhead?: number,
+) {
   if (place?.dismissed) {
     const { at, serverTime } = place.dismissed;
     if (!progress) return true;
     const hasLater =
-      serverTime === undefined ? isLaterThan(progress, place, at) : progress.updatedAt > serverTime;
+      serverTime === undefined
+        ? isLaterThan(progress, place, at, clockAhead)
+        : progress.updatedAt > serverTime;
     return hasLater ? progress.dismissed : true;
   }
   if (!progress?.dismissed) return false;
-  if (place?.pending) return isLaterThan(progress, place, place.leftAt);
+  if (place?.pending) return isLaterThan(progress, place, place.leftAt, clockAhead);
   return progress.updatedAt >= (place?.serverTime ?? -Infinity);
 }
 
@@ -424,6 +434,8 @@ export function whereItGoesOn(
   { durationSeconds }: Pick<Spoken, "durationSeconds">,
   place: SpokenPlace | undefined,
   progress: Progress | undefined,
+  /** How far the server's clock is ahead of this device's, where that is known. */
+  clockAhead?: number,
 ) {
   const { serverTime, placeTime } = place?.dismissed ?? {};
   /** The Place is as old as it was before this device Dismissed it. */
@@ -437,7 +449,12 @@ export function whereItGoesOn(
   const isElsewhere =
     listened !== undefined &&
     (!place ||
-      (isLaterThan(listened, place, listened.finished || isAllSent ? -Infinity : place.leftAt) &&
+      (isLaterThan(
+        listened,
+        place,
+        listened.finished || isAllSent ? -Infinity : place.leftAt,
+        clockAhead,
+      ) &&
         !isOnlyDismissed(listened, place.serverPlace)));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
   const isOver =

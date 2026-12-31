@@ -106,7 +106,7 @@ Music resumes exactly where it was. Books and Episodes go back a little, and thi
 
 Resuming within a minute of pausing is instant, unless the listener [changed the Queue](#the-shared-queue) meanwhile. After a longer pause, check for a newer Place in the same Medium first and [show playback as loading](screens.md#player). If the server doesn't answer within about a second, play from the device's own Place. What the listener does during the check, such as a pause or a seek, wins over its answer.
 
-The first Play after the app started, also from a headset after the app was killed, checks both servers. It goes on with the Medium listened to most recently on any device.
+The first Play after the app started, also from a headset after the app was killed, checks both servers, unless both answered in the last 30 seconds. It goes on with the Medium listened to most recently on any device. A Book or an Episode that the listener chose by its name plays whatever was last.
 
 When a check moves the listener a noticeable distance, a quiet notice offers [the way back](screens.md#notices), whether or not something plays.
 
@@ -117,7 +117,7 @@ When a check moves the listener a noticeable distance, a quiet notice offers [th
 
 [The most recent listening wins](adr/0001-most-recent-listening-wins.md), for every Medium.
 
-- **Opening another device.** If it isn't playing, it shows the Medium listened to most recently on any device, paused at its Place. It never starts by itself. It looks when it starts, when the app comes back, at most every 30 seconds, and when a Source can be reached again.
+- **Opening another device.** If it isn't playing, it shows the Medium listened to most recently on any device, paused at its Place. It never starts by itself. It looks when it starts, when the app comes back, and when a Source can be reached again. Once both servers have answered, it waits at least 30 seconds before it asks again.
 - **Finding the most recent Medium.** Compare the times the two servers give. Correct for a wrong server clock only where its current time can be read, from the `Date` header of its replies. Browsers hide that header from a page at another address. A mistake here only changes which Medium is shown first, because nothing starts by itself.
 - **Finding the newest Place in one Medium.** If the server had everything that was heard here, anything it got from another device since is newer, whatever the clocks say. The clocks only decide after listening here that the server doesn't have. What a device saw before something was played on it is older than that.
 - **A device that is playing** is never changed by another.

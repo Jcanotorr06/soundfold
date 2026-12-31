@@ -57,6 +57,8 @@ fixture("Audiobookshelf satisfies the shared Source connection checks", () =>
 
 fixture("Audiobookshelf saves progress, completion and replay of Books and Episodes", () =>
   Effect.gen(function* () {
+    // The server's clock is compared with this one.
+    yield* TestClock.setTime(Date.now());
     const source = yield* makeAudiobookshelf(network);
     yield* source.signIn(address, { ...credentials, username: "fixture-admin" }, () => Effect.void);
     const book = yield* checkBooksLibrary(source);
