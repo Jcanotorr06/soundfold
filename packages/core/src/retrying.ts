@@ -1,5 +1,7 @@
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
@@ -11,31 +13,94 @@ export const lessAndLessOften = Schedule.exponential("1 second").pipe(
   ),
 );
 
-/** Wakes a library check that's backing off as soon as its Source can be reached again. */
-export const makeLibraryRetry = Effect.gen(function* () {
+/** How long until a library is checked again while the app is open. */
+const CHECK_EVERY = "3 minutes";
+
+/**
+ * Checks a library when its account opens, every few minutes while the app is open, and less and less
+ * often while that fails.
+ */
+export const makeLibraryChecks = Effect.gen(function* () {
   const wake = yield* Queue.sliding<void>(1);
+  const wakeUp = Effect.asVoid(Queue.offer(wake, undefined));
+  let isForeground = true;
+  let isRunning = false;
+  /** Whether the next check has to look, whatever it knows already. It stays so until one succeeds. */
+  let isAsked = false;
+  /** Those who wait for the next check to end. */
+  let waiting: ReadonlyArray<Deferred.Deferred<void>> = [];
+
+  const ask = Effect.suspend(() => {
+    isAsked = true;
+    return wakeUp;
+  });
+  const letGo = (those: typeof waiting) =>
+    Effect.forEach(those, (one) => Deferred.succeed(one, undefined), { discard: true });
+  /** Waits for a reason to check again. Time alone is none while nobody sees the app. */
+  const pause = Effect.gen(function* () {
+    yield* Queue.take(wake).pipe(Effect.timeoutOption(CHECK_EVERY));
+    if (!isForeground) yield* Queue.take(wake);
+  });
+
   return {
-    wake: Effect.asVoid(Queue.offer(wake, undefined)),
+    /** Tries again now if a check failed, and otherwise checks as it would have later. */
+    wake: wakeUp,
+    /** Something changed on the server. */
+    ask,
+    /** Checks everything, and waits until that has succeeded or failed. */
+    checkAll: Effect.gen(function* () {
+      if (!isRunning) return;
+      const done = yield* Deferred.make<void>();
+      waiting = [...waiting, done];
+      yield* ask;
+      yield* Deferred.await(done);
+    }),
+    setForeground: (visible: boolean) =>
+      Effect.suspend(() => {
+        const isBack = visible && !isForeground;
+        isForeground = visible;
+        return isBack ? wakeUp : Effect.void;
+      }),
     run: <E>(
-      check: Effect.Effect<void, E>,
+      check: (isAsked: boolean) => Effect.Effect<void, E>,
       mayRetry: (error: E) => boolean,
       report: (error: E | undefined) => void,
     ) =>
       Effect.gen(function* () {
         let delay = 1000;
         while (true) {
-          const result = yield* Effect.result(check);
+          const [wasAsked, those] = [isAsked, waiting];
+          isAsked = false;
+          waiting = [];
+          const result = yield* Effect.result(check(wasAsked)).pipe(Effect.ensuring(letGo(those)));
           if (Result.isSuccess(result)) {
             report(undefined);
-            return;
+            delay = 1000;
+            yield* pause;
+            continue;
           }
+          isAsked ||= wasAsked;
           report(result.failure);
-          if (!mayRetry(result.failure)) return;
-          const woken = yield* Effect.as(Queue.take(wake), true).pipe(
-            Effect.timeoutOrElse({ duration: delay, orElse: () => Effect.succeed(false) }),
-          );
-          delay = woken ? 1000 : Math.min(delay * 2, 300_000);
+          const isWoken = mayRetry(result.failure)
+            ? Option.isSome(yield* Queue.take(wake).pipe(Effect.timeoutOption(delay)))
+            : yield* Effect.as(Queue.take(wake), true);
+          delay = isWoken ? 1000 : Math.min(delay * 2, 300_000);
         }
-      }),
+      }).pipe(
+        Effect.onExit(() =>
+          Effect.suspend(() => {
+            isRunning = false;
+            isAsked = false;
+            const those = waiting;
+            waiting = [];
+            return letGo(those);
+          }),
+        ),
+        (running) =>
+          Effect.suspend(() => {
+            isRunning = true;
+            return running;
+          }),
+      ),
   };
 });

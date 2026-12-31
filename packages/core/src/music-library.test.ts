@@ -49,13 +49,17 @@ function makeServer() {
     /** Happens while the library is being read. */
     whileReading: Effect.void,
     reads: 0,
+    scanReads: 0,
     /** What a new device gets first, and what happens after it. */
     forHome: [] as ReadonlyArray<MusicLibraryPart>,
     home: Effect.void as Effect.Effect<void, SourceFailure>,
     homeReads: 0,
   };
   const source = {
-    readScan: Effect.suspend(() => Effect.succeed(server.scan)),
+    readScan: Effect.sync(() => {
+      server.scanReads += 1;
+      return server.scan;
+    }),
     readLibrary: Stream.suspend(() => {
       server.reads += 1;
       const { failure } = server;
@@ -237,6 +241,85 @@ it.effect("after a new scan the copy changes in place, and what is gone leaves",
     yield* whole(again);
     expect(shown(again)).toEqual(["Renamed"]);
     expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("while the app is open, a new scan is noticed within minutes", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    yield* TestClock.adjust("30 minutes");
+    // Asking about the scan is enough while there is none.
+    expect(server.reads).toBe(1);
+
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    server.parts = [first, second, part({ albums: [album("3")], tracks: [track("d", "3", 1)] })];
+    yield* TestClock.adjust("5 minutes");
+    expect(shown(library)).toEqual(["Album 1", "Album 2", "Album 3"]);
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("nothing is asked while the app is hidden, and everything on coming back", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    yield* library.setForeground(false);
+    server.scan = { finishedAt: 2, trackCount: 3 };
+    const { scanReads } = server;
+    yield* TestClock.adjust("1 hour");
+    expect(server.scanReads).toBe(scanReads);
+    yield* library.setForeground(true);
+    yield* TestClock.adjust("1 second");
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("a full check reads everything, also without a new scan, and ends once it has", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ albums: [album("1", "Renamed")], tracks: [track("b", "1", 2)] })];
+    server.whileReading = Effect.sleep("10 seconds");
+    const checking = yield* Effect.forkChild(library.checkAll);
+    yield* TestClock.adjust("9 seconds");
+    expect(checking.pollUnsafe()).toBeUndefined();
+    yield* TestClock.adjust("2 seconds");
+    expect(checking.pollUnsafe()).toBeDefined();
+    expect(shown(library)).toEqual(["Renamed"]);
+    // The next one is an ordinary check again.
+    yield* TestClock.adjust("1 hour");
+    expect(server.reads).toBe(2);
+  }),
+);
+
+it.effect("a full check that fails ends too, and is made up for once the server answers", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.failure = "unreachable";
+    server.parts = [];
+    const checking = yield* Effect.forkChild(library.checkAll);
+    yield* TestClock.adjust("1 millis");
+    expect(checking.pollUnsafe()).toBeDefined();
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    server.failure = undefined;
+    server.parts = [first];
+    yield* until(() => shown(library).length === 2 && tracksOf(library, "1")?.length === 1);
+  }),
+);
+
+it.effect("a full check ends at once while no account is signed in", () =>
+  Effect.gen(function* () {
+    const { source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    library.connection.setState({ source: undefined });
+    yield* TestClock.adjust("1 second");
+    yield* library.checkAll;
   }),
 );
 

@@ -132,6 +132,7 @@ export const appOpened = Effect.runPromise(
     const run = yield* FiberSet.makeRuntime();
     yield* diagnostics.setForeground(AppState.currentState === "active");
     yield* musicLibrary.setForeground(AppState.currentState === "active");
+    yield* booksAndShows.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
       Effect.provideService(Player, player),

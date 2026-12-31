@@ -13,7 +13,7 @@ import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { startPlaylists } from "./playlists.ts";
-import { makeLibraryRetry } from "./retrying.ts";
+import { makeLibraryChecks } from "./retrying.ts";
 import {
   accountsOf,
   type ReportLibraryProblem,
@@ -144,12 +144,12 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
   let hasFirst = false;
 
-  const check = Effect.gen(function* () {
+  const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (source.readMusicForHome && copy.scannedAt() === undefined && !readOnce && !hasFirst)
       hasFirst = yield* readForHome("music", source.readMusicForHome, (part) => publish(put(part)));
     const before = yield* source.readScan;
     const scannedAt = copy.scannedAt();
-    if (scannedAt !== undefined && scannedAt === before.finishedAt) return;
+    if (!isAsked && scannedAt !== undefined && scannedAt === before.finishedAt) return;
     // A scan moves things to other pages. There is no hurry once there is something to show.
     if (before.finishedAt === undefined && (readOnce || scannedAt !== undefined))
       return yield* new ServerBusy();
@@ -198,8 +198,11 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     readOnce = false;
     hasFirst = false;
     publish({ albums: false, tracks: true, artists: true });
-    yield* retry.run(
-      Effect.annotateLogs(logOperation("command.library.check", check), { source: "music" }),
+    return yield* checks.run(
+      (isAsked) =>
+        Effect.annotateLogs(logOperation("command.library.check", check(isAsked)), {
+          source: "music",
+        }),
       (error) => error instanceof ServerBusy || error.reason !== "sign-in-required",
       (error) =>
         device.reportProblem?.(
@@ -210,7 +213,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     );
   });
 
-  const retry = yield* makeLibraryRetry;
+  const checks = yield* makeLibraryChecks;
   yield* accountsOf(connection).pipe(
     Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
     Stream.runDrain,
@@ -239,7 +242,9 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     favourites,
     /** Missing where the Source has no playlists. */
     addToPlaylist: playlists?.add,
-    retryLibrary: retry.wake,
+    retryLibrary: checks.wake,
+    /** Reads the whole library again, and waits until that has succeeded or failed. */
+    checkAll: checks.checkAll,
     plays: plays && { record: plays.record, refresh: plays.refresh },
     refreshEdits: Effect.all(
       [favourites?.refresh ?? none, playlists?.refresh ?? none, plays?.refresh ?? none],
@@ -248,6 +253,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     setForeground: (visible: boolean) =>
       Effect.all(
         [
+          checks.setForeground(visible),
           favourites?.setForeground(visible) ?? none,
           playlists?.setForeground(visible) ?? none,
           visible ? (plays?.refresh ?? none) : none,

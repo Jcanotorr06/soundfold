@@ -6,7 +6,7 @@ import { createStore } from "zustand/vanilla";
 import type { makeKeptItems, StoredKind } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
-import { makeLibraryRetry } from "./retrying.ts";
+import { makeLibraryChecks } from "./retrying.ts";
 import type { ReportLibraryProblem, SourceDetails } from "./source-connection.ts";
 import type { LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
@@ -24,7 +24,8 @@ export type Put = <Item extends { readonly id: string }>(
 
 /**
  * The device's own copy of a library of Books or of Shows. It is held in memory, and storage only saves
- * and loads it. Once an hour at most, it is compared with the server's list.
+ * and loads it. Once an hour at most, it is compared with the server's list, unless something says that
+ * there is a reason to.
  */
 export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends LibraryPart>({
   name,
@@ -75,13 +76,13 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
   let hasFirst = false;
 
-  const check = Effect.gen(function* () {
+  const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (readFirst && !hasFirst && copy.scannedAt() === undefined)
       hasFirst = yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
     const startedAt = yield* Clock.currentTimeMillis;
     const age = startedAt - (copy.scannedAt() ?? Number.NEGATIVE_INFINITY);
     // A clock that was turned back says nothing.
-    if (age >= 0 && age < HOUR) return;
+    if (!isAsked && age >= 0 && age < HOUR) return;
 
     const seen = new Map(listed.map((kind) => [kind, new Set<string>()]));
     const unreadable = new Set<string | undefined>();
@@ -108,7 +109,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     publish(gone, { status: "whole" });
   });
 
-  const retry = yield* makeLibraryRetry;
+  const checks = yield* makeLibraryChecks;
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
@@ -123,15 +124,21 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       });
       publish(false, { status: status() });
     }),
-    /** Goes on trying until the copy is as the server has it. */
+    /** Goes on checking whether the copy is as the server has it. */
     check: (owner: SourceDetails) =>
-      retry.run(
-        Effect.annotateLogs(logOperation(`command.library.check-${name}`, check), {
-          source: "books-and-shows",
-        }),
+      checks.run(
+        (isAsked) =>
+          Effect.annotateLogs(logOperation(`command.library.check-${name}`, check(isAsked)), {
+            source: "books-and-shows",
+          }),
         ({ reason }) => reason !== "sign-in-required",
         (error) => reportProblem?.(owner, name, error?.reason),
       ),
-    retry: retry.wake,
+    retry: checks.wake,
+    /** Reads the server's list although the hour isn't over. */
+    ask: checks.ask,
+    /** Does so too, and waits until that has succeeded or failed. */
+    checkAll: checks.checkAll,
+    setForeground: checks.setForeground,
   };
 });

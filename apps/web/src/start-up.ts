@@ -72,6 +72,7 @@ export const activeTab = Effect.runSync(
             };
           },
           () => (navigator.onLine ? "unreachable" : "offline"),
+          (address) => new WebSocket(address),
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
@@ -162,6 +163,7 @@ export const activeTab = Effect.runSync(
         );
         yield* diagnostics.setForeground(!document.hidden);
         yield* musicLibrary.setForeground(!document.hidden);
+        yield* booksAndShows.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
         const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
         const setVolume = ({ volume }: { readonly volume: number }) =>

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -304,6 +305,123 @@ for (const [name, mishap] of [
     }),
   );
 }
+
+it.effect("while the app is open, the lists are read again once an hour", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    for (const _ of Array.from({ length: 5 })) {
+      yield* TestClock.adjust("10 minutes");
+      // Coming back to the app is no reason to read them more often.
+      yield* library.setForeground(false);
+      yield* library.setForeground(true);
+    }
+    expect([server.reads, server.showReads]).toEqual([1, 1]);
+    server.parts = [part({ books: [book("3")] })];
+    yield* TestClock.adjust("15 minutes");
+    expect(shown(library)).toEqual(["Book 3"]);
+    expect([server.reads, server.showReads]).toEqual([2, 2]);
+  }),
+);
+
+it.effect("a full check doesn't wait for the hour", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ books: [book("3")] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 3"]);
+    expect(server.showReads).toBe(2);
+  }),
+);
+
+/** A server that says when its libraries change, and what became of the connections to it. */
+const makeLiveServer = Effect.gen(function* () {
+  const { server, source } = makeServer();
+  const live = { opened: 0, open: 0, failure: undefined as SourceFailure["reason"] | undefined };
+  const events = yield* PubSub.unbounded<void>();
+  const cut = yield* PubSub.unbounded<void>();
+  const libraryChanges = Effect.gen(function* () {
+    live.opened += 1;
+    if (live.failure) return yield* new SourceFailure({ reason: live.failure });
+    yield* Effect.acquireRelease(
+      Effect.sync(() => (live.open += 1)),
+      () => Effect.sync(() => (live.open -= 1)),
+    );
+    const heard = yield* PubSub.subscribe(events);
+    const lost = yield* PubSub.subscribe(cut);
+    return Stream.merge(
+      Stream.fromSubscription(heard),
+      Stream.fromEffect(
+        Effect.andThen(
+          PubSub.take(lost),
+          Effect.fail(new SourceFailure({ reason: "unreachable" })),
+        ),
+      ),
+    );
+  });
+  return {
+    server,
+    live,
+    source: { ...source, libraryChanges },
+    change: PubSub.publish(events, undefined),
+    cut: PubSub.publish(cut, undefined),
+  };
+});
+
+it.effect("a change on the server is read soon, and many changes at once only once", () =>
+  Effect.gen(function* () {
+    const { server, source, change } = yield* makeLiveServer;
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ unchanged: ["1", "2"] }), part({ books: [book("3")] })];
+    for (const _ of Array.from({ length: 50 })) {
+      yield* change;
+      yield* TestClock.adjust("100 millis");
+    }
+    yield* TestClock.adjust("20 seconds");
+    expect(shown(library)).toEqual(["Book 1", "Book 2", "Book 3"]);
+    expect([server.reads, server.showReads]).toEqual([2, 2]);
+    // A scan that goes on is followed about once a minute.
+    for (const _ of Array.from({ length: 60 })) {
+      yield* change;
+      yield* TestClock.adjust("5 seconds");
+    }
+    expect(server.reads).toBeGreaterThan(5);
+    expect(server.reads).toBeLessThan(9);
+  }),
+);
+
+it.effect(
+  "changes are followed only while the app is open, and again after a lost connection",
+  () =>
+    Effect.gen(function* () {
+      const { live, server, source, change, cut } = yield* makeLiveServer;
+      const library = yield* start(source, yield* makePretendStorage);
+      yield* whole(library);
+      yield* until(() => live.open === 1);
+      yield* library.setForeground(false);
+      yield* until(() => live.open === 0);
+      yield* TestClock.adjust("30 minutes");
+      expect(live.opened).toBe(1);
+      yield* library.setForeground(true);
+      yield* until(() => live.open === 1);
+
+      live.failure = "unreachable";
+      yield* cut;
+      yield* TestClock.adjust("20 minutes");
+      expect(live.opened).toBeLessThan(15);
+      live.failure = undefined;
+      yield* until(() => live.open === 1);
+      const { reads } = server;
+      yield* change;
+      yield* until(() => server.reads > reads);
+      // The library itself never failed.
+      expect(library.state.getState().status).toBe("whole");
+    }),
+);
 
 it.effect("a first read that was cut off goes on with the Books that are missing", () =>
   Effect.gen(function* () {

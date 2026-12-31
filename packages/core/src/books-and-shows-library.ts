@@ -5,6 +5,7 @@ import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { StoreApi } from "zustand/vanilla";
 import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { makeCheckedLibrary } from "./checked-library.ts";
@@ -34,6 +35,10 @@ import { openStoredData } from "./stored-data.ts";
 
 const HOUR = 3_600_000;
 
+/** A change seldom comes alone, and a scan can report hundreds. */
+const CHANGES_SETTLE = "10 seconds";
+const CHANGES_REST = "50 seconds";
+
 const KeptProgressSchema = Schema.Struct({
   id: Schema.String,
   positionSeconds: Schema.Finite,
@@ -52,7 +57,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     BooksAndShowsSourceService,
     "readBooks" | "readShows" | "readEpisodeNotes" | "readAllProgress" | "resolveCover"
   > &
-    Partial<Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome">>,
+    Partial<
+      Pick<BooksAndShowsSourceService, "readBooksForHome" | "readShowsForHome" | "libraryChanges">
+    >,
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   device: {
     readonly storage: StorageService;
@@ -178,6 +185,53 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     }
   });
 
+  const isForeground = yield* SubscriptionRef.make(true);
+  const { libraryChanges } = source;
+
+  /** Checks the libraries soon after something changed in them, but not again for every single change. */
+  const followChanges = Effect.gen(function* () {
+    if (!libraryChanges) return;
+    const changed = yield* Queue.sliding<void>(1);
+    /** Connects again and again, less and less often while that fails. */
+    const listen = Effect.gen(function* () {
+      let delay = 1000;
+      while (true) {
+        const startedAt = yield* Clock.currentTimeMillis;
+        const listening = Effect.gen(function* () {
+          const changes = yield* libraryChanges;
+          yield* Stream.runForEach(changes, () => Queue.offer(changed, undefined));
+        });
+        const result = yield* Effect.result(
+          Effect.annotateLogs(
+            logOperation("command.library.follow-changes", Effect.scoped(listening)),
+            { source: "books-and-shows" },
+          ),
+        );
+        // The next account, or coming back to the app, starts this again.
+        if (Result.isFailure(result) && result.failure.reason === "sign-in-required") return;
+        // Something between here and the server can also accept a connection, and end it right away.
+        const hasLasted = (yield* Clock.currentTimeMillis) - startedAt > 60_000;
+        delay = hasLasted ? 1000 : Math.min(delay * 2, 300_000);
+        yield* Effect.sleep(delay);
+      }
+    });
+    const check = Effect.gen(function* () {
+      yield* Queue.take(changed);
+      yield* Effect.sleep(CHANGES_SETTLE);
+      yield* Queue.clear(changed);
+      yield* Effect.andThen(books.ask, showsLibrary.ask);
+      yield* Effect.sleep(CHANGES_REST);
+    });
+    yield* Effect.raceFirst(
+      SubscriptionRef.changes(isForeground).pipe(
+        Stream.changes,
+        Stream.switchMap((visible) => (visible ? Stream.fromEffectDrain(listen) : Stream.empty)),
+        Stream.runDrain,
+      ),
+      Effect.forever(check),
+    );
+  });
+
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     yield* noteTime;
     yield* covers.open(device.openCovers(owner));
@@ -187,7 +241,10 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       Effect.all([books.check(owner), followProgress], { concurrency: "unbounded", discard: true }),
     );
     const keepShows = Effect.andThen(showsLibrary.open(owner), showsLibrary.check(owner));
-    yield* Effect.all([keepBooks, keepShows], { concurrency: "unbounded", discard: true });
+    yield* Effect.all([keepBooks, keepShows, followChanges], {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   yield* accountsOf(connection).pipe(
@@ -219,7 +276,21 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     /** Reads progress again. */
     refresh,
     retryLibraries: Effect.andThen(books.retry, showsLibrary.retry),
-    setForeground: (visible: boolean) => (visible ? refresh : Effect.void),
+    /** Reads everything again, and waits until that has succeeded or failed. */
+    checkAll: Effect.all([refresh, books.checkAll, showsLibrary.checkAll], {
+      concurrency: "unbounded",
+      discard: true,
+    }),
+    setForeground: (visible: boolean) =>
+      Effect.all(
+        [
+          visible ? refresh : Effect.void,
+          books.setForeground(visible),
+          showsLibrary.setForeground(visible),
+          SubscriptionRef.set(isForeground, visible),
+        ],
+        { discard: true },
+      ),
   };
 });
 
