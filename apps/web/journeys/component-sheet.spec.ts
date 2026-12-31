@@ -1,7 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { cn } from "cn";
 
-import { expectNoAxeViolations } from "./axe.ts";
+import { expectNoAxeViolations, expectNoAxeViolationsInCurrentScheme } from "./axe.ts";
 
 async function sizesOf(elements: Locator) {
   const sizes = await elements.evaluateAll((all) =>
@@ -17,16 +17,27 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("button").first()).toBeVisible();
 });
 
-test("components pass axe, also under the pointer", async ({ page }) => {
+test("components pass axe in light and dark", async ({ page }) => {
   await expectNoAxeViolations(page);
-  // One link per variant, with the button's classes. Its size doesn't change its colors.
-  for (const link of await page.getByRole("link").all()) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- There is one pointer.
-    await link.hover();
-    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
-    await expectNoAxeViolations(page, "a:hover");
-  }
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`every link variant passes axe under the pointer in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    const hovered = "a:hover";
+    // One link per variant, with the button's classes. Its size doesn't change its colors.
+    const links = await page.getByRole("link").all();
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- There is one pointer.
+      await link.hover();
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Check that axe will scan this link.
+      await expect(link.and(page.locator(hovered))).toHaveCount(1);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Scan before moving the pointer again.
+      await expectNoAxeViolationsInCurrentScheme(page, hovered);
+    }
+  });
+}
 
 // axe lets a smaller button pass when there is space around it.
 test("buttons are at least 24 pixels", async ({ page }) => {
