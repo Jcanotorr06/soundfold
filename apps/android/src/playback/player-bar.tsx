@@ -2,9 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import { playedShare } from "@soundfold/core";
 import { namesText } from "@soundfold/text";
 import { useRouter } from "expo-router";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { Lit } from "../cover-light/cover-light.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { OffersInBar, useOffers } from "./offers.tsx";
@@ -37,7 +37,6 @@ const barClassName = "mx-3 mb-2 overflow-hidden rounded-2xl border border-border
 function CurrentBar() {
   const { t } = useLingui();
   const router = useRouter();
-  const { fontScale } = useWindowDimensions();
   const track = useCurrentTrack();
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
@@ -49,8 +48,6 @@ function CurrentBar() {
     : (episode?.show.title ?? track?.artist);
   const coverId = (book ?? episode?.show ?? track)?.coverId;
   const open = () => router.push("/player");
-  // At larger text sizes both wrap, and the card grows.
-  const lines = fontScale > 1 ? {} : { numberOfLines: 1 };
   return (
     <Lit className={barClassName}>
       <View className="flex-row flex-wrap items-center justify-end p-1.75">
@@ -69,12 +66,9 @@ function CurrentBar() {
             className="min-h-12 shrink grow justify-center active:opacity-80"
             onPress={open}
           >
-            <Text {...lines} className="text-caption font-bold text-foreground">
-              {title}
-            </Text>
-            <Text {...lines} className="text-caption text-muted-foreground">
-              {secondLine}
-            </Text>
+            {/* At larger text sizes both wrap, and the card grows. */}
+            <Name className="text-caption font-bold text-foreground">{title}</Name>
+            <Name className="text-caption text-muted-foreground">{secondLine}</Name>
           </Pressable>
         </View>
         <PlayerControls collapsed />

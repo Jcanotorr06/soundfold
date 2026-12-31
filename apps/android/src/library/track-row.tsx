@@ -3,7 +3,7 @@ import { currentTrack } from "@soundfold/core";
 import { clockText, spokenClock } from "@soundfold/text";
 import { Pressable, View } from "react-native";
 import { WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name, Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
@@ -64,11 +64,11 @@ export function TrackRow({
               </View>
             )}
             <View className="shrink grow">
-              <Text className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>
+              <Name className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>
                 {title}
-              </Text>
+              </Name>
               {artist !== "" && (
-                <Text className="text-caption text-muted-foreground">{artist}</Text>
+                <Name className="text-caption text-muted-foreground">{artist}</Name>
               )}
             </View>
             <Text className="text-body text-muted-foreground tabular-nums">

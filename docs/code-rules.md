@@ -107,7 +107,7 @@ Frames can be on time while rows are still missing, so also look at pictures tak
 | LegendList, rows about 62 dp high | 11 of 25 |
 | LegendList, rows 64 dp high | 0 of 29 |
 
-Such a height is a whole number of pixels on every screen. With others, the same row is a pixel higher in some places than in others, and LegendList moves all its rows for each new one. Longer titles wrap, and with many of them hard flicks still show empty space. Ordinary ones don't. FlatList showed none, but its memory grew to 800 MB while scrolling.
+Such a height is a whole number of pixels on every screen. With others, the same row is a pixel higher in some places than in others, and LegendList moves all its rows for each new one. Titles have [one line](screens.md#long-names) at the normal text size. At larger ones they wrap, and with many long titles hard flicks still show empty space. FlatList showed none, but its memory grew to 800 MB while scrolling.
 
 The browser app uses TanStack Virtual. [Measured](measuring.md#browser) on a PC at 60 Hz on December 27, 2026, in the table of 50,000 Tracks, for 5 seconds each:
 

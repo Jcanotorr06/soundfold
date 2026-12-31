@@ -49,7 +49,7 @@ export function RowList<Item extends { readonly id: string }>({
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: covered + 32 }}
         renderItem={({ item, index }) => (
-          // Longer titles wrap, and make their row higher.
+          // At larger text sizes, longer titles wrap and make their row higher.
           <View
             className="px-gutter"
             style={{ minHeight: rowHeight(fontScale, smallLines, extraOf?.(item) ?? 0) }}

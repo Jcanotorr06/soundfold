@@ -116,7 +116,7 @@ Use regular weight by default. Reserve bold for the current Track, the collapsed
 
 ## Layout
 
-Work in 4-unit steps. Start with a 24-unit page gutter, 16 units between neighboring covers, and 40 units between sections. Use whitespace to group related content. Keep title and metadata close together, and put more space between sections.
+Work in 4-unit steps. Start with a 24-unit page gutter, 16 units between neighboring covers, and 40 units between sections. Use whitespace to group related content. Keep title and metadata close together, and put more space between sections. On Android phone, give both one line each in lists, rows of covers and on Home, and cut off long ones at the normal text size. [Long names](screens.md#long-names)
 
 Use equal-width columns in the albums grid and Recent Queues. Keep covers at a shared height within a row and let wide artwork fill its column. Let the grid choose its column count from the available width and text size. The existing album grid starts with a 152 px minimum column at default text size in the browser and 152 dp on Android. The library starts airy, with the artist or author below the title. Compact is the listener's density setting. [Cover rules](visual-design.md#covers) · [Density](visual-design.md#density)
 

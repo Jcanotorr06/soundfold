@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from "expo-router";
+import { useIsFocused, usePathname, useRouter } from "expo-router";
 import { type BottomTabBarProps, Tabs } from "expo-router/js-tabs";
 
 import { ConnectScreen } from "../../sources/connect-screen.tsx";
@@ -9,6 +9,7 @@ import {
   type SourceKind,
 } from "@soundfold/core";
 import { useState } from "react";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useScreenReader } from "../../device-settings.ts";
 import { useSource } from "../../sources/use-source.ts";
@@ -34,6 +35,9 @@ export default function TabsLayout() {
   // With a screen reader, the screens end above the card instead.
   const endsAboveCard = useScreenReader();
   const background = String(useCSSVariable("--background"));
+  // Android keeps these screens below the open player, to show them when it is swiped down. TalkBack would
+  // go on into them.
+  const isCovered = !useIsFocused();
   const router = useRouter();
   const path = usePathname();
   const proof = process.env.EXPO_PUBLIC_NOTICES === "1" && path === "/notices";
@@ -59,25 +63,30 @@ export default function TabsLayout() {
         setPastLines,
       }}
     >
-      <Tabs
-        // The bar lies over the screens. They end where the navigation starts, and go on behind the rest.
-        screenOptions={{
-          headerShown: false,
-          sceneStyle: {
-            marginBottom: navigation,
-            paddingBottom: endsAboveCard ? covered : 0,
-            backgroundColor: background,
-          },
-        }}
-        tabBar={bottomBar}
+      <View
+        className="flex-1"
+        importantForAccessibility={isCovered ? "no-hide-descendants" : "auto"}
       >
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="(library)" />
-        <Tabs.Screen name="(search)" />
-        <Tabs.Screen name="settings" />
-        <Tabs.Screen name="notices" />
-        <Tabs.Screen name="+not-found" />
-      </Tabs>
+        <Tabs
+          // The bar lies over the screens. They end where the navigation starts, and go on behind the rest.
+          screenOptions={{
+            headerShown: false,
+            sceneStyle: {
+              marginBottom: navigation,
+              paddingBottom: endsAboveCard ? covered : 0,
+              backgroundColor: background,
+            },
+          }}
+          tabBar={bottomBar}
+        >
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="(library)" />
+          <Tabs.Screen name="(search)" />
+          <Tabs.Screen name="settings" />
+          <Tabs.Screen name="notices" />
+          <Tabs.Screen name="+not-found" />
+        </Tabs>
+      </View>
     </BarHeightsContext>
   );
 }

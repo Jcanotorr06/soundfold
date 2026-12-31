@@ -42,12 +42,21 @@ tags:
 - tapOn:
     text: Open the player
     waitToSettleTimeoutMs: 500
-- tapOn: ^Pause$
-- assertVisible: ^Play$
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+- assertVisible:
+    text: ^Play$
+    childOf:
+      id: player
 - assertNotVisible: ^0:00$
 - takeScreenshot: episode-in-the-player
 - scrollUntilVisible:
-    element: Speed, 0.5×
+    element:
+      text: Speed, 0.5×
+      childOf:
+        id: player
     centerElement: true
 - tapOn: ^Notes$
 - scrollUntilVisible:
@@ -63,9 +72,15 @@ tags:
 - assertVisible: Speed, 0.5×
 # It is paused at its Place, and not at the beginning.
 - assertNotVisible: ^0:00$
-- tapOn: More for Épisode 10
+- tapOn:
+    text: More for Épisode 10
+    childOf:
+      id: player
 - tapOn: ^Mark as finished$
-- tapOn: More for Épisode 10
+- tapOn:
+    text: More for Épisode 10
+    childOf:
+      id: player
 - assertVisible: ^Mark as unfinished$
 - takeScreenshot: finished-episode-menu
 - tapOn: ^Go to Show$

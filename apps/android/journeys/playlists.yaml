@@ -45,12 +45,18 @@ name: Plays playlists, and adds a Track to one from its menu and from the player
 - extendedWaitUntil:
     visible: ^Play$
     timeout: 30000
-- tapOn: More for .*
+- tapOn:
+    text: More for .*
+    childOf:
+      id: player
 - assertVisible: Go to album
 - takeScreenshot: player-menu
 - tapOn: Add to playlist
-- tapOn: ^Fixture Own$
-- assertNotVisible: ^Fixture Own$
+# The page below the player has the same name.
+- tapOn:
+    text: ^Fixture Own$
+    below: ^Add to playlist$
+- assertNotVisible: ^Add to playlist$
 - assertVisible: Close the player
 - openLink: soundfold://library/playlists/nowhere
 - extendedWaitUntil:

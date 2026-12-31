@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Pressable } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
-import { Text } from "../components/text.tsx";
+import { Name } from "../components/text.tsx";
 import { useAddToUpNext } from "./add-to-up-next.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useEpisodeCompletion } from "./use-completion.ts";
@@ -48,8 +48,8 @@ export function EpisodeTile({
           onLongPress={openMenu}
         >
           <LibraryCover coverId={show.coverId} library="shows" />
-          <Text className="mt-3 pe-9 text-body text-foreground">{title}</Text>
-          <Text className="pe-9 text-caption text-muted-foreground">{show.title}</Text>
+          <Name className="mt-3 pe-9 text-body text-foreground">{title}</Name>
+          <Name className="text-caption text-muted-foreground">{show.title}</Name>
           {children}
         </Pressable>
       )}

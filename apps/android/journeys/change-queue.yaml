@@ -40,12 +40,21 @@ name: Adds to the Queue without playing, and moves, removes, shuffles and repeat
     centerElement: true
 - takeScreenshot: queue
 # Without dragging. The current Track comes last, and then goes.
-- tapOn: More for The Départ 2
+- tapOn:
+    text: More for The Départ 2
+    childOf:
+      id: player
 - takeScreenshot: queue-menu
 - tapOn: Move down
-- tapOn: More for The Départ 2
+- tapOn:
+    text: More for The Départ 2
+    childOf:
+      id: player
 - tapOn: Move down
-- tapOn: More for The Départ 2
+- tapOn:
+    text: More for The Départ 2
+    childOf:
+      id: player
 - assertNotVisible: Move down
 - tapOn: Move up
 - assertVisible:
@@ -60,7 +69,10 @@ name: Adds to the Queue without playing, and moves, removes, shuffles and repeat
 - assertVisible:
     text: The Départ 10, Les Étincelles, 4 seconds
     below: The Départ 2, Les Étincelles, 5 seconds
-- tapOn: ^Shuffle$
+- tapOn:
+    text: ^Shuffle$
+    childOf:
+      id: player
 - assertVisible:
     text: ^Shuffle$
     selected: true
@@ -72,13 +84,24 @@ name: Adds to the Queue without playing, and moves, removes, shuffles and repeat
 - assertVisible: Repeat this Track
 - takeScreenshot: queue-repeating
 # Removing the current Track goes on with the next one, still paused.
-- tapOn: More for The Départ 2
+- tapOn:
+    text: More for The Départ 2
+    childOf:
+      id: player
 - tapOn: Remove
-- assertVisible: 2 Tracks
+- assertVisible:
+    text: 2 Tracks
+    childOf:
+      id: player
 - assertNotVisible: The Départ 2, Les Étincelles, 5 seconds
-- assertVisible: ^Play$
+- assertVisible:
+    text: ^Play$
+    childOf:
+      id: player
 - tapOn:
     text: More for The Départ 10
+    childOf:
+      id: player
     index: 0
 - tapOn: Go to album
 - assertVisible: ^Shuffle$

@@ -20,6 +20,18 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 On the phone, the bottom bar holds Home, Library and Search, each an icon with its name below. It is attached to the edge, and the collapsed player floats just above it as a card. The page shows around the card. Neither hides on scrolling. Settings opens from Home.
 
+### Long names
+
+On the phone, a title gets one line in lists, in rows of covers and on Home, and so does the name of who made it. A long one is cut off, so that it doesn't change the layout. In a row of covers of several Mediums, the name goes below the Medium instead of beside it, because there is no room for both. The whole title is on the item's page, or at the top of its menu for a Track. [At larger text sizes](accessibility-and-text.md#design-rules) they wrap.
+
+Names that can't be read elsewhere, such as Chapters and bookmarks, always wrap. So do the headings of pages and the title in the open player.
+
+### Open player
+
+On the phone, the player slides up over the screen it was opened from. Three things close it and return there: swiping down, the button at its top, and Android's back button. A swipe first scrolls what has been scrolled down, and closes the player only when it starts at the top. On the progress line, only a sideways drag seeks. Closing it doesn't stop playback.
+
+A tap on the playback notification opens the player, also when the app was closed. Home is then behind it.
+
 ### Collapsed player
 
 One row, 64 dp high: the cover, title and artist, play, next, and a small cover for each Parked Medium. A Book or Episode has forward in place of next, and a Book shows its Chapter in place of the artist.

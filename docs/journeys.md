@@ -16,7 +16,7 @@ They run against the finished build. `pnpm --filter @soundfold/web journeys` bui
 
 ## Android app
 
-An agent runs [the Maestro journeys that a PR affects](#which-journeys-to-run) on an emulator and puts the result in the PR. The journeys connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, an eleventh does the same with Shows and Episodes, and reads an Episode's notes, a twelfth resumes a Book, goes to a Chapter and back, changes its speed, and finds both the Place and the speed there after a restart, a thirteenth plays an Episode at its Show's speed, reads its notes in the player, and marks it finished and unfinished, a fourteenth Parks a Book, an Episode and music, resumes them on Home, in the collapsed player and in the open one, and Dismisses two of them, also when a Queue has ended and they are offered instead, a fifteenth checks what each section of Home holds and picks a Queue up again, a sixteenth lets an Episode go on to the next, switches that off, and hears a Book to its end and goes on with the next one of its series, and a seventeenth searches for an artist, a Book and a Track, and plays the Track with the rest of its album.
+An agent runs [the Maestro journeys that a PR affects](#which-journeys-to-run) on an emulator and puts the result in the PR. The journeys connect both fixture Sources through ADB port forwarding and check that Settings remembers them after restart. CI has no emulator, because it is slow and would use up the build allowance. So far one journey opens the app, follows a wrong address and gets home, another moves between the screens, a third changes settings and kills the app, a fourth browses albums and finds them there after a restart, a fifth plays an album to its end and finds the Queue there after a restart, a sixth adds to the Queue and changes it, a seventh brings back a Queue that was replaced, an eighth browses artists, genres and Tracks, a ninth plays playlists and adds a Track to one, a tenth browses Books and finds them there after a restart, an eleventh does the same with Shows and Episodes, and reads an Episode's notes, a twelfth resumes a Book, goes to a Chapter and back, changes its speed, finds both the Place and the speed there after a restart, swipes the player away and opens it again from the notification, a thirteenth plays an Episode at its Show's speed, reads its notes in the player, and marks it finished and unfinished, a fourteenth Parks a Book, an Episode and music, resumes them on Home, in the collapsed player and in the open one, and Dismisses two of them, also when a Queue has ended and they are offered instead, a fifteenth checks what each section of Home holds and picks a Queue up again, a sixteenth lets an Episode go on to the next, switches that off, and hears a Book to its end and goes on with the next one of its series, and a seventeenth searches for an artist, a Book and a Track, and plays the Track with the rest of its album.
 
 With `ANDROID_HOME` set to the Android SDK, a JDK 17 or later available through `JAVA_HOME` or on PATH, and the [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli) available, run `pnpm --filter @soundfold/android journeys`. Connect one test device, or set `ANDROID_SERIAL` to select one from `adb devices`. Journeys clear Soundfold's data on that device so they connect only to the fixtures. Keep Docker running for the [Source fixtures](testing.md#sources), which the command refreshes before each round.
 
@@ -54,6 +54,17 @@ For example, for a PR that adds a button to the Book page and changes the player
 ```sh
 pnpm --filter @soundfold/android journeys --journey resume-a-book
 pnpm --filter @soundfold/android journeys --journey play-an-album --look dark --skip-build
+```
+
+### Steps in the open player
+
+The screen that the player was opened from stays below it, and Maestro finds what is on both. A button that both can have, such as **Pause**, needs `childOf`. Without it, Maestro may tap where the hidden one is.
+
+```yaml
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
 ```
 
 ### Temporary emulator
