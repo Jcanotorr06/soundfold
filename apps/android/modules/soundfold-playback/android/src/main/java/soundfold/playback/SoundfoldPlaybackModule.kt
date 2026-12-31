@@ -12,6 +12,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
@@ -47,8 +48,17 @@ class SoundfoldPlaybackModule : Module() {
                 extension.extraButtons = buttons
                 Handler(Looper.getMainLooper()).post { PlaybackExtension.refreshButtons() }
             }
+            Function("sleepAt") { mediaId: String?, positionMs: Double?, token: Int ->
+                Handler(Looper.getMainLooper()).post { extension.sleep.arm(mediaId, positionMs, token) }
+                Unit
+            }
+            Function("sleepBoundaryFired") { extension.sleep.fired }
             OnDestroy {
-                if (PlaybackExtension.current === extension) PlaybackExtension.current = null
+                Handler(Looper.getMainLooper()).post {
+                    extension.sleep.arm(null, null, 0)
+                    extension.sleep.attach(null)
+                    if (PlaybackExtension.current === extension) PlaybackExtension.current = null
+                }
             }
         }
 }
@@ -90,6 +100,9 @@ private class SoundfoldPlaybackExtension(
 ) : PlaybackExtension {
     /** Set by TypeScript, whatever plays. */
     @Volatile var extraButtons: List<ExtraButton> = emptyList()
+    val sleep = SleepBoundary()
+
+    override fun onPlayerChanged(player: ExoPlayer?) = sleep.attach(player)
 
     override fun renderers(context: Context) = SoundfoldRenderers(context)
 

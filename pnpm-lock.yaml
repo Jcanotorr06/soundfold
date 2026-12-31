@@ -243,7 +243,7 @@ overrides:
   eslint-plugin-react-native-a11y>eslint:peer: '*'
 
 patchedDependencies:
-  react-native-audio-browser@1.1.0: b5dfb2bbc0b20d3314aba1c39d470683ae5a0a62bfbf34b16cb00afaa4f5d8f9
+  react-native-audio-browser@1.1.0: 810545d63287d2da61a341e3cb4969f3bc5604736db4658c83ece65d7f480364
 
 importers:
 
@@ -365,7 +365,7 @@ importers:
         version: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)
       react-native-audio-browser:
         specifier: 1.1.0
-        version: 1.1.0(patch_hash=b5dfb2bbc0b20d3314aba1c39d470683ae5a0a62bfbf34b16cb00afaa4f5d8f9)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+        version: 1.1.0(patch_hash=810545d63287d2da61a341e3cb4969f3bc5604736db4658c83ece65d7f480364)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-nitro-modules:
         specifier: 0.37.2
         version: 0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -12547,7 +12547,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-audio-browser@1.1.0(patch_hash=b5dfb2bbc0b20d3314aba1c39d470683ae5a0a62bfbf34b16cb00afaa4f5d8f9)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
+  react-native-audio-browser@1.1.0(patch_hash=810545d63287d2da61a341e3cb4969f3bc5604736db4658c83ece65d7f480364)(react-native-nitro-modules@0.37.2(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: react-native-tvos@0.88.2-0(@babel/core@7.29.21(supports-color@7.2.0))(@types/react@19.3.4)(react-native-tvos@0.88.2-0)(react@19.3.0)(supports-color@7.2.0)

@@ -150,6 +150,8 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 | Book | Back, play, forward | Speed, sleep timer, bookmark, Chapters |
 | Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
 
+The open player's **Sleep timer** shows the time left while it is active. Open it to choose a different time, enter custom minutes, or turn it **Off**. The available choices follow [Listening](listening.md#sleep-timer).
+
 - **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
 - **Up Next** shows the same ordered list in the Shows library and the Episode player. Each row has a drag handle and a menu to move the Episode up or down or remove it.
 - **Lyrics** open where the Queue list does. Timed ones follow the music, and tapping a line jumps there. Plain ones just scroll. The button is hidden when Navidrome has no lyrics for the Track. It reads them from the listener's own files and looks for none online. Word-by-word timing and translations aren't shown.

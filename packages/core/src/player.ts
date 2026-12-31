@@ -81,6 +81,24 @@ export type PlaybackPlan = {
 /** What follows the last item, or every item. */
 export type Repeat = "off" | "queue" | "track";
 
+export type SleepTimerEnd = "chapter" | "episode" | "track";
+export type SleepTimerChoice = number | SleepTimerEnd | "off";
+
+/** An absolute deadline, or a Place in the item that is current when the timer is set. */
+export type SleepTimer =
+  | { readonly kind: "time"; readonly deadline: number }
+  | {
+      readonly kind: SleepTimerEnd;
+      readonly item: PlaybackItem;
+      readonly positionSeconds: number;
+    };
+
+export const sleepFadeSeconds = 30;
+
+/** A restored Place can give the player a fresh copy of the same item. */
+export const isSleepItem = (target: PlaybackItem, item: PlaybackItem | undefined) =>
+  target.id === item?.id && target.medium === item.medium && target.showId === item.showId;
+
 export type PlayerSnapshot = {
   readonly status: "idle" | "paused" | "playing" | "reconnecting" | "ended" | "failed";
   readonly index: number;
@@ -91,6 +109,8 @@ export type PlayerSnapshot = {
   readonly speed: number;
   /** A new value marks a discontinuous position, such as a seek or a reload. */
   readonly positionRevision?: number;
+  /** A timer interrupted playback here. It stays set until playback moves or is started again. */
+  readonly sleepPaused?: boolean;
 };
 
 /** The core knows what a press means, such as how far it skips and what Next does in a Book. */
@@ -114,6 +134,7 @@ export type RemoteCommand =
 
 export type PlayerEvent =
   | { readonly type: "state"; readonly state: PlayerSnapshot }
+  | { readonly type: "sleep-timer"; readonly timer: SleepTimer | undefined }
   | { readonly type: "failure"; readonly error: PlayerFailure }
   | { readonly type: "remote"; readonly command: RemoteCommand };
 
@@ -153,6 +174,8 @@ export interface PlayerService {
   readonly setSpeed: (speed: number) => Effect.Effect<void, PlayerFailure>;
   /** A multiplier from zero to one, separate from per-item ReplayGain. */
   readonly setVolume: (volume: number) => Effect.Effect<void, PlayerFailure>;
+  /** Arm, replace, or turn off the timer. The player owns the fade and the stop. */
+  readonly setSleepTimer: (timer: SleepTimer | undefined) => Effect.Effect<void, PlayerFailure>;
   readonly snapshot: Effect.Effect<PlayerSnapshot>;
   /** Subscribe before issuing commands. Each subscriber gets subsequent events. */
   readonly observe: Effect.Effect<Stream.Stream<PlayerEvent>, never, Scope.Scope>;

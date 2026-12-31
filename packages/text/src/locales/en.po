@@ -72,6 +72,11 @@ msgstr "{0, plural, one {# Track} other {# Tracks}}"
 msgid "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 
+#. placeholder {0}: spokenClock(seconds)
+#: packages/text/src/index.ts
+msgid "{0} left"
+msgstr "{0} left"
+
 #: apps/web/src/library/track-table.tsx
 msgid "{count} Tracks"
 msgstr "{count} Tracks"
@@ -100,6 +105,10 @@ msgstr "{length} left"
 #: apps/android/src/shell/notice-strip.tsx
 msgid "{message}. {action}"
 msgstr "{message}. {action}"
+
+#: packages/text/src/index.ts
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
 #: packages/text/src/index.ts
 msgid "{minutes} min"
@@ -163,6 +172,10 @@ msgstr "{name} reported a server error."
 #: packages/text/src/index.ts
 msgid "{name} reported a server error. Showing your saved library."
 msgstr "{name} reported a server error. Showing your saved library."
+
+#: apps/android/src/playback/sleep-timer.tsx
+msgid "{name}, {remaining}"
+msgstr "{name}, {remaining}"
 
 #: packages/text/src/index.ts
 msgid "{number}×"
@@ -502,6 +515,7 @@ msgid "Close the Chapters"
 msgstr "Close the Chapters"
 
 #: apps/android/src/components/menu.tsx
+#: apps/android/src/playback/sleep-timer.tsx
 msgid "Close the menu"
 msgstr "Close the menu"
 
@@ -601,6 +615,11 @@ msgstr "Core interface checks"
 msgid "Create a key for Soundfold in Navidrome under Players & API keys."
 msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
 
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Custom time in minutes"
+msgstr "Custom time in minutes"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Dark"
@@ -628,6 +647,23 @@ msgstr "Dismiss {title}"
 #: packages/text/src/index.ts
 msgid "Dismissed {title}"
 msgstr "Dismissed {title}"
+
+#: packages/text/src/index.ts
+msgid "End of chapter"
+msgstr "End of chapter"
+
+#: packages/text/src/index.ts
+msgid "End of Episode"
+msgstr "End of Episode"
+
+#: packages/text/src/index.ts
+msgid "End of Track"
+msgstr "End of Track"
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Enter a positive whole number of minutes."
+msgstr "Enter a positive whole number of minutes."
 
 #: packages/text/src/index.ts
 msgid "Enter a server address that starts with https:// or http://."
@@ -1014,7 +1050,9 @@ msgstr "Nothing has been played yet."
 msgid "Nothing is in the Queue."
 msgstr "Nothing is in the Queue."
 
+#: apps/android/src/playback/sleep-timer.tsx
 #: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/player/sleep-timer.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Off"
 msgstr "Off"
@@ -1330,6 +1368,11 @@ msgstr "Series"
 msgid "Server address"
 msgstr "Server address"
 
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Set timer"
+msgstr "Set timer"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -1398,6 +1441,11 @@ msgstr "Skip Track"
 #: packages/text/src/index.ts
 msgid "Skipped “{0}”: the file can't be played"
 msgstr "Skipped “{0}”: the file can't be played"
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Sleep timer"
+msgstr "Sleep timer"
 
 #: packages/text/src/index.ts
 msgid "Some Recent Queues could not be read on this device."
@@ -1535,6 +1583,11 @@ msgstr "The Queue has ended"
 #: packages/text/src/index.ts
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "The sleep timer could not be changed."
+msgstr "The sleep timer could not be changed."
 
 #: packages/text/src/index.ts
 msgid "The Up Next change could not be saved on this device."

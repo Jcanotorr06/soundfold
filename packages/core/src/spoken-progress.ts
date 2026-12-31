@@ -6,6 +6,7 @@ import * as Stream from "effect/Stream";
 
 import {
   hasPlace,
+  isAtEnd,
   isDismissed,
   isOnlyDismissed,
   isUnsentDismissal,
@@ -51,10 +52,22 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     found: Progress | undefined,
   ) {
     const { item, positionSeconds, finished, serverTime, serverPlace } = place;
+    const { durationSeconds } = pending;
+    // Another device infers completion at 100%. Keep the exact Place here and send it
+    // just inside the item so that resuming elsewhere still goes back from the end.
+    const sleepsAtEnd = place.slept && !finished && isAtEnd(durationSeconds, positionSeconds);
+    const sent = {
+      positionSeconds: sleepsAtEnd ? Math.max(0, durationSeconds - 0.001) : positionSeconds,
+      finished,
+    };
     const dismissed = isDismissed(place, found);
     let remote = found;
     let local = places.get(owner, item);
-    if (!hasPlace(remote, place) || remote?.dismissed !== dismissed) {
+    if (
+      !hasPlace(remote, sent) ||
+      remote?.dismissed !== dismissed ||
+      (sleepsAtEnd && remote && isAtEnd(durationSeconds, remote.positionSeconds))
+    ) {
       const sameServerPlace =
         (remote?.updatedAt ?? null) === (serverTime ?? null) ||
         isOnlyDismissed(remote, serverPlace);
@@ -63,11 +76,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
         yield* device.refreshProgress ?? Effect.void;
         return remote;
       }
-      const sent = { positionSeconds, finished };
       places.put(owner, { ...place, pending: { ...pending, sent } });
       yield* places.save;
       if (!isSignedIn(owner)) return remote;
-      yield* saveProgress(item, { ...sent, durationSeconds: pending.durationSeconds, dismissed });
+      yield* saveProgress(item, { ...sent, durationSeconds, dismissed });
       remote = yield* readProgress(item);
       if (!hasPlace(remote, sent)) return yield* new SourceFailure({ reason: "invalid-reply" });
       local = places.get(owner, item);

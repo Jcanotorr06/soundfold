@@ -40,6 +40,10 @@ export {
   hasLines,
   coversOf,
   playerCover,
+  sleepMinutesAllowed,
+  sleepSecondsLeft,
+  sleepTimerEnd,
+  sleepTimerMinutes,
 } from "./listening.ts";
 export {
   albumOrders,

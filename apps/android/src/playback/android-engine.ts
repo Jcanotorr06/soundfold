@@ -4,6 +4,7 @@ import {
   defaultSkips,
   HLS,
   idlePlayer,
+  isSleepItem,
   isSpoken,
   type PlaybackFile,
   type PlaybackItem,
@@ -15,12 +16,16 @@ import {
   type RemoteCommand,
   type Repeat,
   silenceLimits,
+  sleepFadeSeconds,
+  type SleepTimer,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 import { fetch } from "expo/fetch";
+import { AppState } from "react-native";
 import {
   add,
   type BrowserConfiguration,
+  clearSleepTimer,
   configureBrowser,
   getActiveTrackIndex,
   getPlayback,
@@ -28,6 +33,7 @@ import {
   getPlayWhenReady,
   getProgress,
   getRate,
+  getSleepTimer,
   handleRemoteJumpBackward,
   handleRemoteJumpForward,
   handleRemoteNext,
@@ -42,6 +48,7 @@ import {
   onPlaybackChanged,
   onPlayWhenReadyChanged,
   onProgressUpdated,
+  onSleepTimerChanged,
   pause,
   play,
   remove,
@@ -53,6 +60,7 @@ import {
   setFavorites,
   setRate,
   setRepeatMode,
+  setSleepTimer,
   setupPlayer,
   type SetupPlayerOptions,
   setVolume,
@@ -220,6 +228,12 @@ export async function startAndroidEngine(
   /** When something last came from the server, as far as is known. */
   let servedAt = 0;
   let published = idlePlayer;
+  let sleepTimer: SleepTimer | undefined;
+  let sleepingEntry: Entry | undefined;
+  let sleepToken = 0;
+  let sleepPosition: number | undefined;
+  let usualVolume = 1;
+  let continuedFade: { readonly volume: number; readonly seconds: number } | undefined;
   let positionRevision = 0;
   let seeking:
     | { readonly from: number; readonly to: number; readonly requestedAt: number }
@@ -327,6 +341,7 @@ export async function startAndroidEngine(
   }
 
   function status(): PlayerSnapshot["status"] {
+    if (sleepPosition !== undefined) return "paused";
     const { state, error } = getPlayback();
     if (stopped || state === "error") return "failed";
     if (state === "ended") return "ended";
@@ -347,12 +362,14 @@ export async function startAndroidEngine(
       status: status(),
       index,
       item,
-      positionSeconds: awaited ?? Math.min(Math.max(position, 0), item.durationSeconds),
+      positionSeconds:
+        sleepPosition ?? awaited ?? Math.min(Math.max(position, 0), item.durationSeconds),
       positionRevision,
       // A conversion has no length until all of it has arrived, so a jump may not land in the right place.
       seekingLimited: (state === "playing" || state === "ready") && duration === 0,
       // It comes back as a float, such as 1.2000000476837158.
       speed: Math.round(getRate() * 100) / 100,
+      sleepPaused: sleepPosition !== undefined,
     };
   }
 
@@ -375,7 +392,8 @@ export async function startAndroidEngine(
       state.positionSeconds === published.positionSeconds &&
       state.positionRevision === published.positionRevision &&
       state.seekingLimited === published.seekingLimited &&
-      state.speed === published.speed;
+      state.speed === published.speed &&
+      state.sleepPaused === published.sleepPaused;
     if (same) return;
     // The library drops the words when the Track changes.
     const shown = state.index === published.index ? words : undefined;
@@ -408,16 +426,71 @@ export async function startAndroidEngine(
     );
   }
 
+  function armBoundary(entry: Entry | undefined) {
+    sleepingEntry = entry;
+    const boundary = sleepTimer?.kind === "time" ? undefined : sleepTimer;
+    const position =
+      boundary && boundary.positionSeconds < boundary.item.durationSeconds
+        ? Math.round(boundary.positionSeconds * 1000)
+        : null;
+    playbackModule().sleepAt(entry?.id ?? null, position, ++sleepToken);
+  }
+
+  function useTimer(next: SleepTimer | undefined) {
+    if (next === sleepTimer) return;
+    const before = sleepTimer;
+    sleepTimer = next;
+    if (before?.kind === "time") {
+      clearSleepTimer();
+      if (continuedFade) {
+        continuedFade = undefined;
+        setVolume(usualVolume);
+      }
+    }
+    if (sleepingEntry) armBoundary(undefined);
+    if (next?.kind === "time") {
+      setSleepTimer(Math.max(0, (next.deadline - Date.now()) / 1000), {
+        fadeDuration: sleepFadeSeconds,
+      });
+    } else if (next) {
+      const current = entries[index];
+      if (isSleepItem(next.item, current?.item)) armBoundary(current);
+    }
+    emit({ type: "sleep-timer", timer: next });
+  }
+
+  function followSleep(at: number) {
+    const current = sleepTimer;
+    if (!current) return;
+    if (current.kind === "time") {
+      if (Date.now() + 1 < current.deadline || getPlayWhenReady()) return;
+      const wasPlaying = published.status === "playing" || published.status === "reconnecting";
+      if (wasPlaying && getSleepTimer()) return;
+      if (wasPlaying && getPlayback().state !== "ended") sleepPosition = snapshot().positionSeconds;
+      useTimer(undefined);
+    } else if (sleepingEntry) {
+      const endedHere = entries[at] === sleepingEntry && getPlayback().state === "ended";
+      if (playbackModule().sleepBoundaryFired() === sleepToken || endedHere) {
+        sleepPosition = current.positionSeconds;
+        useTimer(undefined);
+      } else if (entries[at] !== sleepingEntry) {
+        useTimer(undefined);
+      }
+    }
+  }
+
   /** Follows what the player does. The caller says if it has just asked for another item itself. */
   function look(isOurs = false) {
+    const now = list ? (getActiveTrackIndex() ?? -1) : -1;
+    followSleep(now);
     // What Android kept from before it closed the app isn't ours to report.
     if (!list) return;
-    const now = getActiveTrackIndex() ?? -1;
     // Going on to the next item takes a player that plays, so a listener chose this one in the car's
     // Queue. The library only moves there.
     const isPicked =
       !isOurs && now !== index && (published.status === "paused" || published.status === "failed");
     if (now !== index) {
+      sleepPosition = undefined;
       seeking = undefined;
       awaited = undefined;
       // Something else was chosen from the car's own list.
@@ -682,6 +755,10 @@ export async function startAndroidEngine(
   configureBrowser({ ...car, media: { resolve: locate }, androidControllerOfflineError: false });
   await setupPlayer(optionsFor(undefined));
   const follow = () => look();
+  const foreground = AppState.addEventListener("change", (state) => {
+    // While paused, Android can sleep through a native uptime deadline.
+    if (state === "active" && sleepTimer?.kind === "time") look();
+  });
   const listeners = [
     onPlaybackChanged.addListener(follow),
     onPlayWhenReadyChanged.addListener(follow),
@@ -707,6 +784,25 @@ export async function startAndroidEngine(
       follow();
     }),
     onProgressUpdated.addListener(follow),
+    onSleepTimerChanged.addListener((native) => {
+      if (native || sleepTimer?.kind !== "time" || getSleepTimer()) return;
+      const remaining = (sleepTimer.deadline - Date.now()) / 1000;
+      if (remaining > 0.001) {
+        // The library restores its starting volume on pause. Continue from the current
+        // point in its -50 dB ramp if there was already a fade.
+        const { volume, seconds } = continuedFade ?? {
+          volume: usualVolume,
+          seconds: sleepFadeSeconds,
+        };
+        if (remaining < seconds) {
+          const faded = volume * 10 ** ((-50 / 20) * (1 - remaining / seconds));
+          continuedFade = { volume: faded, seconds: remaining };
+          setVolume(faded);
+        }
+        setSleepTimer(remaining, { fadeDuration: sleepFadeSeconds });
+      } else if (list) look();
+      else useTimer(undefined);
+    }),
   ];
 
   if (favouriteChanged) {
@@ -766,7 +862,16 @@ export async function startAndroidEngine(
       syncFavourites();
     },
     prepare: async (next: List) => {
-      checkPosition(next.items[next.start.index], next.start.positionSeconds);
+      const current = next.items[next.start.index];
+      checkPosition(current, next.start.positionSeconds);
+      if (
+        sleepTimer &&
+        sleepTimer.kind !== "time" &&
+        (!isSleepItem(sleepTimer.item, current) ||
+          next.start.positionSeconds >= sleepTimer.positionSeconds)
+      )
+        useTimer(undefined);
+      sleepPosition = undefined;
       lookups.abort();
       lookups = new AbortController();
       jumps += 1;
@@ -780,6 +885,7 @@ export async function startAndroidEngine(
       configureFor(next.items[next.start.index]);
       setQueue(entries.map(toTrack), next.start.index, next.start.positionSeconds);
       index = -1;
+      if (sleepTimer && sleepTimer.kind !== "time") armBoundary(entries[next.start.index]);
       takeOver();
       settle();
       await untilLoaded();
@@ -819,7 +925,15 @@ export async function startAndroidEngine(
     },
     play: async () => {
       if (!list) throw failure("invalid-position");
+      if (sleepTimer?.kind === "time" && sleepTimer.deadline <= Date.now() && !getPlayWhenReady())
+        useTimer(undefined);
       const { state } = getPlayback();
+      const leftAtEnd = sleepPosition !== undefined && state === "ended";
+      sleepPosition = undefined;
+      if (leftAtEnd) {
+        settle();
+        return;
+      }
       const at = stopped && isAtJoin() ? nextIndex() : undefined;
       const next = at === undefined ? undefined : entries[at];
       takeOver();
@@ -847,9 +961,12 @@ export async function startAndroidEngine(
     seek: async (seconds: number) => {
       const entry = entries[index];
       checkPosition(entry?.item, seconds);
+      publish();
+      if (sleepTimer && sleepTimer.kind !== "time" && seconds >= sleepTimer.positionSeconds)
+        useTimer(undefined);
+      sleepPosition = undefined;
       jumps += 1;
       const jump = jumps;
-      publish();
       if (entry?.isConversion && entry.found && !(entry.found instanceof PlayerFailure)) {
         awaited = seconds;
         positionRevision += 1;
@@ -868,6 +985,8 @@ export async function startAndroidEngine(
     },
     skipTo: async (at: number) => {
       checkPosition(entries[at]?.item, 0);
+      if (at !== index && sleepTimer && sleepTimer.kind !== "time") useTimer(undefined);
+      sleepPosition = undefined;
       jumps += 1;
       takeOver();
       seeking = undefined;
@@ -884,10 +1003,14 @@ export async function startAndroidEngine(
     },
     setVolume: (volume: number) => {
       if (!(volume >= 0 && volume <= 1)) throw failure("invalid-position");
+      usualVolume = volume;
       setVolume(volume);
     },
+    setSleepTimer: useTimer,
     close: () => {
+      foreground.remove();
       for (const stopListening of listeners) stopListening();
+      useTimer(undefined);
       stopHandling();
       lookups.abort();
       list = undefined;

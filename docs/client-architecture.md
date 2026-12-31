@@ -73,6 +73,8 @@ A seek or reload changes the position revision on the first affected snapshot. O
 
 Commands to the player take effect in order, and none waits for an earlier one. A listener can pause while a play command still waits for the first sound. A play command ends once something is heard, the player gives up, or another command replaces it. Play also works while a list is still loading. The core counts on that, because a browser wants to hear soon after a tap that it leads to sound.
 
+The core chooses the [sleep timer](listening.md#sleep-timer)'s deadline or Place. The player owns the fade and pause, and reports when the timer changes and whether it paused playback.
+
 The browser development server exposes `/core-development`. On Android, open `soundfold://core-development` in a debug build. Both screens use the same silent Player and made-up Sources. The development server also has `/player-development`, which gives the app's own player lists that the app can't make, such as an album with each Track's own gain. Android has [the same](measuring.md#android-player). See [Testing](testing.md#one-set-of-checks-per-interface) for the Android check runner.
 
 ### Stored data

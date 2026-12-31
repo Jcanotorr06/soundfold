@@ -119,6 +119,8 @@ const SpokenPlace = Schema.Struct({
   finished: Schema.Boolean,
   /** When it was last heard or moved in on this device, or 0 if never. */
   leftAt: Schema.Finite,
+  /** The last pause came from the sleep timer. */
+  slept: Schema.optionalKey(Schema.Boolean),
   /** The last observed server progress. Null means it had never been played. */
   serverTime: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
   /** What the server's Place was then. Its time also moves when something is only Dismissed. */
@@ -433,7 +435,8 @@ export function whereItGoesOn(
       (isLaterThan(listened, place, listened.finished ? -Infinity : place.leftAt) &&
         !isOnlyDismissed(listened, place.serverPlace)));
   const { positionSeconds = 0, finished = false } = (isElsewhere ? progress : place) ?? {};
-  const isOver = finished || isAtEnd(durationSeconds, positionSeconds);
+  const isOver =
+    finished || ((isElsewhere || !place?.slept) && isAtEnd(durationSeconds, positionSeconds));
   return {
     positionSeconds: isOver ? 0 : Math.max(0, positionSeconds),
     isElsewhere,

@@ -117,7 +117,7 @@ export const startCore = Effect.gen(function* () {
       ),
     upNext,
   );
-  const { playTracks, playShuffled, prepare, play, pause } = listening.commands;
+  const { playTracks, playShuffled, prepare, play, pause, setSleepTimer } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
   const { playSpoken, markFinished, goToChapter, skipChapter } = listening.commands;
   const { setShowSpeed, setAutoPlay } = listening.commands;
@@ -189,6 +189,8 @@ export const startCore = Effect.gen(function* () {
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
       pause: playerAction("pause", pause),
+      setSleepTimer: (choice: Parameters<typeof setSleepTimer>[0]) =>
+        playerAction("set-sleep-timer", setSleepTimer(choice)),
       add: (...added: Parameters<typeof add>) => playerAction("add", add(...added)),
       move: (...track: Parameters<typeof move>) => playerAction("move", move(...track)),
       remove: (index: number) => playerAction("remove", remove(index)),
@@ -283,6 +285,8 @@ export const startCore = Effect.gen(function* () {
     switch (event.type) {
       case "state":
         return listening.follow(event.state);
+      case "sleep-timer":
+        return listening.showSleepTimer(event.timer);
       case "failure":
         return Effect.sync(() => listening.fail(event.error));
       case "remote":

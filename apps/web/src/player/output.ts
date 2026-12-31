@@ -58,7 +58,8 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
   // Playwright's WebKit for Windows has none.
   const context = "AudioContext" in globalThis ? new AudioContext() : undefined;
   const master = context?.createGain();
-  if (context) master?.connect(context.destination);
+  const sleep = context?.createGain();
+  if (context && master && sleep) master.connect(sleep).connect(context.destination);
   const clocks = new Map(elements.map((element) => [element, makeClock(element)]));
   const gains = new Map(
     elements.map((element) => {
@@ -70,6 +71,7 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
   );
   const seeks = new Map<HTMLAudioElement, { readonly gain: number; liftAt?: number }>();
   let volume = 1;
+  let sleepGain = 1;
   let closing: ReturnType<typeof setTimeout> | undefined;
   let opened = Promise.resolve();
 
@@ -114,6 +116,27 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       volume = value;
       if (context) master?.gain.setTargetAtTime(value, context.currentTime, 0.01);
     },
+    /** A fade uses wall time. A boundary uses the same audio clock as Track joins. */
+    followSleep: (
+      fade: { readonly left: number; readonly duration: number } | undefined,
+      at: { readonly element: HTMLAudioElement; readonly position: number } | undefined,
+      asleep: boolean,
+    ) => {
+      sleepGain = asleep ? 0 : fade ? Math.min(1, fade.left / fade.duration) : 1;
+      if (!context || !sleep) return;
+      const now = context.currentTime;
+      setAt(sleep.gain, sleepGain, now);
+      if (fade && fade.left > 0) {
+        if (fade.left > fade.duration)
+          sleep.gain.setValueAtTime(1, now + fade.left - fade.duration);
+        sleep.gain.linearRampToValueAtTime(0, now + fade.left);
+      }
+      if (at && !at.element.paused && !at.element.seeking) {
+        const heard = clocks.get(at.element)?.(now) ?? at.element.currentTime;
+        const remaining = (at.position - heard) / at.element.playbackRate;
+        sleep.gain.setValueAtTime(0, now + Math.max(0, remaining));
+      }
+    },
     /**
      * Sets the gain now and at the joins to come. Call it again whenever playback may have moved, such
      * as after a pause, a jump or a stall, because the browser can't tie a gain to a moment in the audio.
@@ -126,7 +149,7 @@ export function makeOutput(elements: ReadonlyArray<HTMLAudioElement>) {
       const param = gains.get(element);
       if (!context || !param) {
         // Without a gain of its own, an element can only be turned down.
-        element.volume = Math.min(1, heard.gain * volume);
+        element.volume = Math.min(1, heard.gain * volume) * sleepGain;
         return;
       }
       const rate = element.playbackRate;

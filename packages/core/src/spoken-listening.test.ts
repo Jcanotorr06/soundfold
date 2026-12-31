@@ -2212,6 +2212,83 @@ it.effect("an Episode moved to its end before it was loaded has ended", () =>
   }),
 );
 
+it.effect("sleeping at the end of an Episode keeps it current and resumes 30 seconds back", () =>
+  Effect.gen(function* () {
+    const source = (yield* makePretendServer).booksAndShows();
+    yield* signIn(source);
+    const app = yield* openWithUpNext(yield* makePretendStorage, [lined("first"), lined("third")], {
+      progressSource: source,
+    });
+    yield* app.playEpisode("first");
+    yield* app.seek(1795);
+    yield* app.setSleepTimer("episode");
+    yield* app.listen(5);
+    expect(app.state()).toMatchObject({
+      episode: { id: "first" },
+      player: { status: "paused", positionSeconds: 1800 },
+      sleepTimer: undefined,
+      offers: [],
+    });
+    expect(app.linedUp()).toEqual(["first", "third"]);
+    const remote = yield* source.readProgress({ kind: "episode", id: "first", showId: "daily" });
+    expect(remote).toMatchObject({ finished: false });
+    expect(remote?.positionSeconds).toBeGreaterThan(1799.99);
+    expect(remote?.positionSeconds).toBeLessThan(1800);
+    yield* app.play;
+    yield* app.settle;
+    expect(app.state().player).toMatchObject({ status: "playing", positionSeconds: 1770 });
+  }),
+);
+
+it.effect("seeking to the end of a restored Track cancels its timer before the player loads", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const before = yield* openToKill(storage);
+    yield* before.playAlbum(album);
+    yield* before.listen(1);
+    yield* before.pause;
+    yield* before.settle;
+    const app = yield* openApp(storage);
+    yield* app.setSleepTimer("track");
+    yield* app.settle;
+    expect(app.state().sleepTimer?.kind).toBe("track");
+    yield* app.seek(60);
+    yield* app.settle;
+    expect(app.state()).toMatchObject({
+      player: { status: "paused", positionSeconds: 60 },
+      sleepTimer: undefined,
+    });
+  }),
+);
+
+it.effect("a changed minute timer uses the new deadline and a sleep pause survives restart", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openToKill(storage);
+    yield* app.playBook("tides");
+    yield* app.seek(90);
+    yield* app.setSleepTimer(1);
+    yield* TestClock.adjust("30 seconds");
+    yield* app.setSleepTimer(2);
+    yield* TestClock.adjust("30 seconds");
+    expect(app.state()).toMatchObject({ player: { status: "playing" }, sleepTimeLeft: 90 });
+    yield* app.setSleepTimer("off");
+    yield* TestClock.adjust("90 seconds");
+    expect(app.state().player.status).toBe("playing");
+    yield* app.setSleepTimer(1);
+    yield* TestClock.adjust("1 minute");
+    expect(app.state()).toMatchObject({
+      player: { status: "paused", positionSeconds: 90 },
+      sleepTimer: undefined,
+    });
+    yield* app.settle;
+    const reopened = yield* openApp(storage);
+    yield* reopened.play;
+    yield* reopened.settle;
+    expect(reopened.state().player).toMatchObject({ status: "playing", positionSeconds: 60 });
+  }),
+);
+
 /** The answers about Places wait until the test lets them through. */
 const withSlowPlaces = Effect.fnUntraced(function* (
   source: ReturnType<Effect.Success<typeof makePretendServer>["booksAndShows"]>,

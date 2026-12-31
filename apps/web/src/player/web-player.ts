@@ -96,6 +96,7 @@ export const makeWebPlayer = Effect.gen(function* () {
     skipTo: (index) => command(() => engine.skipTo(index)),
     setSpeed: (speed) => command(() => engine.setSpeed(speed)),
     setVolume: (volume) => command(() => engine.setVolume(volume)),
+    setSleepTimer: (timer) => command(() => engine.setSleepTimer(timer)),
     snapshot: Effect.sync(engine.snapshot),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
   } satisfies PlayerService;

@@ -1,8 +1,11 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import {
   idlePlayer,
+  isSleepItem,
   PlayerFailure,
   type PlaybackPlan,
   type PlayerEvent,
@@ -10,6 +13,7 @@ import {
   type PlayerSnapshot,
   type Repeat,
   type RemoteCommand,
+  type SleepTimer,
 } from "./player.ts";
 
 /** A silent Player. The fixture driver stands in for audio output and the headset. */
@@ -22,6 +26,19 @@ export const makePretendPlayer = Effect.gen(function* () {
   let state = idlePlayer;
   let repeat: Repeat = "off";
   let positionRevision = 0;
+  const sleeping = yield* FiberHandle.make<void, never>();
+  let sleepTimer: SleepTimer | undefined;
+
+  const announceSleep = (timer: SleepTimer | undefined) =>
+    Effect.sync(() => {
+      sleepTimer = timer;
+      PubSub.publishUnsafe(events, { type: "sleep-timer", timer });
+    });
+  const stopForSleep = (positionSeconds: number) =>
+    Effect.andThen(
+      publish({ ...state, status: "paused", positionSeconds, sleepPaused: true }),
+      announceSleep(undefined),
+    );
 
   function publish(next: PlayerSnapshot) {
     return Effect.suspend(() => {
@@ -48,6 +65,12 @@ export const makePretendPlayer = Effect.gen(function* () {
     ) {
       return yield* invalidPosition;
     }
+    if (
+      sleepTimer &&
+      sleepTimer.kind !== "time" &&
+      (!isSleepItem(sleepTimer.item, item) || positionSeconds >= sleepTimer.positionSeconds)
+    )
+      yield* announceSleep(undefined);
     const turn = ++loads;
     // What was set for an item stays while it loads again.
     const speed = next === plan && index === state.index ? state.speed : item.speed;
@@ -79,6 +102,13 @@ export const makePretendPlayer = Effect.gen(function* () {
       const { speed } = state;
       const remaining = seconds * speed;
       const toEnd = state.item.durationSeconds - state.positionSeconds;
+      if (
+        sleepTimer &&
+        sleepTimer.kind !== "time" &&
+        isSleepItem(sleepTimer.item, state.item) &&
+        remaining >= sleepTimer.positionSeconds - state.positionSeconds
+      )
+        return yield* stopForSleep(sleepTimer.positionSeconds);
       if (remaining < toEnd) {
         yield* publish({ ...state, positionSeconds: state.positionSeconds + remaining });
         return;
@@ -116,7 +146,9 @@ export const makePretendPlayer = Effect.gen(function* () {
         return load(plan, plan.start.index, plan.start.positionSeconds, "playing");
       if (state.status === "failed")
         return load(plan, state.index, state.positionSeconds, "playing");
-      return state.status === "playing" ? Effect.void : publish({ ...state, status: "playing" });
+      return state.status === "playing"
+        ? Effect.void
+        : publish({ ...state, status: "playing", sleepPaused: false });
     }),
     pause: Effect.suspend(() =>
       state.status === "playing" ? publish({ ...state, status: "paused" }) : Effect.void,
@@ -128,12 +160,20 @@ export const makePretendPlayer = Effect.gen(function* () {
         positionSeconds < 0 ||
         positionSeconds > state.item.durationSeconds
           ? invalidPosition
-          : publish({
-              ...state,
-              positionRevision: ++positionRevision,
-              positionSeconds,
-              status: state.status === "ended" ? "paused" : state.status,
-            }),
+          : Effect.andThen(
+              sleepTimer &&
+                sleepTimer.kind !== "time" &&
+                positionSeconds >= sleepTimer.positionSeconds
+                ? announceSleep(undefined)
+                : Effect.void,
+              publish({
+                ...state,
+                positionRevision: ++positionRevision,
+                positionSeconds,
+                status: state.status === "ended" ? "paused" : state.status,
+                sleepPaused: false,
+              }),
+            ),
       ),
     skipTo: (index) =>
       Effect.suspend(() =>
@@ -147,6 +187,21 @@ export const makePretendPlayer = Effect.gen(function* () {
       ),
     // A silent player has no audible output to attenuate.
     setVolume: (volume) => (volume >= 0 && volume <= 1 ? Effect.void : invalidPosition),
+    setSleepTimer: Effect.fnUntraced(function* (timer) {
+      yield* FiberHandle.clear(sleeping);
+      yield* announceSleep(timer);
+      if (timer?.kind !== "time") return;
+      yield* FiberHandle.run(
+        sleeping,
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
+          yield* Effect.sleep(Math.max(0, timer.deadline - now));
+          if (state.status === "playing" || state.status === "reconnecting")
+            yield* stopForSleep(state.positionSeconds);
+          else yield* announceSleep(undefined);
+        }),
+      );
+    }),
     snapshot: Effect.sync(() => state),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
   };

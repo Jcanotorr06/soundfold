@@ -112,15 +112,16 @@ index 0892c00739fcac399188511c18be5465bea363d0..c61d79997305ece6ac078b30b5694933
  }
 diff --git a/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..9eb5d7649f0184ef59aa5be11ecfea0925269287
+index 0000000000000000000000000000000000000000..54d25b5c94745a89ff79c4c56880820fa7cf6a6a
 --- /dev/null
 +++ b/android/src/main/java/com/audiobrowser/player/PlaybackExtension.kt
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,35 @@
 +package com.audiobrowser.player
 +
 +import android.content.Context
 +import androidx.media3.common.MediaItem
 +import androidx.media3.exoplayer.DefaultRenderersFactory
++import androidx.media3.exoplayer.ExoPlayer
 +import androidx.media3.exoplayer.source.MediaSource
 +import androidx.media3.extractor.ExtractorsFactory
 +import androidx.media3.session.CommandButton
@@ -139,6 +140,9 @@ index 0000000000000000000000000000000000000000..9eb5d7649f0184ef59aa5be11ecfea09
 +
 +  fun onCommand(context: Context, action: String): Boolean = false
 +
++  /** The local engine is available on its application thread, or is about to be released. */
++  fun onPlayerChanged(player: ExoPlayer?) = Unit
++
 +  companion object {
 +    @Volatile var current: PlaybackExtension? = null
 +
@@ -148,10 +152,26 @@ index 0000000000000000000000000000000000000000..9eb5d7649f0184ef59aa5be11ecfea09
 +  }
 +}
 diff --git a/android/src/main/java/com/audiobrowser/player/Player.kt b/android/src/main/java/com/audiobrowser/player/Player.kt
-index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..3cc61c5cfee4d4cf17d8683a631bfdf271e8f9a9 100644
+index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..b8f977c86f39597ba3e7c65f4e7f9da3f7a53550 100644
 --- a/android/src/main/java/com/audiobrowser/player/Player.kt	
 +++ b/android/src/main/java/com/audiobrowser/player/Player.kt
-@@ -1292,6 +1292,10 @@ internal constructor(
+@@ -701,6 +701,7 @@ internal constructor(
+ 
+     if (!isInitialSetup) {
+       forwardingPlayer.removeListener(playerListener)
++      PlaybackExtension.current?.onPlayerChanged(null)
+       exoPlayer.release()
+       Timber.Forest.d("Player cleanup completed")
+     }
+@@ -749,6 +750,7 @@ internal constructor(
+     if (heldIdle && exoPlayer.playbackState == ExoPlayer.STATE_IDLE && exoPlayer.mediaItemCount > 0)
+       exoPlayer.prepare()
+     playerListener.engineAttached()
++    PlaybackExtension.current?.onPlayerChanged(exoPlayer)
+     retryLoop = newRetryLoop(setupOptions)
+     playingMediaId = exoPlayer.currentMediaItem?.mediaId
+ 
+@@ -1292,6 +1294,10 @@ internal constructor(
    internal fun updateFavoriteButtonState(favorited: Boolean?) {
      if (!::mediaSession.isInitialized) return
      mediaSessionCallback.commandManager.updateFavoriteState(mediaSession, favorited)
@@ -162,7 +182,15 @@ index 264147e86f43e5dcb5ff1bf304d118f4a59c2ff1..3cc61c5cfee4d4cf17d8683a631bfdf2
    }
  
    internal fun updateLiveState(live: Boolean) {
-@@ -1785,6 +1789,7 @@ internal constructor(
+@@ -1472,6 +1478,7 @@ internal constructor(
+     automaticBufferManager?.detach()
+     automaticBufferManager = null
+     remoteOutputs.release()
++    PlaybackExtension.current?.onPlayerChanged(null)
+     exoPlayer.release()
+     cache?.release()
+     cache = null
+@@ -1785,6 +1792,7 @@ internal constructor(
  
    fun setMediaSession(mediaSession: MediaSession) {
      this.mediaSession = mediaSession
