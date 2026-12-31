@@ -37,6 +37,8 @@ Soundfold works with a current Navidrome release, Audiobookshelf v3 or later, or
 
 It has no backend of its own. Your servers remain the source of truth, and anything they can't store stays on your device. Server administration, apart from subscribing to shows, stays in the servers' own web interfaces.
 
+See the [browser setup guide](docs/setup/browser.md) to host Soundfold and connect your servers.
+
 ## Built with
 
 TypeScript and React in a monorepo. Browser and Windows share a React DOM interface. Android uses React Native and Expo.
