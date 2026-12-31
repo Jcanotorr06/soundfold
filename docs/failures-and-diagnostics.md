@@ -117,7 +117,7 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 - The same problem within 10 minutes becomes one entry, with its first and last time and how often it happened. A server that is away for a day would otherwise fill the record.
 - The recent problems leave out what the listener can't use, such as a command that failed because of a request that is listed too. The technical entries hold everything.
 - An app that is closed while it is on screen or playing, without a chance to say so, counts as closed unexpectedly. On Android, that includes a forced stop. Closing or reloading a page doesn't count, and neither does taking the app over in another tab.
-- **Clear** empties it. **Disconnect** removes that Source's entries. An entry is a Source's if it was written while asking that server, is about an item from it, or comes from an operation that only its Mediums have.
+- **Clear** empties it. **Disconnect** removes that Source's entries. An entry is a Source's if it was written while asking that server, is about an item from it, or comes from an operation that only its Mediums have. Until that Source is connected again, a request that was still under way adds none.
 
 ### What may be written to it
 

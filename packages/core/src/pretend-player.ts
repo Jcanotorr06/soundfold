@@ -153,6 +153,14 @@ export const makePretendPlayer = Effect.gen(function* () {
     pause: Effect.suspend(() =>
       state.status === "playing" ? publish({ ...state, status: "paused" }) : Effect.void,
     ),
+    unload: Effect.suspend(() => {
+      loads += 1;
+      plan = undefined;
+      return Effect.andThen(
+        sleepTimer ? player.setSleepTimer(undefined) : Effect.void,
+        publish(idlePlayer),
+      );
+    }),
     seek: (positionSeconds) =>
       Effect.suspend(() =>
         !state.item ||

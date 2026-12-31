@@ -9,7 +9,7 @@ import { announce } from "../shell/announcer.tsx";
 import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-page.tsx";
-import { RemovalDialog } from "./removal-dialog.tsx";
+import { type Removal, RemovalDialog } from "./removal-dialog.tsx";
 import { ServerLibraries } from "./server-libraries.tsx";
 import { useSource } from "./use-source.ts";
 
@@ -48,7 +48,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
-  const [removal, setRemoval] = useState<"asking" | "removing" | "failed">();
+  const [removal, setRemoval] = useState<Removal>();
   const first = useRef<HTMLButtonElement>(null);
   if (!connection || !state) return null;
 
@@ -111,8 +111,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       {removal && (
         <RemovalDialog
           words={words}
-          pending={removal === "removing"}
-          failed={removal === "failed"}
+          progress={removal}
           confirm={() => void disconnect()}
           close={() => setRemoval(undefined)}
           focusAfter={first}

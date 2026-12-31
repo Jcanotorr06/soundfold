@@ -19,10 +19,12 @@ name: Connects Navidrome with an API key, remembers the Source after a restart, 
 
 - tapOn: Settings
 
+# With large text, the slow swipes to the Sources can take longer than the usual 20 seconds.
 - scrollUntilVisible:
     element: "Navidrome · fixture"
 
     centerElement: true
+    timeout: 40000
 
 - assertVisible: http://localhost:14533
 
@@ -36,17 +38,19 @@ name: Connects Navidrome with an API key, remembers the Source after a restart, 
 - scrollUntilVisible:
     element: "Navidrome · fixture"
     centerElement: true
+    timeout: 40000
 - assertVisible: http://localhost:14533
 
 - scrollUntilVisible:
     element: Disconnect Navidrome
     centerElement: true
+    timeout: 40000
 - tapOn: Disconnect Navidrome
 - assertVisible: Disconnect Navidrome\?
 - assertVisible: .*Nothing on your server changes\.
 - takeScreenshot: disconnect
 - tapOn: Cancel
-- assertVisible: http://localhost:14533
+- assertNotVisible: Disconnect Navidrome\?
 - tapOn: Disconnect Navidrome
 - tapOn:
     id: confirm-removal

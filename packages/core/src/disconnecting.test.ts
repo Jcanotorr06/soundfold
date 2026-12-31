@@ -89,6 +89,7 @@ const openApp = Effect.fnUntraced(function* (
   server: Effect.Success<ReturnType<typeof makePretendServerWith>>,
   storage: StorageService,
   secure: SecureStorageService,
+  signsIn = true,
 ) {
   const names: Record<SourceKind, string> = { music: "ann", "books-and-shows": "ben" };
   const problems = new Map<SourceKind, SourceFailure["reason"]>();
@@ -105,20 +106,28 @@ const openApp = Effect.fnUntraced(function* (
   const books = server.booksAndShows();
   const spokenSource: BooksAndShowsSourceService & SourceAccountConnection = {
     ...books,
-    signIn: (address: string, _credentials: SourceSignIn, save: SaveSourceSession) =>
-      books.signIn(address, credentials, save),
+    signIn: (address: string, _credentials: SourceSignIn, save: SaveSourceSession) => {
+      renew = save;
+      return books.signIn(address, credentials, save);
+    },
     accountName: () => names["books-and-shows"],
     checkReachability: checkOf("books-and-shows"),
   };
   const diagnostics = yield* makeDiagnostics;
   const removedCovers: Array<SourceKind> = [];
+  const covers = { areStuck: false };
+  let renew: SaveSourceSession | undefined;
   const persistence = {
     device: secure,
     localStatus: storage,
-    removeRest: (removed: SourceKind) =>
+    removeRest: (removed: SourceKind, isRemoved: () => boolean) =>
       Effect.andThen(
-        Effect.sync(() => removedCovers.push(removed)),
-        diagnostics.forgetSource(removed),
+        Effect.suspend(() => {
+          if (covers.areStuck) return Effect.fail(new StorageFailure({ reason: "unavailable" }));
+          removedCovers.push(removed);
+          return Effect.void;
+        }),
+        diagnostics.forgetSource(removed, isRemoved),
       ),
   };
   const music = yield* startSourceConnection("music", musicSource, readAddress, persistence);
@@ -136,8 +145,8 @@ const openApp = Effect.fnUntraced(function* (
       undefined,
       replaces,
     );
-  if (!music.state.getState().source) yield* signIn("music");
-  if (!spoken.state.getState().source) yield* signIn("books-and-shows");
+  if (signsIn && !music.state.getState().source) yield* signIn("music");
+  if (signsIn && !spoken.state.getState().source) yield* signIn("books-and-shows");
 
   const notices = yield* makeNotices;
   const settings = createStore<SpokenSettings & Pick<Settings, "replayGain" | "hiddenLibraries">>(
@@ -200,6 +209,12 @@ const openApp = Effect.fnUntraced(function* (
     core,
     notices,
     removedCovers,
+    covers,
+    /** The server gives a new session, as it does again and again. */
+    renewSession: Effect.suspend(() =>
+      renew ? Effect.ignore(renew(Redacted.make("renewed"))) : Effect.void,
+    ),
+    player: pretend.player,
     problems,
     names,
     signIn,
@@ -315,9 +330,12 @@ it.effect("disconnecting what is playing stops it, and shows what was Parked, pa
     yield* settle;
     expect(app.now()).toBe("song-1 paused");
     expect(app.core.state.getState().parked).toEqual([]);
+    expect((yield* app.player.snapshot).item?.id).toBe("song-1");
     yield* app.music.disconnect;
     yield* settle;
     expect(app.core.state.getState().player.item).toBeUndefined();
+    // The lock screen and the media keys show what the player has.
+    expect((yield* app.player.snapshot).item).toBeUndefined();
   }).pipe(Effect.scoped),
 );
 
@@ -383,7 +401,15 @@ it.effect("a device that can't remove keeps the account, so that it can be tried
     expect(app.spoken.state.getState().source).toBeUndefined();
     expect(app.spoken.state.getState().remembered).toEqual(accounts["books-and-shows"]);
 
+    // Settings still has it, also while no other Source is connected.
+    expect(app.spoken.state.getState().reachability?.failure).toBe("sign-in-required");
+
     broken = undefined;
+    app.covers.areStuck = true;
+    expect(yield* Effect.flip(app.spoken.disconnect)).toMatchObject({ reason: "removal-failed" });
+    expect(app.spoken.state.getState().remembered).toEqual(accounts["books-and-shows"]);
+
+    app.covers.areStuck = false;
     yield* app.spoken.disconnect;
     expect(app.spoken.state.getState().remembered).toBeUndefined();
     expect(yield* secure.read("books-and-shows")).toBeUndefined();
@@ -473,5 +499,51 @@ it.effect("what plays goes on after a rejection, and an unreachable server isn't
     yield* settle;
     expect(app.now()).toBe("book playing");
     expect(app.notice()).toBeUndefined();
+  }).pipe(Effect.scoped),
+);
+
+it.effect("what was still under way when a Source was disconnected leaves nothing behind", () =>
+  Effect.gen(function* () {
+    const { app, secure } = yield* open;
+    yield* useBoth(app);
+    yield* app.renewSession;
+    yield* app.spoken.disconnect;
+    yield* app.renewSession;
+    expect(yield* secure.read("books-and-shows")).toBeUndefined();
+
+    const late = (source: SourceKind) =>
+      app.note(
+        Effect.annotateLogs(
+          logOperation("server.late", Effect.fail(new SourceFailure({ reason: "unreachable" }))),
+          { source },
+        ),
+      );
+    yield* late("books-and-shows");
+    yield* late("music");
+    const lateEntries = () =>
+      app
+        .entries()
+        .flatMap(({ operation, source }) => (operation === "server.late" ? [source] : []));
+    expect(lateEntries()).toEqual(["music"]);
+    // Once it is connected again, its problems count again.
+    yield* app.signIn("books-and-shows");
+    yield* late("books-and-shows");
+    expect(lateEntries()).toEqual(["music", "books-and-shows"]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("an account whose sign-in can't be read is still remembered", () =>
+  Effect.gen(function* () {
+    const { server, storage, secure } = yield* open;
+    const app = yield* openApp(
+      server,
+      storage,
+      {
+        ...secure,
+        read: () => Effect.fail(new SecureStorageFailure({ reason: "unavailable" })),
+      },
+      false,
+    );
+    expect(app.music.state.getState().remembered).toEqual(accounts.music);
   }).pipe(Effect.scoped),
 );

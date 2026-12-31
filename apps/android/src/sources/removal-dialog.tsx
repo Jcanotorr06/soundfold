@@ -5,21 +5,23 @@ import { Pressable, View } from "react-native";
 import { Dialog } from "../components/dialog.tsx";
 import { Text } from "../components/text.tsx";
 
+/** How far it got, for one that isn't over once the listener has agreed. */
+export type Removal = "asking" | "removing" | "failed";
+
 /** Asks before a Source's data is removed from this device. */
 export function RemovalDialog({
   words,
-  pending = false,
-  failed = false,
+  progress = "asking",
   confirm,
   close,
 }: {
   readonly words: ReturnType<typeof sourceRemoval>;
-  readonly pending?: boolean;
-  readonly failed?: boolean;
+  readonly progress?: Removal;
   readonly confirm: () => void;
   readonly close: () => void;
 }) {
   const { t } = useLingui();
+  const pending = progress === "removing";
   return (
     <Dialog
       title={words.title}
@@ -29,12 +31,14 @@ export function RemovalDialog({
     >
       <Text className="mt-4 text-body text-foreground">{words.removes}</Text>
       {words.unsent.map((line) => (
-        <Text key={line} className="mt-2 font-bold text-body text-foreground">
+        <Text key={line} className="mt-2 text-body text-foreground">
           {line}
         </Text>
       ))}
       <View accessibilityLiveRegion="polite">
-        {failed && <Text className="mt-2 text-body text-destructive">{words.error}</Text>}
+        {progress === "failed" && (
+          <Text className="mt-2 text-body text-destructive">{words.error}</Text>
+        )}
       </View>
       <View className="mt-6 flex-row flex-wrap justify-end gap-2">
         <Pressable

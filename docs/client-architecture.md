@@ -47,7 +47,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 | Interface | Filled in by | Responsible for |
 | --- | --- | --- |
-| Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens. When it gives up, it reports the failed state first and then the reason |
+| Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens. Told to unload, it keeps nothing of the list, also not in what a library or the system saves of it. When it gives up, it reports the failed state first and then the reason |
 | Last listening | Only an Android development build, for the [cold-start measurement](measuring.md) | A made-up newer Place. Everywhere else, the core [asks the Sources itself](listening.md#checking-for-a-newer-place) |
 | Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, [what the device is called](listening.md#the-shared-queue), the Storage that [keeps the Queue](listening.md#the-queue), where the core records each [play](library-data.md#edits), and which Tracks [the server no longer has](listening.md#what-the-server-no-longer-has) |
 | Books and Shows on the device | Each client's start-up, from other parts of the core | Whose Books and Shows they are, the library they are in, the Storage that [keeps their Places](listening.md#places-and-parking) and each Show's speed and auto-play, their settings, and the notices |

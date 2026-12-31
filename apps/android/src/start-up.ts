@@ -102,8 +102,8 @@ export const appOpened = Effect.runPromise(
     const persistence = {
       device: makeDeviceCredentials("source"),
       localStatus: storage,
-      removeRest: (kind: SourceKind) =>
-        Effect.andThen(removeDeviceCovers(kind), diagnostics.forgetSource(kind)),
+      removeRest: (kind: SourceKind, isRemoved: () => boolean) =>
+        Effect.andThen(removeDeviceCovers(kind), diagnostics.forgetSource(kind, isRemoved)),
     };
     const music = yield* startSourceConnection(
       "music",

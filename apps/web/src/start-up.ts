@@ -80,8 +80,8 @@ export const activeTab = Effect.runSync(
         const audiobookshelf = yield* makeAudiobookshelf(network);
         const persistence = {
           local: storage,
-          removeRest: (kind: SourceKind) =>
-            Effect.andThen(removeBrowserCovers(kind), diagnostics.forgetSource(kind)),
+          removeRest: (kind: SourceKind, isRemoved: () => boolean) =>
+            Effect.andThen(removeBrowserCovers(kind), diagnostics.forgetSource(kind, isRemoved)),
         };
         const music = yield* startSourceConnection(
           "music",

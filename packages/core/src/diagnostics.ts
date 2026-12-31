@@ -17,9 +17,11 @@ import { mediumOfKind } from "./medium-of-kind.ts";
 import { sourceKindOf, type SourceStatus } from "./source-connection.ts";
 import type { Medium } from "./player.ts";
 import {
+  noStorage,
   type SourceKind,
   Storage,
   type StorageChange,
+  StorageFailure,
   type StorageKey,
   type StorageService,
 } from "./storage.ts";
@@ -144,6 +146,8 @@ export const makeDiagnostics = Effect.gen(function* () {
   const wake = yield* Queue.sliding<void>(1);
   const lock = yield* Semaphore.make(1);
   let privateWords: (() => ReadonlyArray<string>) | undefined;
+  /** For each Source that was disconnected, whether it still is. */
+  const removals = new Map<SourceKind, () => boolean>();
   let waiting: Array<{ readonly time: number; readonly noted: Noted }> = [];
   let chunks: Array<Chunk> = [];
   let storage: StorageService | undefined;
@@ -163,20 +167,21 @@ export const makeDiagnostics = Effect.gen(function* () {
     const { operation, error, reason, status, item, detail } = problem;
     const { source } = fiber.getRef(References.CurrentLogAnnotations);
     const said = detail && Redacted.value(detail);
-    waiting.push({
-      time: date.getTime(),
-      noted: {
-        operation,
-        ...(error !== undefined && { error }),
-        ...(reason !== undefined && { reason }),
-        ...(status !== undefined && { status }),
-        ...((source === "music" || source === "books-and-shows") && { source }),
-        ...(item && { item: { kind: item.kind, id: item.id } }),
-        ...(said && {
-          detail: stripMessage(said.message, [...said.hide, ...(privateWords?.() ?? [])]),
-        }),
-      },
-    });
+    const noted: Noted = {
+      operation,
+      ...(error !== undefined && { error }),
+      ...(reason !== undefined && { reason }),
+      ...(status !== undefined && { status }),
+      ...((source === "music" || source === "books-and-shows") && { source }),
+      ...(item && { item: { kind: item.kind, id: item.id } }),
+      ...(said && {
+        detail: stripMessage(said.message, [...said.hide, ...(privateWords?.() ?? [])]),
+      }),
+    };
+    // A request can still fail after its Source was removed. Connecting or removing one is still noted.
+    const kind = sourceOf(noted);
+    if (kind && removals.get(kind)?.() && !operation.startsWith("command.sources.")) return;
+    waiting.push({ time: date.getTime(), noted });
     Queue.offerUnsafe(wake, undefined);
   });
 
@@ -390,11 +395,15 @@ export const makeDiagnostics = Effect.gen(function* () {
       ),
     /** The listener closes the app. Nothing after this is unexpected, until it shows again. */
     leave: change({ leaving: true }),
-    /** Removes what is about one Source, because the listener disconnected it. */
-    forgetSource: (kind: SourceKind) =>
+    /**
+     * Removes what is about one Source, because the listener disconnected it. Nothing more is noted about
+     * it for as long as `isRemoved` says so.
+     */
+    forgetSource: (kind: SourceKind, isRemoved: () => boolean) =>
       lock.withPermit(
         Effect.gen(function* () {
-          yield* Effect.ignore(load);
+          removals.set(kind, isRemoved);
+          if (storage !== noStorage) yield* load;
           waiting = waiting.filter(({ noted }) => sourceOf(noted) !== kind);
           chunks = chunks.map((chunk) => {
             const kept = chunk.entries.filter((entry) => sourceOf(entry) !== kind);
@@ -404,6 +413,8 @@ export const makeDiagnostics = Effect.gen(function* () {
           });
           publish();
           yield* save;
+          if (storage !== noStorage && unsaved.size > 0)
+            return yield* new StorageFailure({ reason: "unavailable" });
         }),
       ),
     clear: logOperation(

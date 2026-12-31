@@ -19,6 +19,7 @@ import {
   SecureStorageFailure,
   Storage,
   type SecureStorageService,
+  type StorageFailure,
   type StorageService,
   type SourceKind,
 } from "./storage.ts";
@@ -153,8 +154,14 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     | { readonly local: StorageService }
     | { readonly device: SecureStorageService; readonly localStatus?: StorageService }
   ) & {
-    /** Removes what others keep of the Source: its covers and its entries in the diagnostics record. */
-    readonly removeRest?: (kind: SourceKind) => Effect.Effect<void>;
+    /**
+     * Removes what others keep of the Source: its covers and its entries in the diagnostics record.
+     * `isRemoved` stays true until an account is connected again.
+     */
+    readonly removeRest?: (
+      kind: SourceKind,
+      isRemoved: () => boolean,
+    ) => Effect.Effect<void, StorageFailure>;
   },
   isOnline: () => boolean = () => true,
 ) {
@@ -232,7 +239,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       : Effect.void;
   const savingCredentials = yield* Semaphore.make(1);
   /** The account whose session is saved now. One that is being renewed can arrive after it was removed. */
-  let saved: SourceDetails | undefined;
+  let savedAccount: SourceDetails | undefined;
   const saveOnDevice = (
     device: SecureStorageService,
     details: SourceDetails,
@@ -243,7 +250,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       Effect.flatMap((stored) =>
         savingCredentials.withPermit(
           Effect.suspend(() =>
-            saved === details
+            savedAccount === details
               ? device.write(kind, Redacted.make(stored))
               : Effect.fail(new SecureStorageFailure({ reason: "unavailable" })),
           ),
@@ -264,7 +271,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       }),
     ),
   );
-  const removeRest = persistence.removeRest?.(kind) ?? Effect.void;
+  const removeRest =
+    persistence.removeRest?.(kind, () => accountOf(store.getState()) === undefined) ?? Effect.void;
 
   const rejectSignIn = Effect.fnUntraced(function* (details: SourceDetails) {
     const { source: current, reachability } = store.getState();
@@ -385,7 +393,11 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     }
   } else if ("device" in persistence) {
     const stored = yield* Effect.option(persistence.device.read(kind));
-    if (Option.isNone(stored)) store.setState({ storageUnavailable: true });
+    if (Option.isNone(stored)) {
+      // Its data is still here, so another account has to ask before it takes its place.
+      const remembered = lastCheck && { address: lastCheck.address, username: lastCheck.username };
+      store.setState({ storageUnavailable: true, ...(remembered && { remembered }) });
+    }
     const credential = Option.getOrUndefined(stored);
     if (credential) {
       const decoded = Schema.decodeOption(DeviceRecord)(Redacted.value(credential));
@@ -393,7 +405,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
         const { address, username, session } = decoded.value;
         const details = { address, username };
         const { device } = persistence;
-        saved = details;
+        savedAccount = details;
         const restored = yield* Effect.option(
           source.restore(address, Redacted.make(session), (next) =>
             saveOnDevice(device, details, next),
@@ -461,7 +473,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
                   outcome.isReplaced = true;
                 }
                 if ("device" in persistence) {
-                  saved = account;
+                  // Not when the session is renewed, which can end after the account was removed.
+                  if (!details) savedAccount = account;
                   yield* saveOnDevice(persistence.device, account, session);
                 } else if (local && !details) {
                   const value = yield* Schema.encodeEffect(BrowserRecord)(account).pipe(
@@ -481,14 +494,15 @@ export const startSourceConnection = Effect.fnUntraced(function* (
                 outcome.isReplaced
                   ? Effect.andThen(
                       Effect.sync(() => forgetAccount(before)),
-                      removeRest,
+                      Effect.ignore(removeRest),
                     )
                   : Effect.void,
               ),
             );
           if (!details) return;
-          // Before the new account is known, or this could remove what is already kept of it.
-          if (outcome.isReplaced) yield* removeRest;
+          // Before the new account is known, or this could remove what is already kept of it. What it
+          // can't remove now goes once the new account's covers open, or the next problem is noted.
+          if (outcome.isReplaced) yield* Effect.ignore(removeRest);
           const now = yield* Clock.currentTimeMillis;
           yield* keepLastReached(details, now);
           const same = before !== undefined && isSameAccount(before, details);
@@ -530,16 +544,19 @@ export const startSourceConnection = Effect.fnUntraced(function* (
         const removed = yield* "device" in persistence
           ? savingCredentials.withPermit(
               Effect.suspend(() => {
-                saved = undefined;
+                savedAccount = undefined;
                 return Effect.result(persistence.device.write(kind, undefined));
               }),
             )
           : Effect.succeed(Result.succeed(undefined));
-        forgetAccount(Result.isFailure(removed) ? account : undefined);
+        const rest = yield* Effect.result(removeRest);
+        const isLeft = Result.isFailure(removed) || Result.isFailure(rest);
+        forgetAccount(isLeft ? account : undefined);
+        // It can't go on without its data, and this keeps it in Settings.
+        if (isLeft)
+          store.setState({ reachability: { ...reached(undefined), failure: "sign-in-required" } });
         yield* Effect.ignore(source.disconnect);
-        yield* removeRest;
-        if (Result.isFailure(removed))
-          return yield* new SourceFailure({ reason: "removal-failed" });
+        if (isLeft) return yield* new SourceFailure({ reason: "removal-failed" });
       }).pipe(Effect.uninterruptible),
     ),
   );

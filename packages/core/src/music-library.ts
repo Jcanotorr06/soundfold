@@ -112,7 +112,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           device.reportPending,
         )
       : undefined;
-  const covers = yield* makeCovers(source.resolveCover);
+  const covers = yield* makeCovers("music", source.resolveCover);
 
   const { reportPlay, readLastPlayedAt } = source;
   const plays =

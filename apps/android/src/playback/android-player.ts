@@ -5,6 +5,7 @@ import {
   PlayerFailure,
   type PlayerService,
   type RemoteCommand,
+  sourceKindOf,
   logOperation,
   logProblem,
 } from "@soundfold/core";
@@ -79,13 +80,14 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
       startAndroidEngine(
         send,
         press,
-        (request) =>
+        (request, item) =>
           void run(
-            Effect.exit(
-              logOperation(
-                "server.audio",
-                command(() => request),
-              ),
+            logOperation(
+              "server.audio",
+              command(() => request),
+            ).pipe(
+              Effect.annotateLogs(item ? { source: sourceKindOf(item.medium) } : {}),
+              Effect.exit,
             ),
           ),
         car,
@@ -126,6 +128,7 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
     setRepeat: (repeat) => command(() => engine.setRepeat(repeat)),
     play: command(engine.play),
     pause: command(engine.pause),
+    unload: command(engine.unload),
     seek: (positionSeconds) => command(() => engine.seek(positionSeconds)),
     skipTo: (index) => command(() => engine.skipTo(index)),
     setSpeed: (speed) => command(() => engine.setSpeed(speed)),

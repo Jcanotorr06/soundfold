@@ -16,6 +16,7 @@ import { Text } from "../components/text.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
+import { useSource } from "./use-source.ts";
 
 const inputClassName =
   "mt-2 min-h-12 rounded-xl border border-input bg-background px-3 py-2 text-body text-foreground";
@@ -83,6 +84,7 @@ export function ConnectForm({
 }) {
   const { t } = useLingui();
   const run = useCommand();
+  const { state } = useSource(kind);
   const [address, setAddress] = useState(remembered?.address ?? "");
   const [username, setUsername] = useState(remembered?.username ?? "");
   const [usePassword, setUsePassword] = useState(false);
@@ -217,9 +219,9 @@ export function ConnectForm({
         <Text className="text-lg text-primary-foreground">{connectLabel}</Text>
       </Pressable>
       {message && <Text className="text-body text-destructive">{message}</Text>}
-      {failure === "replacement-confirmation-required" && (
+      {failure === "replacement-confirmation-required" && state && (
         <RemovalDialog
-          words={sourceRemoval(kind, connection.state.getState(), true)}
+          words={sourceRemoval(kind, state, true)}
           confirm={() => void connect(remembered)}
           close={() => setFailure(undefined)}
         />

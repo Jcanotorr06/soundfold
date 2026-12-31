@@ -26,6 +26,7 @@ import { AppState } from "react-native";
 import {
   add,
   type BrowserConfiguration,
+  clearPersistedSession,
   clearSleepTimer,
   configureBrowser,
   getActiveTrackIndex,
@@ -55,6 +56,7 @@ import {
   remove,
   removeUpcomingTracks,
   type RequestConfig,
+  reset,
   retry,
   seekTo,
   setQueue,
@@ -206,7 +208,7 @@ export async function startAndroidEngine(
   emit: (event: PlayerEvent) => void,
   press: (command: RemoteCommand) => void,
   /** Notes in the log how a request to the server went. */
-  log: (request: Promise<void>) => void,
+  log: (request: Promise<void>, playing: PlaybackItem | undefined) => void,
   car: Pick<BrowserConfiguration, "tabs" | "routes">,
   favouriteChanged?: (id: string, value: boolean) => void,
 ) {
@@ -622,7 +624,7 @@ export async function startAndroidEngine(
 
   function ask(file: PlaybackFile) {
     const asked = askServer(file);
-    log(asked);
+    log(asked, entries[index]?.item);
     return asked;
   }
 
@@ -718,7 +720,10 @@ export async function startAndroidEngine(
       if (!started && silentSince !== undefined && now - since < LONGEST_CONVERSION)
         silentSince = now;
     });
-    log(converted.then(() => {}));
+    log(
+      converted.then(() => {}),
+      entries[index]?.item,
+    );
     return converted;
   }
 
@@ -972,6 +977,24 @@ export async function startAndroidEngine(
       stopped = failed;
       pause();
       settle();
+    },
+    unload: () => {
+      useTimer(undefined);
+      sleepPosition = undefined;
+      seeking = undefined;
+      awaited = undefined;
+      jumps += 1;
+      lookups.abort();
+      lookups = new AbortController();
+      list = undefined;
+      entries = [];
+      index = -1;
+      syncFavourites();
+      takeOver();
+      // The library keeps the last queue, with its titles, for after a restart.
+      reset();
+      clearPersistedSession();
+      publish();
     },
     seek: async (seconds: number) => {
       const entry = entries[index];

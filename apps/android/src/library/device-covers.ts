@@ -1,4 +1,9 @@
-import { CoverUnavailable, type OpenCovers, type SourceKind } from "@soundfold/core";
+import {
+  CoverUnavailable,
+  type OpenCovers,
+  type SourceKind,
+  StorageFailure,
+} from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { Directory, File, Paths } from "expo-file-system";
@@ -19,11 +24,12 @@ const coversOf = (source: SourceKind) => new Directory(Paths.cache, folders[sour
 
 /** Leaves no cover of a Source that was removed. */
 export const removeDeviceCovers = (source: SourceKind) =>
-  Effect.ignore(
+  Effect.mapError(
     attempt(() => {
       const covers = coversOf(source);
       if (covers.exists) covers.delete();
     }),
+    () => new StorageFailure({ reason: "unavailable" }),
   );
 
 /** Drops what other accounts left. */

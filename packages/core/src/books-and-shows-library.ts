@@ -74,7 +74,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     Effect.provideService(Storage, device.storage),
     Effect.orElseSucceed(() => noStorage),
   );
-  const covers = yield* makeCovers(source.resolveCover);
+  const covers = yield* makeCovers("books-and-shows", source.resolveCover);
   const { readBooksForHome, readShowsForHome } = source;
 
   const names = Schema.fromJsonString(Schema.Array(LibraryName));

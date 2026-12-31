@@ -14,6 +14,7 @@ import { Button } from "#components/ui/button.tsx";
 import { focusPage, Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
+import { useSource } from "./use-source.ts";
 
 const fieldClassName =
   "mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-body focus-visible:outline-2 focus-visible:outline-ring";
@@ -76,6 +77,7 @@ export function ConnectForm({
 }) {
   const { t } = useLingui();
   const run = useCommand();
+  const { state } = useSource(kind);
   const [address, setAddress] = useState(remembered?.address ?? "");
   const [username, setUsername] = useState(remembered?.username ?? "");
   const [usePassword, setUsePassword] = useState(false);
@@ -218,9 +220,9 @@ export function ConnectForm({
           ? t`Use an HTTPS server address when Soundfold is hosted over HTTPS.`
           : failure && sourceSignInError(failure, kind, location.origin)}
       </div>
-      {failure === "replacement-confirmation-required" && (
+      {failure === "replacement-confirmation-required" && state && (
         <RemovalDialog
-          words={sourceRemoval(kind, connection.state.getState(), true)}
+          words={sourceRemoval(kind, state, true)}
           confirm={() => void connect(remembered)}
           close={() => setFailure(undefined)}
           focusAfter={submit}

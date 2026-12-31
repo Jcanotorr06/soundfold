@@ -1,4 +1,9 @@
-import { CoverUnavailable, type OpenCovers, type SourceKind } from "@soundfold/core";
+import {
+  CoverUnavailable,
+  type OpenCovers,
+  type SourceKind,
+  StorageFailure,
+} from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
@@ -24,9 +29,14 @@ async function dropCaches(source: SourceKind, kept?: string) {
   await Promise.all(dropped.map((name) => caches.delete(name)));
 }
 
-/** Leaves no cover of a Source that was removed. Without a cache, there is none. */
+/** Leaves no cover of a Source that was removed. Without a cache, as over plain HTTP, there is none. */
 export const removeBrowserCovers = (source: SourceKind) =>
-  Effect.ignore(attempt(() => dropCaches(source)));
+  "caches" in globalThis
+    ? Effect.mapError(
+        attempt(() => dropCaches(source)),
+        () => new StorageFailure({ reason: "unavailable" }),
+      )
+    : Effect.void;
 
 /** Drops what other accounts left, and the covers that were added longest ago. */
 async function openCache(source: SourceKind, account: string) {

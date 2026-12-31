@@ -2300,6 +2300,7 @@ export const startListening = Effect.fnUntraced(function* (
     if (continued && "queue" in continued.from) yield* forgetContinued;
     if (!currentSpoken(store.getState())) {
       yield* drop;
+      yield* Effect.ignore(player.unload);
       const [parked] = store.getState().parked;
       if (parked && parked.medium !== "music") yield* showParkedSpoken(parked);
     }
@@ -2339,6 +2340,7 @@ export const startListening = Effect.fnUntraced(function* (
     if (currentSpoken(store.getState())) {
       yield* forgetWayBack;
       yield* drop;
+      yield* Effect.ignore(player.unload);
       const queue = parkedQueue();
       if (queue) {
         heldBack = undefined;

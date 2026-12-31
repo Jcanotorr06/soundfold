@@ -4,6 +4,7 @@ import {
   type PlayerEvent,
   PlayerFailure,
   type PlayerService,
+  sourceKindOf,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
@@ -63,12 +64,17 @@ export const makeWebPlayer = Effect.gen(function* () {
           if (event.type === "state") controls.show(event.state);
           send(event);
         },
-        (request) => {
+        (request, item) => {
           const waiting = command(async () => {
             await request;
           });
           // One that was stopped leaves no entry. The engine handles every error itself.
-          void run(Effect.exit(logOperation("server.audio", waiting)));
+          void run(
+            logOperation("server.audio", waiting).pipe(
+              Effect.annotateLogs(item ? { source: sourceKindOf(item.medium) } : {}),
+              Effect.exit,
+            ),
+          );
         },
       ),
     ),
@@ -92,6 +98,7 @@ export const makeWebPlayer = Effect.gen(function* () {
     setRepeat: (repeat) => command(() => engine.setRepeat(repeat)),
     play: command(engine.play),
     pause: command(engine.pause),
+    unload: command(engine.unload),
     seek: (positionSeconds) => command(() => engine.seek(positionSeconds)),
     skipTo: (index) => command(() => engine.skipTo(index)),
     setSpeed: (speed) => command(() => engine.setSpeed(speed)),
