@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { currentSpoken, defaultSkips, isLastTrack, willPause } from "@soundfold/core";
+import { currentSpoken, defaultSkips, hasFailed, isLastTrack, willPause } from "@soundfold/core";
 import { skipText } from "@soundfold/text";
 
 import { Icon } from "#components/icon.tsx";
@@ -21,6 +21,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const run = useCommand();
   const core = useCore();
   const playing = useListening(willPause);
+  const failed = useListening(hasFailed);
   const isChecking = useListening((state) => state.isChecking);
   const isLast = useListening(isLastTrack);
   const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
@@ -48,7 +49,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
       </div>
       <Button
         size={size}
-        aria-label={playing ? t`Pause` : t`Play`}
+        aria-label={playing ? t`Pause` : failed ? t`Try again` : t`Play`}
         aria-busy={isChecking}
         onClick={() => void run(playing ? pause : play)}
       >

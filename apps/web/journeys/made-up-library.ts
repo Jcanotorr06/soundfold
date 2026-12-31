@@ -189,9 +189,13 @@ export const navidromeReply = (url: URL, body: string, library: Library) => ({
   },
 });
 
-/** Answers as Navidrome does, with a small library unless given another. */
-export function answerAsNavidrome(route: Route, library: Library = makeLibrary()) {
+/**
+ * Answers as Navidrome does, with a small library unless given another. It has no sound, and a request for
+ * that waits for ever, because a broken Track would be skipped.
+ */
+export async function answerAsNavidrome(route: Route, library: Library = makeLibrary()) {
   const url = new URL(route.request().url());
+  if (url.pathname.includes("/rest/stream")) return undefined;
   const headers = { "access-control-allow-origin": "*" };
   if (url.pathname.includes("/getCoverArt"))
     return route.fulfill({

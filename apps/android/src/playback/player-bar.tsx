@@ -16,6 +16,7 @@ import {
   useCurrentEpisode,
   useCurrentTrack,
   useListening,
+  useStatusText,
 } from "./use-player.ts";
 
 /**
@@ -41,11 +42,12 @@ function CurrentBar() {
   const book = useCurrentBook();
   const episode = useCurrentEpisode();
   const chapter = useChapterName();
+  const status = useStatusText();
   const title = (book ?? episode ?? track)?.title;
   if (title === undefined) return null;
-  const secondLine = book
-    ? (chapter ?? namesText(book.authors))
-    : (episode?.show.title ?? track?.artist);
+  const secondLine =
+    status ??
+    (book ? (chapter ?? namesText(book.authors)) : (episode?.show.title ?? track?.artist));
   const coverId = (book ?? episode?.show ?? track)?.coverId;
   const open = () => router.push("/player");
   return (

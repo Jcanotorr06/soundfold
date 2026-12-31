@@ -27,7 +27,9 @@ test("a problem is told by its title and time, kept after a reload, and cleared"
 
   const library = makeLibrary();
   await page.route("https://navidrome.test/rest/**", async (route) => {
-    if (route.request().url().includes("/rest/stream"))
+    const url = new URL(route.request().url());
+    // The one after it only takes long.
+    if (url.pathname.includes("/rest/stream") && url.searchParams.get("id") === "album-01-1")
       await route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } });
     else await answerAsNavidrome(route, library);
   });

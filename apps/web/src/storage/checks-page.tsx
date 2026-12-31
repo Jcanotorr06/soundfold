@@ -1,4 +1,5 @@
 import "../styles.css";
+import { loadText } from "@soundfold/text";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { StrictMode, useState } from "react";
@@ -61,6 +62,8 @@ function ChecksPage() {
 const root = document.getElementById("root");
 if (!root) throw new Error("core-checks/index.html has no #root.");
 
+// The player gives the browser's controls some words.
+loadText();
 createRoot(root).render(
   <StrictMode>
     <ChecksPage />

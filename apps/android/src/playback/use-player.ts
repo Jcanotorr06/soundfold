@@ -4,7 +4,7 @@ import {
   type ListeningState,
   type RunningCore,
 } from "@soundfold/core";
-import { chapterText } from "@soundfold/text";
+import { chapterText, playbackStatusText } from "@soundfold/text";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 export const CoreContext = createContext<RunningCore | undefined>(undefined);
@@ -49,3 +49,9 @@ export function useChapterName() {
 }
 
 export const useCurrentTrack = () => useListening(currentTrack);
+
+/** What stands in place of the artist, the author or the Show while playback has a problem. */
+export const useStatusText = () =>
+  useListening(({ player, isChecking }) =>
+    isChecking ? undefined : playbackStatusText(player.status),
+  );

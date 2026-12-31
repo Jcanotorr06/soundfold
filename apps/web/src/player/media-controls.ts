@@ -1,4 +1,5 @@
 import { isSpoken, type PlayerSnapshot, type RemoteCommand } from "@soundfold/core";
+import { playbackStatusText } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 
 /**
@@ -28,10 +29,15 @@ export function openMediaControls(press: (command: RemoteCommand) => void) {
       if (!session) return;
       const { item, status, positionSeconds, speed } = state;
       const isPlaying = status === "playing" || status === "reconnecting";
-      if (item !== shown?.item) {
+      const words = playbackStatusText(status);
+      if (item !== shown?.item || words !== (shown && playbackStatusText(shown.status))) {
         const artwork = item?.cover ? [{ src: Redacted.value(item.cover) }] : [];
         session.metadata = item
-          ? new MediaMetadata({ title: item.title, artist: item.secondLine ?? "", artwork })
+          ? new MediaMetadata({
+              title: item.title,
+              artist: words ?? item.secondLine ?? "",
+              artwork,
+            })
           : null;
       }
       if (item?.medium !== shown?.item?.medium) {

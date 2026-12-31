@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import {
   coversOf,
   currentItem,
+  hasFailed,
   type ListeningLine,
   listeningLine,
   type Medium,
@@ -34,7 +35,7 @@ import { ResumeButton, useParked } from "../playback/parked-covers.tsx";
 import { PlayedShape } from "../playback/played-shape.tsx";
 import { PlayPauseIcon } from "../playback/play-pause-icon.tsx";
 import { useSpokenPosition } from "../playback/progress-line.tsx";
-import { useCore, useListening } from "../playback/use-player.ts";
+import { useCore, useListening, useStatusText } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 
 /** Whether this many dp of words, as wide as the text is large, fit beside the rest. If not, they go below. */
@@ -77,8 +78,11 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
   const positionSeconds = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
   const playing = useListening(willPause) ?? false;
+  const failed = useListening(hasFailed) ?? false;
+  const status = useStatusText();
   const isChecking = useListening((state) => state.isChecking) ?? false;
-  const line = listeningLine(item, positionSeconds);
+  const about = listeningLine(item, positionSeconds);
+  const line = { ...about, by: status ?? about.by };
   const spoken = useSpokenPosition(positionSeconds, line.durationSeconds, isMoving);
   if (!core) return null;
   const { play, pause } = core.commands.player;
@@ -99,7 +103,7 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
         <LineText line={line} titleClassName="text-2xl" spoken={spoken} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={playing ? t`Pause` : resumeText(line.title)}
+          accessibilityLabel={playing ? t`Pause` : failed ? t`Try again` : resumeText(line.title)}
           accessibilityState={{ busy: isChecking }}
           className="size-14 items-center justify-center rounded-full bg-primary active:opacity-80"
           onPress={() => void run(playing ? pause : play)}

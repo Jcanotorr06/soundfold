@@ -43,6 +43,7 @@ import {
   useCurrentEpisode,
   useCurrentTrack,
   useListening,
+  useStatusText,
 } from "./use-player.ts";
 import { Volume } from "./volume.tsx";
 
@@ -177,6 +178,7 @@ function Playing({
   readonly extraList?: { readonly name: string; readonly content: ReactNode };
 }) {
   const source = useCoverSource(coverId, library);
+  const status = useStatusText();
   const theme = useTheme();
   const [open, showList] = useState<"main" | "extra">();
   const isListOpen = open === "main" && Boolean(list);
@@ -217,7 +219,7 @@ function Playing({
         <p className="min-w-0 flex-1 text-display text-balance">{title}</p>
         {besideTitle}
       </div>
-      <p className="mt-2 text-title text-muted-foreground">{secondLine}</p>
+      <p className="mt-2 text-title text-muted-foreground">{status ?? secondLine}</p>
       {children}
       <div className="mt-6">
         <ProgressLine />
