@@ -38,6 +38,7 @@ import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
 import { resolveSpoken } from "./audiobookshelf-playback.ts";
 import { readEpisodeNotes, readShows, readShowsForHome } from "./audiobookshelf-shows.ts";
 import { audiobookshelfUpNext } from "./audiobookshelf-up-next.ts";
+import { followServerClock } from "./server-clock.ts";
 
 const Status = Schema.Struct({
   app: Schema.Literal("audiobookshelf"),
@@ -117,7 +118,8 @@ const json = { "Content-Type": "application/json" };
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** Audiobookshelf's local-account connection. Library and playback use this session. */
-export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkService) {
+export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: NetworkService) {
+  const { network, clockAhead } = followServerClock(serverNetwork);
   const lock = yield* Semaphore.make(1);
   const send = (...args: Parameters<typeof request>) =>
     request(...args).pipe(
@@ -280,6 +282,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkS
   const upNext = Effect.map(signedIn, ({ owner }) => audiobookshelfUpNext(askFor(owner)));
 
   return {
+    clockAhead,
     readBooks: readBooks(ask),
     readUpNext: Effect.flatMap(upNext, (list) => list.readUpNext),
     changeUpNext: (...args) => Effect.flatMap(upNext, (list) => list.changeUpNext(...args)),

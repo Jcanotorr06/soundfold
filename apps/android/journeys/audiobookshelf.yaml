@@ -25,11 +25,12 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
 - tapOn:
     text: Home
     index: 0
+# What was played last on another device, and what the music server has.
 - extendedWaitUntil:
-    visible: Audiobooks
+    visible: Resume .*
     timeout: 15000
-- assertVisible: Music
-- assertVisible: Podcasts
+- scrollUntilVisible:
+    element: ^Just added$
 - takeScreenshot: both-sources
 - openLink: soundfold://settings
 - scrollUntilVisible:

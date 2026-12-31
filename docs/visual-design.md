@@ -110,6 +110,7 @@ The library starts airy, with the author or artist under each title. **Compact**
 - It holds still when paused, and when there is no cover to take a picture from, so that nothing is drawn for no reason.
 - Colors melt over about a second when the cover changes. When light turns to dark, they change at once.
 - The Track wave ripples while playing and settles when paused. Book and Episode lines keep their shape.
+- The ring on Play [turns while it waits](screens.md#player) to hear about a newer Place.
 - All of it stops under [Reduce motion](accessibility-and-text.md#design-rules).
 
 On Android, the background moves on Android's own thread, so it stays smooth while TypeScript is busy. Text and surfaces melt in steps of about 60 ms, because each step redraws every component in the player that uses a theme color. Screens outside it aren't redrawn. Uniwind keeps the styles of every step, so the app drops them when it goes to the background.

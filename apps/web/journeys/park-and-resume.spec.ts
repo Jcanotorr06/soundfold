@@ -102,9 +102,9 @@ test("Home shows the three lines, and each resumes and Dismisses with the keyboa
   page,
 }) => {
   await goHome(page);
-  await expect(page.getByRole("heading", { name: "Welcome to Soundfold" })).toBeVisible();
+  // What was played last on another device.
+  await expect(lines(page)).toHaveText(["Fog Signal"]);
   await listenToAll(page);
-  await expect(page.getByRole("heading", { name: "Welcome to Soundfold" })).toHaveCount(0);
   await expect(lines(page)).toHaveText(["Slipway", "Fog Signal", "Slack Water"]);
   await expect(line(page, "Slack Water")).toContainText("The pilot");
   await expect(line(page, "Fog Signal")).toContainText("The Harbour");

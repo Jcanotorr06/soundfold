@@ -58,6 +58,10 @@ pnpm --filter @soundfold/android journeys --journey resume-a-book
 pnpm --filter @soundfold/android journeys --journey play-an-album --look dark --skip-build
 ```
 
+### What the servers remember
+
+Home shows what was [listened to most recently on any device](listening.md#across-devices), so what one journey played is there when the next one signs in. `flows/connect-navidrome.yaml` empties the Queue on the server first, and so does the sign-in journey of the browser app. Audiobookshelf always has a Book or an Episode to go on with, so after its sign-in Home shows that and not the welcome, and the collapsed player has a **Play** button of its own.
+
 ### Rows of tabs
 
 A row of tabs scrolls sideways, so with large text the one a journey needs can be past its end. `flows/choose-tab.yaml` scrolls the row to it and taps it. Pass the row's ID, `mediums` or `views`, as `ROW` and the tab's name as `TAB`.

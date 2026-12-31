@@ -156,6 +156,8 @@ One cover-first layout for all three. Only the buttons and the list change, and 
 | Book | Back, play, forward | Speed, sleep timer, bookmark, Chapters |
 | Episode | Back, play, forward | Speed, sleep timer, notes, Up Next |
 
+While Play [waits to hear about a newer Place](listening.md#checking-for-a-newer-place), its button turns a ring, here, in the collapsed player and on home. It is already the pause button then, and pressing it stops the wait.
+
 The open player's **Sleep timer** shows the time left while it is active. Open it to choose a different time, enter custom minutes, or turn it **Off**. The available choices follow [Listening](listening.md#sleep-timer).
 
 - **The Queue** opens at the current Track. Tapping a Track plays it. Each one has a handle to drag it by, and its menu moves it up or down without dragging.
@@ -178,7 +180,7 @@ Nothing plays by itself. The offers stay until something is played or Tracks are
 One small strip just above the bottom bar, or above the collapsed player when there is one, on every screen. In the full-screen player it sits across the bottom edge of the cover, or above the offers when something has ended.
 
 - **Undo**, after a Queue is replaced: 10 seconds.
-- **The way back**, after a jump from another device or a tap on a Chapter or bookmark: until a minute has been listened to.
+- **The way back**, after [a jump from another device](listening.md#checking-for-a-newer-place) or a tap on a Chapter or bookmark: until a minute has been listened to.
 
 [Failures and diagnostics](failures-and-diagnostics.md#notices) covers failure notices and which notice waits for which. Every notice also has a button that dismisses it. Time limits pause under the [accessibility rules](accessibility-and-text.md#design-rules).
 

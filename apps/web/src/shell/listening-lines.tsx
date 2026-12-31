@@ -2,13 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import {
   coversOf,
   currentItem,
-  isPlaying,
   type ListeningLine,
   listeningLine,
   type Medium,
   type Offer,
   type Parked,
   parkedLine,
+  willPause,
 } from "@soundfold/core";
 import {
   chapterText,
@@ -31,6 +31,7 @@ import { LibraryCover } from "../library/library-cover.tsx";
 import { useEndedText, useOffers } from "../player/offers.tsx";
 import { ResumeButton, useParked } from "../player/parked-covers.tsx";
 import { PlayedShape } from "../player/played-shape.tsx";
+import { PlayPauseIcon } from "../player/play-pause-icon.tsx";
 import { useCore, useListening } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { announce } from "./announcer.tsx";
@@ -91,7 +92,8 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
   const core = useCore();
   const positionSeconds = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
-  const playing = useListening(isPlaying) ?? false;
+  const playing = useListening(willPause) ?? false;
+  const isChecking = useListening((state) => state.isChecking);
   if (!core) return null;
   const { play, pause } = core.commands.player;
   const line = listeningLine(item, positionSeconds);
@@ -108,9 +110,10 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
         <Button
           size="icon-lg"
           aria-label={playing ? t`Pause` : resumeText(line.title)}
+          aria-busy={isChecking}
           onClick={() => void run(playing ? pause : play)}
         >
-          <Icon name={playing ? "pauseFill" : "playFill"} />
+          <PlayPauseIcon />
         </Button>
       }
     />

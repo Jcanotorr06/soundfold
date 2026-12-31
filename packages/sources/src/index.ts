@@ -29,6 +29,7 @@ import {
 import { makePlaylists, type PlaylistEndpoint, playlistReply } from "./navidrome-playlists.ts";
 import { makeQueueSharing, type QueueEndpoint, queueReply } from "./navidrome-queue.ts";
 import { logMalformed } from "./read-items.ts";
+import { followServerClock } from "./server-clock.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
 const Starred = Schema.Array(Schema.Unknown);
@@ -195,7 +196,8 @@ const request = Effect.fnUntraced(function* (
 });
 
 /** Connects through Navidrome's public OpenSubsonic endpoints. Library and playback build on this connection. */
-export const makeNavidrome = (network: NetworkService) => {
+export const makeNavidrome = (serverNetwork: NetworkService) => {
+  const { network, clockAhead } = followServerClock(serverNetwork);
   const send = (...args: Parameters<typeof request>) =>
     request(...args).pipe(
       Effect.provideService(Network, network),
@@ -247,6 +249,7 @@ export const makeNavidrome = (network: NetworkService) => {
       return { items, unreadable: Array.from(unreadable) };
     });
     return {
+      clockAhead,
       readLibrary: readLibrary(ask),
       readMusicForHome: readMusicForHome(ask),
       readScan: readScan(ask),

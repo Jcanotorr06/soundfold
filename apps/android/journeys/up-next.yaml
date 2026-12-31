@@ -5,13 +5,7 @@ tags:
 ---
 - launchApp:
     clearState: true
-- extendedWaitUntil:
-    visible: Connect a Source
-    timeout: 15000
-- runFlow: flows/connect-audiobookshelf.yaml
-- extendedWaitUntil:
-    visible: Welcome to Soundfold
-    timeout: 20000
+- runFlow: flows/start-with-audiobookshelf.yaml
 - tapOn: Library
 - tapOn: ^Shows$
 - scrollUntilVisible:

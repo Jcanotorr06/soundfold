@@ -10,6 +10,7 @@ import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { progressId } from "./book-views.ts";
 import { toMusicItem } from "./album-items.ts";
 import {
   type KeptQueue,
@@ -18,6 +19,7 @@ import {
   type MusicOnDeviceService,
   openKeptQueue,
   type QueueChange,
+  type QueueSharingState,
   type RecentQueue,
   type TrackListening,
 } from "./music-queue.ts";
@@ -49,8 +51,24 @@ import {
   unshuffleTracks,
 } from "./queue-order.ts";
 import { queueGainsDb, type ReplayGain } from "./replay-gain.ts";
-import { startSharedQueue } from "./shared-queue.ts";
-import type { Book, Progress, QueueSharing, SpokenItem, SpokenMedia, Track } from "./sources.ts";
+import {
+  CHECK_AFTER_MILLIS,
+  type Elsewhere,
+  hasSameTracks,
+  isPlayedLater,
+  LOOK_EVERY_MILLIS,
+  NOTICEABLE_SECONDS,
+} from "./latest-listening.ts";
+import { deviceOf, startSharedQueue } from "./shared-queue.ts";
+import type {
+  Book,
+  Progress,
+  QueueSharing,
+  SharedQueue,
+  SpokenItem,
+  SpokenMedia,
+  Track,
+} from "./sources.ts";
 import { episodeCoverId, toBookItem, toEpisodeItem } from "./spoken-items.ts";
 import {
   chapterAt,
@@ -77,10 +95,9 @@ import type { startUpNext } from "./up-next.ts";
 
 export interface LastListeningService {
   /**
-   * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is
-   * heard before this answers, so it can first look for a newer Place. It must answer in about a
-   * second. Without an answer, Play carries on with the Queue kept on the device.
-   * docs/listening.md#checking-for-a-newer-place
+   * What Play carries on with while nothing is loaded, as after Android closed the app. Nothing is heard
+   * before this answers. It is there for a measurement, which makes up the newer Place. Without it, or
+   * without an answer, the core asks the Sources. docs/listening.md#checking-for-a-newer-place
    */
   readonly find: Effect.Effect<Pick<PlaybackPlan, "items" | "start"> | undefined>;
 }
@@ -132,6 +149,8 @@ export type ListeningState = {
   readonly showsWithoutAutoPlay: ReadonlySet<string>;
   /** Whether what was played before is still being looked for, so nobody knows yet that there is nothing. */
   readonly isLooking: boolean;
+  /** Whether Play was pressed and still waits to hear if another device has a newer Place. */
+  readonly isChecking: boolean;
   readonly playbackFailure: PlayerFailure | undefined;
 };
 
@@ -175,6 +194,9 @@ export const isLastTrack = ({ queue, player, repeat }: ListeningState) =>
 /** Whether something is meant to be heard, also while the connection is down. */
 export const isPlaying = ({ player: { status } }: Pick<ListeningState, "player">) =>
   status === "playing" || status === "reconnecting";
+
+/** Whether a press pauses: something is meant to be heard, or is about to be. */
+export const willPause = (state: ListeningState) => state.isChecking || isPlaying(state);
 
 /** How much is behind a Place, from 0 to 1. */
 export const shareOf = (positionSeconds: number, durationSeconds: number) =>
@@ -322,6 +344,52 @@ const changesOf = <State, Value>(
     ),
   );
 
+/** Where this device was before it went on from a Place that another one left. */
+type Origin =
+  | {
+      readonly queue: KeptQueue;
+      /** What it became if another Queue took its place. */
+      recent?: RecentQueue | undefined;
+      /** The listener doesn't want the way back. */
+      isDismissed?: true;
+    }
+  | { readonly spoken: Spoken; readonly positionSeconds: number; isDismissed?: true };
+interface Continued {
+  readonly from: Origin;
+  heardSeconds: number;
+}
+
+/** Whether a move in the same item is worth a notice. */
+const isFar = (from: number, to: number) => Math.abs(from - to) >= NOTICEABLE_SECONDS;
+
+const isFarFrom = (origin: Origin, spoken: Spoken, positionSeconds: number) =>
+  "spoken" in origin &&
+  (!isSameItem(mediaOf(origin.spoken), mediaOf(spoken)) ||
+    isFar(origin.positionSeconds, positionSeconds));
+
+/** The account, if it is the one that is signed in. */
+const signedInTo = (
+  forAccount: SourceDetails | undefined,
+  from: Pick<MusicOnDeviceService, "connection"> | undefined,
+) => {
+  const signedIn = from?.connection.getState().source;
+  return forAccount && signedIn && isSameAccount(forAccount, signedIn) ? forAccount : undefined;
+};
+
+/** Something that another device played, and when by this device's clock. */
+interface QueueCandidate {
+  readonly at: number;
+  readonly queue: SharedQueue;
+}
+type Candidate =
+  | QueueCandidate
+  | {
+      readonly at: number;
+      /** Missing while the library doesn't have it. */
+      readonly spoken: Spoken | undefined;
+      readonly progress: SpokenItem & Progress;
+    };
+
 /** Plays the Queue, a Book, an Episode or another list, and keeps the Queue and every Place. docs/listening.md */
 export const startListening = Effect.fnUntraced(function* (
   resolve: PlaybackPlan["resolve"],
@@ -334,7 +402,14 @@ export const startListening = Effect.fnUntraced(function* (
   const device = Option.getOrUndefined(yield* Effect.serviceOption(MusicOnDevice));
   const kept = device && (yield* openKeptQueue(device.storage));
   const shared =
-    device && sharing && (yield* startSharedQueue(sharing, device.connection, device.deviceName));
+    device &&
+    sharing &&
+    (yield* startSharedQueue(
+      sharing,
+      device.connection,
+      device.deviceName,
+      Effect.suspend(() => noteShared),
+    ));
   const spokenDevice = Option.getOrUndefined(yield* Effect.serviceOption(SpokenOnDevice));
   const places = spokenDevice && (yield* openSpokenPlaces(spokenDevice.storage));
   /** Gets ready to play, until a pause or another list. */
@@ -342,6 +417,8 @@ export const startListening = Effect.fnUntraced(function* (
   const sleepCountdown = yield* FiberHandle.make<void, never>();
   /** Looks for the Queue, and the Book or the Episode, that an earlier run kept. */
   const finding = yield* FiberHandle.make<void, never>();
+  /** Asks the servers what was played last on any device. */
+  const asking = yield* FiberHandle.make<void, never>();
   const initial = yield* player.snapshot;
   const store = createStore<ListeningState>(() => ({
     player: initial,
@@ -359,6 +436,7 @@ export const startListening = Effect.fnUntraced(function* (
     showSpeeds: new Map(),
     showsWithoutAutoPlay: new Set(),
     isLooking: false,
+    isChecking: false,
     playbackFailure: undefined,
   }));
 
@@ -399,6 +477,26 @@ export const startListening = Effect.fnUntraced(function* (
   let queueLeftAt: number | undefined;
   /** Set while the Queue has changes from when it wasn't playing. It isn't shared until it plays. */
   let queueChange: QueueChange | undefined;
+  /** What is known of the Queue that the server has. */
+  let queueSharing: QueueSharingState = {};
+  /** When the listener last heard or moved in the Queue in this run. Resuming soon after that is instant. */
+  let queueUsedAt: number | undefined;
+  /** Set while what is current was only taken over from another device, and not heard here yet. */
+  let unheardHere: { readonly at: number; readonly progress?: SpokenItem & Progress } | undefined;
+  /** What the servers said last. */
+  let elsewhere: Elsewhere = {};
+  /** Set while the library doesn't have what was played last. Says whether that is still wanted. */
+  let stillWantsMissing: (() => boolean) | undefined;
+  /** When all servers last answered at once. */
+  let answeredAt: number | undefined;
+  /** Whether anything was heard since the app opened. */
+  let hasPlayed = false;
+  /** How far the clock of the server with Books and Shows is ahead, as its last answer said. */
+  let spokenClockAhead = 0;
+  /** What other devices left before something was heard here, by when the server had it. */
+  let outdone: ReadonlyMap<string, number> = new Map();
+  /** Where this device was before it went on from another one's Place, and how much was heard since. */
+  let continued: Continued | undefined;
   let previous = initial;
   /** What was last given to storage. */
   let lastKept: KeptQueue | undefined;
@@ -483,8 +581,8 @@ export const startListening = Effect.fnUntraced(function* (
     // It was damaged, so where this goes on is not known.
     if (!place) return undefined;
     const progress = serverProgress(mediaOf(spoken));
-    const { positionSeconds, finished } = whereItGoesOn(spoken, place, progress);
-    if (finished || isDismissed(place, progress)) return undefined;
+    const { positionSeconds, finished } = goesOnFrom(spoken, place, progress);
+    if (finished || isDismissed(place, progress, spokenClockAhead)) return undefined;
     return spokenAt(spoken, positionSeconds);
   }
 
@@ -509,8 +607,8 @@ export const startListening = Effect.fnUntraced(function* (
     const item = mediaOf(spoken);
     const [place, progress] = [placeFor(item), serverProgress(item)];
     // An Episode would also have played by itself.
-    if (!isEpisode(spoken) && isDismissed(place, progress)) return undefined;
-    const { positionSeconds } = whereItGoesOn(spoken, place, progress);
+    if (!isEpisode(spoken) && isDismissed(place, progress, spokenClockAhead)) return undefined;
+    const { positionSeconds } = goesOnFrom(spoken, place, progress);
     return { ...spokenAt(spoken, positionSeconds), isNext: true };
   }
   function nextAfter({ book, episode }: ListeningState): Offer | undefined {
@@ -523,7 +621,7 @@ export const startListening = Effect.fnUntraced(function* (
       book &&
       books?.nextInSeries(books.book(book.id) ?? book, (other) => {
         const item = mediaOf(other);
-        return whereItGoesOn(other, placeFor(item), serverProgress(item)).finished;
+        return goesOnFrom(other, placeFor(item), serverProgress(item)).finished;
       });
     const next = found && offerNext(found.book);
     return next && { ...next, series: found.series };
@@ -577,6 +675,12 @@ export const startListening = Effect.fnUntraced(function* (
     spokenDevice?.library[kind === "book" ? "books" : "shows"].progress(id);
 
   /** Notes something about a Book or an Episode. A new Place goes to the server, and needs its length. */
+  const goesOnFrom = (
+    spoken: Pick<Spoken, "durationSeconds">,
+    place: SpokenPlace | undefined,
+    progress: Progress | undefined,
+  ) => whereItGoesOn(spoken, place, progress, spokenClockAhead);
+
   function putPlace(
     item: SpokenMedia,
     change: Partial<SpokenPlace>,
@@ -672,6 +776,7 @@ export const startListening = Effect.fnUntraced(function* (
         return;
       const known = spokenStart?.before === last?.serverTime ? spokenStart?.known : undefined;
       spokenStart = undefined;
+      const isSilent = progressSync?.isSilent(mediaOf(spoken)) === true;
       putPlace(
         mediaOf(spoken),
         {
@@ -681,22 +786,30 @@ export const startListening = Effect.fnUntraced(function* (
           leftAt: yield* Clock.currentTimeMillis,
           ...known,
         },
-        { durationSeconds, isPlayed: true },
+        { isPlayed: true, ...(isSilent ? {} : { durationSeconds }) },
       );
       yield* savePlaces;
     });
+
+  const withSharing = (queue: KeptQueue): KeptQueue =>
+    account && isSameAccount(queue.owner, account) ? { ...queue, sharing: queueSharing } : queue;
 
   const save = (next: KeptQueue) =>
     Effect.suspend(() => {
       if (!kept) return Effect.void;
       lastKept = next;
-      const saving = Effect.catch(kept.save(next), (error) => {
+      const saving = Effect.catch(kept.save(withSharing(next)), (error) => {
         // So that the next change is saved, however small it is.
         if (lastKept === next) lastKept = undefined;
         return logProblem("queue.save", { error });
       });
       return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
     });
+
+  /** The server has what was heard here. The next save of the Queue keeps that too. */
+  const noteShared = Effect.map(Clock.currentTimeMillis, (at) => {
+    queueSharing = { ...queueSharing, at };
+  });
 
   /** Saves the Queue, or the Place in the current Book or Episode, if enough has changed. Nobody waits for it. */
   const keep = (afterSeek = false) =>
@@ -762,6 +875,7 @@ export const startListening = Effect.fnUntraced(function* (
     const { index } = queue;
     const item = show(queue)[index];
     pass = undefined;
+    unheardHere = undefined;
     isLoaded = false;
     store.setState({
       repeat,
@@ -807,6 +921,7 @@ export const startListening = Effect.fnUntraced(function* (
     const item = spokenItemOf(spoken, speed);
     items = [item];
     pass = undefined;
+    unheardHere = undefined;
     outdated = undefined;
     unshuffled = undefined;
     queueChange = undefined;
@@ -875,48 +990,83 @@ export const startListening = Effect.fnUntraced(function* (
     shareQueue(store.getState());
   }
 
-  /** What another device has played since the listener changed the Queue here. */
-  const findNewerQueue = Effect.gen(function* () {
-    const changed = queueChange;
-    const signedIn = device?.connection.getState().source;
-    if (!shared || !changed || !owner || !signedIn || !isSameAccount(owner, signedIn))
-      return undefined;
-    const read = yield* shared.latest.pipe(
+  /** Shows that Play waits for an answer. Nothing is heard until then. */
+  const checking = <A>(work: Effect.Effect<A>) =>
+    Effect.suspend(() => {
+      store.setState({ isChecking: true });
+      return Effect.ensuring(
+        work,
+        Effect.sync(() => store.setState({ isChecking: false })),
+      );
+    });
+
+  /** The Queue that the server has, or nothing if it doesn't say within a second. */
+  const readSharedQueue = Effect.suspend(() => {
+    if (!shared || !signedInTo(owner, device)) return Effect.undefined;
+    return shared.latest.pipe(
+      Effect.tap((queue) =>
+        Effect.sync(() => {
+          elsewhere = { ...elsewhere, queue: queue ?? null };
+        }),
+      ),
       Effect.timeoutOption("1 second"),
       Effect.orElseSucceed(Option.none),
+      Effect.map(Option.getOrUndefined),
     );
-    const found = Option.getOrUndefined(read);
-    // The listener may have chosen a Track of this Queue in the meantime.
-    if (!queueChange || !found || shared.isOwnName(found.device)) return undefined;
-    const { at, serverSavedAt = at } = changed;
-    return serverSavedAt === null || found.savedAt > serverSavedAt ? found : undefined;
   });
 
   /**
-   * A Queue that was changed while it wasn't playing gives way if another device has played since. Says
-   * whether it did. docs/listening.md#the-shared-queue
+   * A Queue that was changed while it wasn't playing gives way if another device has played since.
+   * docs/listening.md#the-shared-queue
    */
-  const giveWay = Effect.gen(function* () {
-    const newer = yield* findNewerQueue;
-    const { tracks = [], index = 0, positionSeconds = 0 } = newer ?? {};
-    const track = tracks[index];
+  const giveWayTo = Effect.fnUntraced(function* (found: SharedQueue | undefined) {
+    // The listener may have chosen a Track of this Queue in the meantime.
+    if (!queueChange) return;
+    const { at, serverSavedAt = at } = queueChange;
+    const isNewer =
+      found !== undefined &&
+      shared?.isOwnName(found.device) === false &&
+      (serverSavedAt === null || found.savedAt > serverSavedAt);
+    const track = found?.tracks[found.index];
+    if (!isNewer || !track) return settleChange();
+    const { tracks, index, positionSeconds, savedAt } = found;
+    queueSharing = { ...queueSharing, seen: savedAt };
     // A pause can come at any moment, and then neither Queue may be lost.
-    if (track)
-      yield* Effect.uninterruptible(
-        putInPlace({ tracks, index, unshuffled: undefined }, "playing", {
-          positionSeconds: Math.min(positionSeconds, track.durationSeconds),
-          undoTo: "playing",
-        }),
-      );
-    else settleChange();
-    return track !== undefined;
+    yield* Effect.uninterruptible(
+      putInPlace({ tracks, index, unshuffled: undefined }, "playing", {
+        positionSeconds: Math.min(positionSeconds, track.durationSeconds),
+        undoTo: "playing",
+      }),
+    );
+  });
+
+  /** What the listener can change while the servers are asked. An answer is only used if they didn't. */
+  function markPlace() {
+    const { queue, book, episode, player: now } = store.getState();
+    const before = [queue, book, episode, now.index, now.positionSeconds, account, spokenOwner];
+    return () => {
+      const { queue: tracks, book: one, episode: other, player: then } = store.getState();
+      const after = [tracks, one, other, then.index, then.positionSeconds, account, spokenOwner];
+      return before.every((value, at) => value === after[at]);
+    };
+  }
+
+  /** Before the Queue plays: goes on from a newer Place that another device left, if there is one. */
+  const checkQueue = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    if (!queueChange && queueUsedAt !== undefined && now - queueUsedAt < CHECK_AFTER_MILLIS) return;
+    const isUnchanged = markPlace();
+    const found = yield* checking(readSharedQueue);
+    if (queueChange) return yield* giveWayTo(found);
+    if (!found || !isUnchanged()) return;
+    const newer = yield* queueFrom(found);
+    if (newer) yield* continueQueue(newer);
   });
 
   /** Plays the Queue from its Place. It may change while this waits for the cover. */
   const playQueue: Effect.Effect<void, PlayerFailure> = Effect.gen(function* () {
     if (!store.getState().queue) return;
     showPlayer({ status: "playing" });
-    if (queueChange) yield* giveWay;
     const { queue: tracks, player: before } = store.getState();
     if (!tracks) return;
     yield* makeMusicCurrent;
@@ -972,9 +1122,14 @@ export const startListening = Effect.fnUntraced(function* (
     const item = mediaOf(spoken);
     const read = known ?? (yield* readProgressOf(item));
     const place = placeFor(item);
-    const progress = Option.getOrElse(read, () => serverProgress(item));
-    const { positionSeconds: from, isElsewhere, finished } = whereItGoesOn(spoken, place, progress);
+    const seen = unheardHere?.progress;
+    const progress = Option.getOrElse(read, () =>
+      seen && isSameItem(seen, item) ? seen : serverProgress(item),
+    );
+    const { positionSeconds: from, isElsewhere, finished } = goesOnFrom(spoken, place, progress);
     const to = yield* resumesAt(item, from, isElsewhere);
+    const origin = isElsewhere && !finished ? spokenOrigin(spoken) : undefined;
+    yield* progressSync?.claim(item) ?? Effect.void;
     chooseSpoken(spoken, "playing", to);
     unheard = { from, to };
     const wasKnown = Option.isNone(read) && typeof place?.serverTime === "number";
@@ -985,14 +1140,22 @@ export const startListening = Effect.fnUntraced(function* (
     if (spokenOwner) places?.setCurrent(spokenOwner, spoken);
     if (!place) putPlace(item, { positionSeconds: from, finished });
     yield* savePlaces;
+    if (origin) yield* tellContinued(origin, isFarFrom(origin, spoken, from));
     yield* playLoadedSpoken;
   });
 
+  const noteSpokenClock = Effect.map(progressSync?.clockAhead ?? Effect.undefined, (ahead = 0) => {
+    spokenClockAhead = ahead;
+  });
   const readProgressOf = (item: SpokenMedia) =>
     progressSync
       ? progressSync
           .read(item)
-          .pipe(Effect.timeoutOption("1 second"), Effect.orElseSucceed(Option.none))
+          .pipe(
+            Effect.tap(noteSpokenClock),
+            Effect.timeoutOption("1 second"),
+            Effect.orElseSucceed(Option.none),
+          )
       : Effect.succeedNone;
 
   const forgetWayBack = Effect.suspend(() => {
@@ -1001,11 +1164,20 @@ export const startListening = Effect.fnUntraced(function* (
     return spokenDevice?.notices.clear("jumped") ?? Effect.void;
   });
 
-  /** Keeps the exact Place in the current Book or Episode, before another one takes over. */
-  const leaveSpoken = Effect.andThen(
-    forgetWayBack,
-    Effect.suspend(() => keepSpoken(true)),
-  );
+  const notices = spokenDevice?.notices ?? device?.notices;
+  /** The listener goes on from here, or from something else. */
+  const forgetContinued = Effect.suspend(() => {
+    if (!continued) return Effect.void;
+    continued = undefined;
+    return notices?.clear("continued") ?? Effect.void;
+  });
+
+  /** Keeps the exact Place in the current Book or Episode, before something else takes over. */
+  const leaveSpoken = Effect.gen(function* () {
+    yield* forgetWayBack;
+    yield* forgetContinued;
+    yield* keepSpoken(true);
+  });
 
   /** The same, and Parks it, so that after a restart the Queue is the current one. */
   const leaveSpokenForMusic = Effect.gen(function* () {
@@ -1023,10 +1195,13 @@ export const startListening = Effect.fnUntraced(function* (
 
   const drop = Effect.gen(function* () {
     yield* FiberHandle.clear(starting);
+    yield* forgetContinued;
     yield* cancelSleepEnd;
     items = [];
     pass = undefined;
     queueLeftAt = undefined;
+    queueUsedAt = undefined;
+    unheardHere = undefined;
     queueChange = undefined;
     isLoaded = false;
     unshuffled = undefined;
@@ -1087,6 +1262,7 @@ export const startListening = Effect.fnUntraced(function* (
     choose(queue, status, { repeat: broughtBack?.repeat ?? "off", positionSeconds });
     pass = broughtBack?.listening;
     queueLeftAt = broughtBack?.leftAt;
+    queueUsedAt = yield* Clock.currentTimeMillis;
     showRecent();
     // The same Tracks at the same Place are still another Queue.
     lastKept = undefined;
@@ -1185,7 +1361,7 @@ export const startListening = Effect.fnUntraced(function* (
   /** Plays a Book or an Episode from its Place. */
   const playSpoken = Effect.fnUntraced(function* (item: SpokenItem) {
     yield* FiberHandle.awaitEmpty(finding);
-    if (isCurrentSpoken(item)) return yield* play;
+    if (isCurrentSpoken(item)) return yield* playCurrent(true);
     const spoken = findSpoken(item);
     if (!spoken) return yield* new PlayerFailure({ reason: "unavailable" });
     yield* switchToSpoken(spoken);
@@ -1256,6 +1432,7 @@ export const startListening = Effect.fnUntraced(function* (
       yield* leaveSpokenForMusic;
       owner = device?.connection.getState().source;
       pass = undefined;
+      unheardHere = undefined;
       items = undefined;
       isLoaded = false;
       unshuffled = undefined;
@@ -1278,21 +1455,379 @@ export const startListening = Effect.fnUntraced(function* (
       Effect.catchCauseIf(Cause.hasInterruptsOnly, () => Effect.void),
     );
 
-  const carryOn = Effect.gen(function* () {
+  const carryOn = Effect.fnUntraced(function* (isChosen: boolean) {
     yield* FiberHandle.awaitEmpty(finding);
-    const { queue } = store.getState();
-    const spoken = currentSpoken(store.getState());
-    if (queue && (yield* here).status === "ended") {
-      choose(orderAt(0), "playing");
-      return yield* playQueue;
-    }
-    if (queue || spoken) showPlayer({ status: "playing" });
     const last = lastListening && (yield* lastListening.find);
-    // The library can have a newer one than was kept.
-    if (!last)
-      return yield* spoken ? startSpoken(findSpoken(mediaOf(spoken)) ?? spoken) : playQueue;
-    yield* playList(last);
-    yield* player.play;
+    if (last) {
+      yield* playList(last);
+      return yield* player.play;
+    }
+    // What the listener chose by its name isn't exchanged for another Medium.
+    const answer = isChosen ? undefined : yield* checkFirst;
+    const spoken = currentSpoken(store.getState());
+    if (spoken) {
+      const item = mediaOf(spoken);
+      const found = answer?.progress?.find((one) => isSameItem(one, item));
+      const known = answer && (answer.progress ? Option.some(found) : Option.none());
+      // Unless the server answers while it is current, the last known Place has to do.
+      const read = known ?? (yield* checking(readProgressOf(item)));
+      // The library can have a newer one than was kept.
+      return yield* startSpoken(findSpoken(item) ?? spoken, read);
+    }
+    if (!answer) yield* checkQueue;
+    else if (queueChange) yield* giveWayTo(answer.queue ?? undefined);
+    if (store.getState().queue && (yield* here).status === "ended") choose(orderAt(0), "playing");
+    yield* playQueue;
+  });
+
+  /** Where this device's Queue is, unless that was already taken over from another device. */
+  function queueOrigin(): Extract<Origin, { queue: KeptQueue }> | undefined {
+    if (continued && "queue" in continued.from) return continued.from;
+    const isOwn = !unheardHere || currentSpoken(store.getState()) !== undefined;
+    const queue = isOwn ? (toKeep() ?? parkedQueue()) : undefined;
+    return queue && queue.tracks.length > 0 ? { queue } : undefined;
+  }
+
+  /** Where this device is in a Book or an Episode, if there is anything to go back to. */
+  function spokenOrigin(spoken: Spoken): Origin | undefined {
+    const from = continued?.from;
+    if (from && "spoken" in from && mediumOf(from.spoken) === mediumOf(spoken)) return from;
+    const own = placeFor(mediaOf(spoken));
+    if (!own || !(own.leftAt > 0) || own.finished || isDismissed(own, undefined, spokenClockAhead))
+      return undefined;
+    return { spoken, positionSeconds: own.positionSeconds };
+  }
+
+  /** Says that the listener was moved to where another device was, and offers the way back. */
+  const tellContinued = Effect.fnUntraced(function* (
+    from: Origin,
+    isNoticeable: boolean,
+    deviceName?: string,
+  ) {
+    // It was told when this device showed that Place.
+    if (continued?.from === from) return;
+    const moved: Continued = { from, heardSeconds: 0 };
+    continued = moved;
+    if (!notices || from.isDismissed) return;
+    if (!isNoticeable) return yield* notices.clear("continued");
+    yield* notices.show({
+      type: "continued",
+      ...(deviceName === undefined ? {} : { device: deviceName }),
+      action: Effect.suspend(() =>
+        continued === moved ? Effect.catch(goBackTo(from), failLater) : Effect.void,
+      ),
+      onDismiss: Effect.sync(() => {
+        from.isDismissed = true;
+      }),
+    });
+  });
+
+  /** Gives the player what is shown, paused, because the lock screen shows what the player has. */
+  const reload = (work: typeof loadQueue) =>
+    Effect.ignore(together(player.pause, work), { log: false });
+
+  /** What was found so far is older than what the listener now does here. */
+  function outdoOthers() {
+    const { queue, progress } = elsewhere;
+    if (queue && queue.savedAt !== queueSharing.seen)
+      queueSharing = { ...queueSharing, seen: queue.savedAt };
+    if (progress) outdone = new Map(progress.map((one) => [progressId(one), one.updatedAt]));
+    elsewhere = {};
+  }
+
+  /** Goes on from another device's Queue, paused. */
+  const continueQueue = Effect.fnUntraced(function* ({ queue: found, at }: QueueCandidate) {
+    const track = found.tracks[found.index];
+    if (!track) return;
+    const isReloading = isLoaded;
+    const origin = queueOrigin();
+    const own = origin?.queue;
+    const isSame = own !== undefined && hasSameTracks(own.tracks, found.tracks);
+    yield* leaveSpokenForMusic;
+    // From here to the save, nothing waits, so that no other save comes in between.
+    if (origin && !origin.recent && !isSame)
+      origin.recent = yield* kept?.setAside(origin.queue) ?? Effect.undefined;
+    // It is another account's.
+    else if (!origin && heldBack) yield* kept?.setAside(heldBack) ?? Effect.void;
+    heldBack = undefined;
+    owner = account;
+    queueChange = undefined;
+    choose(
+      {
+        tracks: isSame ? own.tracks : found.tracks,
+        index: found.index,
+        unshuffled: isSame ? own.unshuffled : undefined,
+      },
+      "paused",
+      {
+        positionSeconds: Math.min(found.positionSeconds, track.durationSeconds),
+        repeat: isSame ? own.repeat : "off",
+      },
+    );
+    unheardHere = { at };
+    queueLeftAt = at;
+    queueUsedAt = undefined;
+    queueSharing = { ...queueSharing, seen: found.savedAt };
+    showRecent();
+    lastKept = undefined;
+    yield* keep();
+    yield* notices?.clear("queue-replaced") ?? Effect.void;
+    if (isReloading) yield* reload(loadQueue);
+    if (!origin) return;
+    const isNoticeable = isSame
+      ? own.ended !== true &&
+        (own.place.index !== found.index || isFar(own.place.positionSeconds, found.positionSeconds))
+      : true;
+    yield* tellContinued(origin, isNoticeable, deviceOf(found.device));
+  }, Effect.uninterruptible);
+
+  const showPaused = (spoken: Spoken, positionSeconds: number) => {
+    chooseSpoken(spoken, "paused", positionSeconds);
+    unheard = { from: positionSeconds, to: positionSeconds };
+    if (spokenOwner) places?.setCurrent(spokenOwner, spoken);
+  };
+
+  /** Goes on from another device's Place in a Book or an Episode, paused. */
+  const continueSpoken = Effect.fnUntraced(function* (
+    spoken: Spoken,
+    progress: SpokenItem & Progress,
+    at: number,
+  ) {
+    const item = mediaOf(spoken);
+    const isReloading = isLoaded;
+    // It can be another one than what was played last here.
+    const last = spokenOwner && places?.last(spokenOwner, mediumOf(spoken));
+    const origin = (last && spokenOrigin(last)) ?? spokenOrigin(spoken);
+    const { positionSeconds } = goesOnFrom(spoken, placeFor(item), progress);
+    yield* parkForSpoken;
+    const place = placeFor(item);
+    showPaused(spoken, positionSeconds);
+    spokenStart = { before: place?.serverTime, known: knownOf(progress, Option.some(progress)) };
+    unheardHere = { at, progress };
+    // Without one, it couldn't be found after a restart.
+    if (!place) putPlace(item, { positionSeconds, finished: false });
+    yield* savePlaces;
+    if (isReloading) yield* reload(loadSpoken);
+    if (origin) yield* tellContinued(origin, isFarFrom(origin, spoken, positionSeconds));
+  }, Effect.uninterruptible);
+
+  /** Goes back to where this device was, and goes on doing what it does now. */
+  const goBackTo = Effect.fnUntraced(function* (
+    from: Origin,
+  ): Effect.fn.Return<void, PlayerFailure> {
+    const status = willPause(store.getState()) ? "playing" : "paused";
+    continued = undefined;
+    outdoOthers();
+    if ("queue" in from) {
+      const { queue, recent } = from;
+      if (recent) yield* bringBack(recent, status);
+      else {
+        yield* FiberHandle.clear(starting);
+        showKept(queue);
+        showPlayer({ status });
+      }
+      // The listener wants this one now, which makes it the latest.
+      queueLeftAt = queueUsedAt = yield* Clock.currentTimeMillis;
+      const chosen = toKeep();
+      if (chosen) yield* save(chosen);
+      if (!recent) yield* status === "playing" ? start(playQueue) : reload(loadQueue);
+      return yield* shared?.takeOver ?? Effect.void;
+    }
+    const { spoken, positionSeconds } = from;
+    const item = mediaOf(spoken);
+    /** The listener wants this Place now, so it is later than what the server has. */
+    const keepOwn = Effect.fnUntraced(function* (known: Partial<SpokenPlace> | undefined) {
+      yield* progressSync?.claim(item) ?? Effect.void;
+      putPlace(
+        item,
+        {
+          positionSeconds,
+          finished: false,
+          slept: false,
+          leftAt: yield* Clock.currentTimeMillis,
+          ...known,
+        },
+        { durationSeconds: spoken.durationSeconds, isPlayed: true },
+      );
+    });
+    if (isCurrentSpoken(item)) {
+      const known = spokenStart?.known;
+      yield* seek(positionSeconds);
+      yield* keepOwn(known);
+      return yield* savePlaces;
+    }
+    const isUnchanged = markPlace();
+    // It can have moved on elsewhere before the other one was played there.
+    const read = yield* readProgressOf(item);
+    const known = knownOf(
+      Option.getOrElse(read, () => serverProgress(item)),
+      read,
+    );
+    if (status === "playing")
+      return yield* start(
+        Effect.gen(function* () {
+          yield* parkForSpoken;
+          yield* keepOwn(known);
+          yield* startSpoken(spoken, read);
+        }),
+      );
+    if (!isUnchanged()) return;
+    const isReloading = isLoaded;
+    yield* parkForSpoken;
+    showPaused(spoken, positionSeconds);
+    yield* keepOwn(known);
+    yield* savePlaces;
+    if (isReloading) yield* reload(loadSpoken);
+  });
+
+  /** The server's Queue, if another device played it after what was last heard here. */
+  const queueFrom = Effect.fnUntraced(function* (queue: SharedQueue) {
+    if (!shared || !queue.tracks[queue.index]) return undefined;
+    const own = store.getState().queue ? toKeep() : parkedQueue();
+    const hasOwn = own !== undefined || queueSharing.at !== undefined;
+    // An earlier install can have had this device's name.
+    if (shared.isOwnName(queue.device) && hasOwn) return undefined;
+    const ahead = (yield* shared.clockAhead) ?? 0;
+    if (!isPlayedLater(queue, own?.leftAt, queueSharing, ahead)) return undefined;
+    return { queue, at: queue.savedAt - ahead } satisfies QueueCandidate;
+  });
+
+  /** What was played last on another device, if that is newer than what is current here. */
+  const latestElsewhere = Effect.fnUntraced(function* (
+    { queue, progress = [] }: Elsewhere,
+    /** Leaves out what the library doesn't have. */
+    onlyKnown = false,
+  ) {
+    const candidates: Array<Candidate> = [];
+    // One that was changed here only gives way once it plays.
+    const isChanged = (store.getState().queue ? queueChange : parkedQueue()?.changed) !== undefined;
+    const newer = queue && !isChanged ? yield* queueFrom(queue) : undefined;
+    if (newer) candidates.push(newer);
+    for (const one of progress) {
+      const place = placeFor(one);
+      // The library may not have it yet.
+      const last =
+        spokenOwner && places?.last(spokenOwner, one.kind === "book" ? "audiobook" : "podcast");
+      const spoken = findSpoken(one) ?? (last && isSameItem(mediaOf(last), one) ? last : undefined);
+      if (onlyKnown && !spoken) continue;
+      const goesOn = goesOnFrom(spoken ?? { durationSeconds: 0 }, place, one);
+      if (
+        goesOn.isElsewhere &&
+        !goesOn.finished &&
+        goesOn.positionSeconds > 0 &&
+        !isDismissed(place, one, spokenClockAhead) &&
+        outdone.get(progressId(one)) !== one.updatedAt
+      )
+        candidates.push({ spoken, progress: one, at: one.updatedAt - spokenClockAhead });
+    }
+    let [latest] = candidates;
+    if (!latest) return undefined;
+    for (const one of candidates) if (one.at > latest.at) latest = one;
+
+    const current = currentSpoken(store.getState());
+    const isOutdated = candidates.some((one) =>
+      "queue" in one
+        ? store.getState().queue !== undefined
+        : current !== undefined && isSameItem(mediaOf(current), one.progress),
+    );
+    const ownPlace = current && placeFor(mediaOf(current));
+    const ownAt = Math.max(
+      unheardHere?.at ?? 0,
+      ...(current
+        ? [ownPlace?.leftAt ?? 0]
+        : store.getState().queue
+          ? [queueLeftAt ?? 0, queueChange?.at ?? 0]
+          : []),
+    );
+    return isOutdated || latest.at > ownAt ? latest : undefined;
+  });
+
+  const showLatestSpoken = ({ spoken, progress, at }: Exclude<Candidate, QueueCandidate>) =>
+    // It can be shown already.
+    !spoken ||
+    (unheardHere?.progress?.updatedAt === progress.updatedAt && isCurrentSpoken(progress))
+      ? Effect.void
+      : continueSpoken(spoken, progress, at);
+
+  /** Shows what was played last on any device, if that isn't what is current. */
+  const continueLatest = Effect.fnUntraced(function* (found: Elsewhere, isPlayed = false) {
+    const latest = yield* latestElsewhere(found);
+    stillWantsMissing = undefined;
+    if (!latest) return;
+    if ("queue" in latest) return yield* continueQueue(latest);
+    if (latest.spoken) return yield* showLatestSpoken(latest);
+    // Play can't wait for the library to have it, so it goes on with what was played before that.
+    const known = isPlayed ? yield* latestElsewhere(found, true) : undefined;
+    if (known && "queue" in known) yield* continueQueue(known);
+    else if (known) yield* showLatestSpoken(known);
+    else stillWantsMissing = markPlace();
+  });
+
+  const isIdle = () =>
+    !isPlaying(store.getState()) && Option.isNone(FiberHandle.getUnsafe(starting));
+
+  /** Asks both servers at once, and keeps each answer as it comes. Says whether both answered. */
+  const askServers = Effect.gen(function* () {
+    const found: Elsewhere = (elsewhere = {});
+    const readAll = progressSync?.readAll;
+    const readQueue =
+      shared && signedInTo(account, device)
+        ? Effect.map(shared.latest, (queue) => {
+            found.queue = queue ?? null;
+          })
+        : Effect.void;
+    const readProgress =
+      readAll && signedInTo(spokenOwner, spokenDevice)
+        ? readAll.pipe(
+            Effect.map(({ items: all }) => {
+              found.progress = all;
+            }),
+            Effect.andThen(noteSpokenClock),
+          )
+        : Effect.void;
+    const answers = yield* Effect.all(
+      [Effect.isSuccess(readQueue), Effect.isSuccess(readProgress)],
+      {
+        concurrency: "unbounded",
+      },
+    );
+    return answers.every((answered) => answered);
+  });
+
+  /** Unless something plays, shows what was listened to last on any device. It never starts anything. */
+  const ask = Effect.suspend(() => {
+    const work = Effect.gen(function* () {
+      yield* FiberHandle.awaitEmpty(finding);
+      if (isPlaying(store.getState())) return;
+      const isUnchanged = markPlace();
+      if (yield* askServers) answeredAt = yield* Clock.currentTimeMillis;
+      // A Play that waits for this uses the answer itself.
+      if (isIdle() && isUnchanged()) yield* continueLatest(elsewhere);
+    });
+    return Effect.asVoid(FiberHandle.run(asking, work));
+  });
+  /** Whether the servers said it only just now. One that failed is asked again. */
+  const hasJustAsked = Effect.map(
+    Clock.currentTimeMillis,
+    (now) => answeredAt !== undefined && now - answeredAt < LOOK_EVERY_MILLIS,
+  );
+  /** For when the app comes back, which can be often, or a Source can be reached again. */
+  const lookElsewhere = Effect.gen(function* () {
+    if (isIdle() && !(yield* hasJustAsked)) yield* ask;
+  });
+
+  /**
+   * The first Play since the app opened waits up to a second to hear what was played last on any device. Gives
+   * the answer, or nothing if that is known already.
+   */
+  const checkFirst = Effect.gen(function* () {
+    if (hasPlayed || (!shared && !progressSync) || (yield* hasJustAsked)) return undefined;
+    if (Option.isNone(FiberHandle.getUnsafe(asking))) yield* ask;
+    const isUnchanged = markPlace();
+    yield* checking(Effect.timeoutOption(FiberHandle.awaitEmpty(asking), "1 second"));
+    const found = elsewhere;
+    if (isUnchanged()) yield* continueLatest(found, true);
+    return found;
   });
 
   /** Shows a kept Queue as the current one, paused, or as it ended. */
@@ -1329,7 +1864,7 @@ export const startListening = Effect.fnUntraced(function* (
     // Its Place was damaged. Shown at the beginning, it would seem to have been left there.
     if (!place) return;
     heldBack = toKeep() ?? heldBack;
-    const { finished, ...goesOn } = whereItGoesOn(spoken, place, undefined);
+    const { finished, ...goesOn } = goesOnFrom(spoken, place, undefined);
     const positionSeconds = finished ? spoken.durationSeconds : goesOn.positionSeconds;
     chooseSpoken(spoken, finished ? "ended" : "paused", positionSeconds);
     unheard = { from: positionSeconds, to: positionSeconds };
@@ -1340,6 +1875,7 @@ export const startListening = Effect.fnUntraced(function* (
     const found = yield* kept?.find ?? Effect.undefined;
     soughtQueue = true;
     heldBack = undefined;
+    queueSharing = kept?.sharing(account) ?? {};
     showRecent();
     if (kept?.isRecentDamaged()) yield* tellUnreadable;
     if (!found) return;
@@ -1376,6 +1912,7 @@ export const startListening = Effect.fnUntraced(function* (
   const forget = Effect.gen(function* () {
     owner = undefined;
     soughtQueue = false;
+    queueSharing = {};
     store.setState({ recentQueues: [] });
     yield* device?.notices.clear("queue-replaced") ?? Effect.void;
     if (!currentSpoken(store.getState())) yield* drop;
@@ -1385,8 +1922,11 @@ export const startListening = Effect.fnUntraced(function* (
     if (!next || (account && isSameAccount(account, next))) return;
     if (account) yield* forget;
     account = next;
+    answeredAt = undefined;
+    hasPlayed = false;
     showParked();
     yield* look;
+    yield* ask;
   });
 
   const followSpokenAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
@@ -1401,10 +1941,14 @@ export const startListening = Effect.fnUntraced(function* (
       }
     }
     spokenOwner = next;
+    answeredAt = undefined;
+    hasPlayed = false;
+    outdone = new Map();
     if (soughtSpoken && places) {
       showShowSettings(places, next);
       showPlaces(next);
     } else yield* look;
+    yield* ask;
   });
 
   yield* Effect.addFinalizer(() =>
@@ -1412,34 +1956,16 @@ export const startListening = Effect.fnUntraced(function* (
       // Another run of the app can't do it.
       yield* device?.notices.clear("queue-replaced") ?? Effect.void;
       yield* forgetWayBack;
+      yield* forgetContinued;
       yield* Effect.ignore(player.pause);
       if (isLoaded) showPlayer(yield* player.snapshot);
       const last = toKeep() ?? heldBack;
-      if (kept && last) yield* Effect.ignore(kept.save(last));
+      if (kept && last) yield* Effect.ignore(kept.save(withSharing(last)));
       if (!currentSpoken(store.getState())) return;
       yield* keepSpoken(true);
       if (places) yield* Effect.ignore(places.save);
     }),
   );
-  // At once, because a headset may have started the app, and before the Queue, because it can be Parked.
-  if (spokenDevice) {
-    const { source, remembered } = spokenDevice.connection.getState();
-    if (!source && remembered && places && spokenDevice.reportPending) {
-      yield* places.read;
-      reportWaiting(remembered);
-    }
-    yield* followSpokenAccount(source);
-    yield* accountsOf(spokenDevice.connection).pipe(
-      Stream.runForEach(followSpokenAccount),
-      Effect.forkScoped,
-    );
-  }
-  if (device) {
-    // At once, because a headset may have started the app.
-    yield* followAccount(device.connection.getState().source);
-    yield* accountsOf(device.connection).pipe(Stream.runForEach(followAccount), Effect.forkScoped);
-  }
-
   /** The Track that is heard keeps its gain until the next one, because Android can't change it. */
   const followReplayGain = ({ settings }: MusicOnDeviceService) =>
     changesOf(settings, ({ replayGain }): ReplayGain => replayGain).pipe(
@@ -1505,9 +2031,14 @@ export const startListening = Effect.fnUntraced(function* (
       }),
       Effect.forkScoped({ startImmediately: true }),
     );
+    // It can also have a Book or an Episode by now that was played elsewhere.
+    const followLibrary = Effect.suspend(() => {
+      showParked();
+      return stillWantsMissing?.() && isIdle() ? continueLatest(elsewhere) : Effect.void;
+    });
     for (const { state } of [books, shows]) {
       yield* changesOf(state, () => undefined).pipe(
-        Stream.runForEach(() => Effect.sync(showParked)),
+        Stream.runForEach(() => followLibrary),
         Effect.forkScoped({ startImmediately: true }),
       );
     }
@@ -1529,6 +2060,8 @@ export const startListening = Effect.fnUntraced(function* (
         yield* cancelSleepEnd;
     }
     unheard = undefined;
+    unheardHere = undefined;
+    if (store.getState().queue) queueUsedAt = yield* Clock.currentTimeMillis;
     // The player soon says so too, but only this knows that it was a seek.
     if (items) {
       const spoken = currentSpoken(store.getState());
@@ -1603,16 +2136,20 @@ export const startListening = Effect.fnUntraced(function* (
     });
   });
 
-  /** Takes the offer of the way back away once enough was listened to. */
-  const countWayBack = (now: PlayerSnapshot) =>
-    Effect.suspend(() => {
-      const elapsed = now.positionSeconds - previous.positionSeconds;
-      if (!wayBack || now.positionRevision !== previous.positionRevision || elapsed <= 0)
-        return Effect.void;
-      if (spokenDevice?.notices.isHeld?.("jumped")) return Effect.void;
-      wayBack.heardSeconds += elapsed / now.speed;
-      return wayBack.heardSeconds < WAY_BACK_SECONDS ? Effect.void : forgetWayBack;
-    });
+  /** Takes each offer of a way back away once enough was listened to. */
+  const countWayBack = Effect.fnUntraced(function* (now: PlayerSnapshot) {
+    const elapsed = now.positionSeconds - previous.positionSeconds;
+    if (now.positionRevision !== previous.positionRevision || elapsed <= 0) return;
+    const heardSeconds = elapsed / now.speed;
+    if (wayBack && !notices?.isHeld?.("jumped")) {
+      wayBack.heardSeconds += heardSeconds;
+      if (wayBack.heardSeconds >= WAY_BACK_SECONDS) yield* forgetWayBack;
+    }
+    if (continued && !notices?.isHeld?.("continued")) {
+      continued.heardSeconds += heardSeconds;
+      if (continued.heardSeconds >= WAY_BACK_SECONDS) yield* forgetContinued;
+    }
+  });
 
   const goToChapter = Effect.fnUntraced(function* (index: number) {
     const chapter = store.getState().book?.chapters[index];
@@ -1660,11 +2197,13 @@ export const startListening = Effect.fnUntraced(function* (
     const place = placeFor(item);
     const cached = serverProgress(item);
     const away = (yield* Clock.currentTimeMillis) - (place?.leftAt ?? 0);
-    const read = away >= 60_000 ? yield* readProgressOf(item) : Option.none();
+    const isUnchanged = markPlace();
+    const read = away >= CHECK_AFTER_MILLIS ? yield* checking(readProgressOf(item)) : Option.none();
     const progress = Option.getOrElse(read, () => cached);
-    if (whereItGoesOn(spoken, place, progress).finished) {
+    const goesOn = goesOnFrom(spoken, place, progress);
+    if (isUnchanged() && (goesOn.finished || (goesOn.isElsewhere && Option.isSome(read))))
       return yield* startSpoken(spoken, read);
-    }
+    yield* progressSync?.claim(item) ?? Effect.void;
     const from = unheard?.from ?? now.positionSeconds;
     const to = Math.min(now.positionSeconds, yield* resumesAt(item, from, false));
     unheard = { from, to };
@@ -1675,21 +2214,25 @@ export const startListening = Effect.fnUntraced(function* (
     else yield* together(player.seek(to), player.play);
   });
 
-  const resumeChangedQueue = Effect.gen(function* () {
-    yield* (yield* giveWay) ? playQueue : player.play;
+  const resumeLoadedQueue = Effect.gen(function* () {
+    yield* checkQueue;
+    yield* isWaiting() ? playQueue : player.play;
   });
 
-  const play = Effect.gen(function* () {
+  const playCurrent = Effect.fnUntraced(function* (isChosen: boolean) {
     const now = yield* here;
     const spoken = currentSpoken(store.getState());
     const isOver =
       now.status === "ended" && (spoken !== undefined || store.getState().queue !== undefined);
-    if (isWaiting() || isOver || now.status === "idle") yield* start(carryOn, true);
-    else if (spoken && !isPlaying({ player: now }))
-      yield* start(resumeLoadedSpoken(spoken, now), true);
-    else if (queueChange) yield* start(resumeChangedQueue, true);
+    if (isWaiting() || isOver || now.status === "idle" || (spoken && unheardHere))
+      yield* start(carryOn(isChosen), true);
+    else if (isPlaying({ player: now })) yield* player.play;
+    else if (spoken) yield* start(resumeLoadedSpoken(spoken, now), true);
+    else if (store.getState().queue) yield* start(resumeLoadedQueue, true);
     else yield* player.play;
   });
+  /** Before any was heard, this can go on with another Medium. */
+  const play = playCurrent(false);
 
   const setSleepTimer = Effect.fnUntraced(function* (choice: SleepTimerChoice) {
     if (choice === "off") return yield* player.setSleepTimer(undefined);
@@ -1757,7 +2300,8 @@ export const startListening = Effect.fnUntraced(function* (
     start(
       Effect.gen(function* () {
         // What is current plays on until the answer, so its Place is only known after it.
-        const read = yield* readProgressOf(mediaOf(spoken));
+        const reading = readProgressOf(mediaOf(spoken));
+        const read = yield* isPlaying(store.getState()) ? reading : checking(reading);
         yield* parkForSpoken;
         yield* startSpoken(spoken, read);
       }),
@@ -1783,7 +2327,7 @@ export const startListening = Effect.fnUntraced(function* (
     yield* leaveSpokenForMusic;
     heldBack = undefined;
     showKept({ ...queue, ended: false });
-    yield* start(playQueue);
+    yield* start(Effect.andThen(checkQueue, playQueue));
   });
 
   /** Its Queue becomes a Recent Queue, which keeps its Place on this device. */
@@ -1815,7 +2359,7 @@ export const startListening = Effect.fnUntraced(function* (
     )
       return;
     const place = placeFor(item);
-    if (!whereItGoesOn(spoken, place, progress).finished) return;
+    if (!goesOnFrom(spoken, place, progress).finished) return;
     yield* leaveUpNext(item);
     // An unsent Place stays available on the device for recovery.
     if (place?.pending) return yield* spokenDevice?.refreshProgress ?? Effect.void;
@@ -1908,7 +2452,7 @@ export const startListening = Effect.fnUntraced(function* (
     pass = { ...pass, playedAt };
     const saving = toKeep();
     // Give a resumed Queue the same play identity even if the app is killed just after enqueuing.
-    const savePass = kept && saving ? Effect.ignore(kept.save(saving)) : Effect.void;
+    const savePass = kept && saving ? Effect.ignore(kept.save(withSharing(saving))) : Effect.void;
     yield* Effect.forkIn(
       Effect.andThen(savePass, device.plays.record(signedIn, item, playedAt, id)),
       scope,
@@ -1918,12 +2462,36 @@ export const startListening = Effect.fnUntraced(function* (
     );
   });
 
+  // Last, because it uses all of the above. Before the Queue, because that can be Parked. At once, because a
+  // headset may have started the app.
+  if (spokenDevice) {
+    const { source, remembered } = spokenDevice.connection.getState();
+    if (!source && remembered && places && spokenDevice.reportPending) {
+      yield* places.read;
+      reportWaiting(remembered);
+    }
+    yield* followSpokenAccount(source);
+    yield* accountsOf(spokenDevice.connection).pipe(
+      Stream.runForEach(followSpokenAccount),
+      Effect.forkScoped,
+    );
+  }
+  if (device) {
+    yield* followAccount(device.connection.getState().source);
+    yield* accountsOf(device.connection).pipe(Stream.runForEach(followAccount), Effect.forkScoped);
+  }
+
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     retryProgress: progressSync?.signal ?? Effect.void,
     fail,
+    lookElsewhere,
     /** After a command that changes neither the Queue nor whether it plays, which it notices by itself. */
-    takeOver: shared?.takeOver ?? Effect.void,
+    takeOver: Effect.suspend(() => {
+      const spoken = isPlaying(store.getState()) ? currentSpoken(store.getState()) : undefined;
+      if (spoken) return progressSync?.claim(mediaOf(spoken)) ?? Effect.void;
+      return shared?.takeOver ?? Effect.void;
+    }),
     /** Before a pause by the listener. */
     takeOverOnStop: shared?.takeOverOnStop ?? Effect.void,
     showSleepTimer,
@@ -1941,13 +2509,21 @@ export const startListening = Effect.fnUntraced(function* (
         if (hasEnded && episode) yield* leaveUpNext(mediaOf(episode));
         if (hasEnded) isCarryingOn = next !== undefined;
         // The system can also resume it, such as after a call.
-        if (isPlaying({ player: state })) queueChange = undefined;
+        if (isPlaying({ player: state })) {
+          hasPlayed = true;
+          queueChange = undefined;
+          unheardHere = undefined;
+          outdoOthers();
+          const spoken = currentSpoken(store.getState());
+          if (spoken && !isPlaying({ player: before }))
+            yield* progressSync?.claim(mediaOf(spoken)) ?? Effect.void;
+        }
         store.setState({
           player: state,
           ...(state.status !== "failed" ? { playbackFailure: undefined } : {}),
         });
         if (store.getState().queue && isPlaying({ player: state }))
-          queueLeftAt = yield* Clock.currentTimeMillis;
+          queueLeftAt = queueUsedAt = yield* Clock.currentTimeMillis;
         yield* countWayBack(state);
         yield* countPlay(state);
         yield* keep();
@@ -2084,7 +2660,9 @@ export const startListening = Effect.fnUntraced(function* (
               leftAt,
               ...(place?.serverTime === before ? knownOf(progress, read) : {}),
               // Only playing it brings it back.
-              ...(isDismissed(place, progress) ? { dismissed: { at: leftAt } } : {}),
+              ...(isDismissed(place, progress, spokenClockAhead)
+                ? { dismissed: { at: leftAt } }
+                : {}),
             },
             { durationSeconds: spoken.durationSeconds },
           );
@@ -2238,6 +2816,8 @@ export const startListening = Effect.fnUntraced(function* (
         if (!isWaiting()) return yield* player.skipTo(index);
         yield* cancelSleepEnd;
         pass = undefined;
+        unheardHere = undefined;
+        queueUsedAt = yield* Clock.currentTimeMillis;
         const status = now.status === "ended" ? "paused" : now.status;
         showPlayer({ status, index, item: items?.[index], positionSeconds: 0 });
         yield* keep();

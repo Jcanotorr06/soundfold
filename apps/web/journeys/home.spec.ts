@@ -51,14 +51,16 @@ test("Home lists what to go on with, what is new, what was just added and own pl
   await goHome(page);
 
   await expect(main(page).getByRole("heading", { level: 2 })).toHaveText([
+    // What was played last on any device is ready to go on, paused.
+    "Slack Water",
     "Pick up again",
     "New Episodes",
     "Just added",
     "Playlists",
   ]);
+  await expect(main(page).getByRole("button", { name: "Resume Slack Water" })).toBeVisible();
   // The latest first, whatever the Medium, and each says which it is.
   await expect(items(page, "Pick up again")).toHaveText([
-    /Slack Water.*Episode · Low Tide.*30 min left/u,
     /Episode 9.*Episode · The Signal.*45 min left/u,
     /First Light.*Book · Ana Núñez.*1 h 30 min left/u,
     /Night Tide.*Book · Ana Núñez, Ben Ode.*30 min left/u,
@@ -76,7 +78,7 @@ test("Home lists what to go on with, what is new, what was just added and own pl
   await expect(items(page, "Playlists")).toHaveText([/^Morning/u, /^Never played/u, /^Someday/u]);
 
   const shapes = section(page, "Pick up again").locator("[data-slot=mark]");
-  await expect(shapes).toHaveCount(4);
+  await expect(shapes).toHaveCount(3);
   await expect(shapes.first()).toHaveAttribute("data-medium", "podcast");
   await expect(shapes.last()).toHaveAttribute("data-medium", "audiobook");
   await expectNoAxeViolations(page);
@@ -117,9 +119,9 @@ test("an item of each section opens its page, and one that was finished goes", a
   await expect(page.getByText("Added Episode 10 to Up Next")).toBeAttached();
   await page.getByRole("button", { name: "More for First Light" }).first().press("Enter");
   await page.getByRole("menuitem", { name: "Mark as finished" }).press("Enter");
-  await expect(items(page, "Pick up again")).toHaveCount(3);
+  await expect(items(page, "Pick up again")).toHaveCount(2);
   await expect(section(page, "Pick up again")).not.toContainText("First Light");
-  await expect(heading("Welcome to Soundfold")).toBeFocused();
+  await expect(heading("Home")).toBeFocused();
 });
 
 test("a Library server error leaves the other Source's Home sections working", async ({ page }) => {
@@ -133,7 +135,7 @@ test("a Library server error leaves the other Source's Home sections working", a
   await signInForShell(page);
   await connectBooks(page);
   await goHome(page);
-  await expect(items(page, "Pick up again")).toHaveCount(4);
+  await expect(items(page, "Pick up again")).toHaveCount(3);
   await expect(items(page, "Just added")).toHaveCount(4);
   await expect(section(page, "Playlists")).toHaveCount(0);
   await page.clock.runFor(10_000);

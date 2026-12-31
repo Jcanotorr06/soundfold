@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   audiobookshelf as address,
@@ -8,6 +8,9 @@ import {
 } from "./audiobookshelf-fixture.ts";
 import { expectNoAxeViolations } from "./axe.ts";
 import { routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+
+/** On Home whether or not there is something to go on with, which takes the place of the welcome. */
+const justAdded = (page: Page) => page.getByRole("region", { name: "Just added" });
 
 test("refuses Audiobookshelf before v3", async ({ page }) => {
   const respond = Promise.withResolvers<void>();
@@ -62,9 +65,8 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
 
     await allowOrigins([...otherOrigins, origin]);
     await page.getByRole("button", { name: "Connect", exact: true }).press("Enter");
-    await expect(page.getByText("Audiobooks", { exact: true })).toBeVisible();
-    await expect(page.getByText("Podcasts", { exact: true })).toBeVisible();
-    await expect(page.getByText("Music", { exact: true })).toHaveCount(0);
+    await expect(justAdded(page)).toContainText("Book · ");
+    await expect(justAdded(page)).not.toContainText("Album · ");
     await expect(page.getByRole("button", { name: "Connect Navidrome" })).toHaveCount(0);
     const refreshed = page.waitForResponse(
       (response) =>
@@ -72,7 +74,7 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     );
     await page.clock.fastForward("01:01:00");
     expect((await refreshed).ok()).toBe(true);
-    await expect(page.getByText("Audiobooks", { exact: true })).toBeVisible();
+    await expect(justAdded(page)).toContainText("Book · ");
 
     await page.getByRole("link", { name: "Settings" }).first().press("Enter");
     await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
@@ -100,14 +102,14 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
       await expect(other.getByText("Audiobooks", { exact: true })).toHaveCount(0);
       await connectFromSettings();
       await other.getByRole("link", { name: "Home" }).first().press("Enter");
-      await expect(other.getByText("Music", { exact: true })).toBeVisible();
-      await expect(other.getByText("Audiobooks", { exact: true })).toBeVisible();
-      await expect(other.getByText("Podcasts", { exact: true })).toBeVisible();
+      await expect(justAdded(other)).toContainText("Album · ");
+      await expect(justAdded(other)).toContainText("Book · ");
 
       // The library reopens on what was last browsed, which music comes before until then.
       const medium = (name: string) => other.getByRole("tab", { name });
       await other.getByRole("link", { name: "Library" }).press("Enter");
       await expect(medium("Music")).toHaveAttribute("aria-selected", "true");
+      await expect(medium("Shows")).toBeVisible();
       await medium("Music").press("ArrowRight");
       await medium("Books").press("Enter");
       await expect(medium("Books")).toHaveAttribute("aria-selected", "true");

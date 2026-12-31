@@ -72,8 +72,16 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
 /** Nothing if the Source can't share it. */
 const queueSharingOf = (source: typeof MusicSource.Service): QueueSharing | undefined => {
   const { readQueue, saveQueue, readNowPlaying, reportNowPlaying, reportStopped } = source;
+  const { clockAhead } = source;
   return readQueue && saveQueue && readNowPlaying && reportNowPlaying && reportStopped
-    ? { readQueue, saveQueue, readNowPlaying, reportNowPlaying, reportStopped }
+    ? {
+        readQueue,
+        saveQueue,
+        readNowPlaying,
+        reportNowPlaying,
+        reportStopped,
+        ...(clockAhead && { clockAhead }),
+      }
     : undefined;
 };
 
@@ -132,7 +140,7 @@ export const startCore = Effect.gen(function* () {
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
   );
-  /** For what the listener does with music that goes on playing, other than changing the Queue. */
+  /** For what the listener does with something that goes on playing, other than changing the Queue. */
   const takingOver = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
     playerAction(name, Effect.tap(action, listening.takeOver));
   const { playTracks, playShuffled, prepare, play, pause, setSleepTimer } = listening.commands;
@@ -334,6 +342,8 @@ export const startCore = Effect.gen(function* () {
   return {
     state: listening.state,
     commands,
+    /** Shows what was listened to last on any device, unless something plays. For when the app comes back. */
+    lookElsewhere: listening.lookElsewhere,
     upNext: upNext && {
       state: upNext.state,
       refresh: upNext.refresh,

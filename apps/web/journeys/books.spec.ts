@@ -158,7 +158,10 @@ test("the Book menu can finish a Book and mark it unfinished again", async ({ pa
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await more.click();
   await page.getByRole("menuitem", { name: "Mark as finished", exact: true }).press("Enter");
-  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  // The bar has one too, for what was played last on another device.
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
   await more.click();
   await page.getByRole("menuitem", { name: "Mark as unfinished", exact: true }).press("Enter");
   await more.click();

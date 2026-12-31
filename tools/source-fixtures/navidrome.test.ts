@@ -53,6 +53,8 @@ const signIns = [
 for (const credentials of signIns) {
   fixture(`Navidrome satisfies the Music Source connection checks with ${credentials.kind}`, () =>
     Effect.gen(function* () {
+      // The server's clock is compared with this one.
+      yield* TestClock.setTime(Date.now());
       const source = yield* makeNavidrome(network);
       const session = yield* checkSourceConnection({ source, signIn: [address, credentials] });
       expect(source.accountName(session)).toBe("fixture");

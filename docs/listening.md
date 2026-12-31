@@ -104,18 +104,25 @@ Music resumes exactly where it was. Books and Episodes go back a little, and thi
 
 ### Checking for a newer Place
 
-Resuming within a minute of pausing is instant, unless the listener [changed the Queue](#the-shared-queue) meanwhile. After a longer pause, or when the app has just started, check for a newer Place first and show playback as loading. If the server doesn't answer within about a second, play from the device's own Place.
+Resuming within a minute of pausing is instant, unless the listener [changed the Queue](#the-shared-queue) meanwhile. After a longer pause, check for a newer Place in the same Medium first and [show playback as loading](screens.md#player). If the server doesn't answer within about a second, play from the device's own Place. What the listener does during the check, such as a pause or a seek, wins over its answer.
 
-When the check moves the listener a noticeable distance, a quiet notice offers [the way back](screens.md#notices).
+The first Play after the app started, also from a headset after the app was killed, checks both servers, unless both answered in the last 30 seconds. It goes on with the Medium listened to most recently on any device. A Book or an Episode that the listener chose by its name plays whatever was last.
+
+When a check moves the listener a noticeable distance, a quiet notice offers [the way back](screens.md#notices), whether or not something plays.
+
+- **Noticeable** is another Queue, Track, Book or Episode in the same Medium, or 30 seconds or more within the same one. Only another Medium being shown isn't, because the one from before is Parked. Neither is a Place in something that wasn't begun on this device.
+- **The way back** leads to where this device was before the first move, also after several moves. A Queue that gave way is a [Recent Queue](#the-queue) until then. Going back makes this device's Place the latest, so the next check doesn't move the listener again.
 
 ## Across devices
 
 [The most recent listening wins](adr/0001-most-recent-listening-wins.md), for every Medium.
 
-- **Opening another device.** If it isn't playing, it shows the Medium listened to most recently on any device, paused at its Place. It never starts by itself.
-- **Finding the most recent Medium.** Compare the times the two servers give. Correct for a wrong server clock only where its current time can be read. A mistake here only changes which Medium is shown first, because nothing starts by itself.
+- **Opening another device.** If it isn't playing, it shows the Medium listened to most recently on any device, paused at its Place. It never starts by itself. It looks when it starts, when the app comes back, and when a Source can be reached again. Once both servers have answered, it waits at least 30 seconds before it asks again.
+- **Finding the most recent Medium.** Compare the times the two servers give. Correct for a wrong server clock only where its current time can be read, from the `Date` header of its replies. Browsers hide that header from a page at another address. A mistake here only changes which Medium is shown first, because nothing starts by itself.
+- **Finding the newest Place in one Medium.** If the server had everything that was heard here, anything it got from another device since is newer, whatever the clocks say. The clocks only decide after listening here that the server doesn't have. What a device saw before something was played on it is older than that.
 - **A device that is playing** is never changed by another.
-- **Two devices playing the same Medium.** The one that started later saves. The other keeps playing but stops saving until the listener next uses it.
+- **Two devices playing the same Medium.** The one that started later saves. The other keeps playing but stops saving until the listener next uses it. For music, [the shared Queue](#the-shared-queue) says how devices notice each other.
+- **Two devices playing the same Book or Episode.** Audiobookshelf doesn't say what plays where, so a device compares the server's Place with the one it saved last. If another device saved since, the one that started later goes on saving, and the other one stops. Playing, resuming, seeking and setting a sleep timer count as starting. A pause doesn't, so a device that stopped saving doesn't save on pause either. For 15 seconds after it starts, a device takes it that it was the later one, because the other one can still be sending a save. If it hadn't reached the server for a minute, the order is unclear, and its Place [stays on the device](#syncing-listening-after-reconnecting).
 
 ### The shared Queue
 
@@ -127,7 +134,7 @@ A change to a Queue that isn't playing, such as adding an album while a Book pla
 - **A Track tapped in the changed Queue** plays at once, because the listener chose it from that Queue.
 - **Taking over.** Playing, resuming, also by the system after a call, seeking, skipping, repeating, setting a sleep timer or changing the Queue makes a playing device the latest. Pausing doesn't: a device that had stopped saving saves its Place on pause only if no device that started later is still playing. A pause by the system or the sleep timer never takes over.
 - Removing the last Track doesn't empty the shared Queue, because nothing plays any more.
-- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`) of the requests that share the Queue. The listener can change it in Settings. A notice can then say "Continued from Pixel 9". Devices with the same name can't notice each other.
+- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`) of the requests that share the Queue. The listener can change it in Settings. A notice can then say "Continued from Pixel 9". Audiobookshelf doesn't say which device saved, so for Books and Episodes it says "Continued from another device". Devices with the same name can't notice each other.
 - Save and read the Queue by index, with `savePlayQueueByIndex` and `getPlayQueueByIndex`, so that a Track that is in it twice keeps its Place.
 - When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
 - While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. Match entries by account (`username`) and device name (`playerName`). Navidrome assigns `playerId` from the entry's position in the response, so it can change between reads. It also lists what is paused, which doesn't count. [Navidrome response code](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/album_lists.go#L211-L236)

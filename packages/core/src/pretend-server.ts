@@ -245,6 +245,7 @@ export const makePretendServerWith = Effect.fnUntraced(function* (tracks: Readon
             else favourites.delete(favouriteKey(item));
           }),
         ),
+      clockAhead: Effect.succeed(0),
       readQueue: request(
         "read-queue",
         Effect.sync(() => queue),
@@ -381,6 +382,7 @@ export const makePretendServerWith = Effect.fnUntraced(function* (tracks: Readon
       ),
       readEpisodeNotes: ({ id }) =>
         request("read-episode-notes", id === "episode" ? Effect.succeed("Fixture notes") : missing),
+      clockAhead: Effect.succeed(0),
       readAllProgress: request(
         "read-all-progress",
         Effect.sync(() => ({

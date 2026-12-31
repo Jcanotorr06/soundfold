@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { currentSpoken, defaultSkips, isLastTrack, isPlaying } from "@soundfold/core";
+import { currentSpoken, defaultSkips, isLastTrack, willPause } from "@soundfold/core";
 import { skipText } from "@soundfold/text";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import { Icon } from "../components/icon.tsx";
 import { useCommand } from "../use-command.ts";
 import { useParked } from "./parked-covers.tsx";
+import { PlayPauseIcon } from "./play-pause-icon.tsx";
 import { SkipIcon } from "./skip-icon.tsx";
 import { useCore, useListening } from "./use-player.ts";
 
@@ -18,7 +19,8 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const playing = useListening(isPlaying);
+  const playing = useListening(willPause);
+  const isChecking = useListening((state) => state.isChecking) ?? false;
   const isLast = useListening(isLastTrack) ?? true;
   const isSpoken = useListening((state) => currentSpoken(state) !== undefined);
   const { backSeconds, forwardSeconds } =
@@ -48,9 +50,10 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         name={playing ? t`Pause` : t`Play`}
         large={large}
         main
+        busy={isChecking}
         onPress={() => void run(playing ? pause : play)}
       >
-        <Icon name={playing ? "pauseFill" : "playFill"} color="--primary-foreground" />
+        <PlayPauseIcon />
       </ControlButton>
       {hasNext && (
         <ControlButton
@@ -75,6 +78,7 @@ function ControlButton({
   large,
   main = false,
   disabled = false,
+  busy = false,
   onPress,
   children,
 }: {
@@ -82,6 +86,7 @@ function ControlButton({
   readonly large: boolean;
   readonly main?: boolean;
   readonly disabled?: boolean;
+  readonly busy?: boolean;
   readonly onPress: () => void;
   readonly children: ReactNode;
 }) {
@@ -89,7 +94,7 @@ function ControlButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, busy }}
       disabled={disabled}
       className={`items-center justify-center rounded-full ${large ? "size-16" : "size-12"} ${main ? "bg-primary active:opacity-80" : "active:bg-secondary"} ${disabled ? "opacity-50" : ""}`}
       onPress={onPress}

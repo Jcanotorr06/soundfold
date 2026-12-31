@@ -41,6 +41,11 @@ export type SaveSourceSession = (
 export type SignInState = "signed-out" | "signed-in" | "sign-in-required";
 
 export interface SourceConnection<SignIn> {
+  /**
+   * How far the server's clock is ahead of this device's, in milliseconds, or nothing where its replies
+   * don't say.
+   */
+  readonly clockAhead?: Effect.Effect<number | undefined>;
   /** Store new credentials through the core's callback before using them, including on refresh. */
   readonly signIn: (
     address: string,
@@ -409,7 +414,7 @@ export interface BooksAndShowsSourceService extends SourceConnection<
 
 export type QueueSharing = Pick<
   MusicSourceService,
-  "readQueue" | "saveQueue" | "readNowPlaying" | "reportNowPlaying" | "reportStopped"
+  "readQueue" | "saveQueue" | "readNowPlaying" | "reportNowPlaying" | "reportStopped" | "clockAhead"
 >;
 /** What the core uses of a music Source. Playback alone also works, as in player checks. */
 type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> & Partial<QueueSharing>;
@@ -420,6 +425,8 @@ type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
     Pick<
       BooksAndShowsSourceService,
       | "readProgress"
+      | "readAllProgress"
+      | "clockAhead"
       | "saveProgress"
       | "dismiss"
       | "readAllBookmarks"

@@ -2,13 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import {
   coversOf,
   currentItem,
-  isPlaying,
   type ListeningLine,
   listeningLine,
   type Medium,
   type Offer,
   type Parked,
   parkedLine,
+  willPause,
 } from "@soundfold/core";
 import {
   chapterText,
@@ -32,6 +32,7 @@ import { LibraryCover } from "../library/library-cover.tsx";
 import { useEndedText, useOffers } from "../playback/offers.tsx";
 import { ResumeButton, useParked } from "../playback/parked-covers.tsx";
 import { PlayedShape } from "../playback/played-shape.tsx";
+import { PlayPauseIcon } from "../playback/play-pause-icon.tsx";
 import { useSpokenPosition } from "../playback/progress-line.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -75,7 +76,8 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
   const core = useCore();
   const positionSeconds = useListening(({ player }) => player.positionSeconds) ?? 0;
   const isMoving = useListening(({ player }) => player.status === "playing") ?? false;
-  const playing = useListening(isPlaying) ?? false;
+  const playing = useListening(willPause) ?? false;
+  const isChecking = useListening((state) => state.isChecking) ?? false;
   const line = listeningLine(item, positionSeconds);
   const spoken = useSpokenPosition(positionSeconds, line.durationSeconds, isMoving);
   if (!core) return null;
@@ -98,10 +100,11 @@ function CurrentLine({ item }: { readonly item: Parameters<typeof listeningLine>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={playing ? t`Pause` : resumeText(line.title)}
+          accessibilityState={{ busy: isChecking }}
           className="size-14 items-center justify-center rounded-full bg-primary active:opacity-80"
           onPress={() => void run(playing ? pause : play)}
         >
-          <Icon name={playing ? "pauseFill" : "playFill"} color="--primary-foreground" />
+          <PlayPauseIcon />
         </Pressable>
       </BigLine>
       <LineShape {...line} playing={isMoving} />

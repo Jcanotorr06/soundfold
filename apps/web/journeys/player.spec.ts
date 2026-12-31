@@ -399,7 +399,7 @@ test("a Book plays on when the server has ended the session that its files came 
   await followAddress(page, "/player-development?title=Night+Tide");
   await expect(page.getByTestId("ready-position")).toHaveText("0");
 
-  await page.getByLabel("seconds").fill("100");
+  await page.getByRole("spinbutton", { name: "seconds" }).fill("100");
   await press(page, "seek");
   await expect(page.getByTestId("ready-position")).toHaveText("100");
   await press(page, "play");

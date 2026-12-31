@@ -12,11 +12,11 @@ import {
 import {
   currentSpoken,
   firstSourceKind,
-  isPlaying,
   otherSourceKind,
   playerCover,
   sourceCanOpenApp,
   type SourceKind,
+  willPause,
 } from "@soundfold/core";
 import { Icon } from "#components/icon.tsx";
 
@@ -291,7 +291,7 @@ function ConnectedFrame({ focusOnOpen }: { readonly focusOnOpen: boolean }) {
         if ((!state.queue && !currentSpoken(state)) || state.offers.length > 0) return;
         event.preventDefault();
         const { play, pause } = core.commands.player;
-        if (!event.repeat) void run(isPlaying(state) ? pause : play);
+        if (!event.repeat) void run(willPause(state) ? pause : play);
         return;
       }
       if (!opensSearch(event)) return;
