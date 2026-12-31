@@ -126,6 +126,12 @@ Keep the encrypted workflow copies in the owner's custody until the [release wor
 
 ## Browser
 
-The app is a folder of static files, served on localhost or at an HTTPS address. Neither needs Docker. The [servers need some setup](connecting-sources.md#server-access-from-the-browser-app) before a browser can reach them.
+The app is a folder of static files, served on localhost or at an HTTPS address. Neither needs Docker. Serve the build at the root of the site and fall back to `index.html` for app routes so reloads and saved links keep working. The [browser setup guide](setup/browser.md) has a static server example and the steps to prepare both Sources.
 
-When a newer version is available, Settings links to the new files and the deployment instructions. Whoever hosts Soundfold replaces the entire build at the same address. Open tabs keep running, and listeners reload when convenient.
+When a newer version is available, Settings links to the new files and the deployment instructions. The [browser setup guide](setup/browser.md#update-the-app) explains how to replace the whole build at the same origin so browser storage stays available to the app.
+
+### Setup verification
+
+In December 2026, a production build served with Caddy 2.10.2 on Windows passed sign-in and streamed an MP3 Track, Book and Episode from localhost and from a separate HTTPS origin with a trusted local certificate. The checks used the [disposable Source fixtures](testing.md#sources), with Navidrome 0.65.0 and 0.66.0 and Audiobookshelf 3.0.0 and 3.0.1. They verified Audiobookshelf's refresh and a playback request using the new access token, and reloaded an Episode page at the same URL. See [the proxy settings and the version-specific findings](connecting-sources.md#server-access-from-the-browser-app).
+
+Those checks passed in Chrome for Testing 158, 159 and 161, Edge 159, Playwright Firefox 162 and Playwright WebKit 27.2. Switching Caddy to a fresh build directory at the same HTTPS address also kept the remembered Source and showed the new version in About after sign-in. Safari on Apple devices, the remaining supported browser versions and private-network permission prompts still need release verification.
