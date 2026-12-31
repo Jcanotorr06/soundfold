@@ -6,7 +6,7 @@ import * as Semaphore from "effect/Semaphore";
 import type * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
-import type { Notice } from "./notices.ts";
+import type { Notice, NoticeCause } from "./notices.ts";
 import { logProblem } from "./observability.ts";
 import { type Medium, mediums } from "./player.ts";
 import { type Settings, speedChoices } from "./settings.ts";
@@ -100,7 +100,7 @@ export interface SpokenOnDeviceService {
   readonly bookmarkTitle?: (spot: BookmarkSpot) => string;
   readonly notices: {
     readonly show: (notice: Notice) => Effect.Effect<void>;
-    readonly clear: (cause: string) => Effect.Effect<void>;
+    readonly clear: (cause: NoticeCause) => Effect.Effect<void>;
     readonly isHeld?: (type: Notice["type"]) => boolean;
   };
 }

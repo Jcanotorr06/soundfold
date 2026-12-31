@@ -218,10 +218,6 @@ export const silenceLimits = {
   server: 10_000,
 } as const;
 
-/** Whether it seems to be the file's fault. Only its Source can tell, so that has to be asked first. */
-export const isAboutFile = ({ reason }: PlayerFailure) =>
-  reason === "media-missing" || reason === "unsupported-media" || reason === "unavailable";
-
 /**
  * Why a server's reply to a request for audio is no audio, if it isn't. Every player and download has to
  * ask this, because Navidrome also answers "200 OK" when something went wrong, with a document that says

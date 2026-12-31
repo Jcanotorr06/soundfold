@@ -410,7 +410,9 @@ function stoppedMessage({
  * What stands in place of the artist, the author or the Show while playback has a problem, on screens, the
  * lock screen and in the car.
  */
-export function playbackStatusText(status: PlayerSnapshot["status"]): string | undefined {
+export function playbackStatusText(
+  status: PlayerSnapshot["status"] | undefined,
+): string | undefined {
   if (status === "reconnecting") return t`Reconnecting…`;
   return status === "failed" ? t`Try again` : undefined;
 }

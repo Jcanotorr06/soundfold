@@ -56,6 +56,9 @@ export type Notice =
     } & Partial<Offer> &
       Failure);
 
+/** What names a notice to take it away again. */
+export type NoticeCause = Notice["type"] | "playback" | `track:${string}`;
+
 /** Those with a title, so what they are about has to be logged by whoever shows them. */
 const withTitle = ["track-skipped", "playback-stopped"] as const;
 

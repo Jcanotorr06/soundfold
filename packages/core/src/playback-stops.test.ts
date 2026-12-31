@@ -222,3 +222,65 @@ it.effect("a Track that breaks as it is loaded ahead is skipped, not the one bef
     expect(device.notice()).toMatchObject({ type: "track-skipped", title: "Track t1" });
   }),
 );
+
+it.effect("Tracks that break after a moment of sound also count towards three in a row", () =>
+  Effect.gen(function* () {
+    const { device } = yield* open;
+    yield* play(device);
+    for (const id of ["t0", "t1", "t2"]) {
+      expect(current(device)).toBe(`${id} playing @0`);
+      yield* pass(2, device);
+      yield* device.fail("unsupported-media");
+      yield* settle;
+    }
+    expect(current(device)).toBe("t2 failed @2");
+    expect(device.notice()).toMatchObject({ reason: "several-broken" });
+  }),
+);
+
+it.effect("a sleep timer still stops the music when a Track is skipped", () =>
+  Effect.gen(function* () {
+    const { device, source } = yield* open;
+    yield* play(device);
+    yield* pass(2, device);
+    yield* device.setSleepTimer("track");
+    yield* device.fail("media-missing");
+    yield* settle;
+    expect(current(device)).toBe("t1 paused @0");
+
+    // It ends while the Source is asked.
+    yield* device.play;
+    yield* device.setSleepTimer(1);
+    yield* pass(58, device);
+    source.isSlow = true;
+    yield* device.fail("media-missing");
+    yield* TestClock.adjust("1 minute");
+    expect(current(device)).toBe("t2 paused @0");
+  }),
+);
+
+it.effect("one file that the server refuses isn't a rejected sign-in", () =>
+  Effect.gen(function* () {
+    const { device } = yield* open;
+    yield* play(device);
+    yield* pass(2, device);
+    yield* device.fail("sign-in-required");
+    yield* settle;
+    expect(current(device)).toBe("t1 playing @0");
+    expect(device.notice()).toMatchObject({ type: "track-skipped", title: "Track t0" });
+  }),
+);
+
+it.effect("a listener who keeps choosing a broken Track isn't stopped", () =>
+  Effect.gen(function* () {
+    const { device, broken } = yield* open;
+    broken.set("t1", "media-missing");
+    yield* play(device);
+    for (let time = 0; time < 4; time++) {
+      yield* Effect.ignore(device.playAt(1));
+      yield* settle;
+      expect(current(device)).toBe("t2 playing @0");
+      yield* pass(2, device);
+    }
+  }),
+);

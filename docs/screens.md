@@ -6,7 +6,7 @@ What home, the library, search and the player show, and what a tap does, on the 
 
 ## Home
 
-1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, artist, author or Show, Place and progress line, and a Book also its Chapter. The play button of the current one resumes it, and its cover opens the player. A tap anywhere on a Parked one resumes it, and × Dismisses it.
+1. **Three lines.** The current Medium, biggest, then up to two Parked ones. Each has its cover, title, artist, author or Show, Place and progress line, and a Book also its Chapter. The play button of the current one resumes it, and its cover opens the player. A tap anywhere on a Parked one resumes it, and × Dismisses it. While playback has a problem, [other words](failures-and-diagnostics.md#playback-stops) stand in place of the artist, author or Show, here and in both players.
 2. **Pick up again.** Other unfinished Books and Episodes from any device, mixed with this device's Recent Queues, latest first. It goes by when each was last heard.
 3. **New Episodes.** Episodes published in the last 30 days that haven't been started, newest first. It goes by the date an Episode was published, so an old one that was just Fetched doesn't appear.
 4. **Just added.** The 20 newest albums and Books together, by the date the server got them. A large import can fill the row for a while.
