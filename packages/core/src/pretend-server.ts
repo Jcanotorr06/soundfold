@@ -14,17 +14,19 @@ import {
   type Favourite,
   type MusicSourceService,
   type Progress,
-  type QueuePlace,
+  type NowPlaying,
   type SaveSourceSession,
+  type SharedQueue,
   type Show,
   type SourceEffect,
   type SourceSignIn,
   type SpokenItem,
+  type Track,
   type UpNextEpisode,
 } from "./sources.ts";
 import { applyUpNextEdit } from "./up-next-order.ts";
 
-const tracks = [
+const fixtureTracks: ReadonlyArray<Track> = [
   {
     id: "first",
     title: "First Track",
@@ -103,10 +105,15 @@ const missing = Effect.fail(new SourceFailure({ reason: "missing" }));
 const spokenKey = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
 const favouriteKey = ({ kind, id }: Favourite) => `${kind}/${id}`;
 
+/** As Navidrome does, it forgets what a device plays this long after the Track should be over. */
+const NOW_PLAYING_GRACE_MILLIS = 5000;
+
 /** One made-up account per Source. Each client has its own sign-in and shares server data. */
-export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryChanges) => {
+export const makePretendServerWith = Effect.fnUntraced(function* (tracks: ReadonlyArray<Track>) {
+  const libraryChanges = yield* PubSub.unbounded<void>();
   let online = true;
-  let queue: QueuePlace | undefined;
+  let queue: SharedQueue | undefined;
+  const queueSaves: Array<SharedQueue> = [];
   let playlistTracks = ["first"];
   const playlist = () => ({
     id: "playlist",
@@ -119,7 +126,8 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
   let upNext: ReadonlyArray<UpNextEpisode> = [];
   const favourites = new Map<string, Favourite>();
   const lastPlayed = new Map<string, number>();
-  const nowPlaying = new Map<string, { trackId: string; device: string; startedAt: number }>();
+  const nowPlaying = new Map<string, NowPlaying>();
+  const findTrack = (id: string) => tracks.find((track) => track.id === id);
   const progress = new Map<string, SpokenItem & Progress>();
   const bookmarks = new Map<string, Map<number, Bookmark>>();
 
@@ -241,22 +249,35 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         "read-queue",
         Effect.sync(() => queue),
       ),
-      saveQueue: (place) =>
+      saveQueue: ({ trackIds, ...place }) =>
         request(
           "save-queue",
           Effect.map(Clock.currentTimeMillis, (savedAt) => {
-            queue = { ...place, trackIds: [...place.trackIds], savedAt };
+            queue = { ...place, tracks: trackIds.flatMap((id) => findTrack(id) ?? []), savedAt };
+            queueSaves.push(queue);
           }),
         ),
       readNowPlaying: request(
         "read-now-playing",
-        Effect.sync(() => Array.from(nowPlaying.values())),
+        Effect.map(Clock.currentTimeMillis, (now) =>
+          Array.from(nowPlaying.values()).filter(({ trackId, startedAt }) => {
+            const { durationSeconds = 0 } = findTrack(trackId) ?? {};
+            return now < startedAt + durationSeconds * 1000 + NOW_PLAYING_GRACE_MILLIS;
+          }),
+        ),
       ),
-      reportNowPlaying: (trackId, device) =>
+      reportNowPlaying: (trackId, device, positionSeconds) =>
         request(
           "report-now-playing",
-          Effect.map(Clock.currentTimeMillis, (startedAt) => {
-            nowPlaying.set(device, { trackId, device, startedAt });
+          Effect.map(Clock.currentTimeMillis, (now) => {
+            nowPlaying.set(device, { trackId, device, startedAt: now - positionSeconds * 1000 });
+          }),
+        ),
+      reportStopped: (trackId, device) =>
+        request(
+          "report-stopped",
+          Effect.sync(() => {
+            if (nowPlaying.get(device)?.trackId === trackId) nowPlaying.delete(device);
           }),
         ),
       reportPlay: (trackId, playedAt) =>
@@ -275,7 +296,7 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
         request(
           "resolve-track",
           Effect.suspend(() => {
-            const track = tracks.find(({ id }) => id === trackId);
+            const track = findTrack(trackId);
             return track
               ? Effect.succeed<PlaybackMedia>({
                   files: [fixtureFile(track.id, track.durationSeconds)],
@@ -451,6 +472,8 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
   return {
     music,
     booksAndShows,
+    /** Every save of the Queue so far, the latest last. */
+    queueSaves: (): ReadonlyArray<SharedQueue> => queueSaves,
     signalLibraryChange: Effect.suspend(() =>
       online ? Effect.asVoid(PubSub.publish(libraryChanges, undefined)) : Effect.void,
     ),
@@ -460,3 +483,5 @@ export const makePretendServer = Effect.map(PubSub.unbounded<void>(), (libraryCh
       }),
   };
 });
+
+export const makePretendServer = makePretendServerWith(fixtureTracks);

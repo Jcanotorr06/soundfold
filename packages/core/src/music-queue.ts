@@ -33,6 +33,8 @@ export interface MusicOnDeviceService {
     readonly clear: (cause: Notice["type"]) => Effect.Effect<void>;
   };
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
+  /** What the listener calls this device, such as "Pixel 9". */
+  readonly deviceName: () => string;
 }
 
 export const MusicOnDevice = Context.Service<MusicOnDeviceService>("@soundfold/core/MusicOnDevice");
@@ -49,7 +51,17 @@ export interface KeptQueue {
   readonly leftAt?: number;
   /** Its last Track was heard to the end. Its Place is its start. */
   readonly ended?: boolean;
+  /** Set while the other devices don't know of a change to it. */
+  readonly changed?: QueueChange;
 }
+
+/** When the Queue was first changed on this device while it wasn't playing. */
+const QueueChange = Schema.Struct({
+  at: Schema.Finite,
+  /** When the server's Queue had been saved by then, or null if it had none. Missing if it didn't say. */
+  serverSavedAt: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+});
+export type QueueChange = typeof QueueChange.Type;
 
 const TrackListening = Schema.Struct({
   id: Schema.String,
@@ -94,6 +106,7 @@ const PlaceRecord = Schema.fromJsonString(
     listening: Schema.optionalKey(TrackListening),
     leftAt: Schema.optionalKey(Schema.Finite),
     ended: Schema.optionalKey(Schema.Boolean),
+    changed: Schema.optionalKey(QueueChange),
   }),
 );
 
@@ -171,12 +184,13 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     listening,
     leftAt,
     ended,
+    changed,
   }: KeptQueue): ReadonlyArray<StorageChange> {
     const queue = { address, username, tracks, unshuffled };
     return [
       // A Place without its Queue would be one in another Queue, so a new one takes both.
       ...(tracks === saved?.tracks ? [] : [{ ...QUEUE, value: JSON.stringify(queue) }]),
-      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt, ended }) },
+      { ...PLACE, value: JSON.stringify({ ...place, repeat, listening, leftAt, ended, changed }) },
     ];
   }
 
@@ -231,6 +245,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
         ...(place.value.listening === undefined ? {} : { listening: place.value.listening }),
         ...(place.value.leftAt === undefined ? {} : { leftAt: place.value.leftAt }),
         ...(place.value.ended ? { ended: true } : {}),
+        ...(place.value.changed === undefined ? {} : { changed: place.value.changed }),
       };
       return saved;
     }),
@@ -242,7 +257,7 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
       }),
     /** Makes a Queue a Recent Queue. The next save has it. */
     setAside: Effect.fnUntraced(function* (queue: KeptQueue) {
-      const { owner, tracks, unshuffled, ended: _ended, ...rest } = queue;
+      const { owner, tracks, unshuffled, ended: _ended, changed: _changed, ...rest } = queue;
       const track = tracks[rest.place.index];
       if (!track) return undefined;
       const replaced: RecentQueue = {

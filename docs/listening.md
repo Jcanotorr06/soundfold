@@ -104,7 +104,7 @@ Music resumes exactly where it was. Books and Episodes go back a little, and thi
 
 ### Checking for a newer Place
 
-Resuming within a minute of pausing is instant. After a longer pause, or when the app has just started, check for a newer Place first and show playback as loading. If the server doesn't answer within about a second, play from the device's own Place.
+Resuming within a minute of pausing is instant, unless the listener [changed the Queue](#the-shared-queue) meanwhile. After a longer pause, or when the app has just started, check for a newer Place first and show playback as loading. If the server doesn't answer within about a second, play from the device's own Place.
 
 When the check moves the listener a noticeable distance, a quiet notice offers [the way back](screens.md#notices).
 
@@ -121,11 +121,20 @@ When the check moves the listener a noticeable distance, a quiet notice offers [
 
 Only a playing device saves the shared Queue: when the Queue or Track changes, on pause or Park, and about every 30 seconds. To follow that rule, each device has to notice the others.
 
-A change to a Queue that isn't playing, such as adding an album while a Book plays, stays on that device until music next plays there. If another device has played music since, its Queue wins and the changed one becomes a Recent Queue.
+A change to a Queue that isn't playing, such as adding an album while a Book plays, stays on that device until music next plays there. If another device has played music since, its Queue wins and the changed one becomes a Recent Queue, with the usual notice and **Undo**.
 
-- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`). The listener can change it in Settings. A notice can then say "Continued from Pixel 9".
+- **Noticing that.** With the first change, the device notes when the server's Queue was last saved. Before the changed Queue plays, it reads that again, also within a minute of pausing, and waits up to a second. Without an answer, or when the system resumes it, its own Queue plays. If the server didn't answer at the first change, the device compares the save with its own time of that change.
+- **A Track tapped in the changed Queue** plays at once, because the listener chose it from that Queue.
+- **Taking over.** Playing, resuming, also by the system after a call, seeking, skipping, repeating, setting a sleep timer or changing the Queue makes a playing device the latest. Pausing doesn't: a device that had stopped saving saves its Place on pause only if no device that started later is still playing. A pause by the system or the sleep timer never takes over.
+- Removing the last Track doesn't empty the shared Queue, because nothing plays any more.
+- Each device saves under its own name, such as "Soundfold on Pixel 9", as the client name (`c`) of the requests that share the Queue. The listener can change it in Settings. A notice can then say "Continued from Pixel 9". Devices with the same name can't notice each other.
+- Save and read the Queue by index, with `savePlayQueueByIndex` and `getPlayQueueByIndex`, so that a Track that is in it twice keeps its Place.
 - When it starts, resumes or changes the Queue, a device reads who saved last and when. A save by another Subsonic app counts like one from another device.
-- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. Match entries by account (`username`) and device name (`playerName`). Navidrome assigns `playerId` from the entry's position in the response, so it can change between reads. [Navidrome response code](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/album_lists.go#L211-L236)
+- While playing, it checks `getNowPlaying` instead, because reading a long Queue every 30 seconds is wasteful. Match entries by account (`username`) and device name (`playerName`). Navidrome assigns `playerId` from the entry's position in the response, so it can change between reads. It also lists what is paused, which doesn't count. [Navidrome response code](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/album_lists.go#L211-L236)
+- A device says what it plays with `scrobble` and `submission=false`: when it takes over and when its Track or Place in it jumps. When it pauses or stops saving, it takes that back with `reportPlayback`, the state `stopped` and `ignoreScrobble=true`, which counts no play. So an entry from Soundfold that is new or has jumped means that the device there is the latest. Other apps report every Track, so for them only a new entry does.
+- When two devices start within a moment of each other, neither knows of the other yet. So each saves first and then says what it plays, and looks again after 5 seconds. If the other is there by then, the last save on the server decides.
+- A request that fails is tried again after 5 seconds, and then about every 30 while music plays. A failed save on pause is tried once more.
+- Navidrome takes everything that comes with one API key for one player. Two devices that share a key have one entry between them, which is why each needs [its own](connecting-sources.md#signing-in).
 - A Queue can read as empty while another device is saving it, so read again before believing it.
 - A shuffled Queue is saved in its shuffled order. Another device sees an ordinary Queue, and only the original device can un-shuffle it.
 
@@ -149,6 +158,7 @@ The most recent listening wins here too. This section applies to any client that
 | [Auto-play](#episodes-and-up-next) | Each Show | On | On or off |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
+| Device name | The device | The model of the phone, or the browser and its system, such as "Firefox (Windows)" | Up to 60 characters |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
 
-All of these stay on the device, as do shuffle and repeat.
+Soundfold syncs none of these between devices, nor shuffle and repeat.

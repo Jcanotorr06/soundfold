@@ -630,6 +630,11 @@ msgstr "Dark"
 msgid "Delete bookmark"
 msgstr "Delete bookmark"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Device name"
+msgstr "Device name"
+
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
 msgid "Disc {disc}"
@@ -932,6 +937,11 @@ msgstr "Name"
 #: packages/text/src/index.ts
 msgid "Navidrome"
 msgstr "Navidrome"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Navidrome and your other devices show who played last by this name. Give each device its own."
+msgstr "Navidrome and your other devices show who played last by this name. Give each device its own."
 
 #: packages/text/src/index.ts
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."

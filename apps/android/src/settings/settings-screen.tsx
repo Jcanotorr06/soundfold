@@ -1,8 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
-import { type Settings, skipChoices } from "@soundfold/core";
+import {
+  deviceNameOf,
+  MOST_DEVICE_NAME,
+  namedAs,
+  type Settings,
+  skipChoices,
+} from "@soundfold/core";
 import { spokenClock } from "@soundfold/text";
-import { type ReactNode, useEffect } from "react";
-import { AccessibilityInfo, Pressable, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Pressable,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Select } from "../components/select.tsx";
@@ -10,7 +23,7 @@ import { Text } from "../components/text.tsx";
 import { SpeedSelect } from "../playback/speed-select.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { SourceSettings } from "../sources/source-settings.tsx";
-import { settings } from "../start-up.ts";
+import { defaultDeviceName, settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useSetting } from "./use-setting.ts";
 
@@ -57,12 +70,53 @@ export function SettingsScreen() {
         onChange={(value) => change({ replayGain: value })}
       />
       <SpokenSettings change={change} />
+      <DeviceName change={change} />
       <SourceSettings />
       {!saved && <NotSaved />}
       <View className="mt-section">
         <ButtonLink href="/settings/about" text={t`About`} look="secondary" />
       </View>
     </Screen>
+  );
+}
+
+function DeviceName({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
+  const { t } = useLingui();
+  const name = useSetting((state) => deviceNameOf(state, defaultDeviceName));
+  const box = useRef<TextInputInstance>(null);
+  /** What is typed, until it is done. */
+  const [typed, setTyped] = useState<string>();
+  const heading = t`Device name`;
+  const intro = t`Navidrome and your other devices show who played last by this name. Give each device its own.`;
+  // Back only hides the keyboard, and the next one leaves the screen without another word.
+  useEffect(() => {
+    const listener = Keyboard.addListener("keyboardDidHide", () => box.current?.blur());
+    return () => listener.remove();
+  }, []);
+  const finish = () => {
+    if (typed === undefined) return;
+    setTyped(undefined);
+    change(namedAs(typed, defaultDeviceName));
+  };
+  return (
+    <View className="mt-section">
+      <Text accessibilityRole="header" className="text-heading text-foreground">
+        {heading}
+      </Text>
+      <Text className="mt-2 text-body text-muted-foreground">{intro}</Text>
+      <TextInput
+        ref={box}
+        testID="device-name"
+        accessibilityLabel={heading}
+        className="mt-4 min-h-12 rounded-xl border border-input bg-background px-3 py-2 font-sans text-body text-foreground"
+        autoCorrect={false}
+        maxLength={MOST_DEVICE_NAME}
+        returnKeyType="done"
+        value={typed ?? name}
+        onChangeText={setTyped}
+        onBlur={finish}
+      />
+    </View>
   );
 }
 

@@ -120,7 +120,7 @@ function toTrack(raw: typeof RawSong.Type): Track {
 
 const readArtists = reader("artist", RawArtist, nameOf);
 const readAlbums = reader("album", RawAlbum, toAlbum);
-const readTracks = reader("track", RawSong, toTrack);
+export const readTracks = reader("track", RawSong, toTrack);
 
 export type LibraryEndpoint = "search3" | "getScanStatus" | "getAlbumList2" | "getAlbum";
 type Send = (

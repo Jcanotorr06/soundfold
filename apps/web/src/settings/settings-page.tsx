@@ -1,8 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type Settings, skipChoices } from "@soundfold/core";
+import {
+  deviceNameOf,
+  MOST_DEVICE_NAME,
+  namedAs,
+  type Settings,
+  skipChoices,
+} from "@soundfold/core";
 import { spokenClock } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
 import { buttonVariants } from "#components/ui/button.tsx";
@@ -11,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
 import { SpeedSelect } from "../player/speed-select.tsx";
 import { Page } from "../shell/page.tsx";
 import { SourceSettings } from "../sources/source-settings.tsx";
-import { settings } from "../start-up.ts";
+import { defaultDeviceName, settings } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useSetting } from "./use-setting.ts";
 
@@ -58,6 +64,7 @@ export function SettingsPage() {
         onChange={(value) => change({ replayGain: value })}
       />
       <SpokenSettings change={change} />
+      <DeviceName change={change} />
       <SourceSettings />
       <Link
         to="/settings/about"
@@ -72,6 +79,44 @@ export function SettingsPage() {
         )}
       </output>
     </Page>
+  );
+}
+
+function DeviceName({ change }: { readonly change: (setting: Partial<Settings>) => void }) {
+  const [heading, intro] = [useId(), useId()];
+  const name = useSetting((state) => deviceNameOf(state, defaultDeviceName));
+  /** What is typed, until it is done. */
+  const [typed, setTyped] = useState<string>();
+  const finish = () => {
+    if (typed === undefined) return;
+    setTyped(undefined);
+    change(namedAs(typed, defaultDeviceName));
+  };
+  return (
+    <section className="mt-section">
+      <h2 id={heading} className="text-heading">
+        <Trans>Device name</Trans>
+      </h2>
+      <p id={intro} className="mt-2 text-body text-muted-foreground">
+        <Trans>
+          Navidrome and your other devices show who played last by this name. Give each device its
+          own.
+        </Trans>
+      </p>
+      <input
+        aria-labelledby={heading}
+        aria-describedby={intro}
+        className="mt-4 min-h-12 w-full max-w-md rounded-xl border border-input bg-background px-3 py-2 text-body focus-visible:outline-2 focus-visible:outline-ring"
+        autoComplete="off"
+        maxLength={MOST_DEVICE_NAME}
+        value={typed ?? name}
+        onChange={({ target }) => setTyped(target.value)}
+        onBlur={finish}
+        onKeyDown={({ key }) => {
+          if (key === "Enter") finish();
+        }}
+      />
+    </section>
   );
 }
 

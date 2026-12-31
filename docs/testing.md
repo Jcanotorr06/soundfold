@@ -67,6 +67,8 @@ Each variant has its own project and volumes. They share the same host ports, so
 
 Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) turned up becomes permanent tests. Examples are Audiobookshelf stamping the first offline progress with its own time, and Navidrome briefly returning an empty Queue while another device saves.
 
+Two sign-ins to Navidrome also share a Queue under two device names, and tell each other's playing apart.
+
 The Navidrome fixture tests also read play counts after dropping a submission reply and after an "ok" for a missing Track. They check that the next play still goes through and that Soundfold sends each submission only once.
 
 Navidrome's fixtures have a playlist of the listener's own, a smart one, and a public one by `fixture-admin`. Before each Android journey round, the fixtures clear the test account's favourites and restore its own playlist to the original Tracks. The tests make other playlists and delete them again. They add 12,000 Tracks in parts, losing one of the replies, and check that a request over Navidrome's limit changes nothing.

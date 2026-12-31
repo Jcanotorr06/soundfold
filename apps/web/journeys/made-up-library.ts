@@ -160,6 +160,10 @@ function replyTo({ pathname, searchParams }: URL, asked: URLSearchParams, librar
       album: { ...album, song: library.songs.filter(({ albumId }) => albumId === album.id) },
     };
   }
+  // No other device plays or has played.
+  if (pathname.includes("/getNowPlaying")) return { nowPlaying: {} };
+  if (pathname.includes("/getPlayQueueByIndex"))
+    return { playQueueByIndex: { changed: "0001-01-01T00:00:00Z", changedBy: "" } };
   if (!pathname.includes("/search3")) return {};
   const page = <Item>(items: ReadonlyArray<Item>, kind: string) => {
     const offset = Number(asked.get(`${kind}Offset`) ?? 0);

@@ -17,7 +17,7 @@ import {
   BooksAndShowsSource,
   MusicSource,
   type BookBookmark,
-  type QueuePlace,
+  type QueueSharing,
   type SourceFailure,
   type SpokenItem,
   type SpokenMedia,
@@ -42,7 +42,6 @@ function withSource<S, A>(
     : Effect.fail(new SourceMissing({ source: kind }));
 }
 
-const missingMusic = Effect.fail(new SourceMissing({ source: "music" }));
 const missingSpoken = Effect.fail(new SourceMissing({ source: "books-and-shows" }));
 
 function mediaFailure(failure: SourceMissing | SourceFailure) {
@@ -66,6 +65,14 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
       return new PlayerFailure({ reason: "unavailable" });
   }
 }
+
+/** Nothing if the Source can't share it. */
+const queueSharingOf = (source: typeof MusicSource.Service): QueueSharing | undefined => {
+  const { readQueue, saveQueue, readNowPlaying, reportNowPlaying, reportStopped } = source;
+  return readQueue && saveQueue && readNowPlaying && reportNowPlaying && reportStopped
+    ? { readQueue, saveQueue, readNowPlaying, reportNowPlaying, reportStopped }
+    : undefined;
+};
 
 const playerAction = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
   logOperation(`command.player.${name}`, action);
@@ -116,7 +123,11 @@ export const startCore = Effect.gen(function* () {
         mediaFailure,
       ),
     upNext,
+    Option.getOrUndefined(Option.map(music, queueSharingOf)),
   );
+  /** For what the listener does with music that goes on playing, other than changing the Queue. */
+  const takingOver = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
+    playerAction(name, Effect.tap(action, listening.takeOver));
   const { playTracks, playShuffled, prepare, play, pause, setSleepTimer } = listening.commands;
   const { skip, seek, jump, setSpeed, stepSpeed } = listening.commands;
   const { playSpoken, markFinished, goToChapter, skipChapter } = listening.commands;
@@ -188,33 +199,22 @@ export const startCore = Effect.gen(function* () {
       resumeQueue: (id: string) => playerAction("resume-queue", resumeQueue(id)),
       prepare: (...list: Parameters<typeof prepare>) => playerAction("prepare", prepare(...list)),
       play: playerAction("play", play),
-      pause: playerAction("pause", pause),
+      pause: playerAction("pause", Effect.andThen(listening.takeOverOnStop, pause)),
       setSleepTimer: (choice: Parameters<typeof setSleepTimer>[0]) =>
-        playerAction("set-sleep-timer", setSleepTimer(choice)),
+        takingOver("set-sleep-timer", setSleepTimer(choice)),
       add: (...added: Parameters<typeof add>) => playerAction("add", add(...added)),
       move: (...track: Parameters<typeof move>) => playerAction("move", move(...track)),
       remove: (index: number) => playerAction("remove", remove(index)),
-      playAt: (index: number) => playerAction("play-at", playAt(index)),
+      playAt: (index: number) => takingOver("play-at", playAt(index)),
       toggleShuffle: playerAction("toggle-shuffle", toggleShuffle),
-      stepRepeat: playerAction("step-repeat", stepRepeat),
-      previous: playerAction("previous", step(-1)),
-      next: playerAction("next", step(1)),
-      skip: (direction: -1 | 1) => playerAction("skip", skip(direction)),
-      seek: (seconds: number) => playerAction("seek", seek(seconds)),
-      jump: (seconds: number) => playerAction("jump", jump(seconds)),
+      stepRepeat: takingOver("step-repeat", stepRepeat),
+      previous: takingOver("previous", step(-1)),
+      next: takingOver("next", step(1)),
+      skip: (direction: -1 | 1) => takingOver("skip", skip(direction)),
+      seek: (seconds: number) => takingOver("seek", seek(seconds)),
+      jump: (seconds: number) => takingOver("jump", jump(seconds)),
       setSpeed: (speed: number) => playerAction("set-speed", setSpeed(speed)),
       stepSpeed: playerAction("step-speed", stepSpeed),
-    },
-    music: {
-      readQueue: logOperation(
-        "command.music.read-queue",
-        withSource(music, "music", ({ readQueue }) => readQueue ?? missingMusic),
-      ),
-      saveQueue: (place: Omit<QueuePlace, "savedAt">) =>
-        logOperation(
-          "command.music.save-queue",
-          withSource(music, "music", ({ saveQueue }) => saveQueue?.(place) ?? missingMusic),
-        ),
     },
     booksAndShows: {
       retryProgress: listening.retryProgress,

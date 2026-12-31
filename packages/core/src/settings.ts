@@ -25,6 +25,23 @@ export interface Settings {
   readonly showForwardSeconds: number;
   /** Whether resuming a Book or an Episode goes back a little. docs/listening.md#resuming */
   readonly goBackOnResume: boolean;
+  /**
+   * What the listener calls this device, for their other devices. Empty while they haven't named it, and
+   * then the app knows a name. docs/listening.md#the-shared-queue
+   */
+  readonly deviceName: string;
+}
+
+/** The longest name for a device, in characters. */
+export const MOST_DEVICE_NAME = 60;
+
+/** What this device is called. The app gives the usual name for it, such as its model. */
+export const deviceNameOf = ({ deviceName }: Pick<Settings, "deviceName">, usual: string) =>
+  deviceName || usual;
+/** The setting for what the listener typed. Without a name of its own, it has the usual one again. */
+export function namedAs(typed: string, usual: string): Pick<Settings, "deviceName"> {
+  const name = typed.trim();
+  return { deviceName: name === usual ? "" : name };
 }
 
 /** The speeds to choose from: 0.5 to 3, in steps of 0.1. docs/listening.md#settings */
@@ -63,6 +80,7 @@ export const makeSettings = Effect.gen(function* () {
       showBackSeconds: defaultSkips.backSeconds,
       showForwardSeconds: defaultSkips.forwardSeconds,
       goBackOnResume: true,
+      deviceName: "",
       saved: true,
     }),
   );
@@ -122,6 +140,7 @@ export const makeSettings = Effect.gen(function* () {
         forwardSeconds,
       );
       const goBack = yield* opened.read(record("goBackOnResume"));
+      const deviceName = yield* opened.read(record("deviceName"));
       storage = opened;
       store.setState({
         theme: themes.find((known) => known === theme) ?? "device",
@@ -136,6 +155,7 @@ export const makeSettings = Effect.gen(function* () {
         showBackSeconds,
         showForwardSeconds,
         goBackOnResume: goBack !== "false",
+        deviceName: deviceName ?? "",
         saved: true,
         // Made while this was reading. They are about to be saved.
         ...unsaved,

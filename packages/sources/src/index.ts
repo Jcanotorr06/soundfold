@@ -7,6 +7,7 @@ import {
   type Favourite,
   type MusicPlaylistService,
   type MusicSourceService,
+  type QueueSharing,
   type SourceAccountConnection,
   type NetworkService,
   type SourceSignIn,
@@ -25,6 +26,7 @@ import {
   readScan,
 } from "./navidrome-library.ts";
 import { makePlaylists, type PlaylistEndpoint, playlistReply } from "./navidrome-playlists.ts";
+import { makeQueueSharing, type QueueEndpoint, queueReply } from "./navidrome-queue.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
 const Starred = Schema.Array(Schema.Unknown);
@@ -37,13 +39,13 @@ const favouriteId = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmp
 const favouriteParameter = { track: "id", album: "albumId", artist: "artistId" } as const;
 /** What needs the listener to be signed in. */
 type SignedInEndpoint =
-  | "scrobble"
   | "getStarred2"
   | "star"
   | "unstar"
   | LibraryEndpoint
   | StreamEndpoint
-  | PlaylistEndpoint;
+  | PlaylistEndpoint
+  | QueueEndpoint;
 
 const Reply = Schema.Struct({
   "subsonic-response": Schema.Struct({
@@ -55,6 +57,7 @@ const Reply = Schema.Struct({
     starred2: Schema.optionalKey(Schema.Unknown),
     ...libraryReply,
     ...playlistReply,
+    ...queueReply,
     ...streamReply,
   }),
 });
@@ -207,6 +210,7 @@ export const makeNavidrome = (network: NetworkService) => {
           `${address}/rest/${endpoint}?${form({ ...client, ...auth, ...params })}`,
         );
       });
+    const me = Effect.map(signedIn, ({ username }) => username);
     const readFavourites = Effect.gen(function* () {
       const { starred2 } = yield* ask("getStarred2");
       const reply = yield* Schema.decodeUnknownEffect(Starred2)(starred2).pipe(
@@ -247,10 +251,8 @@ export const makeNavidrome = (network: NetworkService) => {
         if (!Number.isFinite(playedAt)) return yield* fail("invalid-reply");
         return playedAt;
       }),
-      ...makePlaylists(
-        ask,
-        Effect.map(signedIn, ({ username }) => username),
-      ),
+      ...makePlaylists(ask, me),
+      ...makeQueueSharing(ask, me),
       readFavourites,
       setFavourite: ({ kind, id }, value) =>
         Effect.gen(function* () {
@@ -320,6 +322,7 @@ export const makeNavidrome = (network: NetworkService) => {
         | "readFavourites"
         | "setFavourite"
         | keyof MusicPlaylistService
+        | keyof QueueSharing
         | "reportPlay"
         | "readLastPlayedAt"
       >;

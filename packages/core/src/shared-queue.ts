@@ -1,0 +1,275 @@
+import * as Effect from "effect/Effect";
+import * as Clock from "effect/Clock";
+import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
+import type { StoreApi } from "zustand/vanilla";
+
+import { logOperation } from "./observability.ts";
+import { isSameAccount, type SourceDetails, type SourceStatus } from "./source-connection.ts";
+import type { NowPlaying, QueueSharing, SharedQueue, Track } from "./sources.ts";
+
+/** What each device's own name comes after, so that Soundfold's can be told from other apps'. */
+const PREFIX = "Soundfold on ";
+/** The name that a device goes by at the server, such as "Soundfold on Pixel 9". */
+const sharedNameOf = (deviceName: string) => `${PREFIX}${deviceName}`;
+
+const SHARE_EVERY_MILLIS = 30_000;
+/** Two devices can start at the same moment, and a request can be lost, so it soon looks again. */
+const LOOK_AGAIN_MILLIS = 5000;
+/** How long a Queue that reads as empty may take to be there after all. */
+const EMPTY_WAIT = "250 millis";
+/** Two reads of where a device is differ by about as long as the requests took. */
+const JITTER_MILLIS = 5000;
+
+/** The device's own Queue, and where music is in it. */
+export interface OwnQueue {
+  readonly owner: SourceDetails;
+  readonly tracks: ReadonlyArray<Track>;
+  readonly index: number;
+  readonly positionSeconds: number;
+  readonly isPlaying: boolean;
+}
+
+/** Where music stopped on this device, until the others know. */
+interface Stop {
+  readonly queue: OwnQueue;
+  readonly role: Role;
+  readonly isRetry: boolean;
+}
+
+/**
+ * What a device that plays does for the others:
+ * - "silent": nothing, because another one started later.
+ * - "claiming": it is the latest, but the others don't know that yet.
+ * - "settling": they do, unless one of them claimed at the same moment.
+ * - "saving": it goes on saving until another one starts later.
+ */
+type Role = "silent" | "claiming" | "settling" | "saving";
+
+const isSoundfold = ({ device }: NowPlaying) => device.startsWith(PREFIX);
+
+/** Whether it plays another Track, or went to another place in the same one. */
+const hasJumped = (now: NowPlaying, before: NowPlaying) =>
+  now.trackId !== before.trackId || Math.abs(now.startedAt - before.startedAt) > JITTER_MILLIS;
+
+/**
+ * Saves the Queue for the account's other devices while music plays here, until one of them starts later.
+ * docs/listening.md#the-shared-queue
+ */
+export const startSharedQueue = Effect.fnUntraced(function* (
+  source: QueueSharing,
+  connection: Pick<StoreApi<SourceStatus>, "getState">,
+  deviceName: () => string,
+) {
+  const wake = yield* Queue.sliding<void>(1);
+  const signal = () => void Queue.offerUnsafe(wake, undefined);
+
+  let own: OwnQueue | undefined;
+  let role: Role = "silent";
+  let stopped: Stop | undefined;
+  /** Whether it is the listener who stops it here, and not a call or the sleep timer. */
+  let isStoppedByListener = false;
+  /** How often sharing failed since it last worked or the listener used this device. */
+  let failures = 0;
+  /** What the others played when this device last looked as the latest. */
+  let others: ReadonlyMap<string, NowPlaying> = new Map();
+  let reported: NowPlaying | undefined;
+  let saved: { readonly queue: OwnQueue; readonly at: number } | undefined;
+  /** Its earlier names are still at the server for a while after the listener changes it. */
+  const ownNames = new Set<string>();
+
+  function ownName() {
+    const name = sharedNameOf(deviceName());
+    ownNames.add(name);
+    return name;
+  }
+  const isOwnName = (name: string) => name === ownName() || ownNames.has(name);
+
+  function claim() {
+    role = "claiming";
+    stopped = undefined;
+    isStoppedByListener = false;
+    failures = 0;
+    signal();
+  }
+
+  /** Another account can sign in between two requests. */
+  function isSignedIn({ owner }: OwnQueue) {
+    const { source: account } = connection.getState();
+    return account !== undefined && isSameAccount(account, owner);
+  }
+
+  const readOthers = Effect.map(source.readNowPlaying, (entries) =>
+    entries.filter(({ device }) => !isOwnName(device)),
+  );
+
+  /** Whether another device began to play, or was used, after this one last looked. */
+  const isOvertaken = Effect.fnUntraced(function* (as: Role) {
+    const entries = yield* readOthers;
+    const later = entries.filter((entry) => {
+      const before = others.get(entry.device);
+      // Another app says what it plays with every Track. Soundfold only does while it is the latest.
+      return !before || (isSoundfold(entry) && hasJumped(entry, before));
+    });
+    if (later.length > 0) {
+      if (as !== "settling" || !later.every(isSoundfold)) return true;
+      // Each saves before it says that it plays, so the server knows which one claimed last.
+      const last = yield* source.readQueue;
+      if (!last || !isOwnName(last.device)) return true;
+    }
+    others = new Map(entries.map((entry) => [entry.device, entry]));
+    return false;
+  });
+
+  const withdraw = Effect.suspend(() => {
+    if (!reported) return Effect.void;
+    const { trackId, device } = reported;
+    reported = undefined;
+    // The server forgets it by itself later.
+    return Effect.ignore(source.reportStopped(trackId, device));
+  });
+
+  /** Tells the others what plays here, unless they know. */
+  const report = Effect.fnUntraced(function* (queue: OwnQueue) {
+    const trackId = queue.tracks[queue.index]?.id;
+    if (trackId === undefined || !isSignedIn(queue)) return;
+    const { positionSeconds } = queue;
+    const startedAt = (yield* Clock.currentTimeMillis) - positionSeconds * 1000;
+    const next = { trackId, device: ownName(), startedAt };
+    if (reported?.device === next.device && !hasJumped(next, reported)) return;
+    if (reported && reported.device !== next.device) yield* withdraw;
+    yield* source.reportNowPlaying(trackId, next.device, positionSeconds);
+    reported = next;
+  });
+
+  const save = Effect.fnUntraced(function* (queue: OwnQueue) {
+    if (!isSignedIn(queue)) return;
+    const { tracks, index, positionSeconds } = queue;
+    yield* source.saveQueue({
+      trackIds: tracks.map(({ id }) => id),
+      index,
+      positionSeconds,
+      device: ownName(),
+    });
+    saved = { queue, at: yield* Clock.currentTimeMillis };
+  });
+
+  const shareStop = Effect.fnUntraced(function* (stop: Stop) {
+    const isLatest = stop.role === "claiming" || !(yield* isOvertaken(stop.role));
+    yield* withdraw;
+    // As it was when it stopped, because later changes stay on this device.
+    if (isLatest && stopped === stop) yield* save(stop.queue);
+    if (stopped === stop) stopped = undefined;
+  });
+
+  const sharePlaying = Effect.gen(function* () {
+    const isClaim = role === "claiming";
+    if (isClaim) {
+      // The listener can use it again during the requests, and then it claims once more.
+      role = "settling";
+      others = new Map((yield* readOthers).map((entry) => [entry.device, entry]));
+    } else if (yield* isOvertaken(role)) {
+      // Unless it was used meanwhile.
+      if (role === "claiming") return;
+      role = "silent";
+      return yield* withdraw;
+    } else if (role === "settling") role = "saving";
+    // It may have changed since, and this runs again if it stopped.
+    const queue = own;
+    if (!queue?.isPlaying) return;
+    const now = yield* Clock.currentTimeMillis;
+    if (
+      isClaim ||
+      saved?.queue.tracks !== queue.tracks ||
+      saved.queue.index !== queue.index ||
+      now - saved.at >= SHARE_EVERY_MILLIS
+    )
+      yield* save(queue);
+    yield* report(queue);
+  }).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        if (role === "settling") role = "claiming";
+      }),
+    ),
+  );
+
+  const share = Effect.suspend(() => {
+    const queue = stopped?.queue ?? own;
+    if (!queue || !isSignedIn(queue)) {
+      stopped = undefined;
+      return Effect.void;
+    }
+    if (stopped) return shareStop(stopped);
+    return role === "silent" || !queue.isPlaying ? Effect.void : sharePlaying;
+  });
+
+  /** How long until it looks again by itself, if it does. */
+  const nextLook = Effect.map(Clock.currentTimeMillis, (now) => {
+    if (stopped) return LOOK_AGAIN_MILLIS;
+    if (role === "silent" || !own?.isPlaying) return undefined;
+    if (failures > 0) return failures === 1 ? LOOK_AGAIN_MILLIS : SHARE_EVERY_MILLIS;
+    if (role !== "saving") return LOOK_AGAIN_MILLIS;
+    return Math.max(LOOK_AGAIN_MILLIS, (saved?.at ?? now) + SHARE_EVERY_MILLIS - now);
+  });
+
+  yield* Effect.forever(
+    Effect.gen(function* () {
+      const millis = yield* nextLook;
+      yield* Effect.raceFirst(
+        Queue.take(wake),
+        millis === undefined ? Effect.never : Effect.sleep(millis),
+      );
+      const stop = stopped;
+      const result = yield* Effect.result(logOperation("command.queue.share", share));
+      if (Result.isSuccess(result)) failures = 0;
+      else {
+        failures += 1;
+        // Only once more, because another device can play and stop in the meantime.
+        if (stop && stopped === stop)
+          stopped = stop.isRetry ? undefined : { ...stop, isRetry: true };
+      }
+    }),
+  ).pipe(Effect.forkScoped);
+
+  return {
+    /** Hears of every change of the device's own Queue. Gets nothing while there is none. */
+    follow: (next: OwnQueue | undefined) => {
+      const before = own;
+      // A Queue that is Parked is gone here, and was last at its Place.
+      own = next ?? (before && { ...before, isPlaying: false });
+      if (own?.isPlaying) {
+        // Only the listener changes the Queue.
+        if (!before?.isPlaying || own.tracks !== before.tracks) claim();
+        else if (
+          own.index !== before.index ||
+          // It repeats its Track.
+          (before.positionSeconds - own.positionSeconds) * 1000 > JITTER_MILLIS
+        )
+          signal();
+        return;
+      }
+      if (!own || !before?.isPlaying) return;
+      if (role !== "silent" || isStoppedByListener) stopped = { queue: own, role, isRetry: false };
+      role = "silent";
+      isStoppedByListener = false;
+      signal();
+    },
+    /** The listener did something with what plays here, so this device takes over again. */
+    takeOver: Effect.sync(() => {
+      if (own?.isPlaying) claim();
+    }),
+    /** The listener is about to stop it. If no later device plays by then, its Place is the latest. */
+    takeOverOnStop: Effect.sync(() => {
+      isStoppedByListener = own?.isPlaying === true;
+    }),
+    isOwnName,
+    /** Who saved last, and what. One that is empty is read again before it is believed. */
+    latest: Effect.gen(function* () {
+      const found: SharedQueue | undefined = yield* source.readQueue;
+      if (found) return found;
+      yield* Effect.sleep(EMPTY_WAIT);
+      return yield* source.readQueue;
+    }).pipe((read) => logOperation("command.queue.read-shared", read)),
+  };
+});

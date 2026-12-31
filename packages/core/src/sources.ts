@@ -147,12 +147,23 @@ interface MusicFavourites {
   /** Kinds with a malformed entry. An unlisted ID of that kind might still be a favourite. */
   readonly unreadable: ReadonlyArray<Favourite["kind"]>;
 }
-export type QueuePlace = {
-  readonly trackIds: ReadonlyArray<string>;
+/** The Queue that a playing device saved for the others. docs/listening.md#the-shared-queue */
+export type SharedQueue = {
+  /** Whole Tracks, so that playing it never waits for the library. */
+  readonly tracks: ReadonlyArray<Track>;
   readonly index: number;
   readonly positionSeconds: number;
+  /** The name that whoever saved it goes by. It can be another Subsonic app. */
   readonly device: string;
+  /** By the server's clock. */
   readonly savedAt: number;
+};
+/** What a device of this account plays. */
+export type NowPlaying = {
+  readonly trackId: string;
+  readonly device: string;
+  /** When its Track would have begun to be where it is now, by this device's clock. */
+  readonly startedAt: number;
 };
 
 export interface SourceAccountConnection extends SourceConnection<SourceSignIn> {
@@ -190,12 +201,21 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn>, Musi
   readonly resolveCover: (coverId: string) => SourceEffect<Redacted.Redacted>;
   readonly readFavourites: SourceEffect<MusicFavourites>;
   readonly setFavourite: (item: Favourite, favourite: boolean) => SourceEffect<void>;
-  readonly readQueue: SourceEffect<QueuePlace | undefined>;
-  readonly saveQueue: (place: Omit<QueuePlace, "savedAt">) => SourceEffect<void>;
-  readonly readNowPlaying: SourceEffect<
-    ReadonlyArray<{ readonly trackId: string; readonly device: string; readonly startedAt: number }>
-  >;
-  readonly reportNowPlaying: (trackId: string, device: string) => SourceEffect<void>;
+  /** It can read as nothing for a moment while another device is saving it. */
+  readonly readQueue: SourceEffect<SharedQueue | undefined>;
+  readonly saveQueue: (
+    place: Pick<SharedQueue, "index" | "positionSeconds" | "device"> & {
+      readonly trackIds: ReadonlyArray<string>;
+    },
+  ) => SourceEffect<void>;
+  /** What each device of this account plays that said so, until its Track is over or it says it stopped. */
+  readonly readNowPlaying: SourceEffect<ReadonlyArray<NowPlaying>>;
+  readonly reportNowPlaying: (
+    trackId: string,
+    device: string,
+    positionSeconds: number,
+  ) => SourceEffect<void>;
+  readonly reportStopped: (trackId: string, device: string) => SourceEffect<void>;
   readonly reportPlay: (trackId: string, playedAt: number) => SourceEffect<void>;
   readonly readLastPlayedAt: (trackId: string) => SourceEffect<number | undefined>;
   readonly resolveTrack: (
@@ -387,9 +407,12 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   // Subscribing and Fetching are later releases.
 }
 
-/** What the core uses of a music Source. Navidrome's doesn't have the shared Queue yet. */
-type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> &
-  Partial<Pick<MusicSourceService, "readQueue" | "saveQueue">>;
+export type QueueSharing = Pick<
+  MusicSourceService,
+  "readQueue" | "saveQueue" | "readNowPlaying" | "reportNowPlaying" | "reportStopped"
+>;
+/** What the core uses of a music Source. Playback alone also works, as in player checks. */
+type PlayableMusicSource = Pick<MusicSourceService, "resolveTrack"> & Partial<QueueSharing>;
 export const MusicSource = Context.Service<PlayableMusicSource>("@soundfold/core/MusicSource");
 /** What the core uses of a spoken Source. Playback alone also works in player checks. */
 type PlayableSpokenSource = Pick<BooksAndShowsSourceService, "resolveSpoken"> &
