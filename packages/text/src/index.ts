@@ -560,12 +560,13 @@ export function sourceSignInError(
 
 /** When a problem was there, as in "Today at 14:02" or "Yesterday at 23:50 to Today at 0:10". */
 export function problemTime({ from, until }: RecentProblem, now: number): string {
-  const moment = (time: number) => {
-    const [date, clock] = [dateText(time, now), timeOfDay(time)];
-    return t`${date} at ${clock}`;
-  };
-  const [first, last] = [moment(from), moment(until)];
-  return first === last ? last : t`${first} to ${last}`;
+  const [firstDate, firstClock] = [dateText(from, now), timeOfDay(from)];
+  const [lastDate, lastClock] = [dateText(until, now), timeOfDay(until)];
+  if (firstDate !== lastDate)
+    return t`${firstDate} at ${firstClock} to ${lastDate} at ${lastClock}`;
+  return firstClock === lastClock
+    ? t`${lastDate} at ${lastClock}`
+    : t`${lastDate} at ${firstClock} to ${lastClock}`;
 }
 
 /** Says what went wrong. The title of what it is about comes from the library copy, if that has it. */

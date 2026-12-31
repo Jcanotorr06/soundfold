@@ -102,12 +102,8 @@ msgid "{count} Tracks"
 msgstr "{count} Tracks"
 
 #: packages/text/src/index.ts
-msgid "{date} at {clock}"
-msgstr "{date} at {clock}"
-
-#: packages/text/src/index.ts
-msgid "{first} to {last}"
-msgstr "{first} to {last}"
+msgid "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
+msgstr "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
 
 #: packages/text/src/index.ts
 msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
@@ -120,6 +116,14 @@ msgstr "{hours} h"
 #: packages/text/src/index.ts
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
+
+#: packages/text/src/index.ts
+msgid "{lastDate} at {firstClock} to {lastClock}"
+msgstr "{lastDate} at {firstClock} to {lastClock}"
+
+#: packages/text/src/index.ts
+msgid "{lastDate} at {lastClock}"
+msgstr "{lastDate} at {lastClock}"
 
 #: packages/text/src/index.ts
 msgid "{length, plural, one {# result} other {# results}}"
