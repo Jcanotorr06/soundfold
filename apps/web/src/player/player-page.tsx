@@ -35,6 +35,7 @@ import { PlayerControls } from "./player-controls.tsx";
 import { ProgressLine } from "./progress-line.tsx";
 import { QueueList } from "./queue-list.tsx";
 import { CurrentSpeed } from "./speed-select.tsx";
+import { ResumeFromDevice } from "./resume-from-device.tsx";
 import { SleepTimerButton } from "./sleep-timer.tsx";
 import {
   useChapterName,
@@ -296,6 +297,7 @@ function PlayingBook({ book }: { readonly book: Book }) {
       list={<ChaptersList book={book} />}
     >
       {chapter !== undefined && <p className="mt-2 text-body">{chapter}</p>}
+      <ResumeFromDevice item={{ kind: "book", id: book.id }} />
     </Playing>
   );
 }
@@ -317,7 +319,9 @@ function PlayingEpisode({
       listIcon="article"
       list={<EpisodeNotes id={id} showId={showId} inPlayer />}
       extraList={{ name: t`Up Next`, content: <UpNextList /> }}
-    />
+    >
+      <ResumeFromDevice item={{ kind: "episode", id }} />
+    </Playing>
   );
 }
 

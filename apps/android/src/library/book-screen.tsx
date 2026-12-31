@@ -15,6 +15,7 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { ResumeFromDevice } from "../playback/resume-from-device.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { ItemScreen } from "./item-screen.tsx";
@@ -93,6 +94,7 @@ function ShownBook({ book }: { readonly book: Book }) {
               className=""
             />
           </View>
+          <ResumeFromDevice item={{ kind: "book", id: book.id }} />
         </>
       }
     >

@@ -782,6 +782,10 @@ msgstr "Favourite: {title}"
 msgid "Favourites"
 msgstr "Favourites"
 
+#: packages/text/src/index.ts
+msgid "finished"
+msgstr "finished"
+
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/episode-list.tsx
 msgid "Finished"
@@ -1397,6 +1401,11 @@ msgstr "Resume"
 msgid "Resume {title}"
 msgstr "Resume {title}"
 
+#: apps/android/src/playback/resume-from-device.tsx
+#: apps/web/src/player/resume-from-device.tsx
+msgid "Resume from this device"
+msgstr "Resume from this device"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Resuming Books and Episodes"
@@ -1879,6 +1888,12 @@ msgstr "This device is offline. Showing your saved library from {name}."
 #: packages/text/src/index.ts
 msgid "This device was offline, so {name} couldn't be reached."
 msgstr "This device was offline, so {name} couldn't be reached."
+
+#. placeholder {0}: where(device)
+#. placeholder {1}: where(server)
+#: packages/text/src/index.ts
+msgid "This device: {0}. Server: {1}."
+msgstr "This device: {0}. Server: {1}."
 
 #: apps/android/src/library/episode-notes.tsx
 #: apps/web/src/library/episode-notes.tsx

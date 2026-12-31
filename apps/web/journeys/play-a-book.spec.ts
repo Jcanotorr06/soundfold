@@ -2,7 +2,12 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
 import { madeUpFlac } from "./made-up-audio.ts";
-import { type MadeUpBook, routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import {
+  loseProgress,
+  type MadeUpBook,
+  routeAudiobookshelf,
+  signInForBooks,
+} from "./made-up-books.ts";
 import { followAddress } from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
@@ -125,6 +130,46 @@ test("a Book resumes, with its Chapters, its speed and its own Place", async ({ 
   await button(page, "Resume").click();
   await expect(speed(page)).toHaveValue("1");
   await expect.poll(() => position(page)).toBeLessThan(15);
+});
+
+test("a Place that the server didn't take is offered on the Book's page and in the player", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  const keepAgain = await loseProgress(page);
+  const offer = main(page).getByRole("button", { name: "Resume from this device" });
+  const places = main(page).getByText(/^This device: 0:\d\d\. Server: 1:05\.$/u);
+  const resume = main(page).getByRole("button", { name: "Resume", exact: true });
+
+  await openBook(page, "slack-water");
+  await expect(resume).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await resume.click();
+  // The bar already has it, at the server's Place.
+  await expect.poll(() => position(page)).toBeLessThan(60);
+  await untilPlaysFrom(page, 35);
+  await button(page, "Pause").first().click();
+  await expect(offer).toBeVisible();
+  await expect(places).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /\S/u })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  await page.getByRole("link", { name: "Open the player" }).click();
+  await expect(offer).toBeVisible();
+  await expect(places).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await keepAgain();
+  await offer.press("Enter");
+  await expect(offer).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await untilPlaysFrom(page, 30);
+  // The server's own Place is further on.
+  expect(await position(page)).toBeLessThan(60);
+  await button(page, "Pause").click();
+  await openBook(page, "slack-water");
+  await expect(resume).toBeVisible();
+  await expect(offer).toHaveCount(0);
 });
 
 test("Settings have the speed and the skip lengths of Books", async ({ page }) => {

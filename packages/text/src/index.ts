@@ -5,6 +5,7 @@ import type {
   BookmarkSpot,
   DiagnosticsEntry,
   RecentProblem,
+  RecoverablePlace,
   Medium,
   Notice,
   ProblemNotice,
@@ -251,6 +252,16 @@ export function positionText(seconds: number, totalSeconds: number): string {
   const [position, whole] = [clockText(seconds), clockText(totalSeconds)];
   return t`${position} of ${whole}`;
 }
+
+const placesWith = ({ device, server }: RecoverablePlace, say: (seconds: number) => string) => {
+  const where = ({ positionSeconds, finished }: RecoverablePlace["device"]) =>
+    finished ? t`finished` : say(positionSeconds);
+  return t`This device: ${where(device)}. Server: ${where(server)}.`;
+};
+/** Where this device and the server have a Book or an Episode, for beside **Resume from this device**. */
+export const placesText = (places: RecoverablePlace): string => placesWith(places, clockText);
+/** What a screen reader says for `placesText`. */
+export const spokenPlaces = (places: RecoverablePlace): string => placesWith(places, spokenClock);
 
 /** Names the button that goes on with a Parked Medium. */
 export const resumeText = (title: string): string => t`Resume ${title}`;

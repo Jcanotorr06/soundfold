@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { ResumeFromDevice } from "../playback/resume-from-device.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -82,6 +83,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                     className=""
                   />
                 </View>
+                <ResumeFromDevice item={{ kind: "episode", id }} />
               </>
             }
           />

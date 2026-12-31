@@ -73,6 +73,8 @@ Every page has the same shape: cover, title, a line or two about it, the main bu
 
 An artist's albums are those by them and those with a Track by them, the newest year first. A genre's albums are in order of name. An author's Books are in order of name too, a series lists its Books [by number](library-data.md#sorting), and a collection keeps [its own order](library-data.md#authors-series-and-collections).
 
+Below its buttons, a Book or an Episode can offer to [**Resume from this device**](failures-and-diagnostics.md#progress-cant-be-verified). The player has that offer below the title.
+
 A Book's page names its authors, who reads it, its year and its length. A button for each series says which Book of it this is, and opens the series. Each Chapter shows how long it is. One without a name is called by its number.
 
 Download and automatic Downloads are on Android phone only. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).

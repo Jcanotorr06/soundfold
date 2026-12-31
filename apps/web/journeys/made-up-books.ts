@@ -362,6 +362,18 @@ export async function holdBackBooks(page: Page) {
   return letGo;
 }
 
+const saveNothing = (route: Route) =>
+  route.request().method() === "PATCH"
+    ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" } })
+    : route.fallback();
+
+/** Says that it saved each Place but keeps none, until the returned function runs. Route the server first. */
+export async function loseProgress(page: Page) {
+  const progress = `${booksAddress}/api/me/progress/**`;
+  await page.route(progress, saveNothing);
+  return () => page.unroute(progress, saveNothing);
+}
+
 /** Fills in the form that is shown, which can already have the address and the name. */
 export async function signInForBooks(page: Page) {
   const server = page.getByRole("textbox", { name: "Server address" });
