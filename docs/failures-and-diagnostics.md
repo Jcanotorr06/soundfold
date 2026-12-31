@@ -23,6 +23,7 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 - With a screen reader on, an **Undo** doesn't count down, so nothing waits for it.
 - A failure has no time limit. It stays until it is dismissed or its problem clears.
 - When adding stops at [the limit of the Queue](listening.md#what-goes-in-the-queue), the notice says how many Tracks were left out. It stays until it is dismissed or another Queue starts.
+- When the server no longer has what was current or Parked, the notice says so by its title. That isn't a failure, so the diagnostics record leaves it out.
 - A notice never takes focus. Whatever it offers can also be done from the item or from Settings.
 - Time limits and screen readers follow the [accessibility rules](accessibility-and-text.md#design-rules).
 - TV has no bottom bar. There, the strip sits just above the progress line in the player, and along the bottom of other screens.

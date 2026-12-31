@@ -78,6 +78,8 @@ books.example.com {
 }
 ```
 
+Let the proxy pass WebSockets through, as Caddy does by itself. Without them, changes on the server can take up to an hour to appear, unless you select **Refresh**.
+
 Enter the proxy's address when connecting Audiobookshelf in Soundfold. If both the proxy and your browser run on the same computer and you use the localhost app, you can also use `http://localhost:8780` as the site address in this block and add `bind 127.0.0.1 ::1`. Keep the Soundfold address itself in the Audiobookshelf allowlist.
 
 ## Sign in and check playback

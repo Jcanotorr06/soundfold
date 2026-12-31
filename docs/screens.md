@@ -139,6 +139,14 @@ A playlist starts in its own order, which only **Sort by** brings back. Play and
 
 On Android phone, a **Downloaded** filter works in all three.
 
+### Refreshing
+
+On the phone, pulling down the library or Home looks for changes. In the browser and on Windows, a **Refresh** button does the same, beside the library's heading and at the end of Home. In the library it asks the server of the Medium that is shown, and on Home both. [What is read](library-data.md#keeping-the-copy-up-to-date) is the same either way. Nothing else changes until something new arrives, and a server that doesn't answer is reported in [its usual line](failures-and-diagnostics.md#a-source-cant-be-reached).
+
+### Hiding a server's libraries
+
+When a server has several libraries for one Medium, Settings lists them below that Source, each with a checkbox. An unchecked one is left out of the library, Search and Home on this device. The last checked one can't be unchecked. Something from a hidden library still opens and plays from a Queue, a playlist or a Parked line.
+
 ## Search
 
 One [ranked list](library-data.md#search), best match first whatever its Medium. Each result [names its Medium](accessibility-and-text.md#design-rules), and filters narrow the list to Music, Books or Shows. With only one Medium there are no filters.
