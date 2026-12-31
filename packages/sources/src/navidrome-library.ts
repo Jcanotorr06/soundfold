@@ -15,7 +15,10 @@ import * as Stream from "effect/Stream";
 
 import { reader } from "./read-items.ts";
 
-/** The parts of a reply that hold the library. Its items are checked one by one, later. */
+/**
+ * The parts of a reply that hold the library. Its items are checked one by one, later. But without one of
+ * the libraries, everything in it would seem to be gone, so one that can't be read fails them all.
+ */
 export const libraryReply = {
   musicFolders: Schema.optional(
     Schema.Struct({
@@ -173,7 +176,10 @@ export function readLibrary(send: Send): Stream.Stream<MusicLibraryPart, SourceF
   return Stream.unwrap(
     Effect.map(send("getMusicFolders"), ({ musicFolders }) => {
       const folders = musicFolders?.musicFolder ?? [];
-      const libraries = folders.map(({ id, name }) => ({ id: String(id), title: name ?? "" }));
+      const libraries = folders.map(({ id, name }) => ({
+        id: String(id),
+        title: name || String(id),
+      }));
       const [first, ...others] = libraries;
       if (!first) return readFolder(send);
       const inLibrary = ({ id }: LibraryName) =>

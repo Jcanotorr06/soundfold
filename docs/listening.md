@@ -47,7 +47,7 @@ A Dismissal made offline is sent later, unless the Book or Episode was played on
 
 - **Tracks** leave the current Queue, the Parked one and the Recent Queues, once [their removal is certain](library-data.md#keeping-the-copy-up-to-date). A Queue without any Tracks left goes.
 - **A Book or an Episode** is no longer Parked. If it was paused, the Parked Queue takes its place.
-- **What is playing** isn't cut off. It leaves when it ends, or when it is paused.
+- **What is playing** isn't cut off. It leaves when it ends, or when it is paused. The saved Queue already lacks it, so it isn't there after a restart.
 - **Places** stay on the device but are no longer sent, because the server has nothing to keep them for.
 
 This isn't a change by the listener, so it never makes this device's Queue the latest one.

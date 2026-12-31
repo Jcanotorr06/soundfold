@@ -2639,3 +2639,15 @@ it.effect("the Place in a Book that the server lost isn't sent over and over", (
     expect(asked).toBe(before);
   }),
 );
+
+it.effect("a Queue that is Parked while its Track is lost is Parked without that Track", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(3);
+    yield* app.removeTracks("2");
+    yield* app.playBook("tides");
+    yield* app.settle;
+    expect(parkedIn(app)).toEqual(["3@0"]);
+  }),
+);

@@ -36,7 +36,7 @@ Cache covers by the server's cover ID or the item's last change, not by address.
 
 ## Keeping the copy up to date
 
-Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, [forces a full check](screens.md#refreshing), which reads everything in the table again. Background checks are limited to Shows with automatic Downloads turned on.
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, [forces a full check](screens.md#refreshing), which asks for everything in the table without waiting for its time. Books and Shows are still compared first, and only those that changed are read in full. Background checks are limited to Shows with automatic Downloads turned on.
 
 | Data | When it is read again |
 | --- | --- |
@@ -45,11 +45,11 @@ Show stored data at once and update it in place, without a spinner. Check when t
 | The music list | When Navidrome's `getScanStatus` shows that a new scan has finished |
 | The Books and Shows lists | At most once an hour, comparing each item's `updatedAt`, unless a live event says that something changed |
 
-While the app is open and visible, listen to Audiobookshelf's live events and ask Navidrome every 3 minutes whether a scan has finished. Events can be missed, so treat them only as a prompt to check, and still check once an hour. Events come in bursts: wait until there has been none for 10 seconds, and check at most about once a minute. Audiobookshelf tells only the account that changed a collection, so other accounts see that change at the hourly check. Read a Show's Episodes again only when the Show itself has changed.
+While the app is open and visible, listen to Audiobookshelf's live events and ask Navidrome every 3 minutes whether a scan has finished. Events can be missed, so treat them only as a prompt to check, and still check once an hour. Events come in bursts: check 10 seconds after the first, and at most about once a minute while they go on. Audiobookshelf tells only the account that changed a collection, so other accounts see that change at the hourly check. Read a Show's Episodes again only when the Show itself has changed.
 
 Add and update items as each part of the list arrives. What the listener looks at stays where it is on the screen. At the top of a list, what is new appears there. Remove what is missing only after reading the whole list, and only if the server finished no scan meanwhile. An item that couldn't be read keeps its last good version.
 
-Never treat a failed or unexpectedly empty reply as "everything was deleted". Navidrome's search hides its own errors, so at the end of each list ask for the last item again and the one after it. Its order of artist roles changes between reads, so sort those before comparing.
+Never treat a failed or unexpectedly empty reply as "everything was deleted". That also goes for a single one of a server's libraries: if it had something and is suddenly empty, its disk is probably missing, so everything in it stays until the library has something again or is itself removed. Navidrome's search hides its own errors, so at the end of each list ask for the last item again and the one after it. Its order of artist roles changes between reads, so sort those before comparing.
 
 When something is gone from the server, it quietly leaves lists, [Queues](listening.md#what-the-server-no-longer-has) and home. If it was current or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
 

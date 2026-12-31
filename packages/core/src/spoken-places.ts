@@ -74,8 +74,8 @@ export interface SpokenOnDeviceService {
   readonly library: {
     readonly books: SpokenLibrary & {
       readonly book: (id: string) => Book | undefined;
-      /** Whether the server no longer has it. Without this, everything counts as still there. */
-      readonly isGone?: (id: string) => boolean;
+      /** Whether this account's server no longer has it. Without this, everything counts as still there. */
+      readonly isGone?: (id: string, owner: SourceDetails) => boolean;
       /** The next one by number in a series that the Book is in, leaving out those that are finished. */
       readonly nextInSeries: (
         book: Book,
@@ -86,7 +86,7 @@ export interface SpokenOnDeviceService {
     };
     readonly shows: SpokenLibrary & {
       readonly episode: (id: string) => EpisodeInShow | undefined;
-      readonly isGone?: (episode: Pick<Episode, "id" | "showId">) => boolean;
+      readonly isGone?: (episode: Pick<Episode, "id" | "showId">, owner: SourceDetails) => boolean;
       /** The next newer Episode of the same Show that isn't finished. */
       readonly nextInShow: (episode: EpisodeInShow) => EpisodeInShow | undefined;
       /** The ID of each Episode that turns out to be finished on the server. */

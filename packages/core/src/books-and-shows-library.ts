@@ -295,8 +295,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     books: {
       state: books.state,
       ...bookViews,
-      /** Whether the server no longer has it. */
-      isGone: (id: string) => bookViews.book(id) === undefined && books.isMissing(id),
+      /** Whether this account's server no longer has it. */
+      isGone: (id: string, owner: SourceDetails) =>
+        bookViews.book(id) === undefined && books.isMissing(id, owner),
       /** Those that the server divides its Books into, by name, and whether this device lists them. */
       serverLibraries: bookLibraries.all,
       covers: ownCovers,
@@ -304,9 +305,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     shows: {
       state: showsLibrary.state,
       ...showViews,
-      /** Whether the server no longer has the Episode. */
-      isGone: ({ id, showId }: Pick<Episode, "id" | "showId">) =>
-        showViews.episode(id) === undefined && showsLibrary.isMissing(showId),
+      /** Whether this account's server no longer has the Episode. */
+      isGone: ({ id, showId }: Pick<Episode, "id" | "showId">, owner: SourceDetails) =>
+        showViews.episode(id) === undefined && showsLibrary.isMissing(showId, owner),
       /** The same of its Shows. */
       serverLibraries: showLibraries.all,
       covers: ownCovers,

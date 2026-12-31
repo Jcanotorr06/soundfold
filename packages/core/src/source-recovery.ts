@@ -8,7 +8,7 @@ import type { SourceKind } from "./storage.ts";
 const sideBySide = { concurrency: "unbounded", discard: true } as const;
 
 /** What an app can have read again of each Source, apart from the lists of its library. */
-const editsOf = (
+const otherReadsOf = (
   music: Pick<RunningMusicLibrary, "refreshEdits">,
   spoken: Pick<Effect.Success<ReturnType<typeof startBooksAndShows>>, "refresh">,
   core: Pick<RunningCore, "bookmarks" | "upNext" | "commands" | "lookElsewhere" | "retryQueue">,
@@ -30,12 +30,12 @@ export const followSourceRetries = Effect.fnUntraced(function* (
   spoken: Effect.Success<ReturnType<typeof startBooksAndShows>>,
   core: RunningCore,
 ) {
-  const edits = editsOf(music, spoken, core);
+  const others = otherReadsOf(music, spoken, core);
   yield* sources.music.followRetries(
-    Effect.all([music.retryLibrary, ...edits.music], { discard: true }),
+    Effect.all([music.retryLibrary, ...others.music], { discard: true }),
   );
   yield* sources["books-and-shows"].followRetries(
-    Effect.all([spoken.retryLibraries, ...edits["books-and-shows"]], { discard: true }),
+    Effect.all([spoken.retryLibraries, ...others["books-and-shows"]], { discard: true }),
   );
 });
 
@@ -46,12 +46,12 @@ export const followSourceRetries = Effect.fnUntraced(function* (
 export function makeRefresh(
   music: Pick<RunningMusicLibrary, "checkAll" | "refreshEdits">,
   spoken: Pick<Effect.Success<ReturnType<typeof startBooksAndShows>>, "checkAll" | "refresh">,
-  core: Parameters<typeof editsOf>[2],
+  core: Parameters<typeof otherReadsOf>[2],
 ) {
-  const edits = editsOf(music, spoken, core);
+  const others = otherReadsOf(music, spoken, core);
   const parts = {
-    music: Effect.all([music.checkAll, ...edits.music], sideBySide),
-    "books-and-shows": Effect.all([spoken.checkAll, ...edits["books-and-shows"]], sideBySide),
+    music: Effect.all([music.checkAll, ...others.music], sideBySide),
+    "books-and-shows": Effect.all([spoken.checkAll, ...others["books-and-shows"]], sideBySide),
   };
   return (kind?: SourceKind): Effect.Effect<void> =>
     kind ? parts[kind] : Effect.all([parts.music, parts["books-and-shows"]], sideBySide);

@@ -8,7 +8,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
-import { makeKeptItems } from "./kept-items.ts";
+import { findEmptied, makeKeptItems } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
@@ -213,9 +213,14 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
       gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id)).length > 0;
-      gone.albums = albums.keepOnly((id) => present(seen.albums, id)).length > 0;
-      gone.artists = artists.keepOnly((id) => present(seen.artists, id)).length > 0;
-      const trackIds = tracks.keepOnly((id) => present(seen.tracks, id));
+      const { stays } = findEmptied(tracks.all(), seen.libraries, (id) => present(seen.tracks, id));
+      const keepOnly = <Item extends LibraryName>(
+        kind: Pick<ReturnType<typeof makeKeptItems<Item>>, "keepOnly">,
+        ids: ReadonlySet<string>,
+      ) => kind.keepOnly((id, item) => present(ids, id) || stays(item));
+      gone.albums = keepOnly(albums, seen.albums).length > 0;
+      gone.artists = keepOnly(artists, seen.artists).length > 0;
+      const trackIds = keepOnly(tracks, seen.tracks);
       gone.tracks = trackIds.length > 0;
       const { source: owner } = connection.getState();
       // Before the copy is saved, because another run wouldn't find them again.

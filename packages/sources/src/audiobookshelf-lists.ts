@@ -105,7 +105,7 @@ export const everyLibrary = <Part extends { readonly share: number }>(
   return Stream.unwrap(
     Effect.map(readLibraries, (libraries) => {
       let share = 0;
-      const names = libraries.map(({ id, name }) => ({ id, title: name ?? "" }));
+      const names = libraries.map(({ id, name }) => ({ id, title: name || id }));
       const parts = Stream.fromIterable(libraries.entries()).pipe(
         Stream.flatMap(([index, { id }]) =>
           readLibrary(libraryPath(id)).pipe(

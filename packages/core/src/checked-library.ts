@@ -3,19 +3,26 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { createStore } from "zustand/vanilla";
-import type { makeKeptItems, StoredKind } from "./kept-items.ts";
+import { findEmptied, type makeKeptItems, type StoredKind } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { logOperation } from "./observability.ts";
 import { makeLibraryChecks } from "./retrying.ts";
-import type { ReportLibraryProblem, SourceDetails } from "./source-connection.ts";
-import type { LibraryPart, SourceFailure } from "./sources.ts";
+import {
+  isSameAccount,
+  type ReportLibraryProblem,
+  type SourceDetails,
+} from "./source-connection.ts";
+import type { LibraryName, LibraryPart, SourceFailure } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 /** The list of a library is read again at most this often. */
 const HOUR = 3_600_000;
 
 /** What is needed of a kind that the server lists, whatever its items are. */
-type ListedKind = Pick<ReturnType<typeof makeKeptItems>, "keepOnly" | "size">;
+type ListedKind = Pick<
+  ReturnType<typeof makeKeptItems<Pick<LibraryName, "id" | "libraryId">>>,
+  "all" | "keepOnly" | "size"
+>;
 /** Keeps what arrived of one kind. */
 export type Put = <Item extends { readonly id: string }>(
   kind: ListedKind & { readonly put: (item: Item) => boolean },
@@ -78,6 +85,10 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
 
   /** What the last reading listed but couldn't read. */
   let unreadable = new Set<string | undefined>();
+  /** Those of the server's libraries that it said were empty, although something was in them. */
+  let emptied: ReadonlySet<string> = new Set();
+  /** Whose copy this is. Missing while another account's is being opened. */
+  let openedFor: SourceDetails | undefined;
 
   const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (readFirst && !hasFirst && copy.scannedAt() === undefined)
@@ -88,10 +99,12 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     if (!isAsked && age >= 0 && age < HOUR) return;
 
     const seen = new Map(listed.map((kind) => [kind, new Set<string>()]));
+    const libraryIds = new Set<string>();
     unreadable = new Set();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: Arriving) {
       const changed = keep(part, (kind, id) => seen.get(kind)?.add(id));
+      for (const { id } of part.libraries ?? []) libraryIds.add(id);
       for (const id of part.unchanged) seen.get(listed[0])?.add(id);
       for (const id of part.unreadable) unreadable.add(id);
       publish(changed, { status: status(), share: part.share });
@@ -104,8 +117,19 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     // library that is suddenly empty is more likely a disk that isn't there.
     let gone = false;
     if (seen.get(listed[0])?.size !== 0 && !unreadable.has(undefined)) {
-      for (const [kind, ids] of seen)
-        if (kind.keepOnly((id) => ids.has(id) || unreadable.has(id)).length > 0) gone = true;
+      const mainIds = seen.get(listed[0]);
+      const found = findEmptied(
+        listed[0].all(),
+        libraryIds,
+        (id) => mainIds?.has(id) === true || unreadable.has(id),
+      );
+      emptied = found.emptied;
+      for (const [kind, ids] of seen) {
+        const removed = kind.keepOnly(
+          (id, item) => ids.has(id) || unreadable.has(id) || found.stays(item),
+        );
+        if (removed.length > 0) gone = true;
+      }
     }
     copy.complete(startedAt);
     yield* Effect.ignore(copy.save);
@@ -117,11 +141,14 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
     /**
-     * Whether the server doesn't have what this copy lacks. That isn't known before everything was read,
-     * nor of what couldn't be read, nor from an empty list.
+     * Whether this account's server doesn't have what this copy lacks. That isn't known before everything
+     * was read, nor of what couldn't be read, nor from an empty list.
      */
-    isMissing: (id: string) =>
+    isMissing: (id: string, owner: SourceDetails) =>
+      openedFor !== undefined &&
+      isSameAccount(openedFor, owner) &&
       store.getState().status === "whole" &&
+      emptied.size === 0 &&
       listed[0].size() > 0 &&
       !unreadable.has(undefined) &&
       !unreadable.has(id),
@@ -131,10 +158,13 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
       hasFirst = false;
       unreadable = new Set();
+      emptied = new Set();
+      openedFor = undefined;
       yield* copy.open(owner, () => {
         publish(true, { status: "opening", share: 0 });
         loaded();
       });
+      openedFor = owner;
       publish(false, { status: status() });
     }),
     /** Goes on checking whether the copy is as the server has it. */

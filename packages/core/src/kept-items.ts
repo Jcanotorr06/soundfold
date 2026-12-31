@@ -49,11 +49,11 @@ export function makeKeptItems<Item extends { readonly id: string }>(
     },
 
     /** Removes the others, and gives their IDs. */
-    keepOnly(isPresent: (id: string) => boolean): ReadonlyArray<string> {
+    keepOnly(isPresent: (id: string, item: Item) => boolean): ReadonlyArray<string> {
       const removed: Array<string> = [];
       for (const [index, record] of records.entries()) {
-        for (const id of record.keys()) {
-          if (isPresent(id)) continue;
+        for (const [id, item] of record) {
+          if (isPresent(id, item)) continue;
           removed.push(id);
           record.delete(id);
           recordOf.delete(id);
@@ -104,6 +104,33 @@ export function makeKeptItems<Item extends { readonly id: string }>(
     /** Removes records that another account left. */
     remove: (count: number): ReadonlyArray<StorageChange> =>
       Array.from({ length: count }, (_, index) => ({ ...keyOf(index), value: undefined })),
+  };
+}
+
+type InLibrary = { readonly id: string; readonly libraryId?: string };
+
+/**
+ * Which of a server's libraries it still lists, but suddenly with nothing in them. That is more likely a disk
+ * that isn't there, so what they had stays.
+ */
+export function findEmptied(
+  held: ReadonlyArray<InLibrary>,
+  libraryIds: ReadonlySet<string>,
+  isPresent: (id: string) => boolean,
+) {
+  const emptied = new Set<string>();
+  const filled = new Set<string>();
+  for (const { id, libraryId } of held) {
+    if (libraryId === undefined || !libraryIds.has(libraryId)) continue;
+    if (isPresent(id)) filled.add(libraryId);
+    else emptied.add(libraryId);
+  }
+  for (const id of filled) emptied.delete(id);
+  return {
+    emptied,
+    /** Something that doesn't say where it is from, such as an artist, could be from any of them. */
+    stays: ({ libraryId }: Pick<InLibrary, "libraryId">) =>
+      libraryId === undefined ? emptied.size > 0 : emptied.has(libraryId),
   };
 }
 

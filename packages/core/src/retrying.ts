@@ -36,10 +36,15 @@ export const makeLibraryChecks = Effect.gen(function* () {
   });
   const letGo = (those: typeof waiting) =>
     Effect.forEach(those, (one) => Deferred.succeed(one, undefined), { discard: true });
-  /** Waits for a reason to check again. Time alone is none while nobody sees the app. */
-  const pause = Effect.gen(function* () {
-    yield* Queue.take(wake).pipe(Effect.timeoutOption(CHECK_EVERY));
-    if (!isForeground) yield* Queue.take(wake);
+  /**
+   * Waits for a reason to check again, and gives whether there was one but time. Time alone is none while
+   * nobody sees the app.
+   */
+  const pause = Effect.fnUntraced(function* (time: Duration.Input) {
+    if (Option.isSome(yield* Queue.take(wake).pipe(Effect.timeoutOption(time)))) return true;
+    if (isForeground) return false;
+    yield* Queue.take(wake);
+    return true;
   });
 
   return {
@@ -76,13 +81,13 @@ export const makeLibraryChecks = Effect.gen(function* () {
           if (Result.isSuccess(result)) {
             report(undefined);
             delay = 1000;
-            yield* pause;
+            yield* pause(CHECK_EVERY);
             continue;
           }
           isAsked ||= wasAsked;
           report(result.failure);
           const isWoken = mayRetry(result.failure)
-            ? Option.isSome(yield* Queue.take(wake).pipe(Effect.timeoutOption(delay)))
+            ? yield* pause(delay)
             : yield* Effect.as(Queue.take(wake), true);
           delay = isWoken ? 1000 : Math.min(delay * 2, 300_000);
         }

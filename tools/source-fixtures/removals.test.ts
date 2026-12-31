@@ -67,14 +67,15 @@ const failed = (reply: ServerReply): ServerReply => ({ ...reply, status: 500, bo
 
 /** The real server, whose replies about one part of its address can be damaged on their way. */
 function makeDamagedNetwork(isAboutLibrary: (address: string) => boolean) {
-  let damage: ((reply: ServerReply) => ServerReply) | undefined;
+  let damage: ((reply: ServerReply, address: string) => ServerReply) | undefined;
   let damaged = 0;
   const network: NetworkService = {
     fetch: (request) =>
       Effect.map(real.fetch(request), (reply) => {
-        if (!damage || !isAboutLibrary(Redacted.value(request.url))) return reply;
+        const address = Redacted.value(request.url);
+        if (!damage || !isAboutLibrary(address)) return reply;
         damaged += 1;
-        return damage(reply);
+        return damage(reply, address);
       }),
   };
   return {
@@ -145,7 +146,9 @@ fixture("no damaged reply from Audiobookshelf removes anything", () =>
     const { network, setDamage, damaged } = makeDamagedNetwork((url) => url.includes("/items?"));
     const source = yield* makeAudiobookshelf(network);
     yield* source.signIn(address, credentials, () => Effect.void);
-    const library = yield* startBooksAndShows(source, connectionTo(address), {
+    const connection = connectionTo(address);
+    const owner = { address, username: credentials.username };
+    const library = yield* startBooksAndShows(source, connection, {
       storage: yield* makePretendStorage,
       openCovers: () => makePretendCovers,
     });
@@ -158,17 +161,26 @@ fixture("no damaged reply from Audiobookshelf removes anything", () =>
     const before = shown();
     expect(before.books.length).toBeGreaterThan(1);
     expect(before.shows.length).toBeGreaterThan(0);
+    const second = library.books.serverLibraries()[1];
+    expect(second).toBeDefined();
 
     for (const [name, damage] of [
       ["failed", failed],
       ["empty", inList(() => ({ results: [], total: 0 }))],
       ["partial", inList(({ results, total }) => ({ results: half(results), total }))],
+      [
+        "one library empty",
+        (reply: ServerReply, url: string) =>
+          url.includes(`/${second?.id}/`)
+            ? inList(() => ({ results: [], total: 0 }))(reply)
+            : reply,
+      ],
     ] as const) {
       setDamage(damage);
       yield* library.checkAll;
       expect(damaged(), name).toBeGreaterThan(0);
       expect(shown(), name).toEqual(before);
-      const gone = [...before.books].filter(library.books.isGone);
+      const gone = before.books.filter((id) => library.books.isGone(id, owner));
       expect(gone, name).toEqual([]);
     }
     setDamage(undefined);

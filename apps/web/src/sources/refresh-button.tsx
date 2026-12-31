@@ -20,7 +20,6 @@ export function RefreshButton({ kind }: { readonly kind?: SourceKind }) {
   async function start() {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    announce(t`Looking for changes`);
     await run(refresh(kind));
     setIsRefreshing(false);
     announce(t`Finished looking for changes`);

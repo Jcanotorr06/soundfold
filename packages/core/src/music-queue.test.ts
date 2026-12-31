@@ -1148,3 +1148,58 @@ it.effect("what the server no longer has leaves the Recent Queues, and an empty 
     expect(restarted.state().player).toMatchObject({ index: 0, positionSeconds: 7 });
   }),
 );
+
+it.effect("a Track that still plays after the server lost it isn't there after a restart", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.advance(5);
+    yield* app.remove("2");
+    expect(app.state().queue).toEqual(album);
+    // Nothing says that the app is killed.
+    const { queue, player } = (yield* openApp(storage)).state();
+    expect(queue).toEqual([album[0], album[2]]);
+    expect(player).toMatchObject({ index: 1, positionSeconds: 0 });
+  }),
+);
+
+it.effect("a Track that plays while the server loses it also leaves when more is lost", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 1);
+    yield* app.remove("2");
+    yield* app.remove("1");
+    expect(app.state().queue).toEqual([album[1], album[2]]);
+    yield* app.advance(61);
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[2]]);
+  }),
+);
+
+it.effect("the last Track of the Queue leaves at its end if the server lost it", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    yield* app.core.commands.player.playAlbum(album, 2);
+    yield* app.remove("3");
+    yield* app.advance(61);
+    yield* TestClock.adjust(0);
+    expect(app.state().queue).toEqual([album[0], album[1]]);
+    expect(app.state().player.status).toBe("ended");
+  }),
+);
+
+it.effect("a Queue that is replaced while its Track is lost is kept without that Track", () =>
+  Effect.gen(function* () {
+    const app = yield* openApp(yield* makePretendStorage);
+    const { playAlbum } = app.core.commands.player;
+    yield* playAlbum(album, 1);
+    yield* app.remove("2");
+    yield* playAlbum([track("x")]);
+    expect(recentIds(app.state())).toBe("3@0");
+    expect(app.state().recentQueues).toMatchObject([{ trackCount: 2 }]);
+    yield* app.remove("x");
+    yield* playAlbum([track("y")]);
+    expect(recentIds(app.state())).toBe("3@0");
+  }),
+);

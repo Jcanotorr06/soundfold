@@ -279,7 +279,11 @@ it.effect("after an hour a changed Book changes in place, and one that is gone l
     const library = yield* start(source, storage);
     yield* until(() => shown(library).includes("Book 3") && !shown(library).includes("Book 2"));
     expect(shown(library)).toEqual(["Book 1", "Book 3"]);
-    expect(["1", "2", "3"].filter(library.isGone)).toEqual(["2"]);
+    const goneFor = (owner: SourceDetails) =>
+      ["1", "2", "3"].filter((id) => library.isGone(id, owner));
+    expect(goneFor(account)).toEqual(["2"]);
+    // While accounts change, this copy says nothing about the other one's Books.
+    expect(goneFor({ ...account, address: "https://other.example" })).toEqual([]);
     // The Source reads only what the device doesn't have yet.
     expect(server.known).toEqual([[], ["1", "2"]]);
   }),
@@ -307,7 +311,7 @@ for (const [name, mishap] of [
       yield* until(() => server.reads > 1);
       yield* TestClock.adjust("1 minute");
       expect(shown(library)).toEqual(["Book 1", "Book 2"]);
-      expect(["1", "2"].filter(library.isGone)).toEqual([]);
+      expect(["1", "2"].filter((id) => library.isGone(id, account))).toEqual([]);
     }),
   );
 }
@@ -831,8 +835,8 @@ it.effect("a Show that changed loses the Episodes that are gone, and the others 
     const library = yield* start(source, storage);
     yield* until(() => library.shows.episode("4") !== undefined);
     expect(library.shows.episode("1")).toBeUndefined();
-    expect(library.shows.isGone({ id: "1", showId: "a" })).toBe(true);
-    expect(library.shows.isGone({ id: "2", showId: "a" })).toBe(false);
+    expect(library.shows.isGone({ id: "1", showId: "a" }, account)).toBe(true);
+    expect(library.shows.isGone({ id: "2", showId: "a" }, account)).toBe(false);
     expect(titles(library.shows.episodesOf("a"))).toEqual(["Episode 2", "Episode 4"]);
     expect(titles(library.shows.episodesOf("b"))).toEqual(["Episode 3"]);
   }),
@@ -920,4 +924,33 @@ it.effect(
       yield* until(() => told.length > 1);
       expect(told).toEqual(["begun", "new"]);
     }),
+);
+
+it.effect("one of the server's libraries that is suddenly empty keeps its Books", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const libraries = [
+      { id: "adults", title: "Adults" },
+      { id: "children", title: "Children" },
+    ];
+    const adult = book("1", { libraryId: "adults" });
+    server.parts = [
+      part({
+        libraries,
+        books: [adult, book("2", { libraryId: "children" }), book("3", { libraryId: "adults" })],
+        series: [{ id: "tales", title: "Tales" }],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.parts = [part({ libraries, unchanged: ["1"] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 1", "Book 2"]);
+    expect(library.isGone("4", account)).toBe(false);
+    // A library that the server doesn't list anymore isn't one that is empty.
+    server.parts = [part({ libraries: libraries.slice(0, 1), unchanged: ["1"] })];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Book 1"]);
+    expect(library.isGone("2", account)).toBe(true);
+  }),
 );

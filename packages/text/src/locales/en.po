@@ -944,10 +944,6 @@ msgstr "Loading the notes…"
 msgid "Loading your library"
 msgstr "Loading your library"
 
-#: apps/web/src/sources/refresh-button.tsx
-msgid "Looking for changes"
-msgstr "Looking for changes"
-
 #: apps/web/src/shell/app-frame.tsx
 msgid "Main"
 msgstr "Main"

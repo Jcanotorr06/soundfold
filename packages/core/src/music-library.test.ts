@@ -656,3 +656,55 @@ it.effect("an album knows its discs and its length", () =>
     ]);
   }),
 );
+
+it.effect("one of the server's libraries that is suddenly empty keeps its music", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const libraries = [
+      { id: "1", title: "Music" },
+      { id: "2", title: "Children" },
+    ];
+    const music = part({
+      libraries,
+      artists: [{ id: "artist", title: "Artist" }],
+      albums: [{ ...album("1"), libraryId: "1" }],
+      tracks: [{ ...track("a", "1", 1), libraryId: "1" }],
+    });
+    server.parts = [
+      music,
+      part({
+        libraries,
+        artists: [{ id: "singer", title: "Singer" }],
+        albums: [{ ...album("2"), artistIds: ["singer"], libraryId: "2" }],
+        tracks: [{ ...track("c", "2", 1), libraryId: "2" }],
+      }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    const removed = yield* Effect.forkChild(Stream.runHead(library.removedTracks));
+    server.parts = [music];
+    yield* library.checkAll;
+    expect(shown(library)).toEqual(["Album 1", "Album 2"]);
+    expect(tracksOf(library, "2")).toEqual(["c"]);
+    expect(library.artists("name").map(({ title }) => title)).toEqual(["Artist", "Singer"]);
+    expect(removed.pollUnsafe()).toBeUndefined();
+  }),
+);
+
+it.effect("a check that fails isn't tried again while the app is hidden", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    server.failure = "unreachable";
+    yield* library.checkAll;
+    yield* library.setForeground(false);
+    yield* TestClock.adjust("10 minutes");
+    const { reads } = server;
+    yield* TestClock.adjust("1 hour");
+    expect(server.reads).toBe(reads);
+    server.failure = undefined;
+    yield* library.setForeground(true);
+    yield* until(() => server.reads > reads);
+  }),
+);
