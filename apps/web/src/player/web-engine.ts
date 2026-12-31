@@ -27,7 +27,7 @@ import {
   openMediaBuffer,
 } from "./gapless-buffer.ts";
 import { openHlsFile } from "./hls-file.ts";
-import { failure, openFile, readFileBytes } from "./media-file.ts";
+import { failure, messageOf, openFile, readFileBytes } from "./media-file.ts";
 import { readMp3Frames } from "./mp3-frames.ts";
 import { makeOutput } from "./output.ts";
 
@@ -642,12 +642,13 @@ export function startWebEngine(
     }
     signal.throwIfAborted();
     // The element doesn't say what the server answered.
-    const code = element.error?.code;
+    const { code, message } = element.error ?? {};
     const answer = await open(file, 0, signal);
     answer.close();
-    if (code === undefined || code === MediaError.MEDIA_ERR_NETWORK) throw failure("connection");
+    if (code === undefined || code === MediaError.MEDIA_ERR_NETWORK)
+      throw failure("connection", message);
     // A connection that drops early looks like a broken file.
-    if (isSecondTry) throw failure("unsupported-media");
+    if (isSecondTry) throw failure("unsupported-media", message);
     return loadDirectly(deck, file, from, signal, true);
   }
 
@@ -678,7 +679,7 @@ export function startWebEngine(
         !canWaitForRoom ||
         !(error instanceof DOMException && error.name === "QuotaExceededError")
       )
-        throw failure("unsupported-media");
+        throw failure("unsupported-media", messageOf(error));
     }
     // The browser's memory for this is full. It makes room as it plays.
     const { currentTime } = element;
@@ -1027,7 +1028,8 @@ export function startWebEngine(
         if (signal.aborted) return;
         loader = undefined;
         if (!(error instanceof PlayerFailure)) reportError(error);
-        const reason = error instanceof PlayerFailure ? error : failure("unavailable");
+        const reason =
+          error instanceof PlayerFailure ? error : failure("unavailable", messageOf(error));
         if (isNow(self)) {
           outcome.reject(reason);
           fail(reason);

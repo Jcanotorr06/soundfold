@@ -35,7 +35,9 @@ it.effect("command and server logs carry named spans without printable credentia
       fetch: () => Effect.fail(new NetworkFailure({ reason: "offline" })),
     };
     const fetchFailure = yield* Effect.flip(
-      requestServer("fixture.fetch", request).pipe(Effect.provideService(Network, network)),
+      requestServer("fixture.fetch", request, Effect.succeed).pipe(
+        Effect.provideService(Network, network),
+      ),
     );
     expect(fetchFailure.reason).toBe("offline");
     yield* Effect.result(

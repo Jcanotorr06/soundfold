@@ -64,14 +64,14 @@ export async function openHlsFile(
   element.addEventListener("canplay", onCanPlay, { once: true });
   signal.addEventListener("abort", onAbort, { once: true });
   hls.on(Hls.Events.FRAG_LOADED, on.reply);
-  hls.on(Hls.Events.ERROR, (_event, { type, response, fatal }) => {
+  hls.on(Hls.Events.ERROR, (_event, { type, details, error: cause, response, fatal }) => {
     const code = response?.code ?? 0;
     if (code > 0) on.reply();
     if (!fatal) return;
     const error =
       type === Hls.ErrorTypes.NETWORK_ERROR
         ? ((code > 0 ? audioReplyFailure(code, undefined) : undefined) ?? failure("connection"))
-        : failure("unsupported-media");
+        : failure("unsupported-media", `${details}: ${cause.message}`);
     if (isReady) on.broken(error);
     else ready.reject(error);
   });

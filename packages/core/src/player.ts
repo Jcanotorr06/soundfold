@@ -1,7 +1,7 @@
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
-import type * as Redacted from "effect/Redacted";
+import * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 
@@ -66,7 +66,14 @@ export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
     | "media-missing"
     | "unsupported-media"
     | "sign-in-required";
+  /** What the browser or a library said about it, which can hold an address or a title. */
+  readonly detail?: Redacted.Redacted;
+  /** What it is about, if that isn't the current item but one that is loaded ahead. */
+  readonly item?: PlaybackItem;
 }> {}
+
+export const playerFailure = (reason: PlayerFailure["reason"], detail?: string) =>
+  new PlayerFailure({ reason, ...(detail && { detail: Redacted.make(detail) }) });
 
 export type PlaybackPlan = {
   readonly items: ReadonlyArray<PlaybackItem>;

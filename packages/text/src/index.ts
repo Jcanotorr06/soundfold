@@ -3,8 +3,11 @@ import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/core/macro";
 import type {
   BookmarkSpot,
+  DiagnosticsEntry,
+  RecentProblem,
   Medium,
   Notice,
+  ProblemNotice,
   Offer,
   SearchResult,
   SearchState,
@@ -418,7 +421,11 @@ export function sourceLibraryStatus(kind: SourceKind, failure: SourceFailure["re
   }
 }
 
-let lastReachedFormat: Intl.DateTimeFormat | undefined;
+let clockFormat: Intl.DateTimeFormat | undefined;
+
+/** The time of day, as the device's region writes it. */
+const timeOfDay = (time: number) =>
+  (clockFormat ??= dateFormat({ hour: "numeric", minute: "2-digit" })).format(time);
 
 /** What Settings says about one account and the work still waiting for it. */
 export function sourceSettingsStatus(
@@ -436,9 +443,7 @@ export function sourceSettingsStatus(
   let last = t`No successful connection recorded yet.`;
   if (lastReached !== undefined) {
     const date = dateText(lastReached, Date.now());
-    const time = (lastReachedFormat ??= dateFormat({ hour: "numeric", minute: "2-digit" })).format(
-      lastReached,
-    );
+    const time = timeOfDay(lastReached);
     last = t`Last reached ${date} at ${time}`;
   }
   const failure = reachability?.failure;
@@ -550,5 +555,154 @@ export function sourceSignInError(
       return audiobookshelf
         ? t`Check the address and make sure the server runs Audiobookshelf v3 or later.`
         : t`Check the address and make sure the server runs Navidrome 0.65.0 or later.`;
+  }
+}
+
+/** When a problem was there, as in "Today at 14:02" or "Yesterday at 23:50 to Today at 0:10". */
+export function problemTime({ from, until }: RecentProblem, now: number): string {
+  const [firstDate, firstClock] = [dateText(from, now), timeOfDay(from)];
+  const [lastDate, lastClock] = [dateText(until, now), timeOfDay(until)];
+  if (firstDate !== lastDate)
+    return t`${firstDate} at ${firstClock} to ${lastDate} at ${lastClock}`;
+  return firstClock === lastClock
+    ? t`${lastDate} at ${lastClock}`
+    : t`${lastDate} at ${firstClock} to ${lastClock}`;
+}
+
+/** Says what went wrong. The title of what it is about comes from the library copy, if that has it. */
+export function problemText(entry: DiagnosticsEntry, title?: string): string | undefined {
+  const { operation, error, reason, source } = entry;
+  if (operation === "app.closed-unexpectedly")
+    return t`Soundfold closed unexpectedly. It noticed when it was opened again.`;
+  if (operation === "reply.malformed")
+    return t`Soundfold couldn't read part of what your server sent.`;
+  if (operation.startsWith("notice.")) return noticeProblem(operation.slice("notice.".length));
+  if (operation === "server.cover") return t`Some covers couldn't be loaded.`;
+  switch (error) {
+    case undefined:
+      return undefined;
+    case "PlayerFailure":
+      return playbackProblem(reason, title);
+    case "SourceFailure":
+      // A server also rejects a sign-in that only has to be renewed.
+      if (reason === "sign-in-required" && operation.startsWith("server.")) return undefined;
+      // A command fails because of a request, and that one says more.
+      return source === undefined ? undefined : sourceProblem(source, reason);
+    case "StorageFailure":
+      return storageProblem(reason);
+    case "SecureStorageFailure":
+      return t`Soundfold couldn't use this device's secure storage.`;
+    // The server is still looking for changed files, which ends by itself.
+    case "ServerBusy":
+    case "SourceMissing":
+      return undefined;
+    default:
+      return t`Something went wrong in Soundfold.`;
+  }
+}
+
+/** Every one there is, by what the record calls it. */
+const problemNotices: Readonly<Record<ProblemNotice["type"], ProblemNotice>> = {
+  "favourite-refused": { type: "favourite-refused" },
+  "favourite-unsaved": { type: "favourite-unsaved" },
+  "favourites-damaged": { type: "favourites-damaged" },
+  "playlist-refused": { type: "playlist-refused" },
+  "playlist-unsaved": { type: "playlist-unsaved" },
+  "playlists-damaged": { type: "playlists-damaged" },
+  "recent-queues-unreadable": { type: "recent-queues-unreadable" },
+  "places-damaged": { type: "places-damaged" },
+  "completion-unsaved": { type: "completion-unsaved" },
+  "bookmark-refused": { type: "bookmark-refused" },
+  "bookmark-unsaved": { type: "bookmark-unsaved" },
+  "bookmarks-damaged": { type: "bookmarks-damaged" },
+  "up-next-damaged": { type: "up-next-damaged" },
+  "up-next-refused": { type: "up-next-refused" },
+  "up-next-unsaved": { type: "up-next-unsaved" },
+  "link-unopened": { type: "link-unopened" },
+  "licences-unreadable": { type: "licences-unreadable" },
+  "play-refused": { type: "play-refused", cause: "" },
+  "play-unsaved": { type: "play-unsaved", cause: "" },
+  "plays-damaged": { type: "plays-damaged", cause: "" },
+};
+
+function noticeProblem(type: string): string | undefined {
+  const notice = Object.values(problemNotices).find((one) => one.type === type);
+  return notice && noticeWords(notice).message;
+}
+
+// The reasons below come from storage, so one from another version of Soundfold can be among them.
+
+/** Without a title, the library no longer has it, or nobody knows which one it was. */
+function playbackProblem(reason: string | undefined, title: string | undefined) {
+  switch (reason) {
+    case "connection":
+      return title === undefined
+        ? t`Something couldn't go on, because the connection was lost.`
+        : t`“${title}” couldn't go on, because the connection was lost.`;
+    case "media-missing":
+      return title === undefined
+        ? t`Something couldn't be played: the server doesn't have the file.`
+        : t`“${title}” couldn't be played: the server doesn't have the file.`;
+    case "unsupported-media":
+      return title === undefined
+        ? t`Something couldn't be played: the file is broken or not supported here.`
+        : t`“${title}” couldn't be played: the file is broken or not supported here.`;
+    case "sign-in-required":
+      return title === undefined
+        ? t`Something couldn't be played: the server rejected the sign-in.`
+        : t`“${title}” couldn't be played: the server rejected the sign-in.`;
+    // A mistake of our own, which the technical entries have.
+    case "invalid-position":
+      return undefined;
+    case undefined:
+    default:
+      return title === undefined
+        ? t`Something couldn't be played.`
+        : t`“${title}” couldn't be played.`;
+  }
+}
+
+function sourceProblem(kind: SourceKind, reason: string | undefined): string | undefined {
+  const name = sourceName(kind);
+  switch (reason) {
+    case "offline":
+      return t`This device was offline, so ${name} couldn't be reached.`;
+    case "unreachable":
+      return t`${name} couldn't be reached.`;
+    case "untrusted-certificate":
+      return t`This device didn't trust the certificate from ${name}.`;
+    case "server-error":
+      return t`${name} reported a server error.`;
+    case "unsupported-version":
+      return t`${name} was too old for Soundfold.`;
+    case "sign-in-required":
+      return t`${name} rejected the sign-in.`;
+    case "credential-storage":
+      return t`The sign-in to ${name} couldn't be saved on this device.`;
+    case "refused":
+      return t`${name} refused something that Soundfold asked for.`;
+    case "missing":
+      return t`${name} no longer had something that Soundfold asked for.`;
+    // The sign-in form asks for something else.
+    case "invalid-address":
+    case "http-confirmation-required":
+      return undefined;
+    case undefined:
+    default:
+      return t`${name} sent an answer that Soundfold couldn't read.`;
+  }
+}
+
+function storageProblem(reason: string | undefined): string {
+  switch (reason) {
+    case "full":
+      return t`This device had no room left for what Soundfold saves.`;
+    case "damaged":
+      return t`Something that Soundfold had saved on this device was damaged.`;
+    case "newer-version":
+      return t`What is saved on this device is from a newer version of Soundfold.`;
+    case undefined:
+    default:
+      return t`Soundfold couldn't use its storage on this device.`;
   }
 }

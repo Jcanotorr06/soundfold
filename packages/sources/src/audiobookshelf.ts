@@ -5,6 +5,7 @@ import {
   type BooksAndShowsSourceService,
   type NetworkService,
   type SaveSourceSession,
+  type ServerReply,
   type SignInState,
   type SourceAccountConnection,
   type SourceSession,
@@ -88,29 +89,29 @@ interface Request {
   readonly body?: string | undefined;
 }
 
-const request = Effect.fnUntraced(function* (
-  address: string,
-  { name, path, method, headers, body }: Request,
-) {
-  const reply = yield* requestServer(`audiobookshelf.${name}`, {
-    url: Redacted.make(address + path),
-    method,
-    ...(headers ? { headers: Redacted.make(headers) } : {}),
-    ...(body ? { body: Redacted.make(body) } : {}),
-  }).pipe(Effect.mapError(({ reason }) => fail(reason)));
-  if (reply.status === 401) return yield* fail("sign-in-required");
-  if (reply.status === 403) return yield* fail("refused");
-  if (
-    reply.status === 400 &&
-    (name === "api.playlists.create" || name === "api.playlists.batch.add")
-  )
-    return yield* fail("refused");
-  if (reply.status === 404) return yield* fail("missing");
-  if (reply.status >= 500 || reply.status === 408 || reply.status === 429)
-    return yield* fail("server-error");
-  if (reply.status !== 200) return yield* invalidReply();
-  return reply.body;
-});
+const readReply = (name: string) =>
+  Effect.fnUntraced(function* ({ status, body }: ServerReply) {
+    if (status === 401) return yield* fail("sign-in-required");
+    if (status === 403) return yield* fail("refused");
+    if (status === 400 && (name === "api.playlists.create" || name === "api.playlists.batch.add"))
+      return yield* fail("refused");
+    if (status === 404) return yield* fail("missing");
+    if (status >= 500 || status === 408 || status === 429) return yield* fail("server-error");
+    if (status !== 200) return yield* invalidReply();
+    return body;
+  });
+
+const request = (address: string, { name, path, method, headers, body }: Request) =>
+  requestServer(
+    `audiobookshelf.${name}`,
+    {
+      url: Redacted.make(address + path),
+      method,
+      ...(headers ? { headers: Redacted.make(headers) } : {}),
+      ...(body ? { body: Redacted.make(body) } : {}),
+    },
+    readReply(name),
+  );
 
 const json = { "Content-Type": "application/json" };
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -119,7 +120,10 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 export const makeAudiobookshelf = Effect.fnUntraced(function* (network: NetworkService) {
   const lock = yield* Semaphore.make(1);
   const send = (...args: Parameters<typeof request>) =>
-    request(...args).pipe(Effect.provideService(Network, network));
+    request(...args).pipe(
+      Effect.provideService(Network, network),
+      Effect.annotateLogs({ source: "books-and-shows" }),
+    );
 
   let account:
     | {

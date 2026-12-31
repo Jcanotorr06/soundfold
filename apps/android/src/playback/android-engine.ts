@@ -12,6 +12,7 @@ import {
   type PlaybackStart,
   type PlayerEvent,
   PlayerFailure,
+  playerFailure,
   type PlayerSnapshot,
   type RemoteCommand,
   type Repeat,
@@ -92,7 +93,8 @@ const UNREACHABLE = "http://localhost:9/";
 /** The library doesn't try again when a file is missing. */
 const MISSING = "file:///soundfold/missing";
 
-const failure = (reason: PlayerFailure["reason"]) => new PlayerFailure({ reason });
+const failure = playerFailure;
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 interface List {
   readonly items: ReadonlyArray<PlaybackItem>;
@@ -577,30 +579,45 @@ export async function startAndroidEngine(
     look();
   }
 
+  /** A failure of what Android loads ahead has to say so. */
+  const failureOf = (entry: Entry | undefined, { reason, detail }: PlayerFailure) =>
+    new PlayerFailure({
+      reason,
+      ...(detail && { detail }),
+      ...(entry && entry !== entries[index] && { item: entry.item }),
+    });
+
   async function findReason(): Promise<PlayerFailure> {
     const error = getPlaybackError();
+    const said = error && `${error.code}: ${error.message}`;
     // The one that failed to load may be the next one, which Android loads ahead.
     const failed = [entries[index], entries[nextIndex() ?? index]].find(
       (entry) => entry?.found instanceof PlayerFailure,
     );
-    if (failed?.found instanceof PlayerFailure) return failed.found;
+    if (failed?.found instanceof PlayerFailure) return failureOf(failed, failed.found);
     switch (error?.kind) {
       case "offline":
       case "unreachable":
       case "server-error":
       case "stalled":
-        return failure("connection");
+        return failure("connection", said);
       case "not-found":
-        return failure("media-missing");
+        return failure("media-missing", said);
       case "rejected":
       case "unplayable":
       case "unknown":
       case undefined: {
-        const file = entries[(isAtJoin() ? nextIndex() : undefined) ?? index]?.found;
-        if (!file || file instanceof PlayerFailure) return failure("unavailable");
+        const entry = entries[(isAtJoin() ? nextIndex() : undefined) ?? index];
+        const file = entry?.found;
+        if (!file || file instanceof PlayerFailure)
+          return failureOf(entry, failure("unavailable", said));
         return ask(file).then(
-          () => failure("unsupported-media"),
-          (reason: unknown) => (reason instanceof PlayerFailure ? reason : failure("unavailable")),
+          () => failureOf(entry, failure("unsupported-media", said)),
+          (reason: unknown) =>
+            failureOf(
+              entry,
+              reason instanceof PlayerFailure ? reason : failure("unavailable", said),
+            ),
         );
       }
     }
@@ -687,7 +704,8 @@ export async function startAndroidEngine(
       };
     } catch (error) {
       if (signal.aborted) return { path: UNREACHABLE };
-      entry.found = error instanceof PlayerFailure ? error : failure("unavailable");
+      entry.found =
+        error instanceof PlayerFailure ? error : failure("unavailable", messageOf(error));
       return { path: entry.found.reason === "connection" ? UNREACHABLE : MISSING };
     } finally {
       look();

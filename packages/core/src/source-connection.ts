@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { logOperation } from "./observability.ts";
+import { logOperation, logProblem } from "./observability.ts";
 import type { Medium } from "./player.ts";
 import { SourceFailure, type SourceAccountConnection, type SourceSignIn } from "./sources.ts";
 import {
@@ -177,6 +177,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     else libraryProblems.delete(library);
     Queue.offerUnsafe(wake, undefined);
   };
+  const noteProblem = (error: SourceFailure) =>
+    Effect.annotateLogs(logProblem("source.check", { error }), { source: kind });
   yield* Effect.addFinalizer(() => Effect.ignore(source.disconnect));
 
   const deviceStorage = "local" in persistence ? persistence.local : persistence.localStatus;
@@ -213,16 +215,17 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       Effect.flatMap((stored) => device.write(kind, Redacted.make(stored))),
     );
 
-  const rejectSignIn = (details: SourceDetails) => {
+  const rejectSignIn = Effect.fnUntraced(function* (details: SourceDetails) {
     const { source: current, reachability } = store.getState();
-    if (current === details) {
-      store.setState({
-        source: undefined,
-        remembered: details,
-        reachability: { ...reached(reachability?.lastReached), failure: "sign-in-required" },
-      });
-    }
-  };
+    if (current !== details) return;
+    store.setState({
+      source: undefined,
+      remembered: details,
+      reachability: { ...reached(reachability?.lastReached), failure: "sign-in-required" },
+    });
+    // A server also rejects a session that only has to be renewed, so its reply alone says little.
+    yield* noteProblem(new SourceFailure({ reason: "sign-in-required" }));
+  });
 
   const noAnswer = () => new SourceFailure({ reason: isOnline() ? "unreachable" : "offline" });
   const check = source.checkReachability.pipe(
@@ -232,6 +235,9 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       duration: quietFor,
       orElse: () => Effect.fail(noAnswer()),
     }),
+    Effect.tapError((error) =>
+      error.reason === "sign-in-required" ? Effect.void : noteProblem(error),
+    ),
   );
 
   const keep = (details: SourceDetails) =>
@@ -241,9 +247,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
         if (source.maintainSession) {
           yield* source.maintainSession.pipe(
             Effect.catch(({ reason }) =>
-              Effect.sync(() => {
-                if (reason === "sign-in-required") rejectSignIn(details);
-              }),
+              reason === "sign-in-required" ? rejectSignIn(details) : Effect.void,
             ),
             Effect.forkScoped,
           );
@@ -284,7 +288,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
             delay = 1000;
           } else {
             if (reason === "sign-in-required") {
-              rejectSignIn(details);
+              yield* rejectSignIn(details);
               return;
             }
             const first = before?.failure === undefined;
@@ -398,6 +402,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
         }),
       ),
     ).pipe(
+      Effect.annotateLogs({ source: kind }),
       Effect.forkIn(scope),
       Effect.flatMap(Fiber.join),
       Effect.catchCauseIf(Cause.hasInterruptsOnly, () =>

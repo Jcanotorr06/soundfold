@@ -1,10 +1,11 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import { startBookmarks } from "./bookmarks.ts";
 import { startListening } from "./listening.ts";
-import { logOperation } from "./observability.ts";
+import { logOperation, logProblem } from "./observability.ts";
 import {
   defaultSkips,
   isSpoken,
@@ -42,6 +43,8 @@ function withSource<S, A>(
     : Effect.fail(new SourceMissing({ source: kind }));
 }
 
+const kindOfMedium = { music: "track", audiobook: "book", podcast: "episode" } as const;
+
 const missingSpoken = Effect.fail(new SourceMissing({ source: "books-and-shows" }));
 
 function mediaFailure(failure: SourceMissing | SourceFailure) {
@@ -74,8 +77,12 @@ const queueSharingOf = (source: typeof MusicSource.Service): QueueSharing | unde
     : undefined;
 };
 
-const playerAction = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
-  logOperation(`command.player.${name}`, action);
+const playerAction = <Value>(
+  name: string,
+  action: Effect.Effect<Value, PlayerFailure>,
+  /** What the listener chose. */
+  item?: { readonly kind: "track" | "book" | "episode"; readonly id: string },
+) => logOperation(`command.player.${name}`, action, () => ({ item }));
 
 /**
  * Start once in the app's scope. Either Source may be absent at startup. Closing the scope pauses what is
@@ -168,13 +175,24 @@ export const startCore = Effect.gen(function* () {
     player: {
       playAlbum: (...album: Parameters<typeof playTracks>) =>
         playerAction("play-album", playTracks(...album)),
-      playTracks: (tracks: Parameters<typeof playTracks>[0], index: number) =>
-        playerAction("play-tracks", playTracks(tracks, index)),
+      playTracks: (tracks: Parameters<typeof playTracks>[0], index: number) => {
+        const chosen = tracks[index];
+        return playerAction(
+          "play-tracks",
+          playTracks(tracks, index),
+          chosen && { kind: "track", id: chosen.id },
+        );
+      },
       playShuffled: (tracks: Parameters<typeof playShuffled>[0]) =>
         playerAction("play-shuffled", playShuffled(tracks)),
-      playBook: (id: string) => playerAction("play-book", playSpoken({ kind: "book", id })),
-      playEpisode: (id: string) =>
-        playerAction("play-episode", playSpoken({ kind: "episode", id })),
+      playBook: (id: string) => {
+        const book = { kind: "book", id } as const;
+        return playerAction("play-book", playSpoken(book), book);
+      },
+      playEpisode: (id: string) => {
+        const episode = { kind: "episode", id } as const;
+        return playerAction("play-episode", playSpoken(episode), episode);
+      },
       markFinished: (item: SpokenItem, finished: boolean) =>
         playerAction("mark-finished", markFinished(item, finished)),
       setShowSpeed: (showId: string, speed: number) =>
@@ -281,6 +299,19 @@ export const startCore = Effect.gen(function* () {
     }
   }
 
+  /** The one place that keeps what a player said, because the names that could be in it are known here. */
+  const logPlaybackFailure = (error: PlayerFailure) => {
+    const item = error.item ?? listening.state.getState().player.item;
+    return logProblem("player.failed", {
+      error,
+      item: item && { kind: kindOfMedium[item.medium], id: item.id },
+      detail: error.detail && {
+        message: Redacted.value(error.detail),
+        hide: item ? [item.title, item.secondLine ?? ""] : [],
+      },
+    });
+  };
+
   yield* Stream.runForEach(updates, (event) => {
     switch (event.type) {
       case "state":
@@ -288,7 +319,10 @@ export const startCore = Effect.gen(function* () {
       case "sleep-timer":
         return listening.showSleepTimer(event.timer);
       case "failure":
-        return Effect.sync(() => listening.fail(event.error));
+        return Effect.andThen(
+          logPlaybackFailure(event.error),
+          Effect.sync(() => listening.fail(event.error)),
+        );
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
         return remote(event.command).pipe(

@@ -314,6 +314,7 @@ export function makeLibraryViews(
         tracksByAlbum ??= groupTracks();
         return album && withTracks(album, tracksByAlbum.get(id) ?? []);
       }),
+    track: tracks.get,
     /** An artist with their albums, the newest first. */
     artist,
     /** A genre with its albums, by name. */

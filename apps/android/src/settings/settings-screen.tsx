@@ -73,7 +73,8 @@ export function SettingsScreen() {
       <DeviceName change={change} />
       <SourceSettings />
       {!saved && <NotSaved />}
-      <View className="mt-section">
+      <View className="mt-section gap-3">
+        <ButtonLink href="/settings/diagnostics" text={t`Diagnostics`} look="secondary" />
         <ButtonLink href="/settings/about" text={t`About`} look="secondary" />
       </View>
     </Screen>

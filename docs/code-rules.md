@@ -77,7 +77,9 @@ T3 Code leaves `exactOptionalPropertyTypes` out of its mobile app. It is on in `
 
 ### Logging
 
-Log through Effect's logger, with a named span around each command and server request. Wrap passwords, tokens and keys in `Redacted`, so that they can't be printed. Nothing leaves the device by default. [Failures and diagnostics](failures-and-diagnostics.md#what-may-be-written-to-it) sets what an entry may hold, how long it is kept and what an export removes.
+Log through Effect's logger, with a named span around each command and server request. Wrap passwords, tokens and keys in `Redacted`, so that they can't be printed. Nothing leaves the device by default.
+
+A command or request that fails is written to the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) by itself, because `requestServer` and `logOperation` do it. The command hook notes a failure that neither of them saw, but can't name the command. For a problem that no failure carries, such as a malformed item, use `logProblem` in `packages/core/src/observability.ts`. Ordinary log messages never reach the record. [Failures and diagnostics](failures-and-diagnostics.md#what-may-be-written-to-it) sets what an entry may hold, how long it is kept and what an export removes.
 
 ## State and React
 

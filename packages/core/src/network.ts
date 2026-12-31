@@ -3,6 +3,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { logOperation } from "./observability.ts";
+import { SourceFailure } from "./sources.ts";
 
 export class NetworkFailure extends Data.TaggedError("NetworkFailure")<{
   readonly reason: "offline" | "unreachable" | "untrusted-certificate";
@@ -15,24 +16,40 @@ export type NetworkRequest = {
   readonly body?: Redacted.Redacted;
 };
 
+/** @public */
+export type ServerReply = { readonly status: number; readonly body: unknown };
+
 export interface NetworkService {
-  readonly fetch: (request: NetworkRequest) => Effect.Effect<
-    {
-      readonly status: number;
-      readonly body: unknown;
-    },
-    NetworkFailure
-  >;
+  readonly fetch: (request: NetworkRequest) => Effect.Effect<ServerReply, NetworkFailure>;
 }
 
 export const Network = Context.Service<NetworkService>("@soundfold/core/Network");
 
-/** The caller supplies a static operation name and decodes the response with Schema. */
-export const requestServer = (name: string, request: NetworkRequest) =>
-  logOperation(
-    `server.${name}`,
-    Network.use((network) => network.fetch(request)),
-  );
+/**
+ * The caller supplies a static operation name, and says what the reply means. Both a server that can't be
+ * reached and a reply that `read` rejects go into the diagnostics record.
+ */
+export const requestServer = <A>(
+  name: string,
+  request: NetworkRequest,
+  read: (reply: ServerReply) => Effect.Effect<A, SourceFailure>,
+) =>
+  Effect.suspend(() => {
+    let status: number | undefined;
+    return logOperation(
+      `server.${name}`,
+      Network.use((network) => network.fetch(request)).pipe(
+        Effect.mapError(({ reason }) => new SourceFailure({ reason })),
+        Effect.tap((reply) =>
+          Effect.sync(() => {
+            ({ status } = reply);
+          }),
+        ),
+        Effect.flatMap(read),
+      ),
+      () => ({ status }),
+    );
+  });
 
 type FetchRequest = (
   address: string,
@@ -59,34 +76,32 @@ export function makeFetchNetwork(
 ): NetworkService {
   return {
     fetch: (request) =>
-      Effect.callback<{ readonly status: number; readonly body: unknown }, NetworkFailure>(
-        (resume) => {
-          const { response, cancel } = fetch(Redacted.value(request.url), {
-            method: request.method,
-            ...(request.headers ? { headers: Redacted.value(request.headers) } : {}),
-            ...(request.body ? { body: Redacted.value(request.body) } : {}),
-            redirect: "error",
-            credentials: "omit",
-            cache: "no-store",
-          });
-          void response.then(
-            (reply) => {
-              const { status } = reply;
-              if (status !== 200) {
-                cancel();
-                resume(Effect.succeed({ status, body: undefined }));
-                return;
-              }
-              void reply.json().then(
-                (body) => resume(Effect.succeed({ status, body })),
-                () => resume(Effect.succeed({ status, body: undefined })),
-              );
-            },
-            (cause) => resume(Effect.fail(new NetworkFailure({ reason: classify(cause) }))),
-          );
-          return Effect.sync(cancel);
-        },
-      ).pipe(
+      Effect.callback<ServerReply, NetworkFailure>((resume) => {
+        const { response, cancel } = fetch(Redacted.value(request.url), {
+          method: request.method,
+          ...(request.headers ? { headers: Redacted.value(request.headers) } : {}),
+          ...(request.body ? { body: Redacted.value(request.body) } : {}),
+          redirect: "error",
+          credentials: "omit",
+          cache: "no-store",
+        });
+        void response.then(
+          (reply) => {
+            const { status } = reply;
+            if (status !== 200) {
+              cancel();
+              resume(Effect.succeed({ status, body: undefined }));
+              return;
+            }
+            void reply.json().then(
+              (body) => resume(Effect.succeed({ status, body })),
+              () => resume(Effect.succeed({ status, body: undefined })),
+            );
+          },
+          (cause) => resume(Effect.fail(new NetworkFailure({ reason: classify(cause) }))),
+        );
+        return Effect.sync(cancel);
+      }).pipe(
         Effect.timeoutOrElse({
           duration: "15 seconds",
           orElse: () => Effect.fail(new NetworkFailure({ reason: "unreachable" })),

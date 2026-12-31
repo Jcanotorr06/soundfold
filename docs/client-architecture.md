@@ -54,6 +54,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
 | Storage | Each client | Saving and loading the library copy, Places, pending edits, settings and the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
+| Run mark | The core, in Storage. The browser app keeps its own | Whether the app is in use, for the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
 | Cover store | Each client | Fetching the images of covers, keeping them on the device, and giving each one a local address that a screen can show and read colors from |
 | Secure storage | Each client, as set out in [Connecting Sources](connecting-sources.md#signing-in) | Credentials only |
 | Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
@@ -79,7 +80,7 @@ The browser development server exposes `/core-development`. On Android, open `so
 
 ### Stored data
 
-[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none.
+[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none. The browser keeps one mark outside of it, in `localStorage`: that the app is in use, which tells the next start whether [it closed unexpectedly](failures-and-diagnostics.md#the-diagnostics-record). A page that is closing can still change that, but not a database.
 
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.

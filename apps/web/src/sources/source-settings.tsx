@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SourceKind } from "@soundfold/core";
+import type { SourceKind, SourceStatus } from "@soundfold/core";
 import { sourceSettingsStatus } from "@soundfold/text";
 import { useState } from "react";
 
@@ -18,6 +18,23 @@ export function SourceSettings() {
       <Source kind="music" />
       <Source kind="books-and-shows" />
     </section>
+  );
+}
+
+/** Whether the Source can be reached, and when it last was. */
+export function SourceState({
+  kind,
+  state,
+}: {
+  readonly kind: SourceKind;
+  readonly state: SourceStatus;
+}) {
+  const { message, last } = sourceSettingsStatus(kind, state, window.location.origin);
+  return (
+    <div className="text-body text-muted-foreground">
+      <p aria-live="polite">{message}</p>
+      <p>{last}</p>
+    </div>
   );
 }
 
@@ -48,8 +65,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       )}
       {status && (
         <div className="mt-2 text-body text-muted-foreground">
-          <p aria-live="polite">{status.message}</p>
-          <p>{status.last}</p>
+          <SourceState kind={kind} state={state} />
           {status.edits && <p>{status.edits}</p>}
           {status.positions && <p>{status.positions}</p>}
         </div>

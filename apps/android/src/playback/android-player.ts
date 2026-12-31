@@ -6,6 +6,7 @@ import {
   type PlayerService,
   type RemoteCommand,
   logOperation,
+  logProblem,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
@@ -112,8 +113,8 @@ export const makeAndroidPlayer = Effect.fnUntraced(function* (
           ...plan,
           resolve: async (item, signal) => {
             // The engine gives up a mistake of our own like any failure, so it is noted here.
-            const media = Effect.tapDefect(plan.resolve(item), () =>
-              Effect.logError("player.resolve"),
+            const media = Effect.tapDefect(plan.resolve(item), (error) =>
+              logProblem("player.resolve", { error }),
             );
             const result = await run(Effect.result(media), { signal });
             if (Result.isFailure(result)) throw result.failure;

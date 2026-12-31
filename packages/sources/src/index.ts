@@ -10,6 +10,7 @@ import {
   type QueueSharing,
   type SourceAccountConnection,
   type NetworkService,
+  type ServerReply,
   type SourceSignIn,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
@@ -27,6 +28,7 @@ import {
 } from "./navidrome-library.ts";
 import { makePlaylists, type PlaylistEndpoint, playlistReply } from "./navidrome-playlists.ts";
 import { makeQueueSharing, type QueueEndpoint, queueReply } from "./navidrome-queue.ts";
+import { logMalformed } from "./read-items.ts";
 import { resolveTrack, type StreamEndpoint, streamReply } from "./navidrome-stream.ts";
 
 const Starred = Schema.Array(Schema.Unknown);
@@ -131,9 +133,42 @@ const authenticate = (credentials: Credentials) =>
     ? Effect.succeed({ apiKey: credentials.key })
     : passwordParams(credentials);
 
+type Endpoint = "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | SignedInEndpoint;
+
+/** Navidrome answers "200 OK" with a document that says what went wrong. */
+const readReply = (endpoint: Endpoint, isSignedIn: boolean) =>
+  Effect.fnUntraced(function* ({ status, body }: ServerReply) {
+    const editing = endpoint === "star" || endpoint === "unstar" || endpoint === "updatePlaylist";
+    if (status === 401 || (status === 403 && !editing)) {
+      return yield* fail(isSignedIn ? "sign-in-required" : "refused");
+    }
+    if (editing && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      return yield* fail("refused");
+    }
+    if (status >= 500 || status === 408 || status === 429) return yield* fail("server-error");
+    if (status !== 200) return yield* fail("invalid-reply");
+    const decoded = yield* Schema.decodeUnknownEffect(Reply)(body).pipe(
+      Effect.mapError(() => fail("invalid-reply")),
+    );
+    const result = decoded["subsonic-response"];
+    if (!supported(result.serverVersion)) return yield* fail("unsupported-version");
+    if (result.status === "failed") {
+      const code = result.error?.code;
+      if (code === 70) return yield* fail("missing");
+      if (editing && (code === 10 || code === 20 || code === 30 || code === 50 || code === 60))
+        return yield* fail("refused");
+      return yield* fail(
+        code === 40 || code === 41 || code === 43 || code === 44 || code === 50
+          ? "sign-in-required"
+          : "server-error",
+      );
+    }
+    return result;
+  });
+
 const request = Effect.fnUntraced(function* (
   address: string,
-  endpoint: "getOpenSubsonicExtensions" | "ping" | "tokenInfo" | SignedInEndpoint,
+  endpoint: Endpoint,
   credentials?: Credentials,
   params: Params = {},
   body?: string,
@@ -141,7 +176,7 @@ const request = Effect.fnUntraced(function* (
   const path = `${address}/rest/${endpoint}`;
   const auth = credentials && (yield* authenticate(credentials));
   const sent = auth && { ...client, ...auth, ...params };
-  const reply = yield* requestServer(
+  return yield* requestServer(
     `navidrome.${endpoint}`,
     sent
       ? {
@@ -155,40 +190,17 @@ const request = Effect.fnUntraced(function* (
           body: Redacted.make(body ?? form(sent)),
         }
       : { url: Redacted.make(`${path}?${form(client)}`), method: "GET" },
-  ).pipe(Effect.mapError(({ reason }) => fail(reason)));
-  const { status } = reply;
-  const editing = endpoint === "star" || endpoint === "unstar" || endpoint === "updatePlaylist";
-  if (status === 401 || (status === 403 && !editing)) {
-    return yield* fail(credentials ? "sign-in-required" : "refused");
-  }
-  if (editing && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-    return yield* fail("refused");
-  }
-  if (status >= 500 || status === 408 || status === 429) return yield* fail("server-error");
-  if (status !== 200) return yield* fail("invalid-reply");
-  const decoded = yield* Schema.decodeUnknownEffect(Reply)(reply.body).pipe(
-    Effect.mapError(() => fail("invalid-reply")),
+    readReply(endpoint, credentials !== undefined),
   );
-  const result = decoded["subsonic-response"];
-  if (!supported(result.serverVersion)) return yield* fail("unsupported-version");
-  if (result.status === "failed") {
-    const code = result.error?.code;
-    if (code === 70) return yield* fail("missing");
-    if (editing && (code === 10 || code === 20 || code === 30 || code === 50 || code === 60))
-      return yield* fail("refused");
-    return yield* fail(
-      code === 40 || code === 41 || code === 43 || code === 44 || code === 50
-        ? "sign-in-required"
-        : "server-error",
-    );
-  }
-  return result;
 });
 
 /** Connects through Navidrome's public OpenSubsonic endpoints. Library and playback build on this connection. */
 export const makeNavidrome = (network: NetworkService) => {
   const send = (...args: Parameters<typeof request>) =>
-    request(...args).pipe(Effect.provideService(Network, network));
+    request(...args).pipe(
+      Effect.provideService(Network, network),
+      Effect.annotateLogs({ source: "music" }),
+    );
   return Effect.sync(() => {
     let connected: { readonly address: string; readonly session: Redacted.Redacted } | undefined;
     const signedIn = Effect.suspend(() => {
@@ -228,9 +240,7 @@ export const makeNavidrome = (network: NetworkService) => {
           if (Option.isSome(decoded)) items.push({ kind, id: decoded.value.id });
           else {
             unreadable.add(kind);
-            yield* Effect.logWarning("skipped a malformed favourite").pipe(
-              Effect.annotateLogs({ kind }),
-            );
+            yield* logMalformed(`favourite ${kind}`, undefined);
           }
         }
       }

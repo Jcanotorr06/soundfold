@@ -1,13 +1,16 @@
 import {
+  accountWords,
   BooksAndShowsSource,
   deviceNameOf,
   SpokenOnDevice,
   followSourceRetries,
+  makeDiagnostics,
   makeFetchNetwork,
   makeHome,
   makeNotices,
   makeSearch,
   makeSettings,
+  noStorage,
   MusicOnDevice,
   MusicSource,
   Player,
@@ -30,6 +33,7 @@ import { browserName } from "./browser-name.ts";
 import { openBrowserCovers } from "./library/browser-covers.ts";
 import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance } from "./settings/show-appearance.ts";
+import { openRunMark } from "./storage/run-mark.ts";
 
 const parse = (address: string) => new URL(address);
 const isOnline = () => navigator.onLine;
@@ -37,6 +41,9 @@ const isOnline = () => navigator.onLine;
 /** Lasts as long as the page. */
 const page = Scope.makeUnsafe();
 import.meta.hot?.dispose(() => Effect.runPromise(Scope.close(page, Exit.void)));
+
+/** Keeps what goes wrong, for Settings → Diagnostics. */
+export const diagnostics = Effect.runSync(makeDiagnostics);
 
 /** Decides what the strip above the bottom bar shows. */
 export const notices = Effect.runSync(Scope.provide(makeNotices, page));
@@ -50,7 +57,7 @@ export const defaultDeviceName = browserName(navigator.userAgent);
 export const activeTab = Effect.runSync(
   makeActiveTab(
     (storage) => settings.open.pipe(Effect.provideService(Storage, storage)),
-    (storage) =>
+    (storage, tookOver) =>
       Effect.gen(function* () {
         const network = makeFetchNetwork(
           (address, options) => {
@@ -83,6 +90,15 @@ export const activeTab = Effect.runSync(
           persistence,
           isOnline,
         );
+        yield* diagnostics.open(
+          storage,
+          () => [
+            ...accountWords([music.state, spoken.state]),
+            deviceNameOf(settings.state.getState(), defaultDeviceName),
+          ],
+          // Without storage, tabs run side by side, and would take each other's mark for a crash.
+          storage === noStorage ? undefined : openRunMark(tookOver),
+        );
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
           storage,
           openCovers: openBrowserCovers("covers"),
@@ -101,7 +117,9 @@ export const activeTab = Effect.runSync(
         let bookmarks: RunningCore["bookmarks"];
         let upNext: RunningCore["upNext"];
         // Side by side, so that neither waits for the other.
+        const runNow = Effect.runSyncWith(yield* Effect.context());
         const visibility = () => {
+          runNow(diagnostics.setForeground(!document.hidden));
           void runLibrary(musicLibrary.setForeground(!document.hidden));
           void runLibrary(booksAndShows.setForeground(!document.hidden));
           if (bookmarks) void runLibrary(bookmarks.setForeground(!document.hidden));
@@ -119,14 +137,18 @@ export const activeTab = Effect.runSync(
           void runLibrary(music.checkAgain);
           void runLibrary(spoken.checkAgain);
         };
+        // The browser doesn't wait for anything once the page goes.
+        const leave = () => runNow(diagnostics.leave);
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             document.addEventListener("visibilitychange", visibility);
+            window.addEventListener("pagehide", leave);
             window.addEventListener("online", connectionChanged);
             window.addEventListener("offline", connectionChanged);
             window.addEventListener("focus", refresh);
             return () => {
               document.removeEventListener("visibilitychange", visibility);
+              window.removeEventListener("pagehide", leave);
               window.removeEventListener("online", connectionChanged);
               window.removeEventListener("offline", connectionChanged);
               window.removeEventListener("focus", refresh);
@@ -134,6 +156,7 @@ export const activeTab = Effect.runSync(
           }),
           (stop) => Effect.sync(stop),
         );
+        yield* diagnostics.setForeground(!document.hidden);
         yield* musicLibrary.setForeground(!document.hidden);
         const player = yield* makeWebPlayer;
         const run = Effect.runForkWith(yield* Effect.context<Scope.Scope>());
@@ -167,6 +190,7 @@ export const activeTab = Effect.runSync(
             notices,
           }),
         );
+        yield* diagnostics.followPlaying(core.state);
         retryProgress = core.commands.booksAndShows.retryProgress;
         bookmarks = core.bookmarks;
         upNext = core.upNext;
@@ -192,4 +216,4 @@ export const activeTab = Effect.runSync(
   ).pipe(Scope.provide(page)),
 );
 
-export const startApp = () => Effect.runPromise(activeTab.open);
+export const startApp = () => Effect.runPromise(diagnostics.record(activeTab.open));
