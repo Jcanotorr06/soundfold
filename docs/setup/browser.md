@@ -1,6 +1,6 @@
 # Run Soundfold in your browser
 
-Use Soundfold with [Navidrome](https://www.navidrome.org/) 0.65.0 or later for music, and [Audiobookshelf](https://www.audiobookshelf.org/) 3.0.0 or later for audiobooks and podcasts. You can connect either server or both. You only need to set up the servers you use.
+Connect [Navidrome](https://www.navidrome.org/) for music and [Audiobookshelf](https://www.audiobookshelf.org/) for audiobooks and podcasts. Check the [required server versions](../connecting-sources.md#signing-in), then set up the servers you use.
 
 ## Serve the app
 
@@ -34,13 +34,15 @@ Run `caddy run --config Caddyfile --adapter caddyfile` from the folder holding t
 
 ## Make your servers reachable
 
-The browser connects directly to the server addresses you enter. Open each address on the device where you will use Soundfold to check that it can reach the server and trusts its certificate. Servers can stay on your private network. The device must be on that network or connected through your VPN, and it must be able to resolve any private server hostnames. If the browser asks whether Soundfold may access your local network, allow it for your Soundfold site.
+Open each server address on the device where you will use Soundfold to check that it can reach the server and trusts its certificate. Servers can stay on your private network. The device must be on that network or connected through your VPN, and it must be able to resolve any private server hostnames. If the browser asks whether Soundfold may access your local network, allow it for your Soundfold site. [Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access)
 
-When you open Soundfold over HTTPS, use HTTPS addresses with trusted certificates for both servers, even on a private network. A reverse proxy can serve HTTPS to the browser while reaching the server over HTTP on the same machine. With `http://localhost:5173`, you can also use a server's local HTTP address. Soundfold asks you to confirm that address.
+When you open Soundfold over HTTPS, use HTTPS addresses with trusted certificates for both servers, even on a private network. A reverse proxy can serve HTTPS to the browser while reaching the server over HTTP on the same machine. With `http://localhost:5173`, you can also use a server's local HTTP address. Soundfold asks you to confirm that address. [Mixed content](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content)
+
+If you already use a private certificate authority, issue a certificate for each HTTPS hostname and make sure each listening device trusts that authority. With Caddy, supply the certificate and private key in the relevant site block using `tls /path/to/fullchain.pem /path/to/private-key.pem`. Open each site from the listening device to verify that the browser accepts its certificate. [Caddy TLS configuration](https://caddyserver.com/docs/caddyfile/directives/tls)
 
 ### Navidrome
 
-Use the address where you normally open Navidrome, including any path prefix you configured. Navidrome already allows browser requests from other origins to its `/rest/` endpoints. If you use a reverse proxy, forward the path and query string and pass through the response headers on API and audio requests. Use one set of cross-origin headers from Navidrome.
+Use the address where you normally open Navidrome, including any path prefix you configured. If you use a reverse proxy, forward the path and query string and pass through Navidrome's response headers on API and audio requests. [Navidrome's cross-origin support](../connecting-sources.md#server-access-from-the-browser-app)
 
 For example, if Caddy and Navidrome run on the same machine and Navidrome listens on port 4533, a dedicated HTTPS hostname can use this block. Substitute your hostname and upstream address.
 
@@ -56,7 +58,7 @@ In Navidrome, open **Players & API keys** and create a key for this Soundfold in
 
 1. Sign in to Audiobookshelf as an administrator. Open **Settings → General**, then find **Allowed CORS Origins** under **Security**. This is the `allowedOrigins` server setting.
 2. Add the exact Soundfold origin from the address bar, including its scheme and any non-default port. Examples are `http://localhost:5173` and `https://soundfold.example.com`. Add each origin you use as its own entry. Leave out the page path and trailing slash. If Soundfold shows an origin in its connection error, you can copy it from there.
-3. For a cross-origin connection to Audiobookshelf 3.0.0 or 3.0.1, configure your reverse proxy to explicitly allow the `Authorization` request header. With the server's default response, a browser can accept the sign-in and then block requests for your library. These versions can also return a response cached for another origin. Apply the proxy headers only for your exact Soundfold origins so each browser receives its own origin. Keep Audiobookshelf's allowlist in place and let it answer preflight (`OPTIONS`) requests.
+3. For a cross-origin connection to Audiobookshelf 3.0.0 or 3.0.1, use the proxy headers below. Apply them only for your exact Soundfold origins. Keep Audiobookshelf's allowlist in place and let it answer preflight (`OPTIONS`) requests. [Why these versions need the proxy headers](../connecting-sources.md#server-access-from-the-browser-app)
 
 Here is the Caddy block for Audiobookshelf running on the same machine on port 13378. Replace the hostname, upstream address and origins with your own, and keep the origins in sync with `allowedOrigins`. Keep one `header Origin` line for each Soundfold origin you use. Leave the `Authorization` and `X-Refresh-Token` request headers intact when forwarding requests. Caddy forwards both by default.
 
@@ -82,8 +84,9 @@ Enter the proxy's address when connecting Audiobookshelf in Soundfold. If both t
 
 Open Soundfold and choose the server to connect. Enter the server address and sign in with your Navidrome key or password, or your Audiobookshelf username and password. To connect the other server, open **Settings**. Try a track, an audiobook and a podcast episode from the libraries you connected. If sign-in works but the books and podcasts stay empty, check the Audiobookshelf proxy headers above.
 
-When you reload Soundfold, it remembers the server addresses and account names and asks you to sign in again.
-
 ## Update the app
 
-Download the newer browser build and extract it into a fresh folder so the files all come from the same version. Point your static web server at that folder and keep the existing Soundfold URL. Reload Soundfold, sign in again and check the version under **Settings → About**. Using the same address keeps your browser's saved Soundfold data associated with the app. Keep the previous build folder until you have checked the new one.
+1. Download the newer browser build and extract it into a fresh folder.
+2. Copy any files under `assets/` from the previous build that are missing from the new folder's `assets/`. The filenames identify their contents. Tabs that are already open can still request these files until you reload them.
+3. Point your static web server at the new folder and keep the existing Soundfold URL. This keeps the browser's saved Soundfold data associated with the app.
+4. Reload Soundfold when convenient, sign in again and check the version under **Settings → About**. Keep the previous build folder until you have checked the new one. You can remove the copied assets from the new folder once the older tabs have reloaded.
