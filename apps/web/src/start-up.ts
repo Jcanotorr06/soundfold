@@ -16,6 +16,7 @@ import {
   MusicSource,
   Player,
   type RunningCore,
+  type SourceKind,
   startBooksAndShows,
   startCore,
   startMusicLibrary,
@@ -31,7 +32,7 @@ import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
 import { browserName } from "./browser-name.ts";
-import { openBrowserCovers } from "./library/browser-covers.ts";
+import { openBrowserCovers, removeBrowserCovers } from "./library/browser-covers.ts";
 import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance } from "./settings/show-appearance.ts";
 import { openRunMark } from "./storage/run-mark.ts";
@@ -77,7 +78,11 @@ export const activeTab = Effect.runSync(
         );
         const navidrome = yield* makeNavidrome(network);
         const audiobookshelf = yield* makeAudiobookshelf(network);
-        const persistence = { local: storage };
+        const persistence = {
+          local: storage,
+          removeRest: (kind: SourceKind) =>
+            Effect.andThen(removeBrowserCovers(kind), diagnostics.forgetSource(kind)),
+        };
         const music = yield* startSourceConnection(
           "music",
           navidrome,
@@ -102,8 +107,8 @@ export const activeTab = Effect.runSync(
           storage === noStorage ? undefined : openRunMark(tookOver),
         );
         const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
-          storage,
-          openCovers: openBrowserCovers("covers"),
+          storage: music.storage,
+          openCovers: openBrowserCovers("music"),
           tell: notices.show,
           clearNotice: notices.clear,
           reportPending: music.reportPending,
@@ -111,8 +116,8 @@ export const activeTab = Effect.runSync(
           settings: settings.state,
         });
         const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
-          storage,
-          openCovers: openBrowserCovers("book-covers"),
+          storage: spoken.storage,
+          openCovers: openBrowserCovers("books-and-shows"),
           reportProblem: spoken.reportLibraryProblem,
           settings: settings.state,
         });
@@ -183,7 +188,7 @@ export const activeTab = Effect.runSync(
           Effect.provideService(MusicOnDevice, {
             connection: music.state,
             covers: musicLibrary.covers,
-            storage,
+            storage: music.storage,
             settings: settings.state,
             notices,
             deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
@@ -195,7 +200,7 @@ export const activeTab = Effect.runSync(
             library: booksAndShows,
             refreshProgress: booksAndShows.refresh,
             reportPending: spoken.reportPending,
-            storage,
+            storage: spoken.storage,
             settings: settings.state,
             notices,
           }),

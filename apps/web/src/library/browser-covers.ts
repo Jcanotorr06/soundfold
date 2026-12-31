@@ -1,21 +1,37 @@
-import { CoverUnavailable, type OpenCovers } from "@soundfold/core";
+import { CoverUnavailable, type OpenCovers, type SourceKind } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
 /** For each library. At about 50 KB a cover, two of them leave the browser room for the rest. */
 const MOST = 3000;
 
+/** What the names of its caches start with. */
+const cacheKinds = {
+  music: "covers",
+  "books-and-shows": "book-covers",
+} satisfies Record<SourceKind, string>;
+
 const attempt = <A>(work: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({ try: work, catch: () => new CoverUnavailable() });
 
 const keyOf = (coverId: string) => `/covers/${encodeURIComponent(coverId)}`;
 
-/** Drops what other accounts left, and the covers that were added longest ago. */
-async function openCache(kind: string, account: string) {
-  const name = `${kind} ${account}`;
+async function dropCaches(source: SourceKind, kept?: string) {
   const names = await caches.keys();
-  const others = names.filter((other) => other.startsWith(`${kind} `) && other !== name);
-  await Promise.all(others.map((other) => caches.delete(other)));
+  const dropped = names.filter(
+    (name) => name.startsWith(`${cacheKinds[source]} `) && name !== kept,
+  );
+  await Promise.all(dropped.map((name) => caches.delete(name)));
+}
+
+/** Leaves no cover of a Source that was removed. Without a cache, there is none. */
+export const removeBrowserCovers = (source: SourceKind) =>
+  Effect.ignore(attempt(() => dropCaches(source)));
+
+/** Drops what other accounts left, and the covers that were added longest ago. */
+async function openCache(source: SourceKind, account: string) {
+  const name = `${cacheKinds[source]} ${account}`;
+  await dropCaches(source, name);
   const cache = await caches.open(name);
   const kept = await cache.keys();
   const extra = kept.slice(0, Math.max(0, kept.length - MOST));
@@ -28,9 +44,9 @@ async function openCache(kind: string, account: string) {
  * and whose colors can be read. Without a cache, as over plain HTTP, covers last until the page closes.
  * Each library keeps its own, because opening one account's covers drops those of any other.
  */
-export const openBrowserCovers = (kind: "covers" | "book-covers"): OpenCovers =>
+export const openBrowserCovers = (source: SourceKind): OpenCovers =>
   Effect.fnUntraced(function* ({ address, username }) {
-    const cache = yield* attempt(() => openCache(kind, `${username} ${address}`)).pipe(
+    const cache = yield* attempt(() => openCache(source, `${username} ${address}`)).pipe(
       Effect.orElseSucceed(() => undefined),
     );
     const shown = new Set<string>();

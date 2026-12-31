@@ -16,7 +16,7 @@ import { logOperation } from "./observability.ts";
 import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
 import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
-  accountsOf,
+  accountChangesOf,
   type ReportLibraryProblem,
   type SourceDetails,
   type SourceStatus,
@@ -284,8 +284,16 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     });
   });
 
-  yield* accountsOf(connection).pipe(
-    Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
+  const leave = Effect.sync(() => {
+    covers.forget();
+    books.leave();
+    showsLibrary.leave();
+  });
+  yield* accountChangesOf(connection).pipe(
+    Stream.switchMap((change) => {
+      if (!change) return Stream.empty;
+      return Stream.fromEffectDrain(change === "removed" ? leave : keep(change));
+    }),
     Stream.runDrain,
     Effect.forkScoped,
   );

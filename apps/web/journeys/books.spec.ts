@@ -195,7 +195,7 @@ async function openBoth(page: Page, holdBack: typeof holdBackBooks) {
   await page.goto("/");
   await signInForShell(page);
   await page.getByRole("link", { name: "Settings" }).first().click();
-  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
   await signInForBooks(page);
   await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
   await page.getByRole("link", { name: "Library" }).first().click();

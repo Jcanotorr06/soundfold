@@ -12,6 +12,10 @@ export class SourceFailure extends Data.TaggedError("SourceFailure")<{
   readonly reason:
     | "invalid-address"
     | "http-confirmation-required"
+    /** Another account than the one whose data is on this device. */
+    | "replacement-confirmation-required"
+    /** An account's data couldn't be removed from this device. */
+    | "removal-failed"
     | "offline"
     | "unreachable"
     | "untrusted-certificate"

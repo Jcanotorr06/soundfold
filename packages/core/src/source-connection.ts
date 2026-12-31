@@ -22,6 +22,7 @@ import {
   type StorageService,
   type SourceKind,
 } from "./storage.ts";
+import { makeSourceStorage } from "./source-storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
 const AddressRecord = Schema.Struct({ address: Schema.String, username: Schema.String });
@@ -61,7 +62,12 @@ export type SourceStatus = {
   readonly reachability?: Reachability;
   readonly pendingEdits?: number;
   readonly pendingPositions?: number;
+  /** Goes up each time an account's data was removed from this device. */
+  readonly removals?: number;
 };
+
+/** The account of a Source, also while it has to sign in again. */
+export const accountOf = (status: SourceStatus | undefined) => status?.source ?? status?.remembered;
 
 export const sourceCanOpenApp = (status: SourceStatus | undefined) =>
   status?.source !== undefined || status?.reachability?.failure === "sign-in-required";
@@ -85,19 +91,33 @@ const reached = (lastReached: number | undefined): Reachability => ({
   checking: false,
 });
 
-/** Each account the connection signs in to, and undefined when it is signed out. */
-export const accountsOf = (connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">) =>
-  Stream.callback<SourceDetails | undefined>((queue) =>
+/**
+ * Each account the connection signs in to, undefined when it is signed out, and "removed" when nothing of
+ * the one before may stay on the device.
+ */
+export const accountChangesOf = (
+  connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
+) =>
+  Stream.callback<SourceDetails | "removed" | undefined>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
         Queue.offerUnsafe(queue, connection.getState().source);
-        return connection.subscribe(({ source }, before) => {
-          if (source !== before.source) Queue.offerUnsafe(queue, source);
+        return connection.subscribe(({ source, removals }, before) => {
+          if (removals !== before.removals) Queue.offerUnsafe(queue, "removed");
+          if (removals === before.removals ? source !== before.source : source)
+            Queue.offerUnsafe(queue, source);
         });
       }),
       (unsubscribe) => Effect.sync(unsubscribe),
     ),
   ).pipe(Stream.changes);
+
+/** Each account the connection signs in to, and undefined when it is signed out. */
+export const accountsOf = (connection: Parameters<typeof accountChangesOf>[0]) =>
+  accountChangesOf(connection).pipe(
+    Stream.map((change) => (change === "removed" ? undefined : change)),
+    Stream.changes,
+  );
 
 type ParseAddress = (address: string) => {
   readonly protocol: string;
@@ -129,9 +149,13 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   kind: SourceKind,
   source: SourceAccountConnection,
   parse: ParseAddress,
-  persistence:
+  persistence: (
     | { readonly local: StorageService }
-    | { readonly device: SecureStorageService; readonly localStatus?: StorageService },
+    | { readonly device: SecureStorageService; readonly localStatus?: StorageService }
+  ) & {
+    /** Removes what others keep of the Source: its covers and its entries in the diagnostics record. */
+    readonly removeRest?: (kind: SourceKind) => Effect.Effect<void>;
+  },
   isOnline: () => boolean = () => true,
 ) {
   const scope = yield* Effect.scope;
@@ -182,6 +206,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   yield* Effect.addFinalizer(() => Effect.ignore(source.disconnect));
 
   const deviceStorage = "local" in persistence ? persistence.local : persistence.localStatus;
+  const own = yield* makeSourceStorage(kind, deviceStorage ?? noStorage);
   const statusStorage =
     deviceStorage &&
     (yield* openStoredData().pipe(
@@ -190,7 +215,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       Effect.map(Option.getOrUndefined),
     ));
   const local = "local" in persistence ? (statusStorage ?? noStorage) : undefined;
-  const lastCheck = statusStorage
+  let lastCheck = statusStorage
     ? Option.getOrUndefined(
         Schema.decodeUnknownOption(LastReachedRecord)(
           Option.getOrUndefined(yield* Effect.option(statusStorage.read(lastReachedKey))),
@@ -205,6 +230,9 @@ export const startSourceConnection = Effect.fnUntraced(function* (
           statusStorage.write([{ ...lastReachedKey, value: JSON.stringify({ ...details, time }) }]),
         )
       : Effect.void;
+  const savingCredentials = yield* Semaphore.make(1);
+  /** The account whose session is saved now. One that is being renewed can arrive after it was removed. */
+  let saved: SourceDetails | undefined;
   const saveOnDevice = (
     device: SecureStorageService,
     details: SourceDetails,
@@ -212,8 +240,31 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   ) =>
     Schema.encodeEffect(DeviceRecord)({ ...details, session: Redacted.value(session) }).pipe(
       Effect.mapError(() => new SecureStorageFailure({ reason: "unavailable" })),
-      Effect.flatMap((stored) => device.write(kind, Redacted.make(stored))),
+      Effect.flatMap((stored) =>
+        savingCredentials.withPermit(
+          Effect.suspend(() =>
+            saved === details
+              ? device.write(kind, Redacted.make(stored))
+              : Effect.fail(new SecureStorageFailure({ reason: "unavailable" })),
+          ),
+        ),
+      ),
     );
+
+  /** Removes what is stored of every account that this Source had, or nothing. */
+  const eraseStored = own.erase([record, lastReachedKey]).pipe(
+    // Without storage, nothing was saved either.
+    Effect.catch((error) => (statusStorage ? Effect.fail(error) : Effect.void)),
+    Effect.mapError(() => new SourceFailure({ reason: "removal-failed" })),
+    Effect.tap(() =>
+      Effect.sync(() => {
+        lastCheck = undefined;
+        pending.clear();
+        libraryProblems.clear();
+      }),
+    ),
+  );
+  const removeRest = persistence.removeRest?.(kind) ?? Effect.void;
 
   const rejectSignIn = Effect.fnUntraced(function* (details: SourceDetails) {
     const { source: current, reachability } = store.getState();
@@ -324,8 +375,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     );
 
   if (local) {
-    const saved = yield* Effect.option(local.read(record));
-    const decoded = Schema.decodeUnknownOption(BrowserRecord)(Option.getOrUndefined(saved));
+    const stored = yield* Effect.option(local.read(record));
+    const decoded = Schema.decodeUnknownOption(BrowserRecord)(Option.getOrUndefined(stored));
     if (Option.isSome(decoded)) {
       store.setState({
         remembered: decoded.value,
@@ -333,15 +384,16 @@ export const startSourceConnection = Effect.fnUntraced(function* (
       });
     }
   } else if ("device" in persistence) {
-    const saved = yield* Effect.option(persistence.device.read(kind));
-    if (Option.isNone(saved)) store.setState({ storageUnavailable: true });
-    const credential = Option.getOrUndefined(saved);
+    const stored = yield* Effect.option(persistence.device.read(kind));
+    if (Option.isNone(stored)) store.setState({ storageUnavailable: true });
+    const credential = Option.getOrUndefined(stored);
     if (credential) {
       const decoded = Schema.decodeOption(DeviceRecord)(Redacted.value(credential));
       if (Option.isSome(decoded)) {
         const { address, username, session } = decoded.value;
         const details = { address, username };
         const { device } = persistence;
+        saved = details;
         const restored = yield* Effect.option(
           source.restore(address, Redacted.make(session), (next) =>
             saveOnDevice(device, details, next),
@@ -358,50 +410,9 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     }
   }
 
-  const signIn = (raw: string, credentials: SourceSignIn, confirmedAddress?: string) =>
-    logOperation(
-      "command.sources.sign-in",
-      lock.withPermit(
-        Effect.gen(function* () {
-          if (store.getState().source) return;
-          const { address, cleartext } = yield* sourceAddress(raw, parse);
-          if (cleartext && raw !== confirmedAddress) {
-            return yield* new SourceFailure({ reason: "http-confirmation-required" });
-          }
-          let details: SourceDetails | undefined;
-          let saved = true;
-          yield* source.signIn(address, credentials, (session) =>
-            Effect.gen(function* () {
-              const username = source.accountName(session);
-              if (!username) return yield* new SecureStorageFailure({ reason: "unavailable" });
-              const account = { address, username };
-              if ("device" in persistence) {
-                yield* saveOnDevice(persistence.device, account, session);
-              } else if (local && !details) {
-                const value = yield* Schema.encodeEffect(BrowserRecord)(account).pipe(Effect.orDie);
-                saved = Option.isSome(yield* Effect.option(local.write([{ ...record, value }])));
-              }
-              details = account;
-            }),
-          );
-          if (details) {
-            const now = yield* Clock.currentTimeMillis;
-            yield* keepLastReached(details, now);
-            const before = store.getState().remembered;
-            const same = before !== undefined && isSameAccount(before, details);
-            if (!same) pending.clear();
-            libraryProblems.clear();
-            store.setState({
-              source: details,
-              remembered: details,
-              storageUnavailable: !saved,
-              reachability: reached(now),
-              ...(!same && { pendingEdits: 0, pendingPositions: 0 }),
-            });
-          }
-        }),
-      ),
-    ).pipe(
+  /** Ends even if the screen that asked for it has gone. */
+  const inScope = <A>(work: Effect.Effect<A, SourceFailure>) =>
+    lock.withPermit(work).pipe(
       Effect.annotateLogs({ source: kind }),
       Effect.forkIn(scope),
       Effect.flatMap(Fiber.join),
@@ -409,6 +420,129 @@ export const startSourceConnection = Effect.fnUntraced(function* (
         Effect.fail(new SourceFailure({ reason: "unreachable" })),
       ),
     );
+
+  const signIn = (
+    raw: string,
+    credentials: SourceSignIn,
+    confirmedAddress?: string,
+    /** The account whose data the listener agreed to lose, if this is another one. */
+    replaces?: SourceDetails,
+  ) =>
+    inScope(
+      logOperation(
+        "command.sources.sign-in",
+        Effect.gen(function* () {
+          if (store.getState().source) return;
+          const { address, cleartext } = yield* sourceAddress(raw, parse);
+          if (cleartext && raw !== confirmedAddress) {
+            return yield* new SourceFailure({ reason: "http-confirmation-required" });
+          }
+          const { remembered: before, removals = 0 } = store.getState();
+          let details: SourceDetails | undefined;
+          const outcome = { isKept: true, isReplaced: false };
+          /** Why the server's yes isn't enough. */
+          let refusal: SourceFailure | undefined;
+          const refuse = (failure: SourceFailure) => {
+            refusal = failure;
+            return new SecureStorageFailure({ reason: "unavailable" });
+          };
+          yield* source
+            .signIn(address, credentials, (session) =>
+              Effect.gen(function* () {
+                const username = source.accountName(session);
+                if (!username) return yield* new SecureStorageFailure({ reason: "unavailable" });
+                const account = details ?? { address, username };
+                if (!details && before && !isSameAccount(before, account)) {
+                  if (!replaces || !isSameAccount(before, replaces))
+                    return yield* refuse(
+                      new SourceFailure({ reason: "replacement-confirmation-required" }),
+                    );
+                  yield* Effect.mapError(eraseStored, refuse);
+                  outcome.isReplaced = true;
+                }
+                if ("device" in persistence) {
+                  saved = account;
+                  yield* saveOnDevice(persistence.device, account, session);
+                } else if (local && !details) {
+                  const value = yield* Schema.encodeEffect(BrowserRecord)(account).pipe(
+                    Effect.orDie,
+                  );
+                  outcome.isKept = Option.isSome(
+                    yield* Effect.option(local.write([{ ...record, value }])),
+                  );
+                }
+                details = account;
+              }),
+            )
+            .pipe(
+              Effect.mapError((error) => refusal ?? error),
+              // The old account's data has gone, whether or not the new one could be saved.
+              Effect.tapError(() =>
+                outcome.isReplaced
+                  ? Effect.andThen(
+                      Effect.sync(() => forgetAccount(before)),
+                      removeRest,
+                    )
+                  : Effect.void,
+              ),
+            );
+          if (!details) return;
+          // Before the new account is known, or this could remove what is already kept of it.
+          if (outcome.isReplaced) yield* removeRest;
+          const now = yield* Clock.currentTimeMillis;
+          yield* keepLastReached(details, now);
+          const same = before !== undefined && isSameAccount(before, details);
+          if (!same) pending.clear();
+          libraryProblems.clear();
+          own.use();
+          store.setState({
+            source: details,
+            remembered: details,
+            storageUnavailable: !outcome.isKept,
+            reachability: reached(now),
+            ...(!same && { pendingEdits: 0, pendingPositions: 0 }),
+            ...(outcome.isReplaced && { removals: removals + 1 }),
+          });
+        }),
+      ),
+    );
+
+  /** Leaves nothing in the state but the account, if that still has to be removed. */
+  function forgetAccount(remembered?: SourceDetails) {
+    const { storageUnavailable, removals = 0 } = store.getState();
+    store.setState(
+      { storageUnavailable, removals: removals + 1, ...(remembered && { remembered }) },
+      true,
+    );
+  }
+
+  /**
+   * Removes everything of this Source from the device, also what earlier accounts left. If that fails, the
+   * account stays, so that the listener can try again.
+   */
+  const disconnect = inScope(
+    logOperation(
+      "command.sources.disconnect",
+      Effect.gen(function* () {
+        const account = accountOf(store.getState());
+        if (!account) return;
+        yield* eraseStored;
+        const removed = yield* "device" in persistence
+          ? savingCredentials.withPermit(
+              Effect.suspend(() => {
+                saved = undefined;
+                return Effect.result(persistence.device.write(kind, undefined));
+              }),
+            )
+          : Effect.succeed(Result.succeed(undefined));
+        forgetAccount(Result.isFailure(removed) ? account : undefined);
+        yield* Effect.ignore(source.disconnect);
+        yield* removeRest;
+        if (Result.isFailure(removed))
+          return yield* new SourceFailure({ reason: "removal-failed" });
+      }).pipe(Effect.uninterruptible),
+    ),
+  );
 
   yield* accountsOf(store).pipe(
     Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
@@ -418,7 +552,10 @@ export const startSourceConnection = Effect.fnUntraced(function* (
 
   return {
     state: { subscribe: store.subscribe, getState: store.getState },
+    /** Where whatever holds data of this Source keeps it, so that Disconnect can remove all of it. */
+    storage: own.storage,
     signIn,
+    disconnect,
     retry: logOperation("command.sources.retry", checkAgain),
     checkAgain,
     reportPending,

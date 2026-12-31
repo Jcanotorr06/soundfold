@@ -82,13 +82,19 @@ export const makeCovers = Effect.fnUntraced(function* (
     return earlier ?? (yield* new CoverUnavailable());
   });
 
+  function forget() {
+    for (const address of addresses.values()) store?.release?.(address);
+    addresses.clear();
+    store = undefined;
+  }
+
   return {
     open: Effect.fnUntraced(function* (opening: Effect.Effect<CoverStore, never, Scope.Scope>) {
-      for (const address of addresses.values()) store?.release?.(address);
-      addresses.clear();
-      store = undefined;
+      forget();
       store = yield* opening;
     }),
+    /** Shows none until an account's covers are opened. */
+    forget,
     shown,
     /** Goes on trying until the cover is there. Interrupt it when nobody waits for it any more. */
     load: (coverId: string): Effect.Effect<string> =>

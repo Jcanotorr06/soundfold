@@ -27,7 +27,7 @@ A Dismissal made offline is sent later, unless the Book or Episode was played on
 - Music skips by Track and plays at 1×. Previous on the first Track goes to its start.
 - The device saves the Queue when it changes. It saves the Place on every change of Track, pause and seek, and after every 5 seconds of playing. Each save is a whole one, so the app can be killed after any of them. When it opens again, the Queue is there, paused at its Place. Resuming a saved Track continues the same pass for [counting plays](library-data.md#edits).
 - A Queue that has ended is kept too, still ended, and Play starts it over.
-- The Queue belongs to one account. Another one doesn't see it. Playing something there replaces it, and it becomes a Recent Queue that only its own account sees.
+- The Queue belongs to one account. It goes with that account's other data when the listener [disconnects it or uses another](connecting-sources.md#recovering-or-removing-a-source).
 
 ### What goes in the Queue
 

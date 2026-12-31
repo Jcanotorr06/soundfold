@@ -56,8 +56,10 @@ export function checkStorage(open: Effect.Effect<StorageService, StorageFailure,
     ]);
     yield* check((yield* storage.read(place)) === "42", "write-place");
     yield* check((yield* storage.read(edit)) === "pending", "storage-areas-are-independent");
+    yield* check((yield* storage.keys("places")).join() === "fixture", "list-records-of-one-area");
     yield* storage.write([{ ...place, value: undefined }]);
     yield* check((yield* storage.read(place)) === undefined, "remove-storage-record");
+    yield* check((yield* storage.keys("places")).length === 0, "list-no-removed-record");
     yield* check((yield* storage.read(edit)) === "pending", "remove-only-target-record");
     yield* storage.write([]);
     yield* storage.write([

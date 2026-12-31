@@ -1,4 +1,4 @@
-import { CoverUnavailable, type OpenCovers } from "@soundfold/core";
+import { CoverUnavailable, type OpenCovers, type SourceKind } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { Directory, File, Paths } from "expo-file-system";
@@ -11,9 +11,24 @@ const attempt = <A>(work: (signal: AbortSignal) => A | Promise<A>) =>
 const nameOf = (text: string) =>
   text.replace(/[^\w-]/gu, (letter) => `~${letter.codePointAt(0)?.toString(16) ?? ""}~`);
 
+const folders = {
+  music: "covers",
+  "books-and-shows": "book-covers",
+} satisfies Record<SourceKind, string>;
+const coversOf = (source: SourceKind) => new Directory(Paths.cache, folders[source]);
+
+/** Leaves no cover of a Source that was removed. */
+export const removeDeviceCovers = (source: SourceKind) =>
+  Effect.ignore(
+    attempt(() => {
+      const covers = coversOf(source);
+      if (covers.exists) covers.delete();
+    }),
+  );
+
 /** Drops what other accounts left. */
-function openFolder(kind: string, name: string) {
-  const covers = new Directory(Paths.cache, kind);
+function openFolder(source: SourceKind, name: string) {
+  const covers = coversOf(source);
   const folder = new Directory(covers, name);
   folder.create({ intermediates: true, idempotent: true });
   for (const other of covers.list()) if (other.name !== name) other.delete();
@@ -25,14 +40,14 @@ function openFolder(kind: string, name: string) {
  * keeps its own, because opening one account's covers drops those of any other.
  */
 export const openDeviceCovers =
-  (kind: "covers" | "book-covers"): OpenCovers =>
+  (source: SourceKind): OpenCovers =>
   ({ address, username }) =>
     Effect.sync(() => {
       const account = nameOf(`${username} ${address}`);
       let folder: Directory | undefined;
       let writes = 0;
       const fileOf = (coverId: string) =>
-        new File((folder ??= openFolder(kind, account)), nameOf(coverId));
+        new File((folder ??= openFolder(source, account)), nameOf(coverId));
 
       return {
         find: (coverId) =>

@@ -177,6 +177,9 @@ export async function startAudioServer(
     rejectSignIn: () => {
       isRejecting = true;
     },
+    acceptSignIn: () => {
+      isRejecting = false;
+    },
     close: async () => {
       server.closeAllConnections();
       server.close();

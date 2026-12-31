@@ -167,6 +167,12 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       openedFor = owner;
       publish(false, { status: status() });
     }),
+    /** Lets go of it, because the account was removed from this device. */
+    leave: () => {
+      copy.forget();
+      openedFor = undefined;
+      publish(true, { status: "opening", share: 0 });
+    },
     /** Goes on checking whether the copy is as the server has it. */
     check: (owner: SourceDetails) =>
       checks.run(

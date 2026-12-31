@@ -91,7 +91,9 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     if (!context || !other) throw new Error("The journey needs a second browser context.");
     const connectFromSettings = async () => {
       await other.getByRole("link", { name: "Settings" }).first().press("Enter");
-      await other.getByRole("button", { name: /Audiobookshelf$/ }).press("Enter");
+      await other
+        .getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u })
+        .press("Enter");
       await fillSignIn(other);
       await expect(other.getByText("Audiobookshelf · fixture")).toBeVisible();
     };

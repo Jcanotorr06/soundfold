@@ -13,8 +13,16 @@ import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { isPlaying, type ListeningState } from "./listening.ts";
 import { isNoted, logOperation, logProblem, Problem } from "./observability.ts";
-import type { SourceStatus } from "./source-connection.ts";
-import { Storage, type StorageChange, type StorageKey, type StorageService } from "./storage.ts";
+import { mediumOfKind } from "./medium-of-kind.ts";
+import { sourceKindOf, type SourceStatus } from "./source-connection.ts";
+import type { Medium } from "./player.ts";
+import {
+  type SourceKind,
+  Storage,
+  type StorageChange,
+  type StorageKey,
+  type StorageService,
+} from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 import { stripMessage } from "./strip-message.ts";
 
@@ -84,6 +92,22 @@ export const accountWords = (
     const host = /^https?:\/\/([^/:]+)/iu.exec(account.address)?.[1];
     return [account.username, ...(host === undefined ? [] : [host])];
   });
+
+const mediumOf = new Map<string, Medium>(Object.entries(mediumOfKind));
+/** What is only ever done with one Source, for entries that don't name it. */
+const operationsOf: Readonly<Record<SourceKind, RegExp>> = {
+  music:
+    /^(?:command\.(?:favourites|playlists|plays|queue)\.|command\.player\.(?:play-album|play-tracks|play-shuffled|resume-queue|add|move|remove|play-at|toggle-shuffle|step-repeat)$|command\.library\.read-music|notice\.(?:favourite|playlist|play-|plays-|recent-queues)|play\.|queue\.)/u,
+  "books-and-shows":
+    /^(?:command\.(?:bookmarks|up-next|spoken-progress|books-and-shows)\.|command\.player\.(?:mark-finished|resume-from-device|set-show-speed|set-auto-play|go-to-|skip-chapter|bookmark-)|command\.library\.read-(?:books|shows|notes|progress)|notice\.(?:bookmark|up-next|places-|completion-)|spoken-|show-)/u,
+};
+/** Which Source it is about, if it is about one. */
+function sourceOf({ source, item, operation }: Noted): SourceKind | undefined {
+  if (source) return source;
+  const medium = item && mediumOf.get(item.kind);
+  if (medium) return sourceKindOf(medium);
+  return (["music", "books-and-shows"] as const).find((kind) => operationsOf[kind].test(operation));
+}
 
 /** At most four bytes for any sign outside of ASCII. */
 const sizeOf = (entry: DiagnosticsEntry) =>
@@ -366,6 +390,22 @@ export const makeDiagnostics = Effect.gen(function* () {
       ),
     /** The listener closes the app. Nothing after this is unexpected, until it shows again. */
     leave: change({ leaving: true }),
+    /** Removes what is about one Source, because the listener disconnected it. */
+    forgetSource: (kind: SourceKind) =>
+      lock.withPermit(
+        Effect.gen(function* () {
+          yield* Effect.ignore(load);
+          waiting = waiting.filter(({ noted }) => sourceOf(noted) !== kind);
+          chunks = chunks.map((chunk) => {
+            const kept = chunk.entries.filter((entry) => sourceOf(entry) !== kind);
+            if (kept.length === chunk.entries.length) return chunk;
+            unsaved.add(chunk.id);
+            return makeChunk(chunk.id, kept);
+          });
+          publish();
+          yield* save;
+        }),
+      ),
     clear: logOperation(
       "command.diagnostics.clear",
       lock.withPermit(

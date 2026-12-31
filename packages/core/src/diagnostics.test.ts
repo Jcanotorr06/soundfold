@@ -142,6 +142,7 @@ it.effect("it keeps at most 5 MB, and the newest entries", () =>
     const stored = new Map<string, string>();
     const storage: StorageService = {
       read: ({ area, key }) => Effect.sync(() => stored.get(`${area}/${key}`)),
+      keys: () => Effect.succeed([]),
       write: (changes) =>
         Effect.sync(() => {
           for (const { area, key, value } of changes)
@@ -187,6 +188,7 @@ it.effect("what couldn't be saved is saved with the next entry, and Clear says w
     let full = false;
     const storage: StorageService = {
       read: inner.read,
+      keys: inner.keys,
       write: (changes: ReadonlyArray<StorageChange>) =>
         Effect.suspend(() =>
           full ? Effect.fail(new StorageFailure({ reason: "full" })) : inner.write(changes),
@@ -387,6 +389,7 @@ it.effect("no private detail of a playback error, a Source reply or a bug reache
     const record = yield* openRecord(
       {
         read: inner.read,
+        keys: inner.keys,
         write: (changes) => {
           for (const { value } of changes) if (value !== undefined) stored.push(value);
           return inner.write(changes);

@@ -334,6 +334,18 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
         latest: latest.filter((one) => one !== medium),
       };
     },
+    /** The Queue no longer comes before what was played earlier, because its account was removed. */
+    forgetMusic: () => {
+      if (last?.latest.includes("music"))
+        last = { ...last, latest: last.latest.filter((one) => one !== "music") };
+    },
+    /** Lets go of everything, because the account was removed from this device. */
+    forget: () => {
+      savedPlaces = places = [];
+      savedLast = last = undefined;
+      savedSpeeds = speeds = [];
+      savedAutoPlay = autoPlay = [];
+    },
     get: (owner: SourceDetails, item: SpokenItem): SpokenPlace | undefined =>
       places.find((place) => isSameItem(place.item, item) && isSameAccount(place, owner)),
     /** Those of one kind, by the ID of the Book or the Episode. */

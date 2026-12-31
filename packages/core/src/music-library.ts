@@ -17,7 +17,7 @@ import { startPlaylists } from "./playlists.ts";
 import { makeLibraryChecks } from "./retrying.ts";
 import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
-  accountsOf,
+  accountChangesOf,
   type ReportLibraryProblem,
   type ReportSourceWork,
   type SourceDetails,
@@ -255,8 +255,16 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
   });
 
   const checks = yield* makeLibraryChecks;
-  yield* accountsOf(connection).pipe(
-    Stream.switchMap((owner) => (owner ? Stream.fromEffectDrain(keep(owner)) : Stream.empty)),
+  const leave = Effect.sync(() => {
+    copy.forget();
+    covers.forget();
+    publish(everything, "opening");
+  });
+  yield* accountChangesOf(connection).pipe(
+    Stream.switchMap((change) => {
+      if (!change) return Stream.empty;
+      return Stream.fromEffectDrain(change === "removed" ? leave : keep(change));
+    }),
     Stream.runDrain,
     Effect.forkScoped,
   );

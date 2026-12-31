@@ -51,7 +51,7 @@ type Check = Effect.Effect<void, ContractViolation | CoverUnavailable | StorageF
 export const browserChecks: Record<string, (name: string) => Check> = {
   // The journey answers at these addresses.
   covers: (username: string) =>
-    checkCovers(openBrowserCovers("covers")({ address: "https://covers.test", username }), {
+    checkCovers(openBrowserCovers("music")({ address: "https://covers.test", username }), {
       picture: Redacted.make("https://covers.test/cover"),
       notAPicture: Redacted.make("https://covers.test/error"),
     }),

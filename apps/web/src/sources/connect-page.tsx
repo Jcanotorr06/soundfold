@@ -5,7 +5,7 @@ import type {
   SourceFailure,
   SourceKind,
 } from "@soundfold/core";
-import { sourceSignInError } from "@soundfold/text";
+import { sourceRemoval, sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "#components/ui/button.tsx";
 import { focusPage, Page } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
+import { RemovalDialog } from "./removal-dialog.tsx";
 
 const fieldClassName =
   "mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-body focus-visible:outline-2 focus-visible:outline-ring";
@@ -89,8 +90,10 @@ export function ConnectForm({
     if (!pending && failure === "http-confirmation-required") consent.current?.focus();
   }, [pending, failure]);
 
-  async function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const submit = useRef<HTMLButtonElement>(null);
+
+  /** `replaces` is the account whose data the listener agreed to remove. */
+  async function connect(replaces?: SourceDetails) {
     if (pending || !secret) return;
     if (location.protocol === "https:" && /^http:\/\//iu.test(address.trim())) {
       setHttpsRequired(true);
@@ -105,6 +108,7 @@ export function ConnectForm({
           ? { kind: "password", username, password: Redacted.make(secret) }
           : { kind: "api-key", key: Redacted.make(secret) },
         confirmedAddress,
+        replaces,
       ),
     );
     if (Result.isFailure(result)) {
@@ -118,7 +122,13 @@ export function ConnectForm({
 
   const cleartextConsent = t`I confirm that ${address} is my local server and want to connect without HTTPS.`;
   return (
-    <form className="mt-section grid max-w-md gap-5" onSubmit={(event) => void connect(event)}>
+    <form
+      className="mt-section grid max-w-md gap-5"
+      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        void connect();
+      }}
+    >
       <fieldset disabled={pending} className="grid gap-5">
         <label className="text-body">
           <Trans>Server address</Trans>
@@ -193,6 +203,7 @@ export function ConnectForm({
           </label>
         )}
         <Button
+          ref={submit}
           type="submit"
           className="justify-self-start"
           disabled={
@@ -207,6 +218,14 @@ export function ConnectForm({
           ? t`Use an HTTPS server address when Soundfold is hosted over HTTPS.`
           : failure && sourceSignInError(failure, kind, location.origin)}
       </div>
+      {failure === "replacement-confirmation-required" && (
+        <RemovalDialog
+          words={sourceRemoval(kind, connection.state.getState(), true)}
+          confirm={() => void connect(remembered)}
+          close={() => setFailure(undefined)}
+          focusAfter={submit}
+        />
+      )}
     </form>
   );
 }

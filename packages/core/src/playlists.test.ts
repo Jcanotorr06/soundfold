@@ -201,6 +201,7 @@ it.effect.each([1, 2, 3, 4, 5, 6, 7])(
       // Whatever an app that was killed does after its last save never happens.
       const storage: StorageService = {
         read: device.read,
+        keys: device.keys,
         write: (changes) =>
           Effect.suspend(() => {
             if (saves === stopAt) return Effect.fail(new StorageFailure({ reason: "unavailable" }));

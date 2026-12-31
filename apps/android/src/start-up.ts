@@ -23,6 +23,7 @@ import {
   noStorage,
   Player,
   type RunningMusicLibrary,
+  type SourceKind,
   startBooksAndShows,
   startCore,
   startMusicLibrary,
@@ -38,7 +39,7 @@ import * as Scope from "effect/Scope";
 import { AppState, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 
-import { openDeviceCovers } from "./library/device-covers.ts";
+import { openDeviceCovers, removeDeviceCovers } from "./library/device-covers.ts";
 import {
   isDeviceOnline,
   makeAndroidPlayer,
@@ -98,7 +99,12 @@ export const appOpened = Effect.runPromise(
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
     const navidrome = yield* makeNavidrome(deviceNetwork);
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
-    const persistence = { device: makeDeviceCredentials("source"), localStatus: storage };
+    const persistence = {
+      device: makeDeviceCredentials("source"),
+      localStatus: storage,
+      removeRest: (kind: SourceKind) =>
+        Effect.andThen(removeDeviceCovers(kind), diagnostics.forgetSource(kind)),
+    };
     const music = yield* startSourceConnection(
       "music",
       navidrome,
@@ -118,8 +124,8 @@ export const appOpened = Effect.runPromise(
       deviceNameOf(settings.state.getState(), defaultDeviceName),
     ]);
     const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
-      storage,
-      openCovers: openDeviceCovers("covers"),
+      storage: music.storage,
+      openCovers: openDeviceCovers("music"),
       tell: notices.show,
       clearNotice: notices.clear,
       reportPending: music.reportPending,
@@ -127,8 +133,8 @@ export const appOpened = Effect.runPromise(
       settings: settings.state,
     });
     const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
-      storage,
-      openCovers: openDeviceCovers("book-covers"),
+      storage: spoken.storage,
+      openCovers: openDeviceCovers("books-and-shows"),
       reportProblem: spoken.reportLibraryProblem,
       settings: settings.state,
     });
@@ -144,7 +150,7 @@ export const appOpened = Effect.runPromise(
       Effect.provideService(MusicOnDevice, {
         connection: music.state,
         covers: musicLibrary.covers,
-        storage,
+        storage: music.storage,
         settings: settings.state,
         notices,
         deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
@@ -156,7 +162,7 @@ export const appOpened = Effect.runPromise(
         library: booksAndShows,
         refreshProgress: booksAndShows.refresh,
         reportPending: spoken.reportPending,
-        storage,
+        storage: spoken.storage,
         settings: settings.state,
         notices,
         bookmarkTitle,

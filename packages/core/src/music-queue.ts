@@ -344,6 +344,15 @@ export const openKeptQueue = Effect.fnUntraced(function* (device: StorageService
     takeOut: (queue: RecentQueue) => {
       recent = recent.filter((other) => other !== queue);
     },
+    /** Lets go of every Queue, because the account was removed from this device. */
+    forget: () => {
+      latest = undefined;
+      saved = undefined;
+      recent = [];
+      savedRecent = recent;
+      sharing = undefined;
+      isRecentDamaged = false;
+    },
     readTracks,
     /** Takes Tracks out of an account's Recent Queues. The next save has them. */
     leaveOut: Effect.fnUntraced(function* (owner: SourceDetails, trackIds: ReadonlySet<string>) {

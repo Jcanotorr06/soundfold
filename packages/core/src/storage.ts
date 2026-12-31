@@ -25,12 +25,15 @@ export type StorageChange = StorageKey & { readonly value: string | undefined };
 
 export interface StorageService {
   readonly read: (key: StorageKey) => Effect.Effect<string | undefined, StorageFailure>;
+  /** Which records an area has, so that all that is about something can be found and removed. */
+  readonly keys: (area: StorageArea) => Effect.Effect<ReadonlyArray<string>, StorageFailure>;
   /** Apply the entire batch atomically. Undefined removes a record. */
   readonly write: (changes: ReadonlyArray<StorageChange>) => Effect.Effect<void, StorageFailure>;
 }
 /** For when the device or browser refuses storage. The app still opens, and says what isn't saved. */
 export const noStorage: StorageService = {
   read: () => Effect.fail(new StorageFailure({ reason: "unavailable" })),
+  keys: () => Effect.fail(new StorageFailure({ reason: "unavailable" })),
   write: () => Effect.fail(new StorageFailure({ reason: "unavailable" })),
 };
 export const Storage = Context.Service<StorageService>("@soundfold/core/Storage");

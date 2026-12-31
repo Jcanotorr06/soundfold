@@ -392,6 +392,13 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
         message: stoppedMessage(notice),
         ...(notice.action && { action: t`Try again` }),
       };
+    case "resume-offered": {
+      const name = sourceNameOf(notice.medium);
+      return {
+        message: t`Signed in to ${name} again. “${notice.title}” can go on.`,
+        action: t`Resume`,
+      };
+    }
   }
 }
 
@@ -404,7 +411,7 @@ function stoppedMessage({
     return t`Playback stopped, because several Tracks in a row can't be played.`;
   if (reason !== "sign-in-required")
     return playbackProblem(reason, title) ?? t`“${title}” couldn't be played.`;
-  const name = sourceName(medium === "music" ? "music" : "books-and-shows");
+  const name = sourceNameOf(medium);
   return t`${name} rejected the sign-in. Sign in again in Settings.`;
 }
 
@@ -436,6 +443,8 @@ export function notesError(reason: SourceFailure["reason"]): string {
       return t`Your server doesn't have this Episode any more.`;
     case "invalid-address":
     case "http-confirmation-required":
+    case "replacement-confirmation-required":
+    case "removal-failed":
     case "unsupported-version":
     case "credential-storage":
     case "refused":
@@ -445,6 +454,8 @@ export function notesError(reason: SourceFailure["reason"]): string {
 }
 
 const sourceName = (kind: SourceKind) => (kind === "music" ? t`Navidrome` : t`Audiobookshelf`);
+const sourceNameOf = (medium: Medium) =>
+  sourceName(medium === "music" ? "music" : "books-and-shows");
 
 /** The quiet line shown beside the saved Library. */
 export function sourceLibraryStatus(kind: SourceKind, failure: SourceFailure["reason"]): string {
@@ -464,6 +475,8 @@ export function sourceLibraryStatus(kind: SourceKind, failure: SourceFailure["re
       return t`${name} rejected the sign-in. Sign in again in Settings.`;
     case "credential-storage":
     case "http-confirmation-required":
+    case "replacement-confirmation-required":
+    case "removal-failed":
     case "invalid-address":
     case "invalid-reply":
     case "missing":
@@ -540,6 +553,8 @@ export function sourceSettingsStatus(
       break;
     case "invalid-address":
     case "http-confirmation-required":
+    case "replacement-confirmation-required":
+    case "removal-failed":
     case "missing":
     case "invalid-reply":
       message = t`${name} didn't give the expected reply. Check the server address and configuration.`;
@@ -564,6 +579,52 @@ export function sourceSettingsStatus(
   };
 }
 
+/**
+ * What the listener reads before a Source's data is removed from this device, also when another account
+ * takes its place.
+ */
+export function sourceRemoval(
+  kind: SourceKind,
+  { pendingEdits = 0, pendingPositions = 0 }: SourceStatus,
+  isReplaced = false,
+) {
+  const name = sourceName(kind);
+  return {
+    title: isReplaced ? t`Use another ${name} account?` : t`Disconnect ${name}?`,
+    action: isReplaced ? t`Use another account` : t`Disconnect ${name}`,
+    done: t`Disconnected ${name}`,
+    removes:
+      kind === "music"
+        ? t`This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes.`
+        : t`This removes your Audiobookshelf sign-in and saved library from this device, with your Places and speeds. Nothing on your server changes.`,
+    unsent: [
+      ...(pendingEdits > 0
+        ? [
+            plural(pendingEdits, {
+              one: "# edit hasn't been sent to your server and will be lost.",
+              other: "# edits haven't been sent to your server and will be lost.",
+            }),
+          ]
+        : []),
+      ...(pendingPositions > 0
+        ? [
+            plural(pendingPositions, {
+              one: "# position hasn't been sent to your server and will be lost.",
+              other: "# positions haven't been sent to your server and will be lost.",
+            }),
+          ]
+        : []),
+    ],
+    /** If it couldn't be done. */
+    error: removalError(kind),
+  };
+}
+
+function removalError(kind: SourceKind) {
+  const name = sourceName(kind);
+  return t`Soundfold couldn't remove everything from ${name}. Try again.`;
+}
+
 /** Messages at the sign-in form, where the listener can still change what they entered. */
 export function sourceSignInError(
   reason: SourceFailure["reason"],
@@ -576,7 +637,10 @@ export function sourceSignInError(
     case "invalid-address":
       return t`Enter a server address that starts with https:// or http://.`;
     case "http-confirmation-required":
+    case "replacement-confirmation-required":
       return undefined;
+    case "removal-failed":
+      return removalError(kind);
     case "offline":
       return t`This device is offline. Connect to a network and try again.`;
     case "unreachable":
@@ -737,7 +801,10 @@ function sourceProblem(kind: SourceKind, reason: string | undefined): string | u
     // The sign-in form asks for something else.
     case "invalid-address":
     case "http-confirmation-required":
+    case "replacement-confirmation-required":
       return undefined;
+    case "removal-failed":
+      return t`Something from ${name} couldn't be removed from this device.`;
     case undefined:
     default:
       return t`${name} sent an answer that Soundfold couldn't read.`;

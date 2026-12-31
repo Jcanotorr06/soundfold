@@ -5,7 +5,7 @@ import type {
   SourceFailure,
   SourceKind,
 } from "@soundfold/core";
-import { sourceSignInError } from "@soundfold/text";
+import { sourceRemoval, sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import { useState } from "react";
@@ -15,6 +15,7 @@ import { CheckBox } from "../components/check-box.tsx";
 import { Text } from "../components/text.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
+import { RemovalDialog } from "./removal-dialog.tsx";
 
 const inputClassName =
   "mt-2 min-h-12 rounded-xl border border-input bg-background px-3 py-2 text-body text-foreground";
@@ -103,7 +104,8 @@ export function ConnectForm({
     !pending &&
     (!needsConsent || confirmedAddress === address);
 
-  async function connect() {
+  /** `replaces` is the account whose data the listener agreed to remove. */
+  async function connect(replaces?: SourceDetails) {
     if (!canConnect) return;
     setFailure(undefined);
     setPending(true);
@@ -114,14 +116,16 @@ export function ConnectForm({
           ? { kind: "password", username, password: Redacted.make(secret) }
           : { kind: "api-key", key: Redacted.make(secret) },
         confirmedAddress,
+        replaces,
       ),
     );
     if (Result.isFailure(result)) {
       const reason = result.failure.reason;
-      const announcement = sourceSignInError(reason, kind) ?? consentLabel;
       setFailure(reason);
       setPending(false);
-      AccessibilityInfo.announceForAccessibility(announcement);
+      // TalkBack reads a dialog by itself.
+      if (reason !== "replacement-confirmation-required")
+        AccessibilityInfo.announceForAccessibility(sourceSignInError(reason, kind) ?? consentLabel);
     } else {
       setSecret("");
       onConnected();
@@ -213,6 +217,13 @@ export function ConnectForm({
         <Text className="text-lg text-primary-foreground">{connectLabel}</Text>
       </Pressable>
       {message && <Text className="text-body text-destructive">{message}</Text>}
+      {failure === "replacement-confirmation-required" && (
+        <RemovalDialog
+          words={sourceRemoval(kind, connection.state.getState(), true)}
+          confirm={() => void connect(remembered)}
+          close={() => setFailure(undefined)}
+        />
+      )}
     </View>
   );
 }

@@ -1,6 +1,6 @@
 appId: io.github.jcanotorr06.soundfold
 
-name: Connects Navidrome with an API key and remembers the Source after a restart
+name: Connects Navidrome with an API key, remembers the Source after a restart, and disconnects it
 
 ---
 - launchApp:
@@ -37,3 +37,28 @@ name: Connects Navidrome with an API key and remembers the Source after a restar
     element: "Navidrome · fixture"
     centerElement: true
 - assertVisible: http://localhost:14533
+
+- scrollUntilVisible:
+    element: Disconnect Navidrome
+    centerElement: true
+- tapOn: Disconnect Navidrome
+- assertVisible: Disconnect Navidrome\?
+- assertVisible: .*Nothing on your server changes\.
+- takeScreenshot: disconnect
+- tapOn: Cancel
+- assertVisible: http://localhost:14533
+- tapOn: Disconnect Navidrome
+- tapOn:
+    id: confirm-removal
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- takeScreenshot: disconnected
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- assertVisible:
+    id: server-address
+- assertNotVisible: http://localhost:14533

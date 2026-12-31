@@ -70,7 +70,7 @@ The Source works, but this file is missing or can't be played.
 
 **Ask the Source before calling a Track broken.** Navidrome answers a failed stream with [HTTP 200 and an error document](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/api.go), so a rejected key looks like audio that can't be played. Downloads need the same check, or the error document is saved as audio.
 
-The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
+The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. After that, another notice offers **Resume**. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
 
 Something that only failed to load while it was paused gives no notice, and nothing is skipped until the listener plays it. If the phone slept during the check, playback stops instead of going on with the next Track much later.
 
@@ -117,7 +117,7 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 - The same problem within 10 minutes becomes one entry, with its first and last time and how often it happened. A server that is away for a day would otherwise fill the record.
 - The recent problems leave out what the listener can't use, such as a command that failed because of a request that is listed too. The technical entries hold everything.
 - An app that is closed while it is on screen or playing, without a chance to say so, counts as closed unexpectedly. On Android, that includes a forced stop. Closing or reloading a page doesn't count, and neither does taking the app over in another tab.
-- **Clear** empties it. **Disconnect** removes that Source's entries.
+- **Clear** empties it. **Disconnect** removes that Source's entries. An entry is a Source's if it was written while asking that server, is about an item from it, or comes from an operation that only its Mediums have.
 
 ### What may be written to it
 
