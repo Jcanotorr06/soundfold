@@ -5,6 +5,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { buttonVariants } from "#components/ui/button.tsx";
 import { MenuButton } from "#components/with-menu.tsx";
 
+import { ResumeFromDevice } from "../player/resume-from-device.tsx";
 import { useCore } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -70,6 +71,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
               }
             />
           </div>
+          <ResumeFromDevice item={{ kind: "episode", id }} />
         </>
       }
     >

@@ -134,6 +134,7 @@ const saves = [
   { why: "a seek while it plays", index: 1, positionSeconds: 40 },
   { why: "a short seek while it plays", index: 1, positionSeconds: 38 },
   { why: "a pause", index: 1, positionSeconds: 40 },
+  { why: "the server having that pause", index: 1, positionSeconds: 40 },
   { why: "a seek while paused", index: 1, positionSeconds: 57 },
   { why: "the next Track beginning by itself", index: 2, positionSeconds: 0 },
   { why: "going back a Track", index: 1, positionSeconds: 0 },

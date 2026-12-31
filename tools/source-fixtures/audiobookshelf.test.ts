@@ -1,5 +1,7 @@
 import { it } from "@effect/vitest";
 import {
+  type Book,
+  BooksAndShowsSource,
   checkBookBookmarks,
   checkBooksLibrary,
   checkShowsLibrary,
@@ -7,11 +9,17 @@ import {
   checkSpokenProgress,
   makeFetchNetwork,
   makePretendCovers,
+  makePretendPlayer,
   makePretendSecureStorage,
   makePretendStorage,
   NetworkFailure,
+  placeToRecover,
   type PlaybackFile,
+  Player,
+  type SourceStatus,
+  SpokenOnDevice,
   startBooksAndShows,
+  startCore,
   startSourceConnection,
   type UpNextEpisode,
 } from "@soundfold/core";
@@ -22,7 +30,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 const address = "http://127.0.0.1:14378";
 const credentials = {
@@ -625,5 +633,240 @@ fixture("reads Books with a session that has to be renewed first", () =>
     );
     expect(progress.items).not.toHaveLength(0);
     expect(refreshes).toBe(1);
+  }),
+);
+
+// Those above write to the first Book.
+const notBegun = "A Long Séjour";
+const HOUR = 3_600_000;
+const admin = { ...credentials, username: "fixture-admin" };
+
+const Login = Schema.Struct({ user: Schema.Struct({ accessToken: Schema.String }) });
+const Saved = Schema.Struct({ currentTime: Schema.Finite, lastUpdate: Schema.Finite });
+const AllSaved = Schema.Struct({
+  mediaProgress: Schema.Array(Schema.Struct({ id: Schema.String })),
+});
+
+/**
+ * Another app of the same listener, which can hand in what was heard while it had no
+ * connection. The server runs outside UTC, where it misreads the time of that. compose.yaml sets it.
+ */
+const openOtherApp = Effect.gen(function* () {
+  const login = yield* Effect.promise(() =>
+    fetch(`${address}/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-return-tokens": "true" },
+      body: JSON.stringify({ username: admin.username, password: "soundfold-test" }),
+    }).then((reply) => reply.json()),
+  );
+  const { user } = yield* Schema.decodeUnknownEffect(Login)(login);
+  const ask = (path: string, options?: RequestInit) =>
+    fetch(address + path, {
+      ...options,
+      headers: {
+        authorization: `Bearer ${user.accessToken}`,
+        "content-type": "application/json",
+      },
+    });
+  return {
+    read: async (book: Book) => {
+      const reply = await ask(`/api/me/progress/${book.id}`);
+      return reply.ok ? Schema.decodeUnknownSync(Saved)(await reply.json()) : undefined;
+    },
+    /** Another Book dated correctly would be the one that was played last. */
+    forgetAll: async () => {
+      const { mediaProgress } = Schema.decodeUnknownSync(AllSaved)(
+        await ask("/api/me").then((reply) => reply.json()),
+      );
+      for (const { id } of mediaProgress)
+        // oxlint-disable-next-line eslint/no-await-in-loop -- The server changes one account at a time.
+        expect((await ask(`/api/me/progress/${id}`, { method: "DELETE" })).ok).toBe(true);
+    },
+    handIn: (book: Book, positionSeconds: number, heardAt: number) =>
+      ask("/api/session/local-all", {
+        method: "POST",
+        body: JSON.stringify({
+          deviceInfo: { deviceId: "other-app" },
+          sessions: [
+            {
+              id: crypto.randomUUID(),
+              libraryItemId: book.id,
+              episodeId: null,
+              mediaType: "book",
+              displayTitle: book.title,
+              displayAuthor: "",
+              duration: book.durationSeconds,
+              playMethod: 3,
+              mediaPlayer: "Another app",
+              deviceInfo: { deviceId: "other-app", clientName: "Another app" },
+              date: new Date(heardAt).toISOString().slice(0, 10),
+              dayOfWeek: "Monday",
+              timeListening: 5,
+              startTime: 0,
+              currentTime: positionSeconds,
+              startedAt: heardAt - 5000,
+              updatedAt: heardAt,
+            },
+          ],
+        }),
+      }).then((reply) => expect(reply.ok).toBe(true)),
+  };
+});
+
+/** A store that never changes. */
+const still = <A>(value: A) => ({ getState: () => value, subscribe: () => () => undefined });
+
+/** Soundfold on a device whose connection can go, with a Book that nobody has begun. */
+const openDevice = Effect.gen(function* () {
+  yield* TestClock.setTime(Date.now());
+  let isCut = false;
+  const written: Array<unknown> = [];
+  const source = yield* makeAudiobookshelf({
+    fetch: (request) =>
+      Effect.suspend(() => {
+        if (isCut) return Effect.fail(new NetworkFailure({ reason: "unreachable" }));
+        if (request.method === "PATCH") written.push(request.body);
+        return network.fetch(request);
+      }),
+  });
+  yield* source.signIn(address, admin, () => Effect.void);
+  const parts = yield* Stream.runCollect(source.readBooks(() => undefined));
+  const book = parts.flatMap(({ books }) => books).find((one) => one.title === notBegun);
+  if (!book) return yield* Effect.die(`The fixtures need ${notBegun}`);
+
+  const other = yield* openOtherApp;
+  yield* Effect.promise(other.forgetAll);
+  yield* Effect.addFinalizer(() => Effect.promise(other.forgetAll));
+
+  const device = yield* makePretendPlayer;
+  const status: SourceStatus = {
+    source: { address, username: admin.username },
+    storageUnavailable: false,
+  };
+  const core = yield* startCore.pipe(
+    Effect.provideService(Player, device.player),
+    Effect.provideService(BooksAndShowsSource, source),
+    Effect.provideService(SpokenOnDevice, {
+      connection: still(status),
+      storage: yield* makePretendStorage,
+      settings: still({
+        bookSpeed: 1,
+        bookBackSeconds: 15,
+        bookForwardSeconds: 30,
+        showSpeed: 1,
+        showBackSeconds: 15,
+        showForwardSeconds: 30,
+        goBackOnResume: true,
+      }),
+      notices: { show: () => Effect.void, clear: () => Effect.void },
+      library: {
+        books: {
+          state: still(undefined),
+          covers: { shown: () => undefined, load: () => Effect.succeed("") },
+          book: (id) => (id === book.id ? book : undefined),
+          nextInSeries: () => undefined,
+          progress: () => undefined,
+        },
+        shows: {
+          state: still(undefined),
+          episode: () => undefined,
+          nextInShow: () => undefined,
+          progress: () => undefined,
+          followPlaces: () => undefined,
+          finished: Stream.empty,
+        },
+      },
+    }),
+  );
+  const { player, booksAndShows } = core.commands;
+  return {
+    book,
+    other,
+    written,
+    player,
+    position: () => core.state.getState().player.positionSeconds,
+    offer: () => placeToRecover(core.state.getState(), { kind: "book", id: book.id }),
+    hear: (seconds: number) =>
+      Effect.forEach(
+        Array.from({ length: seconds }),
+        () => Effect.andThen(TestClock.adjust("1 second"), device.advance(1)),
+        { discard: true },
+      ),
+    cut: Effect.sync(() => {
+      isCut = true;
+    }),
+    reconnect: Effect.suspend(() => {
+      isCut = false;
+      return Effect.andThen(booksAndShows.retryProgress, core.lookElsewhere);
+    }),
+  };
+});
+
+/** The server answers in its own time, which the test's clock doesn't follow. */
+const eventually = (check: () => void | Promise<void>) =>
+  Effect.promise(() => vi.waitFor(check, { timeout: 4000 }));
+
+fixture("the first listening without a connection reaches Audiobookshelf as one position", () =>
+  Effect.gen(function* () {
+    const { book, other, written, player, hear, cut, reconnect, offer } = yield* openDevice;
+    yield* player.playBook(book.id);
+    yield* cut;
+    yield* hear(100);
+    yield* player.pause;
+    yield* TestClock.adjust("2 hours");
+    expect(written).toEqual([]);
+
+    yield* reconnect;
+    yield* eventually(async () => expect((await other.read(book))?.currentTime).toBe(100));
+    expect(written).toHaveLength(1);
+    expect(offer()).toBeUndefined();
+  }),
+);
+
+fixture("a Place that Audiobookshelf dates hours too early is neither missed nor overwritten", () =>
+  Effect.gen(function* () {
+    const { book, other, written, player, position, hear, cut, reconnect, offer } =
+      yield* openDevice;
+    yield* player.playBook(book.id);
+    yield* hear(40);
+    yield* player.pause;
+    yield* eventually(async () => expect((await other.read(book))?.currentTime).toBe(40));
+
+    // Nothing waits here, so what another app handed in is newer, although its time says otherwise.
+    const heardAt = Date.now();
+    yield* Effect.promise(() => other.handIn(book, 300, heardAt));
+    const handedIn = yield* Effect.promise(() => other.read(book));
+    expect(handedIn?.currentTime).toBe(300);
+    expect(handedIn?.lastUpdate).toBeLessThan(heardAt - HOUR);
+    yield* TestClock.adjust("2 minutes");
+    yield* reconnect;
+    yield* eventually(() => expect(position()).toBe(300));
+    expect(offer()).toBeUndefined();
+
+    // Both are used while this one has no connection, so nothing says which was last.
+    yield* player.play;
+    yield* cut;
+    yield* hear(100);
+    yield* player.pause;
+    const here = position();
+    yield* Effect.promise(() => other.handIn(book, 500, Date.now()));
+    const before = written.length;
+    yield* TestClock.adjust("2 minutes");
+    yield* reconnect;
+    yield* eventually(() =>
+      expect(offer()).toMatchObject({
+        device: { positionSeconds: here },
+        server: { positionSeconds: 500 },
+      }),
+    );
+    expect(written).toHaveLength(before);
+    expect((yield* Effect.promise(() => other.read(book)))?.currentTime).toBe(500);
+
+    yield* player.resumeFromDevice({ kind: "book", id: book.id });
+    yield* hear(20);
+    yield* player.pause;
+    const resumed = position();
+    yield* eventually(async () => expect((await other.read(book))?.currentTime).toBe(resumed));
+    expect(offer()).toBeUndefined();
   }),
 );

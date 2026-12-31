@@ -6,6 +6,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { buttonVariants } from "#components/ui/button.tsx";
 import { MenuButton } from "#components/with-menu.tsx";
 
+import { ResumeFromDevice } from "../player/resume-from-device.tsx";
 import { useCore, useListening } from "../player/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { BookCompletionItem } from "./completion-items.tsx";
@@ -86,6 +87,7 @@ function ShownBook({ book }: { readonly book: Book }) {
               }
             />
           </div>
+          <ResumeFromDevice item={{ kind: "book", id: book.id }} />
         </>
       }
     >

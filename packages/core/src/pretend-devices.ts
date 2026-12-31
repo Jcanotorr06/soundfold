@@ -1,0 +1,287 @@
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { createStore } from "zustand/vanilla";
+
+import { startCore } from "./core.ts";
+import { currentItem } from "./listening.ts";
+import { startMusicPlays } from "./music-plays.ts";
+import { MusicOnDevice } from "./music-queue.ts";
+import { makeNotices } from "./notices.ts";
+import { type Medium, Player } from "./player.ts";
+import { makePretendPlayer } from "./pretend-player.ts";
+import { makePretendServerWith } from "./pretend-server.ts";
+import { makePretendStorage } from "./pretend-storage.ts";
+import type { Settings } from "./settings.ts";
+import type { SourceStatus } from "./source-connection.ts";
+import {
+  type Book,
+  BooksAndShowsSource,
+  type BooksAndShowsSourceService,
+  MusicSource,
+  type MusicSourceService,
+  SourceFailure,
+  type Track,
+} from "./sources.ts";
+import { type EpisodeInShow, SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
+import type { StorageService } from "./storage.ts";
+
+const track = (id: string): Track => ({
+  id,
+  title: `Track ${id}`,
+  albumId: "album",
+  artist: "Artist",
+  artistIds: ["artist"],
+  durationSeconds: 600,
+});
+export const album = [track("1"), track("2")];
+export const otherAlbum = [track("3"), track("4")];
+
+const book = (id: string): Book => ({
+  id,
+  title: `Book ${id}`,
+  authors: ["Author"],
+  narrators: [],
+  series: [],
+  durationSeconds: 3600,
+  chapters: [],
+  updatedAt: 1,
+});
+export const books = [book("tides"), book("light")];
+const pilot: EpisodeInShow = {
+  id: "pilot",
+  title: "Pilot",
+  showId: "signal",
+  durationSeconds: 1800,
+  show: { id: "signal", title: "Signal" },
+};
+
+export const makeServer = makePretendServerWith([...album, ...otherAlbum]);
+export type Server = Effect.Success<typeof makeServer>;
+export const MINUTE = 60;
+
+const unreachable = Effect.fail(new SourceFailure({ reason: "unreachable" }));
+
+/** The requests of one device, which fail while its own connection is gone. */
+const makeLine = () => {
+  /** How many more requests and replies get through. */
+  const line = { left: Infinity };
+  const step = Effect.suspend(() => (line.left-- > 0 ? Effect.void : unreachable));
+  const over = <A, R>(request: Effect.Effect<A, SourceFailure, R>) =>
+    Effect.andThen(step, Effect.tap(request, step));
+  return Object.assign(line, {
+    music: (source: ReturnType<Server["music"]>) => ({
+      ...source,
+      readQueue: over(source.readQueue ?? Effect.undefined),
+      saveQueue: (queue: Parameters<NonNullable<typeof source.saveQueue>>[0]) =>
+        over(source.saveQueue?.(queue) ?? Effect.void),
+      readNowPlaying: over(source.readNowPlaying ?? Effect.succeed([])),
+      reportNowPlaying: (...now: Parameters<NonNullable<typeof source.reportNowPlaying>>) =>
+        over(source.reportNowPlaying?.(...now) ?? Effect.void),
+      reportStopped: (...now: Parameters<NonNullable<typeof source.reportStopped>>) =>
+        over(source.reportStopped?.(...now) ?? Effect.void),
+      reportPlay: (...play: Parameters<typeof source.reportPlay>) =>
+        over(source.reportPlay(...play)),
+      readLastPlayedAt: (id: string) => over(source.readLastPlayedAt(id)),
+    }),
+    spoken: (source: BooksAndShowsSourceService): BooksAndShowsSourceService => ({
+      ...source,
+      readAllProgress: over(source.readAllProgress),
+      readProgress: (item) => over(source.readProgress(item)),
+      saveProgress: (...saved) => over(source.saveProgress(...saved)),
+      dismiss: (item) => over(source.dismiss(item)),
+    }),
+  });
+};
+
+/**
+ * Soundfold on one device, with both Sources. Every device is signed in to the same account. It is never
+ * closed, because closing it is another thing than killing it.
+ */
+export const openDevice = Effect.fnUntraced(function* (
+  server: Server,
+  name: string,
+  {
+    storage: kept,
+    music: changeMusic = (source) => source,
+    spoken: changeSpoken = (source) => source,
+    shelf = createStore<ReadonlyArray<Book>>(() => books),
+  }: {
+    /** That of an earlier run, to restart it. */
+    readonly storage?: StorageService;
+    readonly music?: (source: MusicSourceService) => MusicSourceService;
+    readonly spoken?: (source: BooksAndShowsSourceService) => BooksAndShowsSourceService;
+    /** The Books that the library has by now. */
+    readonly shelf?: Pick<ReturnType<typeof makeShelf>, "getState" | "subscribe">;
+  } = {},
+) {
+  const [music, spoken] = [server.music(), server.booksAndShows()];
+  for (const source of [music, spoken])
+    yield* source.signIn(
+      "fixture://home",
+      { kind: "password", username: "fixture", password: Redacted.make("fixture-password") },
+      () => Effect.void,
+    );
+  const storage = kept ?? (yield* makePretendStorage);
+  const line = makeLine();
+  const [musicSource, spokenSource] = [
+    line.music(changeMusic(music)),
+    line.spoken(changeSpoken(spoken)),
+  ];
+  const device = yield* makePretendPlayer;
+  const notices = yield* makeNotices;
+  const connection = createStore<SourceStatus>(() => ({
+    source: { address: "fixture://home", username: "fixture" },
+    storageUnavailable: false,
+  }));
+  const scope = Scope.makeUnsafe();
+  const plays = yield* startMusicPlays(musicSource, connection, storage, () => undefined).pipe(
+    Scope.provide(scope),
+  );
+  const settings = createStore<SpokenSettings & Pick<Settings, "replayGain">>(() => ({
+    replayGain: "automatic",
+    bookSpeed: 1,
+    bookBackSeconds: 15,
+    bookForwardSeconds: 30,
+    showSpeed: 1,
+    showBackSeconds: 15,
+    showForwardSeconds: 30,
+    goBackOnResume: true,
+  }));
+  const media = { files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }] } as const;
+  const covers = { shown: () => undefined, load: () => Effect.succeed("device://cover") };
+  const core = yield* startCore.pipe(
+    Effect.provideService(Player, device.player),
+    Effect.provideService(MusicSource, musicSource),
+    Effect.provideService(BooksAndShowsSource, {
+      ...spokenSource,
+      resolveSpoken: () => Effect.succeed(media),
+    }),
+    Effect.provideService(MusicOnDevice, {
+      connection,
+      covers,
+      storage,
+      settings,
+      notices,
+      plays,
+      deviceName: () => name,
+    }),
+    Effect.provideService(SpokenOnDevice, {
+      connection,
+      library: {
+        books: {
+          state: shelf,
+          covers,
+          book: (id) => shelf.getState().find((one) => one.id === id),
+          nextInSeries: () => undefined,
+          progress: () => undefined,
+        },
+        shows: {
+          state: shelf,
+          episode: (id) => (id === pilot.id ? pilot : undefined),
+          nextInShow: () => undefined,
+          progress: () => undefined,
+          followPlaces: () => undefined,
+          finished: Stream.empty,
+        },
+      },
+      storage,
+      settings,
+      notices,
+    }),
+    Scope.provide(scope),
+  );
+  const { player } = core.commands;
+  // An empty Queue is read twice.
+  yield* TestClock.adjust("1 second");
+  return {
+    ...device,
+    ...player,
+    storage,
+    state: core.state.getState,
+    /** Its connection goes, and only its own. */
+    cut: Effect.sync(() => {
+      line.left = 0;
+    }),
+    /**
+     * Its connection returns, which every part that waits for it hears of. It can be lost again after some
+     * requests and replies.
+     */
+    reconnect: (steps = Infinity) =>
+      Effect.suspend(() => {
+        line.left = steps;
+        return Effect.all(
+          [
+            plays.refresh,
+            core.retryQueue,
+            core.commands.booksAndShows.retryProgress,
+            core.lookElsewhere,
+          ],
+          { discard: true },
+        );
+      }).pipe(Effect.andThen(TestClock.adjust("1 second"))),
+    /** As when the app comes back after a while. */
+    lookElsewhere: TestClock.adjust("30 seconds").pipe(
+      Effect.andThen(core.lookElsewhere),
+      Effect.andThen(TestClock.adjust("1 second")),
+    ),
+    /** As when a Source can be reached again. */
+    lookNow: Effect.andThen(core.lookElsewhere, TestClock.adjust("1 second")),
+    notice: () => notices.state.getState().notice,
+    actOnNotice: Effect.suspend(() => notices.act(notices.state.getState().notice?.id ?? 0)).pipe(
+      Effect.andThen(settle),
+    ),
+    dismissNotice: Effect.suspend(() =>
+      notices.dismiss(notices.state.getState().notice?.id ?? 0),
+    ).pipe(Effect.andThen(settle)),
+    start: (medium: Medium) =>
+      medium === "music"
+        ? player.playAlbum(album, 0)
+        : medium === "audiobook"
+          ? player.playBook("tides")
+          : player.playEpisode("pilot"),
+  };
+});
+export type Device = Effect.Success<ReturnType<typeof openDevice>>;
+export const makeShelf = () => createStore<ReadonlyArray<Book>>(() => books);
+
+export const settle = TestClock.adjust(0);
+/** Time passes for everyone. Those that play go on. */
+export const pass = (seconds: number, ...devices: ReadonlyArray<Device>) =>
+  Effect.forEach(
+    Array.from({ length: seconds }),
+    () =>
+      Effect.andThen(
+        TestClock.adjust(1000 - devices.length),
+        // Never two at the very same moment, because the server's times have to tell their saves apart.
+        Effect.forEach(devices, ({ advance }) =>
+          Effect.andThen(advance(1), TestClock.adjust("1 millis")),
+        ),
+      ),
+    { discard: true },
+  );
+
+/** Storage that ends with the app, and what the next run then finds. */
+export const openMortal = Effect.map(makePretendStorage, (left) => {
+  let writes = Infinity;
+  const storage: StorageService = {
+    ...left,
+    write: (changes) => Effect.suspend(() => (writes-- > 0 ? left.write(changes) : Effect.never)),
+  };
+  return {
+    storage,
+    left,
+    dieAfter: (count: number) => {
+      writes = count;
+    },
+  };
+});
+
+/** What a device shows, in short. */
+export const shown = (device: Device) => {
+  const state = device.state();
+  const { status, positionSeconds } = state.player;
+  return `${currentItem(state)?.id} ${status} @${positionSeconds}`;
+};

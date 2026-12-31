@@ -71,6 +71,11 @@ const QueueSharingState = Schema.Struct({
   at: Schema.optionalKey(Schema.Finite),
   /** Another device's save that this one went on from, or turned down, by the server's time of it. */
   seen: Schema.optionalKey(Schema.Finite),
+  /**
+   * Set from when this device plays as the latest until the server has where it stopped. If the app is killed
+   * or the connection lost before that, it still has to be compared and saved.
+   */
+  isUnsent: Schema.optionalKey(Schema.Boolean),
 });
 export type QueueSharingState = typeof QueueSharingState.Type;
 

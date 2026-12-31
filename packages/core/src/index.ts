@@ -36,6 +36,8 @@ export {
   currentTrack,
   isLastTrack,
   isPlaying,
+  placeToRecover,
+  type RecoverablePlace,
   willPause,
   LastListening,
   type ListeningLine,
