@@ -186,6 +186,7 @@ const openApp = Effect.fnUntraced(function* (
     Effect.provideService(MusicOnDevice, {
       connection: music,
       covers: musicLibrary.covers,
+      deviceName: () => "Pixel 9",
       storage,
       settings,
       notices,

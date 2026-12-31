@@ -31,6 +31,18 @@ name: Keeps settings after the app is stopped or killed
 - assertVisible:
     text: Always on
     checked: true
+- scrollUntilVisible:
+    element:
+      id: device-name
+    centerElement: true
+# At its end, because erasing goes back from the cursor.
+- tapOn:
+    id: device-name
+    point: 95%,50%
+- eraseText
+- inputText: Kitchen
+- hideKeyboard
+- takeScreenshot: settings-device-name
 
 - scrollUntilVisible:
     element: Light
@@ -43,6 +55,13 @@ name: Keeps settings after the app is stopped or killed
     text: Light
     checked: true
 - takeScreenshot: settings-light
+- scrollUntilVisible:
+    element: Kitchen
+    centerElement: true
+- scrollUntilVisible:
+    element: Appearance
+    direction: UP
+    centerElement: true
 
 - tapOn:
     text: Follow the device

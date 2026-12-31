@@ -45,10 +45,11 @@ it.effect("command and server logs carry named spans without printable credentia
         () => Effect.void,
       ),
     );
-    yield* Effect.result(core.commands.music.readQueue);
+    yield* Effect.result(music.readQueue);
+    yield* core.commands.player.pause;
 
     const output = messages.join("\n");
-    expect(output).toContain("command.music.read-queue");
+    expect(output).toContain("command.player.pause");
     expect(output).toContain("server.music.read-queue");
     expect(output).toContain("server.music.sign-in");
     expect(output).toContain("server.fixture.fetch");

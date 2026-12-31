@@ -6,6 +6,7 @@ import { enlargeText } from "./enlarge-text.ts";
 import { pressTimes } from "./keyboard.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
 import { followAddress, signInForShell } from "./signed-in-shell.ts";
+import { waitUntilSaved } from "./wait-until-saved.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -511,4 +512,34 @@ test("the player says when nothing has been played", async ({ page }) => {
   await expect(page.getByText("Nothing has been played yet.")).toBeVisible();
   await page.getByRole("link", { name: "Go to Library" }).click();
   await expect(page.getByRole("heading", { name: "Library" })).toBeFocused();
+});
+
+test("what plays is saved for other devices under the name from Settings", async ({ page }) => {
+  await page.goto("/");
+  await signInForShell(page, server.address);
+  await goTo(page, "Settings");
+  const name = page.getByRole("textbox", { name: "Device name" });
+  await expect(name).toHaveValue(/^\w+ \(\w+\)$/u);
+  await name.fill("  Küche ");
+  await name.press("Enter");
+  await expect(name).toHaveValue("Küche");
+  await waitUntilSaved(page);
+  await page.reload();
+  await signInForShell(page, server.address);
+  await expect(name).toHaveValue("Küche");
+
+  await goTo(page, "Library");
+  await page.getByRole("link", { name: "Cold Harbour" }).click();
+  const saving = page.waitForRequest(/\/savePlayQueueByIndex/u);
+  await button(page, "Play").first().click();
+  const saved = new URLSearchParams((await saving).postData() ?? "");
+  expect(saved.get("c")).toBe("Soundfold on Küche");
+  expect(saved.getAll("id")).toEqual(songs.map(({ id }) => id));
+  expect(saved.get("currentIndex")).toBe("0");
+
+  // Without a name, it has the usual one again.
+  await goTo(page, "Settings");
+  await name.fill("");
+  await name.blur();
+  await expect(name).toHaveValue(/^\w+ \(\w+\)$/u);
 });

@@ -1,5 +1,6 @@
 import {
   BooksAndShowsSource,
+  deviceNameOf,
   SpokenOnDevice,
   followSourceRetries,
   makeFetchNetwork,
@@ -25,6 +26,7 @@ import * as FiberSet from "effect/FiberSet";
 import * as Scope from "effect/Scope";
 
 import { makeActiveTab } from "./active-tab.ts";
+import { browserName } from "./browser-name.ts";
 import { openBrowserCovers } from "./library/browser-covers.ts";
 import { makeWebPlayer } from "./player/web-player.ts";
 import { showAppearance } from "./settings/show-appearance.ts";
@@ -41,6 +43,8 @@ export const notices = Effect.runSync(Scope.provide(makeNotices, page));
 
 export const settings = Effect.runSync(makeSettings);
 settings.state.subscribe(showAppearance);
+/** What this browser is called until the listener names it. */
+export const defaultDeviceName = browserName(navigator.userAgent);
 
 /** Whether the app runs in this tab, and what runs only while it does. */
 export const activeTab = Effect.runSync(
@@ -150,6 +154,7 @@ export const activeTab = Effect.runSync(
             storage,
             settings: settings.state,
             notices,
+            deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
             ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
           }),
           Effect.provideService(SpokenOnDevice, {

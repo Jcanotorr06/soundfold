@@ -19,7 +19,7 @@ import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { Player } from "./player.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
-import { makePretendServer } from "./pretend-server.ts";
+import { makePretendServer, makePretendServerWith } from "./pretend-server.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { Settings } from "./settings.ts";
 import { makeShowViews } from "./show-views.ts";
@@ -31,6 +31,7 @@ import {
   type BooksAndShowsSourceService,
   type Episode,
   MusicSource,
+  type MusicSourceService,
   type Show,
   SourceFailure,
   type Track,
@@ -97,6 +98,7 @@ const openApp = Effect.fnUntraced(function* (
     progressSource,
     bookmarkSource,
     upNextSource,
+    musicSource,
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
@@ -110,6 +112,7 @@ const openApp = Effect.fnUntraced(function* (
       "readAllBookmarks" | "saveBookmark" | "removeBookmark"
     >;
     readonly upNextSource?: Pick<BooksAndShowsSourceService, "readUpNext" | "changeUpNext">;
+    readonly musicSource?: MusicSourceService;
   } = {},
 ) {
   const connection = createStore<SourceStatus>(() => ({
@@ -154,6 +157,7 @@ const openApp = Effect.fnUntraced(function* (
   const core = yield* startCore.pipe(
     Effect.provideService(Player, device.player),
     Effect.provideService(MusicSource, {
+      ...musicSource,
       resolveTrack: () => Effect.succeed(media),
     }),
     Effect.provideService(BooksAndShowsSource, {
@@ -162,7 +166,14 @@ const openApp = Effect.fnUntraced(function* (
       ...upNextSource,
       resolveSpoken: () => Effect.succeed(media),
     }),
-    Effect.provideService(MusicOnDevice, { connection, covers, storage, settings, notices }),
+    Effect.provideService(MusicOnDevice, {
+      connection,
+      covers,
+      storage,
+      settings,
+      notices,
+      deviceName: () => "Pixel 9",
+    }),
     Effect.provideService(SpokenOnDevice, {
       connection,
       library: {
@@ -1034,6 +1045,11 @@ const parkedSaves = [
   { why: "five seconds of the Episode", places: ["pilot@5", "tides@8", "2@7"], added: true },
   { why: "the Episode was left", places: ["pilot@6", "tides@8", "2@7"], added: true },
   { why: "music went on", places: ["2@7", "pilot@6", "tides@8"], added: true },
+  {
+    why: "the changed Queue was the other devices' too",
+    places: ["2@7", "pilot@6", "tides@8"],
+    added: true,
+  },
   { why: "five more seconds of it", places: ["2@12", "pilot@6", "tides@8"], added: true },
 ];
 
@@ -2456,5 +2472,50 @@ it.effect("a finished Episode that couldn't leave Up Next leaves it with the nex
     yield* app.editUpNext({ kind: "add", episode: lined("first"), at: "last" });
     yield* app.hearOut();
     expect(app.state().episode?.id).toBe("first");
+  }),
+);
+
+it.effect("Parking the Queue saves it for the other devices, and a Parked one can give way", () =>
+  Effect.gen(function* () {
+    const server = yield* makePretendServerWith([...album, track("4")]);
+    const source = server.music();
+    yield* source.signIn(
+      account.address,
+      { kind: "api-key", key: Redacted.make("fixture-key") },
+      () => Effect.void,
+    );
+    const app = yield* openApp(yield* makePretendStorage, { musicSource: source });
+    const saved = () => {
+      const last = server.queueSaves().at(-1);
+      return `${last?.device}: ${ids(last?.tracks ?? []).join(" ")} @${last?.positionSeconds}`;
+    };
+    yield* app.playAlbum(album, 0);
+    yield* app.listen(7);
+    yield* app.playBook("tides");
+    yield* app.settle;
+    expect(saved()).toBe("Soundfold on Pixel 9: 1 2 3 @7");
+
+    // Added while the Book plays, so the server doesn't hear of it.
+    yield* app.add([track("4")], "last");
+    yield* app.listen(40);
+    expect(saved()).toBe("Soundfold on Pixel 9: 1 2 3 @7");
+    yield* app.resume("music");
+    yield* app.settle;
+    expect(saved()).toBe("Soundfold on Pixel 9: 1 2 3 4 @7");
+
+    yield* app.playBook("tides");
+    yield* app.add([track("4")], "last");
+    yield* app.listen(1);
+    yield* source.saveQueue({
+      trackIds: ["2", "3"],
+      index: 1,
+      positionSeconds: 30,
+      device: "Another app",
+    });
+    yield* app.resume("music");
+    yield* app.settle;
+    expect(ids(app.state().queue ?? [])).toEqual(["2", "3"]);
+    expect(app.state().player).toMatchObject({ status: "playing", index: 1, positionSeconds: 30 });
+    expect(app.state().recentQueues.map(({ trackCount }) => trackCount)).toEqual([5]);
   }),
 );

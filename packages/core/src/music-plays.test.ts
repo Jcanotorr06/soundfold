@@ -79,6 +79,7 @@ const scenario = Effect.gen(function* () {
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, source),
       Effect.provideService(MusicOnDevice, {
+        deviceName: () => "Pixel 9",
         storage,
         connection,
         covers: library.covers,

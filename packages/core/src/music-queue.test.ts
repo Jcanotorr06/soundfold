@@ -86,6 +86,7 @@ const openApp = Effect.fnUntraced(function* (
       storage,
       settings,
       notices,
+      deviceName: () => "Pixel 9",
     }),
   );
   return {
@@ -366,7 +367,10 @@ it.effect("adding without a Queue makes one, paused at its first Track", () =>
     expect(ids(state())).toBe("a b");
     expect(state().player).toMatchObject({ status: "paused", index: 0, positionSeconds: 0 });
     expect((yield* player.snapshot).status).toBe("idle");
-    yield* core.commands.player.play;
+    const playing = yield* Effect.forkChild(core.commands.player.play);
+    // It asks again whether another device has a Queue.
+    yield* TestClock.adjust("1 second");
+    yield* Fiber.join(playing);
     expect(yield* player.snapshot).toMatchObject({ status: "playing", item: { id: "a" } });
   }),
 );

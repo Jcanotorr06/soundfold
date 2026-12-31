@@ -23,6 +23,7 @@ import type {
   Favourite,
   MusicPlaylistService,
   MusicSourceService,
+  QueueSharing,
   SourceConnection,
   SourceSession,
   SpokenMedia,
@@ -670,6 +671,58 @@ export const checkMusicPlays = Effect.fnUntraced(function* (
   yield* check((yield* source.readLastPlayedAt(trackId)) === playedAt, "keep-newest-play-time");
 });
 
+/**
+ * Shares a Queue between two devices of one account, and leaves nothing playing. Each has its own sign-in,
+ * because a server can take everything that comes with one API key for one device.
+ */
+export const checkSharedQueue = Effect.fnUntraced(function* (
+  source: QueueSharing,
+  otherSource: QueueSharing,
+  trackId: string,
+) {
+  const [phone, browser] = ["Soundfold on Émile's phone", "Soundfold on Contract Check"];
+  // The same Track twice, so that only the index tells which one is current.
+  const place = { trackIds: [trackId, trackId], index: 1, positionSeconds: 1.5 };
+  yield* source.saveQueue({ ...place, device: phone });
+  const first = yield* source.readQueue;
+  yield* check(
+    first?.tracks.length === 2 &&
+      first.tracks.every((track) => track.id === trackId && track.durationSeconds > 0) &&
+      first.index === 1 &&
+      first.positionSeconds === 1.5 &&
+      first.device === phone,
+    "read-written-queue",
+  );
+  yield* otherSource.saveQueue({ ...place, index: 0, device: browser });
+  const second = yield* source.readQueue;
+  yield* check(
+    second?.device === browser &&
+      second.index === 0 &&
+      second.savedAt >= (first?.savedAt ?? Number.POSITIVE_INFINITY),
+    "tell-who-saved-the-queue-last",
+  );
+
+  const entryOf = (device: string) =>
+    Effect.map(source.readNowPlaying, (entries) =>
+      entries.filter((entry) => entry.device === device),
+    );
+  yield* source.reportNowPlaying(trackId, phone, 0);
+  yield* otherSource.reportNowPlaying(trackId, browser, 2);
+  const [atPhone, atBrowser] = [yield* entryOf(phone), yield* entryOf(browser)];
+  yield* check(
+    atPhone.length === 1 && atBrowser.length === 1 && atBrowser[0]?.trackId === trackId,
+    "tell-two-playing-devices-apart",
+  );
+  const apart = (atPhone[0]?.startedAt ?? 0) - (atBrowser[0]?.startedAt ?? 0);
+  yield* check(apart > 1000 && apart < 3000, "tell-where-a-device-is-in-its-track");
+  yield* source.reportStopped(trackId, phone);
+  yield* check(
+    (yield* entryOf(phone)).length === 0 && (yield* entryOf(browser)).length === 1,
+    "stop-one-of-two-devices",
+  );
+  yield* otherSource.reportStopped(trackId, browser);
+});
+
 export function checkMusicSource(input: {
   readonly source: MusicSourceService;
   readonly signIn: readonly [string, Parameters<MusicSourceService["signIn"]>[1]];
@@ -680,19 +733,7 @@ export function checkMusicSource(input: {
     const track = yield* checkMusicLibrary(source);
     const media = yield* source.resolveTrack(track.id, []);
     yield* check(media.files.length === 1, "resolve-track-file");
-    yield* source.saveQueue({
-      trackIds: [track.id],
-      index: 0,
-      positionSeconds: 12,
-      device: "contract-check",
-    });
-    const queue = yield* source.readQueue;
-    yield* check(
-      queue?.trackIds[0] === track.id &&
-        queue.positionSeconds === 12 &&
-        queue.device === "contract-check",
-      "read-written-queue",
-    );
+    yield* checkSharedQueue(source, source, track.id);
     yield* checkMusicFavourites(source, track);
     yield* checkMusicPlaylists(source, track.id);
     yield* checkMusicPlays(source, track.id);
@@ -703,7 +744,7 @@ export function checkMusicSource(input: {
       "music-disconnect-requires-sign-in",
     );
     yield* source.restore(signIn[0], session, () => Effect.void);
-    yield* check((yield* source.readQueue)?.positionSeconds === 12, "restore-music-session");
+    yield* check((yield* source.readQueue)?.positionSeconds === 1.5, "restore-music-session");
   });
 }
 

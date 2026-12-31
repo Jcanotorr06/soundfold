@@ -5,6 +5,7 @@ import {
   checkMusicFavourites,
   checkMusicPlaylists,
   checkMusicPlays,
+  checkSharedQueue,
   checkSourceConnection,
   makeFetchNetwork,
   makePretendCovers,
@@ -55,7 +56,10 @@ for (const credentials of signIns) {
       const source = yield* makeNavidrome(network);
       const session = yield* checkSourceConnection({ source, signIn: [address, credentials] });
       expect(source.accountName(session)).toBe("fixture");
-      yield* checkMusicLibrary(source);
+      const { id } = yield* checkMusicLibrary(source);
+      const other = yield* makeNavidrome(network);
+      yield* other.signIn(address, password, () => Effect.void);
+      yield* checkSharedQueue(source, other, id);
     }),
   );
 }

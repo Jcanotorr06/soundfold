@@ -6,6 +6,7 @@ import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
   BooksAndShowsSource,
+  deviceNameOf,
   SpokenOnDevice,
   followSourceRetries,
   LastListening,
@@ -31,7 +32,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FiberSet from "effect/FiberSet";
 import * as Scope from "effect/Scope";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 
 import { openDeviceCovers } from "./library/device-covers.ts";
@@ -63,6 +64,9 @@ export const settings = Effect.runSync(makeSettings);
 settings.state.subscribe(({ theme }, before) => {
   if (theme !== before.theme) Uniwind.setTheme(theme === "device" ? "system" : theme);
 });
+
+/** What this device is called until the listener names it, such as "Pixel 9". */
+export const defaultDeviceName = Platform.OS === "android" ? Platform.constants.Model : Platform.OS;
 
 /** The player, and in development builds also what they look for before they carry on. */
 const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
@@ -129,6 +133,7 @@ export const appOpened = Effect.runPromise(
         storage,
         settings: settings.state,
         notices,
+        deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
       }),
       Effect.provideService(SpokenOnDevice, {
