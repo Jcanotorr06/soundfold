@@ -32,6 +32,7 @@ export function makeKeptItems<Item extends { readonly id: string }>(
   return {
     all: () => records.flatMap((record) => Array.from(record.values())),
     get: (id: string) => recordOf.get(id)?.get(id),
+    size: () => recordOf.size,
     recordCount: () => records.length,
 
     /** Adds an item, or replaces the one with its ID. Says whether that changed anything. */
@@ -47,18 +48,19 @@ export function makeKeptItems<Item extends { readonly id: string }>(
       return true;
     },
 
-    /** Removes the others. Says whether there were any. */
-    keepOnly(isPresent: (id: string) => boolean) {
-      const before = recordOf.size;
+    /** Removes the others, and gives their IDs. */
+    keepOnly(isPresent: (id: string) => boolean): ReadonlyArray<string> {
+      const removed: Array<string> = [];
       for (const [index, record] of records.entries()) {
         for (const id of record.keys()) {
           if (isPresent(id)) continue;
+          removed.push(id);
           record.delete(id);
           recordOf.delete(id);
           unsaved.add(index);
         }
       }
-      return recordOf.size < before;
+      return removed;
     },
 
     clear() {

@@ -187,6 +187,7 @@ export const activeTab = Effect.runSync(
             notices,
             deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
             ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
+            removedTracks: musicLibrary.removedTracks,
           }),
           Effect.provideService(SpokenOnDevice, {
             connection: spoken.state,

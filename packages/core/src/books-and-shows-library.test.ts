@@ -279,6 +279,7 @@ it.effect("after an hour a changed Book changes in place, and one that is gone l
     const library = yield* start(source, storage);
     yield* until(() => shown(library).includes("Book 3") && !shown(library).includes("Book 2"));
     expect(shown(library)).toEqual(["Book 1", "Book 3"]);
+    expect(["1", "2", "3"].filter(library.isGone)).toEqual(["2"]);
     // The Source reads only what the device doesn't have yet.
     expect(server.known).toEqual([[], ["1", "2"]]);
   }),
@@ -306,6 +307,7 @@ for (const [name, mishap] of [
       yield* until(() => server.reads > 1);
       yield* TestClock.adjust("1 minute");
       expect(shown(library)).toEqual(["Book 1", "Book 2"]);
+      expect(["1", "2"].filter(library.isGone)).toEqual([]);
     }),
   );
 }
@@ -829,6 +831,8 @@ it.effect("a Show that changed loses the Episodes that are gone, and the others 
     const library = yield* start(source, storage);
     yield* until(() => library.shows.episode("4") !== undefined);
     expect(library.shows.episode("1")).toBeUndefined();
+    expect(library.shows.isGone({ id: "1", showId: "a" })).toBe(true);
+    expect(library.shows.isGone({ id: "2", showId: "a" })).toBe(false);
     expect(titles(library.shows.episodesOf("a"))).toEqual(["Episode 2", "Episode 4"]);
     expect(titles(library.shows.episodesOf("b"))).toEqual(["Episode 3"]);
   }),

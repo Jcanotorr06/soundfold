@@ -1,6 +1,7 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -32,6 +33,12 @@ import {
 } from "./sources.ts";
 import { noStorage, Storage, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
+
+/** Tracks that an account's server no longer has. */
+export type RemovedTracks = {
+  readonly owner: SourceDetails;
+  readonly trackIds: ReadonlySet<string>;
+};
 
 /** The server is looking for changed files, or did so while its library was being read. */
 class ServerBusy extends Data.TaggedError("ServerBusy")<{}> {}
@@ -158,6 +165,8 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     return changed;
   }
 
+  const removedTracks = yield* Queue.unbounded<RemovedTracks>();
+
   /** Whether this run has read everything once, even if a scan made it miss something. */
   let readOnce = false;
 
@@ -203,10 +212,15 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     const gone = { ...nothing };
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
-      gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id));
-      gone.albums = albums.keepOnly((id) => present(seen.albums, id));
-      gone.tracks = tracks.keepOnly((id) => present(seen.tracks, id));
-      gone.artists = artists.keepOnly((id) => present(seen.artists, id));
+      gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id)).length > 0;
+      gone.albums = albums.keepOnly((id) => present(seen.albums, id)).length > 0;
+      gone.artists = artists.keepOnly((id) => present(seen.artists, id)).length > 0;
+      const trackIds = tracks.keepOnly((id) => present(seen.tracks, id));
+      gone.tracks = trackIds.length > 0;
+      const { source: owner } = connection.getState();
+      // Before the copy is saved, because another run wouldn't find them again.
+      if (owner && gone.tracks)
+        yield* Queue.offer(removedTracks, { owner, trackIds: new Set(trackIds) });
     }
     copy.complete(before.finishedAt);
     yield* Effect.ignore(copy.save);
@@ -284,6 +298,8 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         { discard: true },
       ),
     ...views,
+    /** Whatever leaves the library because the server no longer has it. Only one can follow this. */
+    removedTracks: Stream.fromQueue(removedTracks),
     /** Those that the server divides its music into, by name, and whether this device lists them. */
     serverLibraries: serverLibraries.all,
     covers: { shown: covers.shown, load: covers.load },

@@ -15,6 +15,7 @@ import { SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
 import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { startCore } from "./core.ts";
 import { placeToRecover, playerCover } from "./listening.ts";
+import type { RemovedTracks } from "./music-library.ts";
 import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { Player } from "./player.ts";
@@ -99,6 +100,7 @@ const openApp = Effect.fnUntraced(function* (
     bookmarkSource,
     upNextSource,
     musicSource,
+    gone = new Set(),
   }: {
     readonly owner?: SourceDetails;
     /** What the server last said about each Book. */
@@ -113,12 +115,15 @@ const openApp = Effect.fnUntraced(function* (
     >;
     readonly upNextSource?: Pick<BooksAndShowsSourceService, "readUpNext" | "changeUpNext">;
     readonly musicSource?: MusicSourceService;
+    /** The Books and Episodes that the server no longer has. */
+    readonly gone?: ReadonlySet<string>;
   } = {},
 ) {
   const connection = createStore<SourceStatus>(() => ({
     source: owner,
     storageUnavailable: false,
   }));
+  const removed = yield* Queue.unbounded<RemovedTracks>();
   const device = yield* makePretendPlayer;
   const notices = yield* makeNotices;
   const settings = createStore<SpokenSettings & Pick<Settings, "replayGain">>(() => ({
@@ -173,6 +178,7 @@ const openApp = Effect.fnUntraced(function* (
       settings,
       notices,
       deviceName: () => "Pixel 9",
+      removedTracks: Stream.fromQueue(removed),
     }),
     Effect.provideService(SpokenOnDevice, {
       connection,
@@ -180,13 +186,16 @@ const openApp = Effect.fnUntraced(function* (
         books: {
           state: library,
           covers,
-          book: bookViews.book,
+          book: (id) => (gone.has(id) ? undefined : bookViews.book(id)),
+          isGone: (id) => gone.has(id),
           nextInSeries: bookViews.nextInSeries,
           progress: (id) => progress.get(id),
         },
         shows: {
           ...shows,
           state: library,
+          episode: (id) => (gone.has(id) ? undefined : shows.episode(id)),
+          isGone: ({ id }) => gone.has(id),
           followPlaces: shows.setPlaces,
           finished: Stream.fromPubSub(finished),
         },
@@ -216,6 +225,12 @@ const openApp = Effect.fnUntraced(function* (
     /** The server says that an Episode is finished. */
     tellFinished: (id: string) => Effect.andThen(PubSub.publish(finished, id), TestClock.adjust(0)),
     listen,
+    /** The server no longer has them. */
+    removeTracks: (...trackIds: ReadonlyArray<string>) =>
+      Effect.andThen(
+        Queue.offer(removed, { owner, trackIds: new Set(trackIds) }),
+        TestClock.adjust(0),
+      ),
     connection,
     settings,
     notices,
@@ -2518,5 +2533,109 @@ it.effect("Parking the Queue saves it for the other devices, and a Parked one ca
     expect(ids(app.state().queue ?? [])).toEqual(["2", "3"]);
     expect(app.state().player).toMatchObject({ status: "playing", index: 1, positionSeconds: 30 });
     expect(app.state().recentQueues.map(({ trackCount }) => trackCount)).toEqual([5]);
+  }),
+);
+
+it.effect("Tracks that the server lost leave the Parked Queue", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const app = yield* openApp(storage);
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(3);
+    yield* app.playBook("tides");
+    yield* app.removeTracks("1");
+    expect(parkedIn(app)).toEqual(["2@3"]);
+    expect(app.notice()).toBeUndefined();
+    yield* app.removeTracks("2");
+    expect(parkedIn(app)).toEqual(["3@0"]);
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Track 2" });
+    yield* app.removeTracks("3");
+    expect(parkedIn(app)).toEqual([]);
+    expect(app.state().player.status).toBe("playing");
+    expect(parkedIn(yield* openApp(storage))).toEqual([]);
+  }),
+);
+
+it.effect("a Parked Book that the server lost goes, with a notice", () =>
+  Effect.gen(function* () {
+    const storage = yield* makePretendStorage;
+    const gone = new Set<string>();
+    const app = yield* openApp(storage, { gone });
+    yield* app.playBook("tides");
+    yield* app.listen(6);
+    yield* app.playAlbum(album);
+    expect(parkedIn(app)).toEqual(["tides@6"]);
+    gone.add("tides");
+    app.library.setState({ version: 1 });
+    yield* app.settle;
+    expect(parkedIn(app)).toEqual([]);
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Book tides" });
+    expect(app.state().player.status).toBe("playing");
+    expect(parkedIn(yield* openApp(storage, { gone }))).toEqual([]);
+  }),
+);
+
+it.effect("a paused Episode that the server lost gives way to the Parked Queue", () =>
+  Effect.gen(function* () {
+    const gone = new Set<string>();
+    const app = yield* openApp(yield* makePretendStorage, { gone });
+    yield* app.playAlbum(album, 1);
+    yield* app.listen(3);
+    yield* app.playEpisode("pilot");
+    yield* app.listen(6);
+    yield* app.pause;
+    gone.add("pilot");
+    app.library.setState({ version: 1 });
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ episode: undefined, queue: album, parked: [] });
+    expect(app.state().player).toMatchObject({ status: "paused", index: 1, positionSeconds: 3 });
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Episode pilot" });
+  }),
+);
+
+it.effect("a Book that plays while the server loses it goes on until it is paused", () =>
+  Effect.gen(function* () {
+    const gone = new Set<string>();
+    const app = yield* openApp(yield* makePretendStorage, { gone });
+    yield* app.playBook("tides");
+    yield* app.listen(6);
+    gone.add("tides");
+    app.library.setState({ version: 1 });
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ book: { id: "tides" }, player: { status: "playing" } });
+    expect(app.notice()).toMatchObject({ type: "gone-from-server", title: "Book tides" });
+    yield* app.listen(2);
+    yield* app.pause;
+    yield* app.settle;
+    expect(app.state()).toMatchObject({ book: undefined, parked: [] });
+  }),
+);
+
+it.effect("the Place in a Book that the server lost isn't sent over and over", () =>
+  Effect.gen(function* () {
+    const gone = new Set<string>();
+    let asked = 0;
+    const missing = new SourceFailure({ reason: "missing" });
+    const app = yield* openApp(yield* makePretendStorage, {
+      gone,
+      progressSource: {
+        readProgress: () => Effect.sync(() => void (asked += 1)),
+        saveProgress: () =>
+          Effect.andThen(
+            Effect.sync(() => (asked += 1)),
+            Effect.fail(missing),
+          ),
+      },
+    });
+    yield* app.playBook("tides");
+    yield* app.listen(6);
+    yield* app.pause;
+    gone.add("tides");
+    app.library.setState({ version: 1 });
+    yield* app.settle;
+    yield* TestClock.adjust("10 minutes");
+    const before = asked;
+    yield* TestClock.adjust("1 hour");
+    expect(asked).toBe(before);
   }),
 );

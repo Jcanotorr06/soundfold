@@ -15,7 +15,7 @@ import type { StorageService } from "./storage.ts";
 const HOUR = 3_600_000;
 
 /** What is needed of a kind that the server lists, whatever its items are. */
-type ListedKind = Pick<ReturnType<typeof makeKeptItems>, "keepOnly">;
+type ListedKind = Pick<ReturnType<typeof makeKeptItems>, "keepOnly" | "size">;
 /** Keeps what arrived of one kind. */
 export type Put = <Item extends { readonly id: string }>(
   kind: ListedKind & { readonly put: (item: Item) => boolean },
@@ -76,6 +76,9 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   /** Whether what Home needs has come for this account, so that trying again doesn't ask for it again. */
   let hasFirst = false;
 
+  /** What the last reading listed but couldn't read. */
+  let unreadable = new Set<string | undefined>();
+
   const check = Effect.fnUntraced(function* (isAsked: boolean) {
     if (readFirst && !hasFirst && copy.scannedAt() === undefined)
       hasFirst = yield* readForHome(name, readFirst(), (part) => publish(keep(part)));
@@ -85,7 +88,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     if (!isAsked && age >= 0 && age < HOUR) return;
 
     const seen = new Map(listed.map((kind) => [kind, new Set<string>()]));
-    const unreadable = new Set<string | undefined>();
+    unreadable = new Set();
     let saves = true;
     const merge = Effect.fnUntraced(function* (part: Arriving) {
       const changed = keep(part, (kind, id) => seen.get(kind)?.add(id));
@@ -102,7 +105,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     let gone = false;
     if (seen.get(listed[0])?.size !== 0 && !unreadable.has(undefined)) {
       for (const [kind, ids] of seen)
-        if (kind.keepOnly((id) => ids.has(id) || unreadable.has(id))) gone = true;
+        if (kind.keepOnly((id) => ids.has(id) || unreadable.has(id)).length > 0) gone = true;
     }
     copy.complete(startedAt);
     yield* Effect.ignore(copy.save);
@@ -113,11 +116,21 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     save: copy.save,
+    /**
+     * Whether the server doesn't have what this copy lacks. That isn't known before everything was read,
+     * nor of what couldn't be read, nor from an empty list.
+     */
+    isMissing: (id: string) =>
+      store.getState().status === "whole" &&
+      listed[0].size() > 0 &&
+      !unreadable.has(undefined) &&
+      !unreadable.has(id),
     /** Says that something in it changed. Its lists can have been worked out again already. */
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void = () => {}) {
       hasFirst = false;
+      unreadable = new Set();
       yield* copy.open(owner, () => {
         publish(true, { status: "opening", share: 0 });
         loaded();

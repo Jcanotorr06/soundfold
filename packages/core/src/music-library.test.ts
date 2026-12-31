@@ -238,6 +238,8 @@ it.effect("after a new scan the copy changes in place, and what is gone leaves",
     expect(shown(library)).toEqual(["Renamed"]);
     expect(library.album("2")).toBeUndefined();
     expect(tracksOf(library, "1")).toEqual(["b"]);
+    const [removed] = yield* Stream.runCollect(Stream.take(library.removedTracks, 1));
+    expect(removed).toEqual({ owner: account, trackIds: new Set(["a", "c"]) });
     // The progress line is only for the first time.
     expect(statuses).not.toContain("loading");
 
@@ -342,9 +344,11 @@ for (const [name, mishap] of [
       Object.assign(server, mishap, { scan: { finishedAt: 2, trackCount: 3 } });
       const library = yield* start(source, storage);
       yield* until(() => server.reads > 1);
+      const removed = yield* Effect.forkChild(Stream.runHead(library.removedTracks));
       yield* TestClock.adjust("1 minute");
       expect(shown(library)).toEqual(["Album 1", "Album 2"]);
       expect(tracksOf(library, "1")).toEqual(["a", "b"]);
+      expect(removed.pollUnsafe()).toBeUndefined();
     }),
   );
 }

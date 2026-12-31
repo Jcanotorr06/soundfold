@@ -74,6 +74,8 @@ export interface SpokenOnDeviceService {
   readonly library: {
     readonly books: SpokenLibrary & {
       readonly book: (id: string) => Book | undefined;
+      /** Whether the server no longer has it. Without this, everything counts as still there. */
+      readonly isGone?: (id: string) => boolean;
       /** The next one by number in a series that the Book is in, leaving out those that are finished. */
       readonly nextInSeries: (
         book: Book,
@@ -84,6 +86,7 @@ export interface SpokenOnDeviceService {
     };
     readonly shows: SpokenLibrary & {
       readonly episode: (id: string) => EpisodeInShow | undefined;
+      readonly isGone?: (episode: Pick<Episode, "id" | "showId">) => boolean;
       /** The next newer Episode of the same Show that isn't finished. */
       readonly nextInShow: (episode: EpisodeInShow) => EpisodeInShow | undefined;
       /** The ID of each Episode that turns out to be finished on the server. */
@@ -319,6 +322,17 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     /** Parks the Book or the Episode that is current, because music is played. */
     leaveCurrent: () => {
       if (last) last = { ...last, latest: withFirst("music", last.latest) };
+    },
+    /** What was played last of a Medium is no longer that. Its Place stays. */
+    forgetLast: (owner: SourceDetails, medium: "audiobook" | "podcast") => {
+      if (!last || !isSameAccount(last, owner)) return;
+      const { book, episode, latest, ...account } = last;
+      last = {
+        ...account,
+        ...(medium === "podcast" && book && { book }),
+        ...(medium === "audiobook" && episode && { episode }),
+        latest: latest.filter((one) => one !== medium),
+      };
     },
     get: (owner: SourceDetails, item: SpokenItem): SpokenPlace | undefined =>
       places.find((place) => isSameItem(place.item, item) && isSameAccount(place, owner)),

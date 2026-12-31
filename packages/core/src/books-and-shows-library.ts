@@ -189,7 +189,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       if (progress.put({ id: key, positionSeconds, updatedAt, finished, dismissed }))
         changed = true;
     }
-    if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id))) changed = true;
+    if (!seen.has(undefined) && progress.keepOnly((id) => seen.has(id)).length > 0) changed = true;
     // Those who hear of it also look at what is known now.
     yield* PubSub.publishAll(finishedEpisodes, finishedNow);
     if (!changed) return;
@@ -295,6 +295,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     books: {
       state: books.state,
       ...bookViews,
+      /** Whether the server no longer has it. */
+      isGone: (id: string) => bookViews.book(id) === undefined && books.isMissing(id),
       /** Those that the server divides its Books into, by name, and whether this device lists them. */
       serverLibraries: bookLibraries.all,
       covers: ownCovers,
@@ -302,6 +304,9 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     shows: {
       state: showsLibrary.state,
       ...showViews,
+      /** Whether the server no longer has the Episode. */
+      isGone: ({ id, showId }: Pick<Episode, "id" | "showId">) =>
+        showViews.episode(id) === undefined && showsLibrary.isMissing(showId),
       /** The same of its Shows. */
       serverLibraries: showLibraries.all,
       covers: ownCovers,
