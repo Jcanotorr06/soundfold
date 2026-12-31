@@ -60,7 +60,7 @@ pnpm --filter @soundfold/android journeys --journey play-an-album --look dark --
 
 ### What the servers remember
 
-Home shows what was [listened to most recently on any device](listening.md#across-devices), so what one journey played is there when the next one signs in. `flows/connect-navidrome.yaml` empties the Queue on the server first. Audiobookshelf always has a Book or an Episode to go on with, so after its sign-in Home shows that and not the welcome, and the collapsed player has a **Play** button of its own.
+Home shows what was [listened to most recently on any device](listening.md#across-devices), so what one journey played is there when the next one signs in. `flows/connect-navidrome.yaml` empties the Queue on the server first, and so does the sign-in journey of the browser app. Audiobookshelf always has a Book or an Episode to go on with, so after its sign-in Home shows that and not the welcome, and the collapsed player has a **Play** button of its own.
 
 ### Rows of tabs
 

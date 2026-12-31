@@ -4,11 +4,19 @@ import { expectNoAxeViolations } from "./axe.ts";
 
 const address = "http://127.0.0.1:14533";
 
-test("signs in to Navidrome from the keyboard and asks again after reload", async ({ page }) => {
+test("signs in to Navidrome from the keyboard and asks again after reload", async ({
+  page,
+  request,
+}) => {
   test.skip(
     process.env.SOUNDFOLD_SOURCE_FIXTURES !== "1",
     "Start the Docker fixture to run this journey.",
   );
+  // Home would show the Queue that an earlier check left on the server. This saves an empty one.
+  const emptied = await request.get(`${address}/rest/savePlayQueueByIndex`, {
+    params: { u: "fixture", p: "soundfold-test", v: "1.16.1", c: "journeys", f: "json" },
+  });
+  expect(await emptied.json()).toMatchObject({ "subsonic-response": { status: "ok" } });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeFocused();
   await expectNoAxeViolations(page);

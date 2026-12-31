@@ -3,14 +3,7 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
 ---
 - launchApp:
     clearState: true
-- extendedWaitUntil:
-    visible: Connect a Source
-    timeout: 15000
-- runFlow: flows/connect-audiobookshelf.yaml
-# Home has what was played last on another device.
-- extendedWaitUntil:
-    visible: Resume .*
-    timeout: 20000
+- runFlow: flows/start-with-audiobookshelf.yaml
 - tapOn: Library
 - tapOn: ^Shows$
 - extendedWaitUntil:

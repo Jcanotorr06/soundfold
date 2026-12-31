@@ -413,6 +413,17 @@ async function prepareAudiobookshelf() {
       ).then(check);
       // oxlint-disable-next-line eslint/no-await-in-loop -- Release the response before the next write.
       await unfinished.body?.cancel();
+    } else if (kept) {
+      // Audiobookshelf leaves out a save that changes nothing, and this has to count as played now.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
+      const moved = await request(
+        progressUrl,
+        { currentTime: currentTime - 1 },
+        listenerHeaders,
+        "PATCH",
+      ).then(check);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+      await moved.body?.cancel();
     }
     // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
     const saved = await request(
