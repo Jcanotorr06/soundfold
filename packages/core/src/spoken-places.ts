@@ -7,6 +7,7 @@ import type * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
 import type { Notice } from "./notices.ts";
+import { logProblem } from "./observability.ts";
 import { type Medium, mediums } from "./player.ts";
 import { type Settings, speedChoices } from "./settings.ts";
 import {
@@ -16,7 +17,7 @@ import {
   type SourceStatus,
 } from "./source-connection.ts";
 import { Book, Episode, type Progress, type SpokenItem, type SpokenMedia } from "./sources.ts";
-import { noStorage, Storage, type StorageService } from "./storage.ts";
+import { noStorage, Storage, StorageFailure, type StorageService } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
 export type SpokenSettings = Pick<
@@ -231,11 +232,13 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
     const storedSpeeds = yield* storage.read(SPEEDS);
     const foundSpeeds = Schema.decodeUnknownOption(SpeedsRecord)(storedSpeeds);
     if (storedSpeeds !== undefined && Option.isNone(foundSpeeds))
-      yield* Effect.logError("show-speeds.read");
+      yield* logProblem("show-speeds.read", { error: new StorageFailure({ reason: "damaged" }) });
     const storedAutoPlay = yield* storage.read(AUTO_PLAY);
     const foundAutoPlay = Schema.decodeUnknownOption(AutoPlayRecord)(storedAutoPlay);
     if (storedAutoPlay !== undefined && Option.isNone(foundAutoPlay))
-      yield* Effect.logError("show-auto-play.read");
+      yield* logProblem("show-auto-play.read", {
+        error: new StorageFailure({ reason: "damaged" }),
+      });
     savedPlaces = Option.getOrElse(found, () => []);
     // Usually there are none yet. After a failed read, there can be newer ones.
     places = places.reduce(withPlace, savedPlaces);
@@ -280,8 +283,8 @@ export const openSpokenPlaces = Effect.fnUntraced(function* (device: StorageServ
   return {
     /** Reads what was kept, whoever it belongs to. Says whether it was in order. */
     read: Effect.gen(function* () {
-      const isInOrder = yield* Effect.catch(readPlaces, () =>
-        Effect.as(Effect.logError("spoken-places.read"), true),
+      const isInOrder = yield* Effect.catch(readPlaces, (error) =>
+        Effect.as(logProblem("spoken-places.read", { error }), true),
       );
       const found = Schema.decodeUnknownOption(LastRecord)(
         Option.getOrUndefined(yield* Effect.option(storage.read(LAST))),

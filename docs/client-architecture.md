@@ -79,7 +79,7 @@ The browser development server exposes `/core-development`. On Android, open `so
 
 ### Stored data
 
-[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none.
+[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none. The browser keeps one mark outside of it, in `localStorage`: that the app is in use, which tells the next start whether [it closed unexpectedly](failures-and-diagnostics.md#the-diagnostics-record). A page that is closing can still change that, but not a database.
 
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.

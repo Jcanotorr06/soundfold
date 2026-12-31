@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: packages/text/src/index.ts
+msgid "“{title}”"
+msgstr "“{title}”"
+
 #. placeholder {0}: albums.length
 #. placeholder {0}: result.item.albums.length
 #: apps/android/src/library/group-grid.tsx
@@ -82,6 +86,14 @@ msgid "{count} Tracks"
 msgstr "{count} Tracks"
 
 #: packages/text/src/index.ts
+msgid "{date} at {clock}"
+msgstr "{date} at {clock}"
+
+#: packages/text/src/index.ts
+msgid "{first} to {last}"
+msgstr "{first} to {last}"
+
+#: packages/text/src/index.ts
 msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
 msgstr "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
 
@@ -138,6 +150,30 @@ msgid "{name} couldn't answer the check. Showing your saved library."
 msgstr "{name} couldn't answer the check. Showing your saved library."
 
 #: packages/text/src/index.ts
+msgid "{name} couldn't be played: the file is broken or not supported here."
+msgstr "{name} couldn't be played: the file is broken or not supported here."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't be played: the server doesn't have the file."
+msgstr "{name} couldn't be played: the server doesn't have the file."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't be played: the server rejected the sign-in."
+msgstr "{name} couldn't be played: the server rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't be played."
+msgstr "{name} couldn't be played."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't be reached."
+msgstr "{name} couldn't be reached."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't go on, because the connection was lost."
+msgstr "{name} couldn't go on, because the connection was lost."
+
+#: packages/text/src/index.ts
 msgid "{name} didn't give the expected reply. Check the server address and configuration."
 msgstr "{name} didn't give the expected reply. Check the server address and configuration."
 
@@ -154,8 +190,20 @@ msgid "{name} needs an update. Showing your saved library."
 msgstr "{name} needs an update. Showing your saved library."
 
 #: packages/text/src/index.ts
+msgid "{name} no longer had something that Soundfold asked for."
+msgstr "{name} no longer had something that Soundfold asked for."
+
+#: packages/text/src/index.ts
+msgid "{name} refused something that Soundfold asked for."
+msgstr "{name} refused something that Soundfold asked for."
+
+#: packages/text/src/index.ts
 msgid "{name} refused the connection. Check the server's access settings."
 msgstr "{name} refused the connection. Check the server's access settings."
+
+#: packages/text/src/index.ts
+msgid "{name} rejected the sign-in."
+msgstr "{name} rejected the sign-in."
 
 #: packages/text/src/index.ts
 msgid "{name} rejected the sign-in. Sign in again in Settings."
@@ -172,6 +220,14 @@ msgstr "{name} reported a server error."
 #: packages/text/src/index.ts
 msgid "{name} reported a server error. Showing your saved library."
 msgstr "{name} reported a server error. Showing your saved library."
+
+#: packages/text/src/index.ts
+msgid "{name} sent an answer that Soundfold couldn't read."
+msgstr "{name} sent an answer that Soundfold couldn't read."
+
+#: packages/text/src/index.ts
+msgid "{name} was too old for Soundfold."
+msgstr "{name} was too old for Soundfold."
 
 #: apps/android/src/playback/sleep-timer.tsx
 msgid "{name}, {remaining}"
@@ -226,6 +282,14 @@ msgstr "{title} has ended"
 #: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
+
+#: packages/text/src/index.ts
+msgid "A Book"
+msgstr "A Book"
+
+#: packages/text/src/index.ts
+msgid "A Track"
+msgstr "A Track"
 
 #: apps/android/src/settings/about-screen.tsx
 #: apps/android/src/settings/settings-screen.tsx
@@ -328,6 +392,10 @@ msgstr "Always by Track"
 msgid "Always on"
 msgstr "Always on"
 
+#: packages/text/src/index.ts
+msgid "An Episode"
+msgstr "An Episode"
+
 #: apps/android/src/settings/about-screen.tsx
 msgid "Android libraries"
 msgstr "Android libraries"
@@ -369,7 +437,9 @@ msgstr "Assertion {step} failed."
 msgid "Audiobooks"
 msgstr "Audiobooks"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 #: packages/text/src/index.ts
 msgid "Audiobookshelf"
@@ -409,6 +479,7 @@ msgid "Automatic: by album when one plays in order"
 msgstr "Automatic: by album when one plays in order"
 
 #: apps/web/src/settings/about-page.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
 msgid "Back to Settings"
 msgstr "Back to Settings"
 
@@ -499,12 +570,19 @@ msgid "Checking the connection…"
 msgstr "Checking the connection…"
 
 #: apps/android/src/search/search-screen.tsx
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
 msgid "Clear"
 msgstr "Clear"
 
 #: apps/web/src/library/track-table.tsx
 msgid "Clear the selection"
 msgstr "Clear the selection"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Cleared"
+msgstr "Cleared"
 
 #: apps/web/src/player/chapters-list.tsx
 msgid "Close the Bookmarks"
@@ -634,6 +712,13 @@ msgstr "Delete bookmark"
 #: apps/web/src/settings/settings-page.tsx
 msgid "Device name"
 msgstr "Device name"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Diagnostics"
+msgstr "Diagnostics"
 
 #: apps/android/src/library/album-screen.tsx
 #: apps/web/src/library/album-page.tsx
@@ -932,7 +1017,9 @@ msgstr "Music"
 msgid "Name"
 msgstr "Name"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 #: packages/text/src/index.ts
 msgid "Navidrome"
@@ -1009,6 +1096,11 @@ msgstr "No interface check passed before this."
 #: apps/web/src/library/shows-view.tsx
 msgid "No new Episodes in the last 30 days."
 msgstr "No new Episodes in the last 30 days."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "No problems in the last 7 days."
+msgstr "No problems in the last 7 days."
 
 #: packages/text/src/index.ts
 msgid "No successful connection recorded yet."
@@ -1219,6 +1311,11 @@ msgstr "Read licence"
 msgid "Read licence {0}"
 msgstr "Read licence {0}"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Recent problems"
+msgstr "Recent problems"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/android/src/playback/recent-queues.tsx
 #: apps/web/src/player/queue-list.tsx
@@ -1397,6 +1494,16 @@ msgstr "Settings"
 msgid "Show"
 msgstr "Show"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Show more entries"
+msgstr "Show more entries"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Show more problems"
+msgstr "Show more problems"
+
 #: apps/android/src/library/shows.tsx
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/library/shows-view.tsx
@@ -1458,13 +1565,33 @@ msgid "Sleep timer"
 msgstr "Sleep timer"
 
 #: packages/text/src/index.ts
+msgid "Some covers couldn't be loaded."
+msgstr "Some covers couldn't be loaded."
+
+#: packages/text/src/index.ts
 msgid "Some Recent Queues could not be read on this device."
 msgstr "Some Recent Queues could not be read on this device."
+
+#: packages/text/src/index.ts
+msgid "Something"
+msgstr "Something"
+
+#: packages/text/src/index.ts
+msgid "Something that Soundfold had saved on this device was damaged."
+msgstr "Something that Soundfold had saved on this device was damaged."
+
+#: packages/text/src/index.ts
+msgid "Something went wrong in Soundfold."
+msgstr "Something went wrong in Soundfold."
 
 #: apps/android/src/library/library-views.tsx
 #: apps/web/src/library/sort-select.tsx
 msgid "Sort by"
 msgstr "Sort by"
+
+#: packages/text/src/index.ts
+msgid "Soundfold closed unexpectedly. It noticed when it was opened again."
+msgstr "Soundfold closed unexpectedly. It noticed when it was opened again."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't reach {server}. Check the server address and your network connection."
@@ -1473,6 +1600,10 @@ msgstr "Soundfold couldn't reach {server}. Check the server address and your net
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
 msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't read part of what your server sent."
+msgstr "Soundfold couldn't read part of what your server sent."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save the refreshed sign-in. Check device storage and try again."
@@ -1485,6 +1616,14 @@ msgstr "Soundfold couldn't save whether the Book or Episode is finished."
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
 msgstr "Soundfold couldn't save your sign-in. Check device storage and try again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't use its storage on this device."
+msgstr "Soundfold couldn't use its storage on this device."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't use this device's secure storage."
+msgstr "Soundfold couldn't use this device's secure storage."
 
 #: apps/android/src/settings/about-screen.tsx
 #: apps/web/src/settings/about-page.tsx
@@ -1508,7 +1647,9 @@ msgstr "Soundfold needs Audiobookshelf v3 or later. Update your server and try a
 msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 
+#: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 msgid "Sources"
 msgstr "Sources"
@@ -1523,6 +1664,11 @@ msgstr "Speed"
 #: apps/android/src/playback/extra-buttons.ts
 msgid "Speed, {now}"
 msgstr "Speed, {now}"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Technical entries"
+msgstr "Technical entries"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
@@ -1590,9 +1736,18 @@ msgstr "The playlist change could not be saved on this device."
 msgid "The Queue has ended"
 msgstr "The Queue has ended"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "The record couldn't be cleared."
+msgstr "The record couldn't be cleared."
+
 #: packages/text/src/index.ts
 msgid "The server refused the connection. Check the address and the server's access settings."
 msgstr "The server refused the connection. Check the address and the server's access settings."
+
+#: packages/text/src/index.ts
+msgid "The sign-in to {name} couldn't be saved on this device."
+msgstr "The sign-in to {name} couldn't be saved on this device."
 
 #: apps/android/src/playback/sleep-timer.tsx
 #: apps/web/src/player/sleep-timer.tsx
@@ -1612,6 +1767,11 @@ msgstr "There are no Books on your server yet."
 #: apps/web/src/library/books-view.tsx
 msgid "There are no collections on your server yet."
 msgstr "There are no collections on your server yet."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "There are no entries."
+msgstr "There are no entries."
 
 #: apps/android/src/library/library-screen.tsx
 #: apps/web/src/library/library-page.tsx
@@ -1673,6 +1833,10 @@ msgid "This collection isn't in your library."
 msgstr "This collection isn't in your library."
 
 #: packages/text/src/index.ts
+msgid "This device didn't trust the certificate from {name}."
+msgstr "This device didn't trust the certificate from {name}."
+
+#: packages/text/src/index.ts
 msgid "This device doesn't trust the certificate from {name}. Showing your saved library."
 msgstr "This device doesn't trust the certificate from {name}. Showing your saved library."
 
@@ -1683,6 +1847,10 @@ msgstr "This device doesn't trust the server's certificate, so the notes couldn'
 #: packages/text/src/index.ts
 msgid "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
 msgstr "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+
+#: packages/text/src/index.ts
+msgid "This device had no room left for what Soundfold saves."
+msgstr "This device had no room left for what Soundfold saves."
 
 #: packages/text/src/index.ts
 msgid "This device is offline, so the notes couldn't be loaded."
@@ -1699,6 +1867,10 @@ msgstr "This device is offline. Connect to a network and try again."
 #: packages/text/src/index.ts
 msgid "This device is offline. Showing your saved library from {name}."
 msgstr "This device is offline. Showing your saved library from {name}."
+
+#: packages/text/src/index.ts
+msgid "This device was offline, so {name} couldn't be reached."
+msgstr "This device was offline, so {name} couldn't be reached."
 
 #: apps/android/src/library/episode-notes.tsx
 #: apps/web/src/library/episode-notes.tsx
@@ -1866,6 +2038,15 @@ msgstr "What do you want to hear?"
 #: apps/android/src/library/library-screen.tsx
 msgid "What is on your servers will appear here."
 msgstr "What is on your servers will appear here."
+
+#: packages/text/src/index.ts
+msgid "What is saved on this device is from a newer version of Soundfold."
+msgstr "What is saved on this device is from a newer version of Soundfold."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "What went wrong in the last 7 days. It stays on this device."
+msgstr "What went wrong in the last 7 days. It stays on this device."
 
 #: packages/text/src/index.ts
 msgid "Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost."

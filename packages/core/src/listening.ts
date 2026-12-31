@@ -21,6 +21,7 @@ import {
   type RecentQueue,
   type TrackListening,
 } from "./music-queue.ts";
+import { logProblem } from "./observability.ts";
 import {
   idlePlayer,
   type Medium,
@@ -414,6 +415,12 @@ export const startListening = Effect.fnUntraced(function* (
 
   const fail = (error: PlayerFailure) => store.setState({ playbackFailure: error });
 
+  /** For what goes on by itself, so that no command fails. */
+  const failLater = (error: PlayerFailure) =>
+    Effect.andThen(
+      logProblem("player.carry-on", { error }),
+      Effect.sync(() => fail(error)),
+    );
   const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
   const cancelSleepEnd = Effect.suspend(() => {
     const { sleepTimer } = store.getState();
@@ -628,7 +635,7 @@ export const startListening = Effect.fnUntraced(function* (
   const savePlaces = Effect.suspend(() => {
     if (!places) return Effect.void;
     const saving = places.save.pipe(
-      Effect.catch(() => Effect.logError("spoken-places.save")),
+      Effect.catch((error) => logProblem("spoken-places.save", { error })),
       Effect.andThen(progressSync?.signal ?? Effect.void),
     );
     return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
@@ -683,10 +690,10 @@ export const startListening = Effect.fnUntraced(function* (
     Effect.suspend(() => {
       if (!kept) return Effect.void;
       lastKept = next;
-      const saving = Effect.catch(kept.save(next), () => {
+      const saving = Effect.catch(kept.save(next), (error) => {
         // So that the next change is saved, however small it is.
         if (lastKept === next) lastKept = undefined;
-        return Effect.logError("queue.save");
+        return logProblem("queue.save", { error });
       });
       return Effect.asVoid(Effect.forkIn(saving, scope, { startImmediately: true }));
     });
@@ -1145,7 +1152,7 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** As it was, so one that was paused stays paused. What it takes away becomes a Recent Queue. */
   const undo = (replaced: RecentQueue, status: "paused" | "playing"): Effect.Effect<void> =>
-    Effect.catch(bringBack(replaced, status), (error) => Effect.sync(() => fail(error)));
+    Effect.catch(bringBack(replaced, status), failLater);
 
   /** What the last tap that gave another Queue was on: a list, or a Recent Queue. */
   let lastTap: { readonly on: unknown; readonly index?: number; readonly at: number } | undefined;
@@ -1583,7 +1590,7 @@ export const startListening = Effect.fnUntraced(function* (
     wayBack = { from, heardSeconds: 0 };
     const goBack = Effect.suspend(() => {
       wayBack = undefined;
-      return Effect.catch(seek(from), (error) => Effect.sync(() => fail(error)));
+      return Effect.catch(seek(from), failLater);
     });
     const onDismiss = Effect.sync(() => {
       wayBack = undefined;
@@ -1763,7 +1770,7 @@ export const startListening = Effect.fnUntraced(function* (
   /** Goes on with the next Episode by itself. The player must be heard meanwhile, so nobody waits for it. */
   const playFollowing = (episode: EpisodeInShow) =>
     switchToSpoken(episode).pipe(
-      Effect.catch((error) => Effect.sync(() => fail(error))),
+      Effect.catch(failLater),
       Effect.ensuring(stopCarryingOn),
       Effect.forkIn(scope, { startImmediately: true }),
       Effect.asVoid,

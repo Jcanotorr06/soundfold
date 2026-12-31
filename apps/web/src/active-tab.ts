@@ -69,7 +69,7 @@ type Tab<Running> =
  */
 export const makeActiveTab = Effect.fnUntraced(function* <Running>(
   prepare: (storage: StorageService) => Effect.Effect<void>,
-  start: (storage: StorageService) => Effect.Effect<Running, never, Scope.Scope>,
+  start: (storage: StorageService, tookOver: boolean) => Effect.Effect<Running, never, Scope.Scope>,
 ) {
   const page = yield* Effect.scope;
   const store = createStore<Tab<Running>>(() => ({ status: "starting" }));
@@ -111,7 +111,7 @@ export const makeActiveTab = Effect.fnUntraced(function* <Running>(
       yield* prepare(storage);
       if (turn === "elsewhere") return yield* stop(scope, false);
 
-      const running = yield* Scope.provide(start(storage), scope);
+      const running = yield* Scope.provide(start(storage, steal), scope);
       store.setState({ status: "active", tookOver: steal, running }, true);
       if (turn) {
         yield* turn.lost.pipe(

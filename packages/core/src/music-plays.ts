@@ -10,7 +10,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { openEditJournal } from "./edit-journal.ts";
 import { isRefusal } from "./edit-sync.ts";
 import type { Notice } from "./notices.ts";
-import { logOperation } from "./observability.ts";
+import { logOperation, logProblem } from "./observability.ts";
 import type { PlaybackItem } from "./player.ts";
 import {
   accountsOf,
@@ -140,7 +140,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       if (Result.isFailure(before)) {
         if (isRefusal(before.failure)) return yield* finish(journal, play, true);
         if (before.failure.reason === "invalid-reply") {
-          yield* Effect.logWarning("play.unverified");
+          yield* logProblem("play.unverified");
           return yield* finish(journal, play, false);
         }
         return yield* before.failure;
@@ -173,7 +173,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
     if (Result.isFailure(after)) {
       if (isRefusal(after.failure)) return yield* finish(journal, play, true);
       if (after.failure.reason === "invalid-reply") {
-        yield* Effect.logWarning("play.unverified");
+        yield* logProblem("play.unverified");
         return yield* finish(journal, play, false);
       }
       return yield* after.failure;
@@ -184,7 +184,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       attempt.acknowledged &&
       after.success === attempt.previous &&
       (after.success === undefined || after.success < playedAt);
-    if (after.success !== playedAt && !rejected) yield* Effect.logWarning("play.unverified");
+    if (after.success !== playedAt && !rejected) yield* logProblem("play.unverified");
     yield* finish(journal, play, rejected);
     if (after.success === playedAt) yield* clearNotice("play-refused");
   });

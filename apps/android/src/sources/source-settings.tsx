@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { SourceKind } from "@soundfold/core";
+import type { SourceKind, SourceStatus } from "@soundfold/core";
 import { sourceSettingsStatus } from "@soundfold/text";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -17,6 +17,25 @@ export function SourceSettings() {
       <Source kind="music" />
       <Source kind="books-and-shows" />
     </View>
+  );
+}
+
+/** Whether the Source can be reached, and when it last was. */
+export function SourceState({
+  kind,
+  state,
+}: {
+  readonly kind: SourceKind;
+  readonly state: SourceStatus;
+}) {
+  const { message, last } = sourceSettingsStatus(kind, state);
+  return (
+    <>
+      <Text accessibilityLiveRegion="polite" className="text-body text-muted-foreground">
+        {message}
+      </Text>
+      <Text className="text-body text-muted-foreground">{last}</Text>
+    </>
   );
 }
 
@@ -48,10 +67,7 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       )}
       {status && (
         <View className="mt-2">
-          <Text accessibilityLiveRegion="polite" className="text-body text-muted-foreground">
-            {status.message}
-          </Text>
-          <Text className="text-body text-muted-foreground">{status.last}</Text>
+          <SourceState kind={kind} state={state} />
           {status.edits && <Text className="text-body text-muted-foreground">{status.edits}</Text>}
           {status.positions && (
             <Text className="text-body text-muted-foreground">{status.positions}</Text>

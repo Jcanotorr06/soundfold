@@ -81,6 +81,32 @@ name: Keeps settings after the app is stopped or killed
 - takeScreenshot: settings-device
 
 - scrollUntilVisible:
+    element: Diagnostics
+    centerElement: true
+- tapOn: Diagnostics
+- assertVisible: Connected.
+# stopApp closed the app while it was open.
+- scrollUntilVisible:
+    element: Soundfold closed unexpectedly.*
+- takeScreenshot: diagnostics
+- scrollUntilVisible:
+    element: Technical entries
+    centerElement: true
+- tapOn: Technical entries
+- scrollUntilVisible:
+    element: .*app.closed-unexpectedly.*
+- scrollUntilVisible:
+    element: Clear
+    centerElement: true
+- tapOn: Clear
+- assertVisible: Cleared
+- scrollUntilVisible:
+    element: No problems in the last 7 days.
+    direction: UP
+- takeScreenshot: diagnostics-cleared
+- back
+
+- scrollUntilVisible:
     element: About
 - tapOn: About
 - assertVisible: Version .+

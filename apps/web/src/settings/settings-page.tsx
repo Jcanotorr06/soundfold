@@ -66,12 +66,14 @@ export function SettingsPage() {
       <SpokenSettings change={change} />
       <DeviceName change={change} />
       <SourceSettings />
-      <Link
-        to="/settings/about"
-        className={buttonVariants({ variant: "secondary", className: "mt-section" })}
-      >
-        <Trans>About</Trans>
-      </Link>
+      <div className="mt-section flex flex-wrap gap-3">
+        <Link to="/settings/diagnostics" className={buttonVariants({ variant: "secondary" })}>
+          <Trans>Diagnostics</Trans>
+        </Link>
+        <Link to="/settings/about" className={buttonVariants({ variant: "secondary" })}>
+          <Trans>About</Trans>
+        </Link>
+      </div>
       {/* Always there, because a screen reader announces only what changes inside it. */}
       <output className="mt-section block text-body text-muted-foreground">
         {!saved && (

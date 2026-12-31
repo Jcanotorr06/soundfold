@@ -106,6 +106,9 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 
 - It is always on, with no "detailed" switch, because a problem may not happen twice.
 - It stays on the device, survives a crash or restart, and holds the last 7 days or 5 MB, whichever is less.
+- The same problem within 10 minutes becomes one entry, with its first and last time and how often it happened. A server that is away for a day would otherwise fill the record.
+- The recent problems leave out what the listener can't use, such as a command that failed because of a request that is listed too. The technical entries hold everything.
+- An app that is closed while it is on screen or playing, without a chance to say so, counts as closed unexpectedly. On Android, that includes a forced stop. Closing or reloading a page doesn't count, and neither does taking the app over in another tab.
 - **Clear** empties it. **Disconnect** removes that Source's entries.
 
 ### What may be written to it
@@ -115,7 +118,7 @@ Keep private details out when writing, not only when exporting. One missed field
 - An entry is made of fixed, named fields. The only free text is a library's own error message.
 - It never holds credentials, titles, people's names, search words, playlist names or Episode notes.
 - Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "Skipped 'Title'" while the record holds only the ID.
-- Strip addresses, account names and file paths from those error messages first. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
+- Strip addresses, account names and file paths from those error messages first. Take out too much rather than too little: whatever follows the start of an address or a path goes too, and so does anything in quotes. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
 
 ### What an export holds
 

@@ -8,6 +8,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { logMalformed } from "./read-items.ts";
 
 /** The parts of a reply that hold playlists. */
 export const playlistReply = {
@@ -61,9 +62,6 @@ function toSummary(raw: typeof RawSummary.Type, username: string): PlaylistSumma
   };
 }
 
-const skipped = (kind: "playlist" | "playlist-track", id = "none") =>
-  Effect.logWarning("skipped a malformed item").pipe(Effect.annotateLogs({ kind, id }));
-
 const invalidReply = Effect.fail(new SourceFailure({ reason: "invalid-reply" }));
 
 export const makePlaylists = (
@@ -85,7 +83,7 @@ export const makePlaylists = (
         if (!decoded) {
           const id = Option.getOrUndefined(decodeId(raw))?.id;
           unreadable.push(id);
-          yield* skipped("playlist", id);
+          yield* logMalformed("playlist", id);
         } else if (decoded.public || isOwn(decoded, me)) {
           // An administrator is also sent what other people keep private.
           items.push(toSummary(decoded, me));
@@ -101,7 +99,7 @@ export const makePlaylists = (
       const trackIds: Array<string> = [];
       for (const entry of raw.entry ?? []) {
         const id = Option.getOrUndefined(decodeId(entry))?.id;
-        if (id === undefined) yield* skipped("playlist-track");
+        if (id === undefined) yield* logMalformed("playlist-track", undefined);
         else trackIds.push(id);
       }
       return { ...toSummary(raw, me), trackIds } satisfies Playlist;

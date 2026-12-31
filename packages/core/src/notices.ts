@@ -1,7 +1,7 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { createStore } from "zustand/vanilla";
-import { logOperation } from "./observability.ts";
+import { logOperation, logProblem } from "./observability.ts";
 
 interface Offer {
   /** Does what the notice offers. If that can fail, it shows a notice of its own. */
@@ -45,6 +45,16 @@ export type Notice =
   | { readonly type: "queue-full"; readonly leftOut: number }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure);
+
+/** Those that say that something went wrong, all with their type. */
+export type ProblemNotice = Exclude<
+  Notice,
+  Offer | { readonly type: "queue-full" | "track-skipped" }
+>;
+
+const isProblem = (notice: Notice): notice is ProblemNotice =>
+  // Whoever skips a Track notes it, with its ID.
+  !("action" in notice) && notice.type !== "queue-full" && notice.type !== "track-skipped";
 
 export type ShownNotice = Notice & { readonly id: number };
 
@@ -142,7 +152,10 @@ export const makeNotices = Effect.gen(function* () {
     show: (notice: Notice) =>
       logOperation(
         "command.notices.show",
-        change(() => add(notice)),
+        Effect.andThen(
+          isProblem(notice) ? logProblem(`notice.${notice.type}`) : Effect.void,
+          change(() => add(notice)),
+        ),
       ),
     /** Call this once a cause is over. It takes the notice away, and lets a failure be told again. */
     clear: (cause: string) =>

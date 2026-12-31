@@ -1,14 +1,16 @@
 import {
   audioReplyFailure,
-  PlayerFailure,
   type PlaybackFile,
+  playerFailure,
   silenceLimits,
 } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
 
 import type { Bytes } from "./bytes.ts";
 
-export const failure = (reason: PlayerFailure["reason"]) => new PlayerFailure({ reason });
+export const failure = playerFailure;
+/** What the browser or a library said, for the diagnostics record. */
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 export interface OpenFile {
   /** The byte it starts at. This is 0 when the server can't start elsewhere, as with a conversion. */

@@ -5,11 +5,13 @@ import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import { bookmarkTitle, loadText } from "@soundfold/text";
 import {
+  accountWords,
   BooksAndShowsSource,
   deviceNameOf,
   SpokenOnDevice,
   followSourceRetries,
   LastListening,
+  makeDiagnostics,
   makeHome,
   makeNotices,
   makePretendPlayer,
@@ -56,6 +58,9 @@ loadText();
 
 /** Lasts as long as the app. */
 const app = Scope.makeUnsafe();
+
+/** Keeps what goes wrong, for Settings → Diagnostics. */
+export const diagnostics = Effect.runSync(makeDiagnostics);
 
 /** Decides what the strip above the bottom bar shows. */
 export const notices = Effect.runSync(Scope.provide(makeNotices, app));
@@ -107,6 +112,10 @@ export const appOpened = Effect.runPromise(
       persistence,
       isDeviceOnline,
     );
+    yield* diagnostics.open(storage, () => [
+      ...accountWords([music.state, spoken.state]),
+      deviceNameOf(settings.state.getState(), defaultDeviceName),
+    ]);
     const musicLibrary = yield* startMusicLibrary(navidrome, music.state, {
       storage,
       openCovers: openDeviceCovers("covers"),
@@ -121,6 +130,7 @@ export const appOpened = Effect.runPromise(
       reportProblem: spoken.reportLibraryProblem,
     });
     const run = yield* FiberSet.makeRuntime();
+    yield* diagnostics.setForeground(AppState.currentState === "active");
     yield* musicLibrary.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const listening = startCore.pipe(
@@ -151,6 +161,7 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
+    yield* diagnostics.followPlaying(core.state);
     const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
     const sources = { music, "books-and-shows": spoken };
     yield* followSourceRetries(sources, musicLibrary, booksAndShows, core);
@@ -170,6 +181,7 @@ export const appOpened = Effect.runPromise(
         AppState.addEventListener("change", (state) => {
           const visible = state === "active";
           // Side by side, so that neither waits for the other.
+          void run(diagnostics.setForeground(visible));
           void run(musicLibrary.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
           for (const edits of spokenEdits) void run(edits.setForeground(visible));
@@ -195,7 +207,7 @@ export const appOpened = Effect.runPromise(
       search: yield* makeSearch(libraries, connections, SEARCH_TURN_MILLIS),
       sources,
     };
-  }).pipe(Scope.provide(app)),
+  }).pipe(Scope.provide(app), diagnostics.record),
 );
 
 function startDevelopmentCore() {
