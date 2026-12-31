@@ -7,7 +7,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import { Directory, File, Paths } from "expo-file-system";
-import { fetch } from "expo/fetch";
+import { deviceFetch, removeKeptReplies } from "../sources/device-fetch.ts";
 
 const attempt = <A>(work: (signal: AbortSignal) => A | Promise<A>) =>
   Effect.tryPromise({ try: async (signal) => work(signal), catch: () => new CoverUnavailable() });
@@ -28,6 +28,7 @@ export const removeDeviceCovers = (source: SourceKind) =>
     attempt(() => {
       const covers = coversOf(source);
       if (covers.exists) covers.delete();
+      removeKeptReplies();
     }),
     () => new StorageFailure({ reason: "unavailable" }),
   );
@@ -63,7 +64,10 @@ export const openDeviceCovers =
           }),
         keep: (coverId, remote) =>
           attempt(async (signal) => {
-            const reply = await fetch(Redacted.value(remote), { signal, credentials: "omit" });
+            const reply = await deviceFetch(Redacted.value(remote), {
+              signal,
+              credentials: "omit",
+            });
             // Navidrome also answers "200 OK" when something went wrong.
             if (!reply.ok || !reply.headers.get("content-type")?.startsWith("image/"))
               throw new Error("Not a cover.");

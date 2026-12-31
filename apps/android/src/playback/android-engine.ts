@@ -21,7 +21,6 @@ import {
 } from "@soundfold/core";
 import { playbackStatusText } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
-import { fetch } from "expo/fetch";
 import { AppState } from "react-native";
 import {
   add,
@@ -72,6 +71,7 @@ import {
   updateNowPlaying,
 } from "react-native-audio-browser";
 
+import { deviceFetch } from "../sources/device-fetch.ts";
 import { waitUntilConverted } from "./conversion.ts";
 import { playbackModule } from "./playback-module.ts";
 import { extraButtonCommands } from "./extra-buttons.ts";
@@ -176,7 +176,7 @@ async function askServer(file: PlaybackFile): Promise<void> {
   const request = new AbortController();
   const timer = setTimeout(() => request.abort(), silenceLimits.server);
   try {
-    const reply = await fetch(Redacted.value(file.url), {
+    const reply = await deviceFetch(Redacted.value(file.url), {
       ...(file.headers ? { headers: Redacted.value(file.headers) } : {}),
       credentials: "omit",
       signal: request.signal,
