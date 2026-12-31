@@ -210,28 +210,32 @@ function readFolder(send: Send, folderId?: string): Stream.Stream<MusicLibraryPa
     );
 
   /**
-   * A search that failed inside Navidrome also answers "ok" with nothing in it. After the last item,
-   * asking for that item again tells the two apart. A library always has artists and albums if it has
-   * Tracks, so nothing at all is only right when the server counts none.
+   * A search that failed inside Navidrome also answers "ok" with nothing in it. A library always has
+   * artists and albums if it has Tracks, so nothing at all is only right when the server has none.
    */
-  const checkEnd = Effect.fnUntraced(function* (kind: Kind, offset: number) {
-    if (offset === 0 && folderId !== undefined) {
-      // The scan counts all libraries together. This list doesn't hide its errors.
-      const { albumList2 } = yield* send("getAlbumList2", {
-        ...inFolder,
-        type: "newest",
-        size: "1",
-      });
-      if (!albumList2 || albumList2.album?.length) return yield* invalidReply;
-      return;
-    }
-    if (offset === 0) {
+  const checkNothing = Effect.gen(function* () {
+    if (folderId === undefined) {
       const { trackCount } = yield* readScan(send);
       if (trackCount > 0) return yield* invalidReply;
       return;
     }
-    const last = yield* search({ [kind]: offset - 1 }, 1);
-    if (!last[kind]?.length) return yield* invalidReply;
+    // The scan counts all libraries together. This list doesn't hide its errors.
+    const { albumList2 } = yield* send("getAlbumList2", { ...inFolder, type: "newest", size: "1" });
+    if (!albumList2 || albumList2.album?.length) return yield* invalidReply;
+  });
+
+  /**
+   * Whether these really are where each kind ends. Asking for the last item again, and the one after it,
+   * tells that from a hidden error and from a page that lacked some.
+   */
+  const checkEnds = Effect.fnUntraced(function* (ends: Next) {
+    const kindsWithItems = kinds.filter((kind) => ends[kind]);
+    if (kindsWithItems.length < Object.keys(ends).length) yield* checkNothing;
+    if (kindsWithItems.length === 0) return;
+    const from: Next = {};
+    for (const kind of kindsWithItems) from[kind] = (ends[kind] ?? 0) - 1;
+    const last = yield* search(from, 2);
+    if (kindsWithItems.some((kind) => last[kind]?.length !== 1)) return yield* invalidReply;
   });
 
   const start: Next = { artist: 0, album: 0, song: 0 };
@@ -239,13 +243,15 @@ function readFolder(send: Send, folderId?: string): Stream.Stream<MusicLibraryPa
     Effect.gen(function* () {
       const found = yield* search(from, PAGE);
       const next: Next = {};
+      const ends: Next = {};
       for (const kind of kinds) {
         const offset = from[kind];
         if (offset === undefined) continue;
         const { length } = found[kind] ?? [];
-        if (length === 0) yield* checkEnd(kind, offset);
-        else if (length === PAGE) next[kind] = offset + PAGE;
+        if (length === PAGE) next[kind] = offset + PAGE;
+        else ends[kind] = offset + length;
       }
+      if (Object.keys(ends).length > 0) yield* checkEnds(ends);
       const [artists, albums, tracks] = [
         yield* readArtists(found.artist ?? []),
         yield* readAlbums(found.album ?? []),

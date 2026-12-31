@@ -24,6 +24,11 @@ const page = (all: ReadonlyArray<unknown>, query: Query, kind: string) => {
   return all.slice(offset, offset + Number(query.get(`${kind}Count`)));
 };
 
+const artistAndAlbum = (query: Query) => ({
+  artist: page([{ id: "artist", name: "Artist" }], query, "artist"),
+  album: page([album], query, "album"),
+});
+
 /** A server with made-up Tracks and one album, which answers `search3` in pages as Navidrome does. */
 const signedIn = Effect.fnUntraced(function* (
   songs: ReadonlyArray<unknown>,
@@ -48,8 +53,7 @@ const signedIn = Effect.fnUntraced(function* (
               },
               ...(query.has("songCount") && {
                 searchResult3: reply(query) ?? {
-                  artist: page([{ id: "artist", name: "Artist" }], query, "artist"),
-                  album: page([album], query, "album"),
+                  ...artistAndAlbum(query),
                   song: page(songs, query, "song"),
                 },
               }),
@@ -119,6 +123,17 @@ it.effect("an empty page that may hide an error is a failure, not the end", () =
     );
     expect(failure.reason).toBe("invalid-reply");
     expect(seen).toEqual([500, 500]);
+  }),
+);
+
+it.effect("a page that lacks some items is a failure, not the end", () =>
+  Effect.gen(function* () {
+    const source = yield* signedIn(songs(8), (query) =>
+      query.get("songOffset") === "0" ? { ...artistAndAlbum(query), song: songs(5) } : undefined,
+    );
+    expect(yield* Effect.flip(Stream.runCollect(source.readLibrary))).toMatchObject({
+      reason: "invalid-reply",
+    });
   }),
 );
 
