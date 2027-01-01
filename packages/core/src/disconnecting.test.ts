@@ -266,7 +266,7 @@ const useBoth = Effect.fnUntraced(function* (app: App) {
     at: "last",
   });
   yield* app.musicLibrary.favourites?.set({ kind: "track", id: "song-1" }, true) ?? Effect.void;
-  yield* app.downloads.add("song-1");
+  yield* app.downloads.add({ kind: "track", id: "song-1" }, ["song-1"]);
   for (const source of ["music", "books-and-shows"] as const)
     yield* app.note(
       Effect.annotateLogs(

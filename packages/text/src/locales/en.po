@@ -788,13 +788,19 @@ msgstr "Dismiss {title}"
 msgid "Dismissed {title}"
 msgstr "Dismissed {title}"
 
+#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Download"
 msgstr "Download"
 
+#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded"
 msgstr "Downloaded"
+
+#: apps/android/src/downloads/download-button.tsx
+msgid "Downloaded {finished} of {total}"
+msgstr "Downloaded {finished} of {total}"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloading"
@@ -1473,6 +1479,7 @@ msgstr "Reload"
 msgid "Remove"
 msgstr "Remove"
 
+#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Remove Download"
 msgstr "Remove Download"

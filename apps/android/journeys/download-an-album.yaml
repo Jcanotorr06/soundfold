@@ -1,0 +1,92 @@
+appId: io.github.jcanotorr06.soundfold
+name: Downloads an album and a playlist, finds both after a restart, and removes them
+---
+- launchApp:
+    clearState: true
+    # Android would ask whether it may show the notification, over the screen.
+    permissions:
+      all: allow
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 10, Les Étincelles
+    timeout: 15000
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: ^Download$
+    centerElement: true
+- waitForAnimationToEnd
+- takeScreenshot: album-not-downloaded
+- tapOn: ^Download$
+- scrollUntilVisible:
+    element: ^Downloaded$
+    centerElement: true
+- assertVisible: ^Remove Download$
+- takeScreenshot: album-downloaded
+- scrollUntilVisible:
+    element: 2, .*, . seconds, Downloaded
+- back
+- scrollUntilVisible:
+    element:
+      id: views
+    direction: UP
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Playlists
+- scrollUntilVisible:
+    element: Fixture Own, .* Tracks
+    centerElement: true
+- tapOn: More for Fixture Own
+- scrollUntilVisible:
+    element: ^Download$
+- takeScreenshot: playlist-menu
+- tapOn: ^Download$
+- tapOn: Fixture Own, .* Tracks
+- scrollUntilVisible:
+    element: ^Downloaded$
+    timeout: 30000
+    centerElement: true
+- takeScreenshot: playlist-downloaded
+- stopApp
+- launchApp
+- tapOn: Library
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: ^Remove Download$
+    centerElement: true
+- assertVisible: ^Downloaded$
+- tapOn: ^Remove Download$
+- assertVisible: ^Download$
+- assertNotVisible: ^Downloaded$
+- scrollUntilVisible:
+    element: 2, .*, . seconds
+- assertNotVisible: 2, .*, . seconds, Downloaded
+- back
+- scrollUntilVisible:
+    element:
+      id: views
+    direction: UP
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Playlists
+- scrollUntilVisible:
+    element: Fixture Own, .* Tracks
+    centerElement: true
+- tapOn: Fixture Own, .* Tracks
+- scrollUntilVisible:
+    element: ^Remove Download$
+    centerElement: true
+- assertVisible: ^Downloaded$
+- tapOn: ^Remove Download$
+- assertVisible: ^Download$
+- assertNotVisible: ^Downloaded$

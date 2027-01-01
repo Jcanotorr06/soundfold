@@ -7,6 +7,8 @@ import { View } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { DownloadButton, DownloadProgress } from "../downloads/download-button.tsx";
+import { useDownloadMenu } from "../downloads/use-downloads.ts";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { ItemScreen } from "./item-screen.tsx";
@@ -35,6 +37,8 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
   const goToArtist = useGoToArtist();
+  const download = useDownloadMenu();
+  const item = { kind: "album", id: album.id } as const;
   const playFrom = (index: number) => {
     if (core) void run(core.commands.player.playAlbum(tracks, index));
   };
@@ -65,6 +69,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
                 onShuffle={() => core && void run(core.commands.player.playShuffled(tracks))}
               />
             )}
+            <DownloadButton item={item} tracks={tracks} />
             <View className="flex-row">
               <FavouriteButton kind="album" id={album.id} title={album.title} />
               {tracks.length > 0 && (
@@ -74,12 +79,14 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
                     ...addToQueue(() => tracks),
                     ...addToPlaylist(() => tracks),
                     ...goToArtist(album.artistIds),
+                    ...download(item, () => tracks),
                   ]}
                   className=""
                 />
               )}
             </View>
           </View>
+          <DownloadProgress item={item} />
         </>
       }
     >

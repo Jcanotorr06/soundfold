@@ -24,7 +24,7 @@ export function useTrackMenu() {
     ...addToPlaylist(() => [track]),
     ...(isOnAlbum ? [] : [goToAlbum(track.albumId)]),
     ...goToArtist(track.artistIds),
-    ...download(track),
+    ...download({ kind: "track", id: track.id }, () => [track]),
   ];
 }
 

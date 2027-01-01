@@ -7,6 +7,7 @@ import { Pressable } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Name } from "../components/text.tsx";
+import { useDownloadMenu } from "../downloads/use-downloads.ts";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { CoverGrid } from "./cover-grid.tsx";
@@ -36,6 +37,7 @@ export function usePlaylistMenu() {
   const core = useCore();
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
+  const download = useDownloadMenu();
   return ({ id, tracks }: PlaylistWithTracks): ReadonlyArray<MenuItem> => [
     {
       name: t`Play`,
@@ -47,6 +49,7 @@ export function usePlaylistMenu() {
     },
     ...addToQueue(() => tracks),
     ...addToPlaylist(() => tracks, id),
+    ...download({ kind: "playlist", id }, () => tracks),
   ];
 }
 

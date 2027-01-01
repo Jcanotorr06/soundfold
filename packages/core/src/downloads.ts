@@ -38,12 +38,22 @@ const Format = {
   contentType: Schema.optionalKey(Schema.String),
   codec: Schema.optionalKey(Schema.String),
 };
-const SavedTrack = Schema.Struct({ id: Schema.NonEmptyString, ...Format });
-const Saved = Schema.fromJsonString(Schema.Struct({ tracks: Schema.Array(SavedTrack) }));
+const SavedFormat = Schema.fromJsonString(Schema.Struct(Format));
+const SavedDownload = Schema.Struct({
+  kind: Schema.Literals(["track", "album", "playlist"]),
+  id: Schema.NonEmptyString,
+  trackIds: Schema.Array(Schema.NonEmptyString),
+});
+const Saved = Schema.fromJsonString(Schema.Struct({ downloads: Schema.Array(SavedDownload) }));
 
-/** What the listener wants on the device. Whether it is there, only the files say. */
+/** One thing that the listener Downloaded, with the Tracks that it had then. */
+type Download = typeof SavedDownload.Type;
+/** @public */
+export type DownloadItem = Pick<Download, "kind" | "id">;
+
+/** A Track that at least one Download needs. Whether it is on the device, only the files say. */
 interface Entry {
-  saved: typeof SavedTrack.Type;
+  readonly id: string;
   /** Where the file is. Missing until all of it has arrived. */
   url?: Redacted.Redacted;
   /** How often it failed while the server answered. */
@@ -55,9 +65,27 @@ interface Entry {
 /** @public */
 export type DownloadState = "waiting" | "under-way" | "downloaded";
 
+interface DownloadsState {
+  /** Every Track that a Download needs, by its ID. */
+  readonly tracks: ReadonlyMap<string, DownloadState>;
+  readonly downloads: ReadonlyMap<string, Download>;
+}
+
 const ASKED = { area: "settings", key: "downloads/asked" } as const;
 const keyFor = ({ address, username }: SourceDetails) =>
   ({ area: "downloads", key: JSON.stringify(["downloads", address, username]) }) as const;
+
+/**
+ * Each Track's is on its own, because the list of a long playlist would otherwise be saved again for each
+ * of its Tracks.
+ */
+const formatKeyFor = ({ address, username }: SourceDetails, trackId: string) =>
+  ({
+    area: "downloads",
+    key: JSON.stringify(["downloads", address, username, "track", trackId]),
+  }) as const;
+
+const nameOf = ({ kind, id }: DownloadItem) => `${kind}/${id}`;
 
 /** What the Downloader calls the file of a Track. */
 const TRACK = "track-";
@@ -104,7 +132,7 @@ export const startDownloads = Effect.fnUntraced(function* (
     Effect.provideService(Storage, device.storage),
     Effect.orElseSucceed(() => noStorage),
   );
-  const store = createStore<ReadonlyMap<string, DownloadState>>(() => new Map());
+  const store = createStore<DownloadsState>(() => ({ tracks: new Map(), downloads: new Map() }));
   /** Held while what is saved and the files have to stay in step. */
   const editing = yield* Semaphore.make(1);
   const wake = yield* Queue.sliding<void>(1);
@@ -115,7 +143,13 @@ export const startDownloads = Effect.fnUntraced(function* (
     >();
   /** Done once what was saved for the first account is known, or that there is none. */
   const opened = yield* Deferred.make<void>();
-  let open: { readonly owner: SourceDetails; readonly entries: Map<string, Entry> } | undefined;
+  let open:
+    | {
+        readonly owner: SourceDetails;
+        readonly downloads: ReadonlyMap<string, Download>;
+        readonly entries: Map<string, Entry>;
+      }
+    | undefined;
   let movingId: string | undefined;
   let hasArrived = false;
   /** An earlier run of the app can have asked for it too. */
@@ -126,24 +160,42 @@ export const startDownloads = Effect.fnUntraced(function* (
 
   const stateOf = (id: string, { url }: Entry): DownloadState =>
     url ? "downloaded" : id === movingId && hasArrived ? "under-way" : "waiting";
-  const publish = () =>
-    store.setState(
-      new Map(Array.from(open?.entries ?? [], ([id, entry]) => [id, stateOf(id, entry)])),
-      true,
-    );
+  /** What `progress` counted since the last change. */
+  const counted = new Map<string, { readonly finished: number; readonly total: number }>();
+  const publish = () => {
+    counted.clear();
+    store.setState({
+      tracks: new Map(Array.from(open?.entries ?? [], ([id, entry]) => [id, stateOf(id, entry)])),
+      downloads: open?.downloads ?? new Map(),
+    });
+  };
 
-  const save = (owner: SourceDetails, tracks: ReadonlyArray<typeof SavedTrack.Type>) =>
+  const save = (owner: SourceDetails, downloads: ReadonlyMap<string, Download>) =>
     storage.write([
-      { ...keyFor(owner), value: JSON.stringify({ tracks }) },
+      { ...keyFor(owner), value: JSON.stringify({ downloads: Array.from(downloads.values()) }) },
       { ...LOST_DOWNLOADS, value: undefined },
     ]);
-  const savedOf = (entries: ReadonlyMap<string, Entry>) =>
-    Array.from(entries.values(), ({ saved }) => saved);
+  const readFormat = (owner: SourceDetails, id: string) =>
+    Effect.map(storage.read(formatKeyFor(owner, id)), (stored) =>
+      Option.getOrElse(
+        Schema.decodeUnknownOption(SavedFormat)(stored),
+        (): typeof SavedFormat.Type => ({}),
+      ),
+    );
 
   const removeFile = (id: string) =>
     downloader
       .remove(fileKey(id))
       .pipe(Effect.catch((error) => logProblem("download.remove", { error })));
+
+  /** Its format goes first, because a file that is left over is found again. */
+  const forget = (owner: SourceDetails, id: string) =>
+    Effect.andThen(
+      storage
+        .write([{ ...formatKeyFor(owner, id), value: undefined }])
+        .pipe(Effect.catch((error) => logProblem("download.remove", { error }))),
+      removeFile(id),
+    );
 
   const findFiles = Effect.map(
     downloader.files,
@@ -155,7 +207,21 @@ export const startDownloads = Effect.fnUntraced(function* (
       ),
   );
 
-  /** Reads what was saved, and removes the files that nothing there asks for. */
+  /** Removes the files that no Download needs. Another change can come between two of them. */
+  const clean = (owner: SourceDetails, ids: ReadonlyArray<string>) =>
+    Effect.forEach(
+      ids,
+      (id) =>
+        editing.withPermit(
+          Effect.suspend(() =>
+            // It may have been Downloaded again, or belong to another account by now.
+            open?.owner === owner && !open.entries.has(id) ? forget(owner, id) : Effect.void,
+          ),
+        ),
+      { discard: true },
+    );
+
+  /** Reads what was saved, and finds the files that nothing there asks for. */
   const read = Effect.fnUntraced(function* (owner: SourceDetails) {
     const files = yield* findFiles;
     const stored = yield* storage.read(keyFor(owner));
@@ -163,20 +229,23 @@ export const startDownloads = Effect.fnUntraced(function* (
     const isDamaged =
       Option.isNone(decoded) &&
       (stored !== undefined || (yield* storage.read(LOST_DOWNLOADS)) !== undefined);
-    let tracks = Option.isSome(decoded) ? decoded.value.tracks : [];
+    let saved = Option.isSome(decoded) ? decoded.value.downloads : [];
     if (isDamaged) {
       yield* logProblem("downloads.read", { error: new StorageFailure({ reason: "damaged" }) });
       // The whole files say what was Downloaded.
-      tracks = Array.from(files).flatMap(([id, url]) => (url ? [{ id }] : []));
-      yield* save(owner, tracks);
+      saved = Array.from(files).flatMap(([id, url]) =>
+        url ? [{ kind: "track" as const, id, trackIds: [id] }] : [],
+      );
     }
+    const downloads = new Map(saved.map((download) => [nameOf(download), download]));
+    if (isDamaged) yield* save(owner, downloads);
     const entries = new Map<string, Entry>();
-    for (const saved of tracks) {
-      const url = files.get(saved.id);
-      entries.set(saved.id, { saved, attempts: 0, isSetAside: false, ...(url && { url }) });
+    for (const id of saved.flatMap(({ trackIds }) => trackIds)) {
+      const url = files.get(id);
+      entries.set(id, { id, attempts: 0, isSetAside: false, ...(url && { url }) });
     }
-    for (const id of files.keys()) if (!entries.has(id)) yield* removeFile(id);
-    return entries;
+    const leftOver = Array.from(files.keys()).filter((id) => !entries.has(id));
+    return { now: { owner, downloads, entries }, leftOver };
   });
 
   /** Removes all files, unless an account still has Downloads. */
@@ -205,28 +274,23 @@ export const startDownloads = Effect.fnUntraced(function* (
 
   /** One attempt at one file. */
   const move = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
-    const { id, ...before } = entry.saved;
+    const { id } = entry;
     const { files } = yield* source.resolveTrack(id, capabilities);
     const [file] = files;
     const { contentType, codec } = file;
     yield* editing.withPermit(
       Effect.gen(function* () {
-        const entries = open?.entries;
         // It was removed just before this began.
-        if (entries?.get(id) !== entry) return yield* Effect.interrupt;
+        if (open?.entries.get(id) !== entry) return yield* Effect.interrupt;
+        const before = yield* readFormat(owner, id);
         if (before.contentType === contentType && before.codec === codec) return;
         // What arrived of another kind of file can't be carried on.
         if (before.contentType !== undefined) yield* removeFile(id);
-        const saved = {
-          id,
+        const format = {
           ...(contentType !== undefined && { contentType }),
           ...(codec !== undefined && { codec }),
         };
-        yield* save(
-          owner,
-          savedOf(entries).map((one) => (one.id === id ? saved : one)),
-        );
-        entry.saved = saved;
+        yield* storage.write([{ ...formatKeyFor(owner, id), value: JSON.stringify(format) }]);
       }),
     );
     entry.url = yield* downloader.transfer(fileKey(id), file).pipe(
@@ -243,7 +307,7 @@ export const startDownloads = Effect.fnUntraced(function* (
   /** Tries the next file, and gives how long to wait after that. */
   const moveNext = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
     yield* keepRunning;
-    const { id } = entry.saved;
+    const { id } = entry;
     movingId = id;
     hasArrived = false;
     const exit = yield* FiberHandle.run(moving, Effect.result(move(owner, entry))).pipe(
@@ -274,9 +338,13 @@ export const startDownloads = Effect.fnUntraced(function* (
       return wait;
     }
     sourceWait = 1000;
+    if (failure.reason === "space") {
+      // The others don't fit either.
+      for (const other of pending()) other.isSetAside = true;
+      return 0;
+    }
     entry.attempts += 1;
-    entry.isSetAside =
-      entry.attempts >= MOST_ATTEMPTS || failure.reason === "missing" || failure.reason === "space";
+    entry.isSetAside = entry.attempts >= MOST_ATTEMPTS || failure.reason === "missing";
     return entry.isSetAside ? 0 : 1000 * 2 ** (entry.attempts - 1);
   });
 
@@ -285,7 +353,7 @@ export const startDownloads = Effect.fnUntraced(function* (
     while (true) {
       const waiting = connection.getState().source ? pending() : [];
       // One that failed lets the others go first.
-      const fewest = Math.min(...waiting.map(({ attempts }) => attempts));
+      const fewest = waiting.reduce((least, { attempts }) => Math.min(least, attempts), Infinity);
       const next = waiting.find(({ attempts }) => attempts === fewest);
       if (!next) {
         yield* stopRunning;
@@ -304,7 +372,7 @@ export const startDownloads = Effect.fnUntraced(function* (
   const follow = Effect.fnUntraced(function* (owner: SourceDetails | undefined) {
     open = undefined;
     publish();
-    const entries = yield* editing
+    const opening = yield* editing
       .withPermit(owner ? read(owner) : Effect.as(tidy, undefined))
       .pipe(
         // Nothing is removed while it isn't known what belongs here.
@@ -314,11 +382,15 @@ export const startDownloads = Effect.fnUntraced(function* (
           Effect.as(logProblem("downloads.read", { error }), undefined),
         ),
       );
-    if (owner && entries) open = { owner, entries };
+    open = opening?.now;
     publish();
     yield* Deferred.succeed(opened, undefined);
-    if (!owner || !entries) return yield* stopRunning;
-    return yield* moveAll(owner);
+    if (!owner || !opening) return yield* stopRunning;
+    // Playback doesn't wait for this, because a long playlist can leave thousands of files.
+    return yield* Effect.all([clean(owner, opening.leftOver), moveAll(owner)], {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   yield* accountChangesOf({
@@ -391,48 +463,80 @@ export const startDownloads = Effect.fnUntraced(function* (
     );
 
   return {
-    /** Every Track that the listener wants on the device, by its ID. */
     state: { getState: store.getState, subscribe: store.subscribe },
+    /**
+     * How many of its Tracks are on the device, or nothing without a Download of its own. It is the same
+     * object until something changes.
+     */
+    progress: (item: DownloadItem) => {
+      const name = nameOf(item);
+      const { tracks, downloads } = store.getState();
+      const trackIds = downloads.get(name)?.trackIds;
+      if (!trackIds) return undefined;
+      const here = () => trackIds.filter((id) => tracks.get(id) === "downloaded").length;
+      const progress = counted.get(name) ?? { finished: here(), total: trackIds.length };
+      counted.set(name, progress);
+      return progress;
+    },
     /** The file of a Track, once all of it is on the device. */
-    find: (trackId: string) =>
-      Effect.map(Deferred.await(opened), (): Omit<PlaybackFile, "durationSeconds"> | undefined => {
-        const entry = open?.entries.get(trackId);
-        if (!entry?.url) return undefined;
-        const { id: _id, ...format } = entry.saved;
-        return { ...format, url: entry.url };
-      }),
-    add: (trackId: string) =>
+    find: Effect.fnUntraced(function* (trackId: string) {
+      yield* Deferred.await(opened);
+      const url = open?.entries.get(trackId)?.url;
+      if (!open || !url) return undefined;
+      // Most files play without it too.
+      const format = yield* Effect.orElseSucceed(readFormat(open.owner, trackId), () => ({}));
+      return { ...format, url } satisfies Omit<PlaybackFile, "durationSeconds">;
+    }),
+    /** Takes the Tracks that it has now. One that is added to a playlist later isn't Downloaded. */
+    add: ({ kind, id }: DownloadItem, trackIds: ReadonlyArray<string>) =>
       change(
         "add",
-        Effect.fnUntraced(function* ({ owner, entries }) {
-          if (entries.has(trackId)) return;
-          const saved = { id: trackId };
-          yield* save(owner, [...savedOf(entries), saved]);
-          entries.set(trackId, { saved, attempts: 0, isSetAside: false });
+        Effect.fnUntraced(function* (now) {
+          const { owner, entries } = now;
+          const name = nameOf({ kind, id });
+          if (now.downloads.has(name) || trackIds.length === 0) return;
+          const download = { kind, id, trackIds };
+          const downloads = new Map(now.downloads).set(name, download);
+          yield* save(owner, downloads);
+          for (const trackId of trackIds)
+            if (!entries.has(trackId))
+              entries.set(trackId, { id: trackId, attempts: 0, isSetAside: false });
+          open = { owner, downloads, entries };
           publish();
           yield* wakeUp;
           yield* Effect.forkIn(Effect.ignore(askOnce), scope);
         }),
       ),
-    remove: (trackId: string) =>
-      change(
-        "remove",
-        Effect.fnUntraced(function* ({ owner, entries }) {
-          const entry = entries.get(trackId);
-          if (!entry) return;
-          yield* save(
-            owner,
-            savedOf(entries).filter(({ id }) => id !== trackId),
-          );
-          entries.delete(trackId);
-          publish();
-          // It ends before its file goes, so that it can't leave another.
-          if (movingId === trackId) yield* FiberHandle.clear(moving);
-          yield* removeFile(trackId);
-          // Otherwise the phone is kept running until the wait for this one is over.
-          if (pending().length === 0) yield* wakeUp;
-        }),
-      ),
+    /** A Track that another Download needs keeps its file. */
+    remove: (item: DownloadItem) =>
+      Effect.suspend(() => {
+        let leftOver: { readonly owner: SourceDetails; readonly ids: string[] } | undefined;
+        return change(
+          "remove",
+          Effect.fnUntraced(function* ({ owner, entries, ...now }) {
+            const downloads = new Map(now.downloads);
+            if (!downloads.delete(nameOf(item))) return;
+            yield* save(owner, downloads);
+            const needed = new Set(
+              Array.from(downloads.values()).flatMap(({ trackIds }) => trackIds),
+            );
+            const ids = Array.from(entries.keys()).filter((id) => !needed.has(id));
+            for (const id of ids) entries.delete(id);
+            open = { owner, downloads, entries };
+            publish();
+            leftOver = { owner, ids };
+            // It ends before its file goes, so that it can't leave another.
+            if (movingId !== undefined && !needed.has(movingId)) yield* FiberHandle.clear(moving);
+            // Otherwise the phone is kept running until the wait for these is over.
+            if (pending().length === 0) yield* wakeUp;
+          }),
+        ).pipe(
+          Effect.andThen(
+            Effect.suspend(() => (leftOver ? clean(leftOver.owner, leftOver.ids) : Effect.void)),
+          ),
+          Effect.uninterruptible,
+        );
+      }),
     /** The system allows more while the app is open. */
     setForeground: (visible: boolean) =>
       visible
