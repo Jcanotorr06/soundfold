@@ -12,6 +12,6 @@ The first release: music, audiobooks and podcasts from your own servers, on Andr
 - **Music:** a Queue you can change and bring back after replacing it, favourites, playing playlists and adding to them, even loudness with ReplayGain, and FLAC albums without gaps.
 - **Books and Shows:** Chapters, bookmarks in Books, a speed for each Book and Show, skip lengths, a sleep timer, and Up Next for Episodes.
 
-**Known gap on Android:** MP3, Opus and AAC albums can have a very short silence between Tracks, up to about 16 thousandths of a second. FLAC has none.
+**Known gap:** MP3, Opus and AAC albums can have a very short silence between Tracks, up to about a fiftieth of a second on Android and a twentieth in the browser. FLAC albums have none.
 
 **Not here yet:** Downloads and offline listening come in 0.2.0. Lyrics, instant mixes, creating playlists and subscribing to Shows come in 0.3.0.
