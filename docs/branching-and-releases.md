@@ -79,6 +79,7 @@ Made only when the owner asks: run the **Release** workflow on `develop`, with `
 GitHub enforces these rules:
 
 - **`develop` and `main`** change only through a PR whose `Check` and `Title` checks have passed. Nobody can skip this, force-push to them or delete them, the owner included.
+- **A PR into either** also needs an approving review, its comments resolved, and no serious finding from [CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/about-code-scanning-with-codeql). Only the owner can skip these, and has to for their own PRs, because nobody can approve their own. Read what CodeQL found first. It scans the TypeScript and the workflows, not the Kotlin.
 - **`develop`, `main`, `release/...` and `hotfix/...`** can be created and updated only by the owner, because workflows on them can [use the signing keys](installing-and-updating.md#prepare-the-workflow-copies).
 - **PRs from outside contributors** run no workflow until the owner approves the run. Read any change to a workflow, a script or a dependency first. Their runs never get the signing keys.
 

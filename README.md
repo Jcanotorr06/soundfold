@@ -47,6 +47,7 @@ TypeScript and React in a monorepo. Browser and Windows share a React DOM interf
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses, and what they mean
 - [AGENTS.md](AGENTS.md#guides): the list of guides, by what you are about to do
+- [SECURITY.md](SECURITY.md): how to report a vulnerability
 - [Decision records](docs/adr): why the choices that are hard to undo were made
 
 ## Licence

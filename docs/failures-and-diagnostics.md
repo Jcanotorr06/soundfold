@@ -152,7 +152,7 @@ There is no switch to include private details. A listener can type a title in th
 
 ### Reporting a problem
 
-**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The form is `.github/ISSUE_TEMPLATE/problem.yml`, and GitHub reads it from the default branch, so a change to it works once it is on `main`. The listener attaches the export themselves, and the form reminds them that everyone can read it once the repo is public.
+**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The form is `.github/ISSUE_TEMPLATE/problem.yml`, and GitHub reads it from the default branch, so a change to it works once it is on `main`. The listener attaches the export themselves, and the form reminds them that everyone can read it.
 
 ## Still to prove
 
