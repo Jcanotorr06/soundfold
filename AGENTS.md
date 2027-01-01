@@ -41,6 +41,7 @@ All project docs live in `docs/`, never inside an app or package. How to use a p
 | `GLOSSARY.md` | What words mean, never behavior |
 | `README.md` | What Soundfold is, for visitors |
 | `docs/setup/*.md` | How a listener installs and sets up Soundfold |
+| `CONTRIBUTING.md` | How someone outside the project reports, suggests or changes something |
 | `SECURITY.md` | How to report a vulnerability, and which versions get security fixes |
 | Closed ticket | How a decision was reached, with evidence such as measurements |
 

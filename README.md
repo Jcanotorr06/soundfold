@@ -1,4 +1,26 @@
-# Soundfold
+<p align="center">
+  <img src="apps/web/public/icon.svg" alt="" width="112">
+</p>
+
+<h1 align="center">Soundfold</h1>
+
+<p align="center">
+  Your music, audiobooks and podcasts, from your own servers, in one place.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Jcanotorr06/soundfold/releases/latest">Download</a> ·
+  <a href="docs/setup/browser.md">Browser setup</a> ·
+  <a href="https://github.com/Jcanotorr06/soundfold/issues/62">What's planned</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/home.webp" width="24%" alt="Home on a phone: a podcast episode to resume, with an audiobook and an album track waiting below it, each at its own position.">
+  <img src="docs/images/player.webp" width="24%" alt="The player with a podcast episode, in colors taken from its cover. Small covers at the top lead back to the waiting audiobook and music.">
+  <img src="docs/images/album.webp" width="24%" alt="An album's page, with buttons to play, shuffle and favourite it above its tracks.">
+  <img src="docs/images/library.webp" width="24%" alt="The library showing podcasts, with unfinished episodes first and buttons to switch to music or books.">
+</p>
 
 Soundfold is a single place to listen to the music, audiobooks and podcasts on your own servers. It connects to [Navidrome](https://www.navidrome.org/) for music and [Audiobookshelf](https://www.audiobookshelf.org/) for audiobooks and podcasts, and treats all three as equally important.
 
@@ -47,6 +69,8 @@ TypeScript and React in a monorepo. Browser and Windows share a React DOM interf
 
 - [GLOSSARY.md](GLOSSARY.md): the words this project uses, and what they mean
 - [AGENTS.md](AGENTS.md#guides): the list of guides, by what you are about to do
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a problem, suggest something or send a change
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we treat each other
 - [SECURITY.md](SECURITY.md): how to report a vulnerability
 - [Decision records](docs/adr): why the choices that are hard to undo were made
 
@@ -58,6 +82,6 @@ Soundfold is free software under the [GNU General Public License](LICENSE), vers
 
 **App Store exception.** As an additional permission under section 7 of the GNU General Public License version 3, you may convey Soundfold in non-source form through the Apple App Store, even though the store's terms add restrictions that the licence would otherwise forbid, provided that you meet the licence's requirements in every other respect, including offering the source. This does not cover files marked as borrowed under a copyleft licence.
 
-**Contributing.** By contributing, you agree to license your work under these terms, including the App Store exception. You keep your copyright, and there is nothing to sign.
-
 **Name and icon.** The licence covers the code. The Soundfold name and icon identify the official builds, so please publish a fork under a different name and icon.
+
+**Screenshots.** The covers in them belong to their owners, and the licence doesn't cover them.
