@@ -135,11 +135,12 @@ function namedJourney(name: string, env: NodeJS.ProcessEnv) {
       return flow;
     }
     for (const [check, setting] of Object.entries(optionalJourneys)) {
-      if (name !== check) continue;
+      const optional = `${check}-journeys/${name}.yaml`;
+      if (!existsSync(optional)) continue;
       if (env[setting] !== "1") {
         throw new Error(`The ${name} journey needs ${setting}=1 in the app build.`);
       }
-      return `${check}-journeys/${name}.yaml`;
+      return optional;
     }
   }
   throw new Error(

@@ -20,6 +20,7 @@ export {
   makeDiagnostics,
   type RunMark,
 } from "./diagnostics.ts";
+export { type ExportFacts, reportAddress, writeExport } from "./diagnostics-export.ts";
 export * from "./recent-problems.ts";
 export * from "./downloader.ts";
 export {
@@ -81,13 +82,14 @@ export * from "./network.ts";
 export * from "./source-connection.ts";
 export { followSourceRetries, makeRefresh } from "./source-recovery.ts";
 export * from "./notices.ts";
-export { logOperation, logProblem } from "./observability.ts";
+export { logCrash, logOperation, logProblem } from "./observability.ts";
 export * from "./player.ts";
 export { pretendChecks } from "./pretend-checks.ts";
 export * from "./pretend-core.ts";
 export * from "./pretend-player.ts";
 export * from "./pretend-server.ts";
 export * from "./pretend-storage.ts";
+export { openRecoverableStorage } from "./recoverable-storage.ts";
 export {
   fromItsAlbum,
   makeSearch,

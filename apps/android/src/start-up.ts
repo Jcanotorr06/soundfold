@@ -95,7 +95,10 @@ const openPlayer = Effect.fnUntraced(function* (library: RunningMusicLibrary) {
 /** Ends once the settings are as the listener left them, so that the first screen can follow them. */
 export const appOpened = Effect.runPromise(
   Effect.gen(function* () {
-    const storage = yield* Effect.orElseSucceed(openDeviceStorage("soundfold.db"), () => noStorage);
+    const storage = yield* Effect.orElseSucceed(
+      openDeviceStorage("soundfold.db", notices.show({ type: "saved-data-damaged" })),
+      () => noStorage,
+    );
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
     const navidrome = yield* makeNavidrome(deviceNetwork);
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);

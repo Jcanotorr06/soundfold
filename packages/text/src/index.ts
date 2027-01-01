@@ -338,6 +338,10 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return {
         message: t`Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost.`,
       };
+    case "saved-data-damaged":
+      return {
+        message: t`What Soundfold saved on this device was damaged. Some Places or unsent changes may have been lost.`,
+      };
     case "completion-unsaved":
       return { message: t`Soundfold couldn't save whether the Book or Episode is finished.` };
     case "bookmark-refused":
@@ -368,6 +372,10 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Some Recent Queues could not be read on this device.` };
     case "link-unopened":
       return { message: t`No app on this device could open the link.` };
+    case "export-unshared":
+      return { message: t`The diagnostics file couldn't be shared.` };
+    case "export-uncopied":
+      return { message: t`The browser didn't allow copying. Save the file instead.` };
     case "licences-unreadable":
       return { message: t`Android library licences couldn't be read.` };
     case "queue-full":
@@ -689,6 +697,7 @@ export function problemText(entry: DiagnosticsEntry, title?: string): string | u
   const { operation, error, reason, source } = entry;
   if (operation === "app.closed-unexpectedly")
     return t`Soundfold closed unexpectedly. It noticed when it was opened again.`;
+  if (operation === "screen.crashed") return t`A screen stopped working.`;
   if (operation === "reply.malformed")
     return t`Soundfold couldn't read part of what your server sent.`;
   if (operation.startsWith("notice.")) return noticeProblem(operation.slice("notice.".length));
@@ -726,6 +735,7 @@ const problemNotices: Readonly<Record<ProblemNotice["type"], ProblemNotice>> = {
   "playlists-damaged": { type: "playlists-damaged" },
   "recent-queues-unreadable": { type: "recent-queues-unreadable" },
   "places-damaged": { type: "places-damaged" },
+  "saved-data-damaged": { type: "saved-data-damaged" },
   "completion-unsaved": { type: "completion-unsaved" },
   "bookmark-refused": { type: "bookmark-refused" },
   "bookmark-unsaved": { type: "bookmark-unsaved" },
@@ -734,6 +744,8 @@ const problemNotices: Readonly<Record<ProblemNotice["type"], ProblemNotice>> = {
   "up-next-refused": { type: "up-next-refused" },
   "up-next-unsaved": { type: "up-next-unsaved" },
   "link-unopened": { type: "link-unopened" },
+  "export-unshared": { type: "export-unshared" },
+  "export-uncopied": { type: "export-uncopied" },
   "licences-unreadable": { type: "licences-unreadable" },
   "play-refused": { type: "play-refused", cause: "" },
   "play-unsaved": { type: "play-unsaved", cause: "" },

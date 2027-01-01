@@ -306,6 +306,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       /** Whether this account's server no longer has it. */
       isGone: (id: string, owner: SourceDetails) =>
         bookViews.book(id) === undefined && books.isMissing(id, owner),
+      /** How much of each kind the copy has. */
+      sizes: () => ({ Books: bookKinds.books.size(), collections: bookKinds.collections.size() }),
       /** Those that the server divides its Books into, by name, and whether this device lists them. */
       serverLibraries: bookLibraries.all,
       covers: ownCovers,
@@ -316,6 +318,10 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       /** Whether this account's server no longer has the Episode. */
       isGone: ({ id, showId }: Pick<Episode, "id" | "showId">, owner: SourceDetails) =>
         showViews.episode(id) === undefined && showsLibrary.isMissing(showId, owner),
+      sizes: () => ({
+        Shows: shows.size(),
+        Episodes: shows.all().reduce((sum, { episodes }) => sum + episodes.length, 0),
+      }),
       /** The same of its Shows. */
       serverLibraries: showLibraries.all,
       covers: ownCovers,

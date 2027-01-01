@@ -313,6 +313,13 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     ...views,
     /** Whatever leaves the library because the server no longer has it. Only one can follow this. */
     removedTracks: Stream.fromQueue(removedTracks),
+    /** How much of each kind the copy has. */
+    sizes: () => ({
+      Tracks: tracks.size(),
+      albums: albums.size(),
+      artists: artists.size(),
+      playlists: playlists?.state.getState().all?.length ?? 0,
+    }),
     /** Those that the server divides its music into, by name, and whether this device lists them. */
     serverLibraries: serverLibraries.all,
     covers: { shown: covers.shown, load: covers.load },

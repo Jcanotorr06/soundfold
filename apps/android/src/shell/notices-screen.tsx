@@ -10,12 +10,22 @@ import { Screen } from "./screen.tsx";
 // Shows made-up notices in the real frame, at soundfold://notices in builds made with
 // EXPO_PUBLIC_NOTICES=1. It isn't part of the app.
 
-const texts = { name: "notices", replace: "replace", move: "move", skip: "skip", clear: "clear" };
+const texts = {
+  name: "notices",
+  replace: "replace",
+  move: "move",
+  skip: "skip",
+  clear: "clear",
+  crash: "crash",
+};
 const skipped = { type: "track-skipped", cause: "track", title: "halogen" } as const;
 
 export function NoticesScreen() {
   const run = useCommand();
   const [taken, setTaken] = useState("none");
+  const [isCrashing, setCrashing] = useState(false);
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- Made up, to check what the record takes in.
+  if (isCrashing) throw new TypeError("made-up crash at https://private.test/song");
   const take = (name: string) => Effect.sync(() => setTaken(name));
   const buttons = [
     {
@@ -33,6 +43,7 @@ export function NoticesScreen() {
     },
     { name: texts.skip, command: notices.show(skipped) },
     { name: texts.clear, command: notices.clear(skipped.cause) },
+    { name: texts.crash, command: Effect.sync(() => setCrashing(true)) },
   ];
   return (
     <Screen heading={texts.name}>

@@ -15,3 +15,6 @@ export const mediumOfKind = {
   show: "podcast",
   episode: "podcast",
 } as const satisfies Readonly<Record<string, Medium>>;
+
+/** What is played of each Medium. */
+export const kindOfMedium = { music: "track", audiobook: "book", podcast: "episode" } as const;

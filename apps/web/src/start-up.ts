@@ -4,6 +4,7 @@ import {
   deviceNameOf,
   SpokenOnDevice,
   followSourceRetries,
+  logCrash,
   makeDiagnostics,
   makeFetchNetwork,
   makeHome,
@@ -230,7 +231,12 @@ export const activeTab = Effect.runSync(
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),
+    notices.show({ type: "saved-data-damaged" }),
   ).pipe(Scope.provide(page)),
 );
 
 export const startApp = () => Effect.runPromise(diagnostics.record(activeTab.open));
+
+/** For a page that couldn't be drawn. */
+export const noteCrash = (error: unknown) =>
+  void Effect.runPromise(diagnostics.record(logCrash(error)));

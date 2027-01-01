@@ -299,6 +299,8 @@ export const makeDiagnostics = Effect.gen(function* () {
 
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
+    /** What no library's message may hold now, such as the account's name. */
+    privateWords: () => privateWords?.() ?? [],
     /**
      * Runs something whose problems belong in the record: starting the app, and each command. A failure
      * that nothing in it logged is noted here.
@@ -439,10 +441,15 @@ export const makeDiagnostics = Effect.gen(function* () {
   };
 });
 
-const timeOf = (moment: number) => DateTime.formatIso(DateTime.makeUnsafe(moment));
+export type RunningDiagnostics = Effect.Success<typeof makeDiagnostics>;
+
+export const timeOf = (moment: number) => DateTime.formatIso(DateTime.makeUnsafe(moment));
 
 /** One technical entry, on one line. */
-export function describeEntry(entry: DiagnosticsEntry): string {
+export function describeEntry(
+  entry: DiagnosticsEntry,
+  nameOf = ({ kind, id }: NonNullable<DiagnosticsEntry["item"]>) => `${kind} ${id}`,
+): string {
   const { time, until, times, operation, error, reason, status, source, item, detail } = entry;
   return [
     until === time ? timeOf(time) : `${timeOf(time)} – ${timeOf(until)}`,
@@ -452,7 +459,7 @@ export function describeEntry(entry: DiagnosticsEntry): string {
     ...(reason === undefined ? [] : [reason]),
     ...(status === undefined ? [] : [`HTTP ${status}`]),
     ...(source === undefined ? [] : [source]),
-    ...(item ? [`${item.kind} ${item.id}`] : []),
+    ...(item ? [nameOf(item)] : []),
     ...(detail === undefined ? [] : [detail]),
   ].join(" · ");
 }

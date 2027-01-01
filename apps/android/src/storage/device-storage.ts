@@ -1,25 +1,39 @@
-import { StorageFailure, type StorageService } from "@soundfold/core";
+import { openRecoverableStorage, StorageFailure, type StorageService } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
-import { openDatabaseAsync } from "expo-sqlite";
+import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
 
-/** By the number in "Error code 13: database or disk is full": https://www.sqlite.org/rescode.html */
+/**
+ * By the number in "Error code 13: database or disk is full", or by SQLite's own words, which is all that
+ * `execAsync` gives: https://www.sqlite.org/rescode.html
+ */
 function failure(error: unknown) {
-  const code = /Error code (\d+)/u.exec(String(error))?.[1];
-  if (code === "13") return new StorageFailure({ reason: "full" });
+  const text = String(error);
+  // The last 8 bits are the kind of error. Those above say more about it.
+  const code = Number(/Error code (\d+)/u.exec(text)?.[1] ?? 0) % 256;
+  if (code === 13 || /disk is full/u.test(text)) return new StorageFailure({ reason: "full" });
   // Damaged, or not a database at all.
-  if (code === "11" || code === "26" || error instanceof SyntaxError)
+  if (code === 11 || code === 26 || /malformed|file is not a database/u.test(text))
     return new StorageFailure({ reason: "damaged" });
   return new StorageFailure({ reason: "unavailable" });
 }
 
 const attempt = <A>(work: () => Promise<A>) => Effect.tryPromise({ try: work, catch: failure });
 
+/** Whoever reads a record checks it, so one that is damaged is given as it is. */
+function textOf(value: string) {
+  try {
+    return String(JSON.parse(value));
+  } catch {
+    return value;
+  }
+}
+
 /**
  * Keeps records in a database file on the device, until the scope closes. Values are kept as JSON,
  * which escapes null characters, because expo-sqlite reads text only up to the first one.
  */
-export const openDeviceStorage = Effect.fnUntraced(function* (file: string) {
+const openFile = Effect.fnUntraced(function* (file: string) {
   const database = yield* Effect.acquireRelease(
     attempt(() => openDatabaseAsync(file)),
     (opened) => Effect.ignore(attempt(() => opened.closeAsync())),
@@ -47,7 +61,7 @@ export const openDeviceStorage = Effect.fnUntraced(function* (file: string) {
           area,
           key,
         );
-        return record ? String(JSON.parse(record.value)) : undefined;
+        return record ? textOf(record.value) : undefined;
       }),
     keys: (area) =>
       alone(async () => {
@@ -76,3 +90,10 @@ export const openDeviceStorage = Effect.fnUntraced(function* (file: string) {
       ),
   } satisfies StorageService;
 });
+
+/** The same, and begins the file again if it is damaged. `tellLost` runs if that may have lost something. */
+export const openDeviceStorage = (file: string, tellLost: Effect.Effect<void>) =>
+  openRecoverableStorage(
+    { open: openFile(file), remove: attempt(() => deleteDatabaseAsync(file)) },
+    tellLost,
+  );

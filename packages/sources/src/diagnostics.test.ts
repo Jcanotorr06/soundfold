@@ -86,6 +86,7 @@ it.effect("replies from Navidrome leave no private detail in the record", () =>
       yield* open(() => accountWords([connection.state]));
       const signIn = { kind: "api-key", key: Redacted.make("hidden-key") } as const;
       yield* connection.signIn("https://hidden-host.test", signIn);
+      expect(connection.serverVersion()).toBe("0.66.0");
       yield* Effect.exit(source.readPlaylists);
       yield* Effect.exit(source.readFavourites);
       failing = true;
@@ -148,6 +149,7 @@ it.effect("replies from Audiobookshelf leave no private detail in the record", (
         username: "hidden-user",
         password: Redacted.make("hidden-password"),
       });
+      expect(connection.serverVersion()).toBe("3.0.1");
       yield* Effect.exit(source.readAllProgress);
       yield* Effect.exit(source.readAllBookmarks);
       yield* Effect.exit(source.readEpisodeNotes({ id: "episode-1", showId: "show-1" }));

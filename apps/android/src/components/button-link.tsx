@@ -3,7 +3,7 @@ import { Pressable } from "react-native";
 
 import { Text } from "./text.tsx";
 
-const looks = {
+export const looks = {
   primary: { button: "bg-primary", text: "text-primary-foreground" },
   secondary: { button: "bg-secondary", text: "text-foreground" },
 };

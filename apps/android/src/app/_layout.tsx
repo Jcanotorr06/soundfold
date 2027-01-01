@@ -2,7 +2,7 @@ import "../styles.css";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { playerCover } from "@soundfold/core";
-import { Stack, useRouter } from "expo-router";
+import { type ErrorBoundaryProps, Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { Linking } from "react-native";
@@ -14,10 +14,23 @@ import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
 import { isPlayerLink } from "../playback/player-link.ts";
 import { CoreContext, useListening } from "../playback/use-player.ts";
 import { SearchContext } from "../search/use-search.ts";
+import { CrashedScreen } from "../shell/crashed-screen.tsx";
 import { HomeContext } from "../shell/use-home.ts";
 import { RefreshContext } from "../sources/pull-to-refresh.tsx";
 import { SourceContext } from "../sources/use-source.ts";
 import { appOpened } from "../start-up.ts";
+
+/** Stands in for any screen that crashes, and leaves the bars around it. */
+export const unstable_settings = { screenErrorBoundary: CrashedScreen };
+
+/** For the rest, such as the bars. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return (
+    <I18nProvider i18n={i18n}>
+      <CrashedScreen {...props} />
+    </I18nProvider>
+  );
+}
 
 export default function RootLayout() {
   const [running, setRunning] = useState<Awaited<typeof appOpened>>();

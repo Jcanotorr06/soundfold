@@ -198,8 +198,14 @@ const request = Effect.fnUntraced(function* (
 /** Connects through Navidrome's public OpenSubsonic endpoints. Library and playback build on this connection. */
 export const makeNavidrome = (serverNetwork: NetworkService) => {
   const { network, clockAhead } = followServerClock(serverNetwork);
+  let version: string | undefined;
   const send = (...args: Parameters<typeof request>) =>
     request(...args).pipe(
+      Effect.tap((reply) =>
+        Effect.sync(() => {
+          version = reply.serverVersion;
+        }),
+      ),
       Effect.provideService(Network, network),
       Effect.annotateLogs({ source: "music" }),
     );
@@ -313,6 +319,7 @@ export const makeNavidrome = (serverNetwork: NetworkService) => {
         const decoded = readSession(session);
         return Option.isSome(decoded) ? decoded.value.username : undefined;
       },
+      serverVersion: () => version,
       signInState: Effect.sync(() => (connected ? "signed-in" : "signed-out")),
       checkReachability: Effect.suspend(() => {
         if (!connected) return Effect.void;

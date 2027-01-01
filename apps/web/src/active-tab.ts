@@ -71,6 +71,8 @@ type Tab<Running> =
 export const makeActiveTab = Effect.fnUntraced(function* <Running>(
   prepare: (storage: StorageService) => Effect.Effect<void>,
   start: (storage: StorageService, tookOver: boolean) => Effect.Effect<Running, never, Scope.Scope>,
+  /** Runs if the browser has lost what only this device had. */
+  tellLost: Effect.Effect<void>,
 ) {
   const page = yield* Effect.scope;
   const store = createStore<Tab<Running>>(() => ({ status: "starting" }));
@@ -98,8 +100,9 @@ export const makeActiveTab = Effect.fnUntraced(function* <Running>(
     }
     if (turn === "refused") return { storage: noStorage, turn: undefined, tookOver };
     if (turn !== "elsewhere") yield* Scope.addFinalizer(scope, Effect.sync(turn.release));
-    const open = turn === "elsewhere" ? readBrowserStorage : openBrowserStorage;
-    const storage = yield* open(NAME).pipe(
+    const open =
+      turn === "elsewhere" ? readBrowserStorage(NAME) : openBrowserStorage(NAME, tellLost);
+    const storage = yield* open.pipe(
       Scope.provide(scope),
       Effect.orElseSucceed(() => noStorage),
     );

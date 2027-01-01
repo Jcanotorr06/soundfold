@@ -94,6 +94,23 @@ name: Keeps settings after the app is stopped or killed
 - scrollUntilVisible:
     element: .*app.closed-unexpectedly.*
 - scrollUntilVisible:
+    element: Export diagnostics
+    centerElement: true
+- tapOn: Export diagnostics
+- scrollUntilVisible:
+    element: (?s)Soundfold diagnostics.*Navidrome server.*
+- takeScreenshot: diagnostics-export
+- scrollUntilVisible:
+    element: Share file
+    direction: UP
+- tapOn: Share file
+# Android's share menu names the file.
+- assertVisible: soundfold-diagnostics.txt
+- takeScreenshot: diagnostics-share
+- back
+- scrollUntilVisible:
+    element: Report a problem
+- scrollUntilVisible:
     element: Clear
 - tapOn: Clear
 - assertVisible: Cleared

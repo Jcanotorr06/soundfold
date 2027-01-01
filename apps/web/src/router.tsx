@@ -28,7 +28,9 @@ import { DiagnosticsPage } from "./settings/diagnostics-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
+import { CrashedPage } from "./shell/crashed-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
+import { noteCrash } from "./start-up.ts";
 
 const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
 const getParentRoute = () => rootRoute;
@@ -123,6 +125,8 @@ export const router = createRouter({
     ...madeUpNotices,
   ]),
   scrollRestoration: true,
+  defaultErrorComponent: CrashedPage,
+  defaultOnCatch: noteCrash,
 });
 
 declare module "@tanstack/react-router" {

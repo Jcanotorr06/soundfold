@@ -1,16 +1,9 @@
 import type { RunMark } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 
-const KEY = "soundfold/in-use";
+import { attemptLocal } from "./attempt-local.ts";
 
-/** Gives nothing where the browser refuses storage, which throws. */
-function attempt<A>(work: () => A) {
-  try {
-    return work();
-  } catch {
-    return undefined;
-  }
-}
+const KEY = "soundfold/in-use";
 
 /**
  * Says that this tab is in use. It is kept in localStorage, because a browser that closes a page still
@@ -21,17 +14,17 @@ export function openRunMark(
   tookOver: boolean,
 ): RunMark {
   // So that a tab that was taken over doesn't remove the mark of the next one.
-  const mine = attempt(() => crypto.randomUUID()) ?? "";
+  const mine = attemptLocal(() => crypto.randomUUID()) ?? "";
   return {
     wasLeft: Effect.sync(() => {
-      const isLeft = attempt(() => localStorage.getItem(KEY)) != null;
+      const isLeft = attemptLocal(() => localStorage.getItem(KEY)) != null;
       // It is told once, and then this tab may remove it.
-      if (isLeft) attempt(() => localStorage.setItem(KEY, mine));
+      if (isLeft) attemptLocal(() => localStorage.setItem(KEY, mine));
       return isLeft && !tookOver;
     }),
     set: (inUse) =>
       Effect.sync(() =>
-        attempt(() => {
+        attemptLocal(() => {
           if (inUse) localStorage.setItem(KEY, mine);
           else if (localStorage.getItem(KEY) === mine) localStorage.removeItem(KEY);
         }),
