@@ -4,6 +4,7 @@ import {
   type DiagnosticsEntry,
   type RecentProblem,
   recentProblems,
+  reportAddress,
   type SourceKind,
 } from "@soundfold/core";
 import { problemText, problemTime } from "@soundfold/text";
@@ -20,6 +21,8 @@ import { useSource } from "../sources/use-source.ts";
 import { diagnostics } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { ExportDiagnostics } from "./export-diagnostics.tsx";
+import { thisApp } from "./export-facts.ts";
 
 /** The record can have thousands. */
 const AT_A_TIME = 50;
@@ -47,6 +50,21 @@ export function DiagnosticsPage() {
       </section>
       <Problems entries={entries} />
       <TechnicalEntries entries={entries} />
+      <section className="mt-section">
+        <h2 className="text-heading">
+          <Trans>Get help</Trans>
+        </h2>
+        <p className="my-4 text-body text-muted-foreground">
+          <Trans>Export the record first, and attach it to your report.</Trans>
+        </p>
+        <ExportDiagnostics />
+        <a
+          href={reportAddress(thisApp)}
+          className={buttonVariants({ variant: "link", className: "mt-4 px-0" })}
+        >
+          <Trans>Report a problem</Trans>
+        </a>
+      </section>
       <div className="mt-section flex flex-wrap items-center gap-4">
         <Button variant="secondary" onClick={() => void clear()}>
           <Trans>Clear</Trans>

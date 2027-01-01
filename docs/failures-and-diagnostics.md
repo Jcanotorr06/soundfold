@@ -102,11 +102,13 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 
 ## Soundfold itself breaks
 
-- **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**. Playback carries on where it can.
+- **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**, and note it in the record. The player and the bars around the screen stay, and playback carries on where it can. Reload draws the screen again and leaves the rest of the app alone, since a reloaded page would stop playback and forget the sign-in.
 - **The whole app closed unexpectedly:** note it in the record at the next start, and show nothing.
 - **Settings can't be saved:** they still take effect, and Settings says that they last until Soundfold closes. The message goes once a later change is saved, and that change takes the unsaved ones with it.
 - **A Recent Queue can't be read:** one notice says so. If it was damaged, it also leaves the list.
-- **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those.
+- **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those. When several things were damaged at once, one notice speaks for all of them.
+  - On Android, a damaged database file is begun again with everything that can still be read except the library. That happens at most once per start, so a device whose storage is failing isn't worn out.
+  - A browser replaces a damaged database itself and says nothing. A mark in `localStorage` says that there were Places or unsent edits, so that Soundfold can tell. Clearing the site's data removes the mark too, and gives no notice.
 
 ## The diagnostics record
 
@@ -130,7 +132,7 @@ Keep private details out when writing, not only when exporting. One missed field
 
 ### What an export holds
 
-**Export diagnostics** shows the exact contents, then makes one readable text file: a short summary, then the technical entries.
+**Export diagnostics** shows the exact contents, then makes one readable text file: a short summary, then the technical entries. It is in English on every device, because it is for whoever looks into the problem. What a server sends, such as its version or a file's type, is only kept if it looks like one.
 
 | Removed or replaced | Kept |
 | --- | --- |
@@ -150,7 +152,7 @@ There is no switch to include private details. A listener can type a title in th
 
 ### Reporting a problem
 
-**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The listener attaches the export themselves, and once the repo is public the form reminds them that issues are too.
+**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The form is `.github/ISSUE_TEMPLATE/problem.yml`, and GitHub reads it from the default branch, so a change to it works once it is on `main`. The listener attaches the export themselves, and the form reminds them that everyone can read it once the repo is public.
 
 ## Still to prove
 

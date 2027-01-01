@@ -4,13 +4,16 @@ import {
   type DiagnosticsEntry,
   type RecentProblem,
   recentProblems,
+  reportAddress,
   type SourceKind,
 } from "@soundfold/core";
 import { problemText, problemTime } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { useState, useSyncExternalStore } from "react";
-import { AccessibilityInfo, Pressable, View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 
+import { ButtonLink } from "../components/button-link.tsx";
+import { SecondaryButton } from "../components/secondary-button.tsx";
 import { Text } from "../components/text.tsx";
 import { useLibrary } from "../library/use-library.ts";
 import { Screen } from "../shell/screen.tsx";
@@ -19,6 +22,8 @@ import { useSource } from "../sources/use-source.ts";
 import { diagnostics } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
+import { ExportDiagnostics } from "./export-diagnostics.tsx";
+import { thisApp } from "./export-facts.ts";
 
 /** The record can have thousands. */
 const AT_A_TIME = 50;
@@ -47,6 +52,14 @@ export function DiagnosticsScreen() {
       </View>
       <Problems entries={entries} />
       <TechnicalEntries entries={entries} />
+      <View className="mt-section gap-4">
+        <Heading text={t`Get help`} />
+        <Text className="text-body text-muted-foreground">
+          {t`Export the record first, and attach it to your report.`}
+        </Text>
+        <ExportDiagnostics />
+        <ButtonLink href={reportAddress(thisApp)} text={t`Report a problem`} look="secondary" />
+      </View>
       <View className="mt-section gap-3">
         <SecondaryButton text={t`Clear`} onPress={() => void clear()} />
         {said !== undefined && <Text className="text-body text-muted-foreground">{said}</Text>}
@@ -60,28 +73,6 @@ function Heading({ text }: { readonly text: string }) {
     <Text accessibilityRole="header" className="text-heading text-foreground">
       {text}
     </Text>
-  );
-}
-
-function SecondaryButton({
-  text,
-  expanded,
-  onPress,
-}: {
-  readonly text: string;
-  readonly expanded?: boolean;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={text}
-      accessibilityState={expanded === undefined ? {} : { expanded }}
-      className="min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
-      onPress={onPress}
-    >
-      <Text className="text-lg text-foreground">{text}</Text>
-    </Pressable>
   );
 }
 

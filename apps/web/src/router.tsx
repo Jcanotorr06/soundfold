@@ -4,6 +4,8 @@ import {
   createRouter,
   lazyRouteComponent,
 } from "@tanstack/react-router";
+import { logCrash } from "@soundfold/core";
+import * as Effect from "effect/Effect";
 
 import { AlbumPage } from "./library/album-page.tsx";
 import { AuthorPage, CollectionPage, SeriesPage } from "./library/book-group-pages.tsx";
@@ -28,7 +30,9 @@ import { DiagnosticsPage } from "./settings/diagnostics-page.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
+import { CrashedPage } from "./shell/crashed-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
+import { diagnostics } from "./start-up.ts";
 
 const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
 const getParentRoute = () => rootRoute;
@@ -123,6 +127,8 @@ export const router = createRouter({
     ...madeUpNotices,
   ]),
   scrollRestoration: true,
+  defaultErrorComponent: CrashedPage,
+  defaultOnCatch: (error) => void Effect.runPromise(diagnostics.record(logCrash(error))),
 });
 
 declare module "@tanstack/react-router" {

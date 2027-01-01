@@ -17,7 +17,7 @@ How a change gets from an idea to an installed release.
 
 ### Until 0.1.0
 
-`main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, so when `AGENTS.md` or this file changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
+`main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, and GitHub reads the issue form from there. So when `AGENTS.md`, this file or `.github/ISSUE_TEMPLATE` changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
 
 ## Where tickets come from
 
