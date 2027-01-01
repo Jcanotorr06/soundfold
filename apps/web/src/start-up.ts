@@ -230,6 +230,7 @@ export const activeTab = Effect.runSync(
           developmentCore: import.meta.env.DEV ? yield* Effect.result(startPretendCore) : undefined,
         };
       }),
+    notices.show({ type: "saved-data-damaged" }),
   ).pipe(Scope.provide(page)),
 );
 

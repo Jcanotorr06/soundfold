@@ -80,13 +80,14 @@ The browser development server exposes `/core-development`. On Android, open `so
 
 ### Stored data
 
-[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none. The browser keeps one mark outside of it, in `localStorage`: that the app is in use, which tells the next start whether [it closed unexpectedly](failures-and-diagnostics.md#the-diagnostics-record). A page that is closing can still change that, but not a database.
+[SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none. The browser keeps two marks outside of it, in `localStorage`. One says that the app is in use, which tells the next start whether [it closed unexpectedly](failures-and-diagnostics.md#the-diagnostics-record). A page that is closing can still change that, but not a database. The other says that the database held Places or unsent edits, which tells whether [the browser lost them](failures-and-diagnostics.md#soundfold-itself-breaks).
 
 - **Each record belongs to one Source or to none.** `packages/core/src/source-storage.ts` tells whose it is by its area and key, so that [Disconnect](connecting-sources.md#recovering-or-removing-a-source) can remove all of a Source's and nothing else. A new kind of record gets its key there. What holds a Source's data writes through the Storage of that Source's connection, which drops writes that arrive after it was disconnected.
 - **Android keeps no copy of a reply.** React Native would save each one with its whole address, which holds a credential for a cover. Every request goes through `apps/android/src/sources/device-fetch.ts`, which prevents that.
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.
 - **An older Soundfold leaves newer data alone.** It runs without storage instead.
+- **A damaged version** costs only the library, which is read from the servers again. The rest stays, as each record is checked when it is read.
 - **Without storage,** as when a browser refuses it, the app still opens. [Settings says](failures-and-diagnostics.md#soundfold-itself-breaks) that nothing is saved.
 
 ### Native code

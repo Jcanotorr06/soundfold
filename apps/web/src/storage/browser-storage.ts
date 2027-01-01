@@ -1,6 +1,14 @@
-import { noStorage, StorageFailure, type StorageKey, type StorageService } from "@soundfold/core";
+import {
+  noStorage,
+  StorageFailure,
+  type StorageArea,
+  type StorageKey,
+  type StorageService,
+} from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
+
+import { openKeptMark } from "./kept-mark.ts";
 
 const RECORDS = "records";
 const OWNER = "owner";
@@ -13,17 +21,19 @@ const failure = (error: unknown) =>
   });
 
 const openDatabase = (name: string) =>
-  Effect.callback<IDBDatabase, StorageFailure>((resume) => {
+  Effect.callback<{ database: IDBDatabase; isNew: boolean }, StorageFailure>((resume) => {
     let waiting = true;
+    let isNew = false;
     // A browser that refuses storage may throw here instead of reporting an error.
     try {
       const request = indexedDB.open(name, 1);
       request.addEventListener("upgradeneeded", () => {
+        isNew = true;
         request.result.createObjectStore(RECORDS);
         request.result.createObjectStore(OWNER);
       });
       request.addEventListener("success", () => {
-        if (waiting) resume(Effect.succeed(request.result));
+        if (waiting) resume(Effect.succeed({ database: request.result, isNew }));
         else request.result.close();
       });
       request.addEventListener("error", () => resume(Effect.fail(failure(request.error))));
@@ -59,6 +69,8 @@ const transact = <A>(
     }
   });
 
+const isOnlyHere = (area: StorageArea) => area === "places" || area === "pending-edits";
+
 const idOf = ({ area, key }: StorageKey) => [area, key];
 
 /** Gives the open database, until the scope closes. */
@@ -66,11 +78,14 @@ const makeConnection = Effect.fnUntraced(function* (name: string) {
   const connecting = yield* Semaphore.make(1);
   let connection: IDBDatabase | undefined;
   let closed = false;
+  /** Whether the first use found no database, and made one. */
+  let wasMissing: boolean | undefined;
 
   const connect = Effect.gen(function* () {
     if (closed) return yield* new StorageFailure({ reason: "unavailable" });
     if (connection) return connection;
-    const opened = yield* openDatabase(name);
+    const { database: opened, isNew } = yield* openDatabase(name);
+    wasMissing ??= isNew;
     // The scope may have closed in the meantime.
     if (closed) {
       opened.close();
@@ -95,7 +110,7 @@ const makeConnection = Effect.fnUntraced(function* (name: string) {
       connection?.close();
     }),
   );
-  return { connect };
+  return { connect, wasMissing: () => wasMissing === true };
 });
 
 const readFrom =
@@ -137,19 +152,27 @@ export const readBrowserStorage = Effect.fnUntraced(function* (name: string) {
  * Keeps records in the browser, until the scope closes or the same data is opened again. From then on
  * it can't write any more, even if its tab hasn't noticed yet: each write checks whose turn it is.
  */
-export const openBrowserStorage = Effect.fnUntraced(function* (name: string) {
+export const openBrowserStorage = Effect.fnUntraced(function* (
+  name: string,
+  /** Runs if the browser has lost Places or unsent edits, which no server has. */
+  tellLost: Effect.Effect<void> = Effect.void,
+) {
   const me = crypto.randomUUID();
-  const { connect } = yield* makeConnection(name);
+  const { connect, wasMissing } = yield* makeConnection(name);
   yield* transact(yield* connect, "readwrite", (transaction) => {
     transaction.objectStore(OWNER).put(me, OWNER_KEY);
     return () => {};
   });
+  // A browser drops a database that is damaged, and says nothing.
+  const mark = openKeptMark(name);
+  if (wasMissing() && mark.take()) yield* tellLost;
 
   return {
     read: readFrom(connect),
     keys: keysFrom(connect),
-    write: (changes) =>
-      Effect.flatMap(connect, (database) =>
+    write: (changes) => {
+      if (changes.some(({ area, value }) => value !== undefined && isOnlyHere(area))) mark.set();
+      return Effect.flatMap(connect, (database) =>
         transact(database, "readwrite", (transaction) => {
           const owners = transaction.objectStore(OWNER);
           const records = transaction.objectStore(RECORDS);
@@ -168,6 +191,7 @@ export const openBrowserStorage = Effect.fnUntraced(function* (name: string) {
           });
           return () => {};
         }),
-      ),
+      );
+    },
   } satisfies StorageService;
 });
