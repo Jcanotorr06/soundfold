@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -172,7 +173,9 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       played,
       fail: pretend.fail,
       notices,
-      state: (id: string) => downloads.state.getState().get(id),
+      state: (id: string) => downloads.state.getState().tracks.get(id),
+      add: (id: string) => downloads.add({ kind: "track", id }, [id]),
+      remove: (id: string) => downloads.remove({ kind: "track", id }),
     };
   }).pipe(Scope.provide(scope));
   return { ...app, kill: Scope.close(scope, Exit.void) };
@@ -190,7 +193,7 @@ const open = Effect.gen(function* () {
 it.effect("plays a Downloaded Track from its file, without asking the server", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     expect(app.state("one")).toBe("downloaded");
     expect(app.state("two")).toBeUndefined();
@@ -214,8 +217,8 @@ it.effect("plays a Downloaded Track from its file, without asking the server", (
 it.effect("goes on playing a Downloaded Queue when the sign-in is rejected", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
-    yield* app.downloads.add("two");
+    yield* app.add("one");
+    yield* app.add("two");
     yield* settle;
     yield* app.core.commands.player.playTracks(tracks, 0);
     device.sourceProblem = "sign-in-required";
@@ -239,8 +242,8 @@ it.effect("says whether a Download waits, is under way or is there", () =>
         Effect.tap(() => Deferred.await(finish)),
       ),
     );
-    yield* app.downloads.add("one");
-    yield* app.downloads.add("two");
+    yield* app.add("one");
+    yield* app.add("two");
     yield* settle;
     expect(app.state("one")).toBe("waiting");
     yield* Deferred.succeed(arrive, undefined);
@@ -258,22 +261,123 @@ it.effect("says whether a Download waits, is under way or is there", () =>
 it.effect("removes the file with the Download, also halfway", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     device.attempts.push((move) => Effect.andThen(move, Effect.never));
-    yield* app.downloads.add("two");
+    yield* app.add("two");
     yield* settle;
     expect(yield* device.files).toEqual(["track-one", "track-two"]);
-    yield* app.downloads.remove("two");
+    yield* app.remove("two");
     expect(yield* device.files).toEqual(["track-one"]);
-    yield* app.downloads.remove("one");
+    yield* app.remove("one");
     yield* settle;
     expect(yield* device.files).toEqual([]);
-    expect(app.downloads.state.getState().size).toBe(0);
+    expect(app.downloads.state.getState().tracks.size).toBe(0);
     expect(device.keptRunning.at(-1)).toBe("off");
 
     yield* app.core.commands.player.playTracks(tracks, 0);
     expect(app.played).toEqual(["https://music.test/one"]);
+  }),
+);
+
+const album = { kind: "album", id: "album" } as const;
+const playlist = { kind: "playlist", id: "playlist" } as const;
+
+it.effect("keeps a file for as long as any Download needs it, and stores it once", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* app.downloads.add(playlist, ["two", "three", "two"]);
+    yield* app.add("one");
+    yield* settle;
+    expect(device.transfers).toEqual(["track-one", "track-two", "track-three"]);
+    yield* app.downloads.remove(album);
+    expect(yield* device.files).toEqual(["track-one", "track-three", "track-two"]);
+    yield* app.kill;
+
+    const later = yield* openApp(device);
+    yield* later.downloads.remove(playlist);
+    expect(yield* device.files).toEqual(["track-one"]);
+    yield* later.remove("one");
+    expect(yield* device.files).toEqual([]);
+  }),
+);
+
+it.effect("keeps a file that is Downloaded again while an album is being removed", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const { downloader } = device;
+    const goOn = yield* Deferred.make<void>();
+    device.downloader = {
+      ...downloader,
+      remove: (key) => Effect.andThen(Deferred.await(goOn), downloader.remove(key)),
+    };
+    const app = yield* openApp(device);
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* settle;
+    const removing = yield* Effect.forkChild(app.downloads.remove(album));
+    yield* settle;
+    const adding = yield* Effect.forkChild(app.add("two"));
+    yield* Deferred.succeed(goOn, undefined);
+    yield* Fiber.join(removing);
+    yield* Fiber.join(adding);
+    yield* settle;
+    expect(app.state("two")).toBe("downloaded");
+    expect(yield* device.files).toEqual(["track-two"]);
+  }),
+);
+
+it.effect("says how far an album is, and removes it halfway", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    expect(app.downloads.progress(album)).toBeUndefined();
+    device.attempts.push(
+      (move) => move,
+      (move) => Effect.andThen(move, Effect.never),
+    );
+    yield* app.downloads.add(album, ["one", "two", "three"]);
+    yield* settle;
+    expect(app.downloads.progress(album)).toEqual({ finished: 1, total: 3 });
+    yield* app.downloads.remove(album);
+    yield* settle;
+    expect(app.downloads.progress(album)).toBeUndefined();
+    expect(yield* device.files).toEqual([]);
+    expect(device.keptRunning.at(-1)).toBe("off");
+    yield* app.downloads.add(album, ["one", "two", "three"]);
+    yield* settle;
+    expect(app.downloads.progress(album)).toEqual({ finished: 3, total: 3 });
+  }),
+);
+
+it.effect("goes on with the rest of an album when one Track fails", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(() => Effect.fail(new DownloadFailure({ reason: "missing" })));
+    yield* app.downloads.add(album, ["one", "two", "three"]);
+    yield* settle;
+    expect(app.downloads.progress(album)).toEqual({ finished: 2, total: 3 });
+  }),
+);
+
+it.effect("doesn't save the whole list again for each Track of a long playlist", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const { storage } = device;
+    let saved = 0;
+    device.storage = {
+      ...storage,
+      write: (changes) =>
+        Effect.suspend(() => {
+          for (const { value } of changes) saved += value?.length ?? 0;
+          return storage.write(changes);
+        }),
+    };
+    // The pretend phone is full after ten files.
+    const ids = Array.from({ length: 2000 }, (_, index) => `track-of-a-long-playlist-${index}`);
+    const app = yield* openApp(device);
+    yield* app.downloads.add(playlist, ids);
+    while (device.transfers.length < ids.length) yield* settle;
+    expect(saved).toBeLessThan(500_000);
   }),
 );
 
@@ -309,11 +413,8 @@ it.effect("leaves no broken Download and no unknown file when it is killed after
       const app = yield* openApp(device);
       yield* Effect.forkDetach(
         Effect.andThen(
-          app.downloads.add("one"),
-          Effect.andThen(
-            app.downloads.add("two"),
-            Effect.andThen(settle, app.downloads.remove("one")),
-          ),
+          app.add("one"),
+          Effect.andThen(app.add("two"), Effect.andThen(settle, app.remove("one"))),
         ),
       );
       yield* TestClock.adjust("1 second");
@@ -324,7 +425,7 @@ it.effect("leaves no broken Download and no unknown file when it is killed after
       Object.assign(device, { storage, downloader });
       const later = yield* openApp(device);
       yield* TestClock.adjust("1 second");
-      const states = later.downloads.state.getState();
+      const states = later.downloads.state.getState().tracks;
       expect(Array.from(states.values()).every((state) => state === "downloaded")).toBe(true);
       expect(yield* device.files).toEqual(Array.from(states.keys(), (id) => `track-${id}`).sort());
       yield* later.kill;
@@ -339,7 +440,7 @@ it.effect("finds a file that arrived just before it was killed", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push((move) => Effect.andThen(Effect.ignore(move), Effect.never));
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     yield* app.kill;
     const later = yield* openApp(device);
@@ -353,7 +454,7 @@ it.effect("carries on with half a file after it was killed", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(() => Effect.andThen(Effect.ignore(device.moveHalf), Effect.never));
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     expect(app.state("one")).toBe("under-way");
     yield* app.kill;
@@ -377,7 +478,7 @@ it.effect("begins again when the server would now send another kind of file", ()
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(noNetwork, noNetwork);
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     const removed: Array<string> = [];
     const { downloader } = device;
@@ -402,7 +503,7 @@ it.effect("waits for the allowed network without trying", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(noNetwork, noNetwork);
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* TestClock.adjust("1 hour");
     // The system says that it runs when it is asked to, which can count as one more reason to try.
     const { length } = device.transfers;
@@ -421,7 +522,7 @@ it.effect("goes on by itself once the Source is back", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.sourceProblem = "unreachable";
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* TestClock.adjust("10 minutes");
     expect(app.state("one")).toBe("waiting");
     device.sourceProblem = undefined;
@@ -434,8 +535,8 @@ it.effect("lets go of a file that can't be had, and goes on with the others", ()
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(noAudio, (move) => move, noAudio, noAudio, noAudio, noAudio);
-    yield* app.downloads.add("one");
-    yield* app.downloads.add("two");
+    yield* app.add("one");
+    yield* app.add("two");
     yield* TestClock.adjust("1 hour");
     expect([app.state("one"), app.state("two")]).toEqual(["waiting", "downloaded"]);
     expect(device.transfers.filter((key) => key === "track-one")).toHaveLength(5);
@@ -450,7 +551,7 @@ it.effect("lets go of a file that can't be had, and goes on with the others", ()
 it.effect("keeps what is there when its record is damaged", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     yield* app.kill;
     for (const key of yield* device.storage.keys("downloads"))
@@ -463,7 +564,7 @@ it.effect("keeps what is there when its record is damaged", () =>
 it.effect("keeps what is there when the whole database was lost", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     yield* app.kill;
     const empty = yield* makePretendStorage;
@@ -481,16 +582,16 @@ it.effect("keeps what is there when the whole database was lost", () =>
     const later = yield* openApp(device);
     expect(later.state("one")).toBe("downloaded");
     // After that it is an ordinary record again.
-    yield* later.downloads.remove("one");
+    yield* later.remove("one");
     yield* later.kill;
-    expect((yield* openApp(device)).downloads.state.getState().size).toBe(0);
+    expect((yield* openApp(device)).downloads.state.getState().tracks.size).toBe(0);
   }).pipe(Effect.scoped),
 );
 
 it.effect("removes what another account left, without a record of its own", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     yield* app.kill;
     device.storage = yield* makePretendStorage;
@@ -514,10 +615,10 @@ it.effect("lets the phone rest once the only waiting Download is removed", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(noNetwork, noNetwork);
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     expect(device.keptRunning.at(-1)).toBe("0 of 1");
-    yield* app.downloads.remove("one");
+    yield* app.remove("one");
     yield* settle;
     expect(device.keptRunning.at(-1)).toBe("off");
   }),
@@ -536,11 +637,11 @@ it.effect("says when a Download can't be saved, until one is", () =>
         ),
     };
     const app = yield* openApp(device);
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     expect(app.state("one")).toBeUndefined();
     expect(app.notices.state.getState().notice).toMatchObject({ type: "download-unsaved" });
     isFull = false;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     expect(app.state("one")).toBe("downloaded");
     expect(app.notices.state.getState().notice).toBeUndefined();
@@ -550,7 +651,7 @@ it.effect("says when a Download can't be saved, until one is", () =>
 it.effect("removes no file while what was saved can't be read", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
+    yield* app.add("one");
     yield* settle;
     yield* app.kill;
     const { storage } = device;
@@ -560,7 +661,7 @@ it.effect("removes no file while what was saved can't be read", () =>
       read: (key) => (key.area === "downloads" ? unavailable : storage.read(key)),
     };
     const later = yield* openApp(device);
-    yield* later.downloads.add("two");
+    yield* later.add("two");
     expect(later.notices.state.getState().notice).toMatchObject({ type: "download-unsaved" });
     expect(yield* device.files).toEqual(["track-one"]);
     yield* later.kill;
@@ -572,8 +673,8 @@ it.effect("removes no file while what was saved can't be read", () =>
 it.effect("skips a Downloaded Track that the phone can't play, without asking the Source", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    yield* app.downloads.add("one");
-    yield* app.downloads.add("two");
+    yield* app.add("one");
+    yield* app.add("two");
     yield* settle;
     device.sourceProblem = "unreachable";
     yield* app.core.commands.player.playTracks(tracks, 0);

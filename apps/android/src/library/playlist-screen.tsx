@@ -7,6 +7,8 @@ import { View } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { DownloadButton, DownloadProgress } from "../downloads/download-button.tsx";
+import { useDownloadMenu, useDownloadProgress } from "../downloads/use-downloads.ts";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { ItemHeader } from "./item-header.tsx";
@@ -43,6 +45,10 @@ function ShownPlaylist({
   const core = useCore();
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
+  const download = useDownloadMenu();
+  const item = { kind: "playlist", id } as const;
+  // It can still be removed once the playlist is empty.
+  const hasDownload = useDownloadProgress(item) !== undefined;
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
   const playFrom = (index: number) =>
     core && void run(core.commands.player.playTracks(tracks, index));
@@ -65,30 +71,41 @@ function ShownPlaylist({
             colorless
             intro={owner === undefined ? undefined : t`By ${owner}`}
             about={
-              tracks.length > 0 && (
-                <>
+              <>
+                {tracks.length > 0 && (
                   <Text
                     accessibilityLabel={factsWith(spokenLength(durationSeconds)).join(", ")}
                     className="mt-2 text-body text-muted-foreground"
                   >
                     {factsWith(lengthText(durationSeconds)).join(" · ")}
                   </Text>
+                )}
+                <DownloadProgress item={item} />
+                {(tracks.length > 0 || hasDownload) && (
                   <View className="mt-6 flex-row flex-wrap items-center gap-2">
-                    <PlayButtons
-                      onPlay={() => playFrom(0)}
-                      onShuffle={() => core && void run(core.commands.player.playShuffled(tracks))}
-                    />
-                    <WithMenu
-                      name={title}
-                      items={() => [
-                        ...addToQueue(() => tracks),
-                        ...addToPlaylist(() => tracks, id),
-                      ]}
-                      className=""
-                    />
+                    {tracks.length > 0 && (
+                      <PlayButtons
+                        onPlay={() => playFrom(0)}
+                        onShuffle={() =>
+                          core && void run(core.commands.player.playShuffled(tracks))
+                        }
+                      />
+                    )}
+                    <DownloadButton item={item} tracks={tracks} />
+                    {tracks.length > 0 && (
+                      <WithMenu
+                        name={title}
+                        items={() => [
+                          ...addToQueue(() => tracks),
+                          ...addToPlaylist(() => tracks, id),
+                          ...download(item, () => tracks),
+                        ]}
+                        className=""
+                      />
+                    )}
                   </View>
-                </>
-              )
+                )}{" "}
+              </>
             }
           />
           <View className="px-gutter">

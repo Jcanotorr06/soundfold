@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { IconName } from "@soundfold/design";
 import { Pressable } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
@@ -25,6 +26,29 @@ export function PlayButton({
   );
 }
 
+/** Another button beside the main one. */
+export function QuietButton({
+  name,
+  icon,
+  onPress,
+}: {
+  readonly name: string;
+  readonly icon: IconName;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      className="min-h-12 flex-row items-center gap-3 rounded-full bg-secondary px-5 py-2 active:opacity-80"
+      onPress={onPress}
+    >
+      <Icon name={icon} />
+      <Text className="text-lg text-foreground">{name}</Text>
+    </Pressable>
+  );
+}
+
 /** The main buttons on the page of something with Tracks in it. */
 export function PlayButtons({
   onPlay,
@@ -37,15 +61,7 @@ export function PlayButtons({
   return (
     <>
       <PlayButton name={t`Play`} onPlay={onPlay} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t`Shuffle`}
-        className="min-h-12 flex-row items-center gap-3 rounded-full bg-secondary px-5 py-2 active:opacity-80"
-        onPress={onShuffle}
-      >
-        <Icon name="shuffle" />
-        <Text className="text-lg text-foreground">{t`Shuffle`}</Text>
-      </Pressable>
+      <QuietButton name={t`Shuffle`} icon="shuffle" onPress={onShuffle} />
     </>
   );
 }

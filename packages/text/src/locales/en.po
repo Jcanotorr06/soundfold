@@ -792,9 +792,14 @@ msgstr "Dismissed {title}"
 msgid "Download"
 msgstr "Download"
 
+#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded"
 msgstr "Downloaded"
+
+#: apps/android/src/downloads/download-button.tsx
+msgid "Downloaded {finished} of {total}"
+msgstr "Downloaded {finished} of {total}"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloading"

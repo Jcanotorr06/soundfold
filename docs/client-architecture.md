@@ -87,7 +87,7 @@ The browser development server exposes `/core-development`. On Android, open `so
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.
 - **An older Soundfold leaves newer data alone.** It runs without storage instead.
-- **What to Download is a record, and the files are apart from it.** The record never says that a file is there, because the app can be killed between the two. `packages/core/src/downloads.ts` compares them at each start.
+- **What to Download is a record, and the files are apart from it.** The record never says that a file is there, because the app can be killed between the two. `packages/core/src/downloads.ts` compares them at each start. What kind of file each Track has is in a record of its own, so that the list isn't saved again for each Track of a long playlist.
 - **A damaged version** costs only the library, which is read from the servers again. The rest stays, as each record is checked when it is read.
 - **Without storage,** as when a browser refuses it, the app still opens. [Settings says](failures-and-diagnostics.md#soundfold-itself-breaks) that nothing is saved.
 

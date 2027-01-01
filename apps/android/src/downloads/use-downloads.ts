@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { DownloadState, RunningDownloads, Track } from "@soundfold/core";
+import type { DownloadItem, DownloadState, RunningDownloads, Track } from "@soundfold/core";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
@@ -13,7 +13,7 @@ const emptySubscribe = () => () => {};
 export function useDownloadState(trackId: string): DownloadState | undefined {
   const state = useContext(DownloadsContext)?.state;
   return useSyncExternalStore(state?.subscribe ?? emptySubscribe, () =>
-    state?.getState().get(trackId),
+    state?.getState().tracks.get(trackId),
   );
 }
 
@@ -33,17 +33,36 @@ export function useDownloadWords(trackId: string) {
   }
 }
 
-/** What the menu of a Track has for its Download. */
+/** How much of an album or a playlist is on the phone, or nothing without a Download of its own. */
+export function useDownloadProgress(item: DownloadItem) {
+  const downloads = useContext(DownloadsContext);
+  const subscribe = downloads?.state.subscribe ?? emptySubscribe;
+  const finished = useSyncExternalStore(subscribe, () => downloads?.progress(item)?.finished);
+  const total = useSyncExternalStore(subscribe, () => downloads?.progress(item)?.total);
+  return finished === undefined || total === undefined ? undefined : { finished, total };
+}
+
+/**
+ * What the menu and the page of something with Tracks have for its Download. Its Tracks are looked up once
+ * it is chosen.
+ */
 export function useDownloadMenu() {
   const { t } = useLingui();
   const run = useCommand();
   const downloads = useContext(DownloadsContext);
-  return ({ id }: Track): ReadonlyArray<MenuItem> => {
+  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>) => {
     if (!downloads) return [];
+    const add = () =>
+      run(
+        downloads.add(
+          item,
+          tracks().map(({ id }) => id),
+        ),
+      );
     return [
-      downloads.state.getState().has(id)
-        ? { name: t`Remove Download`, onPress: () => void run(downloads.remove(id)) }
-        : { name: t`Download`, onPress: () => void run(downloads.add(id)) },
-    ];
+      downloads.progress(item)
+        ? { name: t`Remove Download`, onPress: () => void run(downloads.remove(item)) }
+        : { name: t`Download`, onPress: () => void add() },
+    ] satisfies ReadonlyArray<MenuItem>;
   };
 }

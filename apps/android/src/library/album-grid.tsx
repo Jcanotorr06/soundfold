@@ -6,6 +6,7 @@ import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Name } from "../components/text.tsx";
+import { useDownloadMenu } from "../downloads/use-downloads.ts";
 import { KindLine } from "../playback/medium-mark.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
@@ -46,9 +47,15 @@ export function useAlbumMenu() {
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
   const goToArtist = useGoToArtist();
+  const download = useDownloadMenu();
   return ({ id, artistIds }: Album) => {
     const tracks = () => library?.album(id)?.tracks ?? [];
-    return [...addToQueue(tracks), ...addToPlaylist(tracks), ...goToArtist(artistIds)];
+    return [
+      ...addToQueue(tracks),
+      ...addToPlaylist(tracks),
+      ...goToArtist(artistIds),
+      ...download({ kind: "album", id }, tracks),
+    ];
   };
 }
 

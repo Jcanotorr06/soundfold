@@ -120,7 +120,7 @@ export function PlayerScreen() {
                   ...addToPlaylist(() => [track]),
                   goToAlbum(track.albumId),
                   ...goToArtist(track.artistIds),
-                  ...download(track),
+                  ...download({ kind: "track", id: track.id }, () => [track]),
                 ]}
                 className=""
               />
