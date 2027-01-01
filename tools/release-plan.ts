@@ -48,7 +48,7 @@ export function planRelease({
   if (branch !== "main" && !/^(?:release|hotfix)\//u.test(branch))
     throw new Error(`Nothing is built from ${branch}.`);
 
-  // Until the first release, main also gets changes to the docs.
+  // No release has this version: it is what package.json has before the first one.
   if (branch === "main" && version === "0.0.0") return undefined;
   if (tags.includes(`v${version}`)) throw new Error(`${version} was already released.`);
   const notes = changelogEntry(changelog, version);
