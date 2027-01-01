@@ -1,45 +1,8 @@
+# From Settings.
 appId: io.github.jcanotorr06.soundfold
 ---
 - scrollUntilVisible:
     element: Connect Audiobookshelf
     centerElement: true
 - tapOn: Connect Audiobookshelf
-- scrollUntilVisible:
-    element:
-      id: server-address
-    centerElement: true
-- tapOn:
-    id: server-address
-- inputText: http://localhost:14378
-- hideKeyboard
-- scrollUntilVisible:
-    element: Username
-    centerElement: true
-- tapOn: Username
-- inputText: fixture
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: source-secret
-    centerElement: true
-- tapOn:
-    id: source-secret
-- inputText: soundfold-test
-- hideKeyboard
-- scrollUntilVisible:
-    element: "^Connect$"
-    centerElement: true
-- tapOn: "^Connect$"
-- scrollUntilVisible:
-    element: "I confirm that http://localhost:14378 is my local server and want to connect without HTTPS."
-    centerElement: true
-- tapOn: "I confirm that http://localhost:14378 is my local server and want to connect without HTTPS."
-# A swipe that starts on a field with long text does not move the page. With large text, the
-# middle of the screen, where Maestro swipes, is such a field. This one starts beside the fields.
-- swipe:
-    start: 97%, 60%
-    end: 97%, 25%
-- scrollUntilVisible:
-    element: "^Connect$"
-    centerElement: true
-- tapOn: "^Connect$"
+- runFlow: fill-in-audiobookshelf.yaml

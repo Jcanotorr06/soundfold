@@ -80,3 +80,45 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
     expect(reopened.state.getState().reachability?.lastReached).toBe(11_000);
   }).pipe(Effect.scoped),
 );
+
+it.effect("an address without a scheme is HTTPS, and plain HTTP still has to be confirmed", () =>
+  Effect.gen(function* () {
+    const credential = Redacted.make("pretend");
+    const reached: Array<string> = [];
+    const source: SourceAccountConnection = {
+      signIn: (address) => {
+        reached.push(address);
+        return Effect.fail(new SourceFailure({ reason: "unreachable" }));
+      },
+      restore: () => Effect.void,
+      signInState: Effect.succeed("signed-out"),
+      checkReachability: Effect.void,
+      disconnect: Effect.void,
+      accountName: () => "listener",
+    };
+    const connection = yield* startSourceConnection(
+      "music",
+      source,
+      (href) => ({
+        href,
+        protocol: href.slice(0, href.indexOf("/")).toLowerCase(),
+        hostname: "music.test",
+        username: "",
+        password: "",
+      }),
+      { local: yield* makePretendStorage },
+    );
+    const reasonFor = (address: string) =>
+      connection.signIn(address, { kind: "api-key", key: credential }).pipe(
+        Effect.flip,
+        Effect.map(({ reason }) => reason),
+      );
+
+    expect(yield* reasonFor(" music.test/navidrome ")).toBe("unreachable");
+    expect(yield* reasonFor("music.test:4533")).toBe("unreachable");
+    expect(yield* reasonFor("http://music.test")).toBe("http-confirmation-required");
+    expect(yield* reasonFor("http:music.test")).toBe("invalid-address");
+    expect(yield* reasonFor("ftp://music.test")).toBe("invalid-address");
+    expect(reached).toEqual(["https://music.test/navidrome", "https://music.test:4533"]);
+  }).pipe(Effect.scoped),
+);

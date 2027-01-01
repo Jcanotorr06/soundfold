@@ -110,6 +110,10 @@ msgstr "{count} Tracks"
 msgid "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
 msgstr "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
 
+#: apps/web/src/sources/connect-page.tsx
+msgid "{heading} · Soundfold"
+msgstr "{heading} · Soundfold"
+
 #: packages/text/src/index.ts
 msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
 msgstr "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
@@ -234,6 +238,10 @@ msgstr "{name} sent an answer that Soundfold couldn't read."
 msgid "{name} was too old for Soundfold."
 msgstr "{name} was too old for Soundfold."
 
+#: apps/android/src/sources/welcome-screen.tsx
+msgid "{name}, {detail}"
+msgstr "{name}, {detail}"
+
 #: apps/android/src/playback/sleep-timer.tsx
 msgid "{name}, {remaining}"
 msgstr "{name}, {remaining}"
@@ -261,6 +269,10 @@ msgstr "{percent}%"
 #: packages/text/src/index.ts
 msgid "{position} of {whole}"
 msgstr "{position} of {whole}"
+
+#: packages/text/src/index.ts
+msgid "{problem} If it is a local server without HTTPS, start its address with http://."
+msgstr "{problem} If it is a local server without HTTPS, start its address with http://."
 
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
@@ -386,6 +398,11 @@ msgstr "Albums"
 msgid "All"
 msgstr "All"
 
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "All your audio, together."
+msgstr "All your audio, together."
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Always by album"
@@ -411,8 +428,8 @@ msgstr "Android library licences couldn't be read."
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
-msgid "API key (recommended)"
-msgstr "API key (recommended)"
+msgid "API key"
+msgstr "API key"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -442,6 +459,11 @@ msgstr "Assertion {step} failed."
 msgid "Audiobooks"
 msgstr "Audiobooks"
 
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Audiobooks & podcasts"
+msgstr "Audiobooks & podcasts"
+
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -461,6 +483,11 @@ msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
 #: packages/text/src/index.ts
 msgid "Audiobookshelf returned an error instead of the notes."
 msgstr "Audiobookshelf returned an error instead of the notes."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Authentication"
+msgstr "Authentication"
 
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
@@ -487,6 +514,11 @@ msgstr "Automatic: by album when one plays in order"
 #: apps/web/src/settings/diagnostics-page.tsx
 msgid "Back to Settings"
 msgstr "Back to Settings"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Back to Sources"
+msgstr "Back to Sources"
 
 #: apps/android/src/library/book-screen.tsx
 #: apps/web/src/library/book-page.tsx
@@ -642,35 +674,17 @@ msgstr "Collections"
 msgid "Connect"
 msgstr "Connect"
 
+#: apps/android/src/sources/connect-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/connect-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 msgid "Connect {name}"
 msgstr "Connect {name}"
 
-#: apps/android/src/sources/connect-screen.tsx
+#: apps/android/src/sources/welcome-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
-msgid "Connect a Source"
-msgstr "Connect a Source"
-
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Connect Audiobookshelf"
-msgstr "Connect Audiobookshelf"
-
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Connect Navidrome"
-msgstr "Connect Navidrome"
-
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Connect to your Audiobookshelf server."
-msgstr "Connect to your Audiobookshelf server."
-
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Connect to your Navidrome server."
-msgstr "Connect to your Navidrome server."
+msgid "Connect a server to start listening."
+msgstr "Connect a server to start listening."
 
 #: packages/text/src/index.ts
 msgid "Connected."
@@ -711,11 +725,6 @@ msgstr "Core development"
 #: apps/android/src/app/core-checks.tsx
 msgid "Core interface checks"
 msgstr "Core interface checks"
-
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Create a key for Soundfold in Navidrome under Players & API keys."
-msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
 
 #: apps/android/src/playback/sleep-timer.tsx
 #: apps/web/src/player/sleep-timer.tsx
@@ -817,8 +826,8 @@ msgid "Enter a positive whole number of minutes."
 msgstr "Enter a positive whole number of minutes."
 
 #: packages/text/src/index.ts
-msgid "Enter a server address that starts with https:// or http://."
-msgstr "Enter a server address that starts with https:// or http://."
+msgid "Enter a server address, such as https://music.example.com."
+msgstr "Enter a server address, such as https://music.example.com."
 
 #: apps/android/src/library/episode-screen.tsx
 #: apps/web/src/library/episode-page.tsx
@@ -1088,6 +1097,8 @@ msgstr "Move up"
 msgid "Moved to {0} of {1}"
 msgstr "Moved to {0} of {1}"
 
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
@@ -1263,6 +1274,11 @@ msgstr "Open the player"
 msgid "Password"
 msgstr "Password"
 
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Paste your API key"
+msgstr "Paste your API key"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/android/src/playback/player-controls.tsx
 #: apps/android/src/shell/listening-lines.tsx
@@ -1426,6 +1442,11 @@ msgstr "Recently played"
 #: apps/web/src/library/sort-select.tsx
 msgid "Recently published"
 msgstr "Recently published"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Recommended. Create a key in Navidrome under Players & API keys."
+msgstr "Recommended. Create a key in Navidrome under Players & API keys."
 
 #: packages/text/src/index.ts
 msgid "Reconnecting…"
@@ -1656,14 +1677,16 @@ msgid "Shuffle the Queue"
 msgstr "Shuffle the Queue"
 
 #: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Sign in again"
-msgstr "Sign in again"
-
 #: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/connect-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 msgid "Sign in again to {name}"
 msgstr "Sign in again to {name}"
+
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Sign in again to keep listening."
+msgstr "Sign in again to keep listening."
 
 #: packages/text/src/index.ts
 msgid "Sign in required."
@@ -1749,13 +1772,20 @@ msgstr "Something went wrong in Soundfold."
 msgid "Sort by"
 msgstr "Sort by"
 
+#: apps/android/src/components/wordmark.tsx
+#: apps/web/src/components/wordmark.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Soundfold"
+msgstr "Soundfold"
+
 #: packages/text/src/index.ts
 msgid "Soundfold closed unexpectedly. It noticed when it was opened again."
 msgstr "Soundfold closed unexpectedly. It noticed when it was opened again."
 
+#. placeholder {0}: sourceName(kind)
 #: packages/text/src/index.ts
-msgid "Soundfold couldn't reach {server}. Check the server address and your network connection."
-msgstr "Soundfold couldn't reach {server}. Check the server address and your network connection."
+msgid "Soundfold couldn't reach {0}. Check the server address and your network connection."
+msgstr "Soundfold couldn't reach {0}. Check the server address and your network connection."
 
 #: packages/text/src/index.ts
 msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
@@ -1812,8 +1842,10 @@ msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try aga
 msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 
 #: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/sources/connect-screen.tsx
 #: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/sources/connect-page.tsx
 #: apps/web/src/sources/source-settings.tsx
 msgid "Sources"
 msgstr "Sources"
@@ -2201,11 +2233,6 @@ msgstr "Unfinished only"
 msgid "Up Next"
 msgstr "Up Next"
 
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/web/src/sources/connect-page.tsx
-msgid "Use a password"
-msgstr "Use a password"
-
 #: apps/web/src/sources/connect-page.tsx
 msgid "Use an HTTPS server address when Soundfold is hosted over HTTPS."
 msgstr "Use an HTTPS server address when Soundfold is hosted over HTTPS."
@@ -2249,6 +2276,11 @@ msgstr "Volume"
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting to Download"
 msgstr "Waiting to Download"
+
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Welcome back."
+msgstr "Welcome back."
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -2294,6 +2326,16 @@ msgstr "Year"
 msgid "Yesterday"
 msgstr "Yesterday"
 
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "You can add another source later."
+msgstr "You can add another source later."
+
+#: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "You can sign in to the other one later."
+msgstr "You can sign in to the other one later."
+
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
 msgid "You finished every Episode."
@@ -2315,6 +2357,11 @@ msgstr "Your library is still loading. Search covers what has arrived so far."
 #: apps/web/src/sources/server-libraries.tsx
 msgid "Your library, Search and Home show the checked ones on this device. At least one stays checked."
 msgstr "Your library, Search and Home show the checked ones on this device. At least one stays checked."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Your password"
+msgstr "Your password"
 
 #: packages/text/src/index.ts
 msgid "Your server could not record the play."
@@ -2349,3 +2396,8 @@ msgstr "Your server refused the Up Next change."
 #: apps/web/src/settings/settings-page.tsx
 msgid "Your settings couldn't be saved. They last until you close Soundfold."
 msgstr "Your settings couldn't be saved. They last until you close Soundfold."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Your username"
+msgstr "Your username"

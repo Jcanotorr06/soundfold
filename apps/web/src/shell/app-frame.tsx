@@ -11,8 +11,7 @@ import {
 
 import {
   currentSpoken,
-  firstSourceKind,
-  otherSourceKind,
+  onlyRemembered,
   playerCover,
   sourceCanOpenApp,
   type SourceKind,
@@ -32,7 +31,7 @@ import { SidePanel, SidePanelButton } from "../player/side-panel.tsx";
 import { useCore, useCurrentBook, useCurrentEpisode, useListening } from "../player/use-player.ts";
 import { focusSearchBox } from "../search/search-page.tsx";
 import { useSource } from "../sources/use-source.ts";
-import { ConnectPage } from "../sources/connect-page.tsx";
+import { ConnectPage, WelcomePage } from "../sources/connect-page.tsx";
 import { activeTab } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { Announcer } from "./announcer.tsx";
@@ -141,25 +140,35 @@ function SourceGate() {
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
   const rememberedSpoken = useSource("books-and-shows", (status) => status?.remembered).state;
   const navigate = useNavigate();
-  const [selection, select] = useState<SourceKind>();
-  const kind = selection ?? firstSourceKind(rememberedMusic, rememberedSpoken);
-  const { connection } = kind === "music" ? music : spoken;
-  const remembered = kind === "music" ? rememberedMusic : rememberedSpoken;
+  /** Which Source the listener chose, or null once they went back to choose again. */
+  const [selection, select] = useState<SourceKind | null>();
   const connected = music.state || spoken.state;
   const path = useRouterState({ select: (router) => router.location.pathname });
   const proof =
     (import.meta.env.DEV && path === "/core-development") ||
     ((import.meta.env.DEV || import.meta.env.MODE === "development-pages") && noticesEntry);
   if (connected || proof) return <ConnectedFrame focusOnOpen={connected} />;
-  if (!connection) return null;
+  if (!music.connection || !spoken.connection) return null;
+  const kind =
+    selection === undefined ? onlyRemembered(rememberedMusic, rememberedSpoken) : selection;
+  if (!kind)
+    return (
+      <WelcomePage
+        remembered={{ music: rememberedMusic, "books-and-shows": rememberedSpoken }}
+        choose={select}
+      />
+    );
+  const remembered = kind === "music" ? rememberedMusic : rememberedSpoken;
   return (
     <ConnectPage
       key={kind}
       kind={kind}
-      connection={connection}
+      connection={kind === "music" ? music.connection : spoken.connection}
       remembered={remembered}
-      chooseOther={() => select(otherSourceKind(kind))}
+      back={() => select(null)}
       onConnected={() => {
+        // For when no Source is left.
+        select(undefined);
         if (!remembered) void navigate({ to: "/", replace: true });
       }}
     />

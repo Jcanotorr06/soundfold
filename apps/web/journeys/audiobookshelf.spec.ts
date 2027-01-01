@@ -7,7 +7,7 @@ import {
   openFixtureSettings,
 } from "./audiobookshelf-fixture.ts";
 import { expectNoAxeViolations } from "./axe.ts";
-import { routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+import { routeNavidrome, signInForShell, sourceCard } from "./signed-in-shell.ts";
 
 /** On Home whether or not there is something to go on with, which takes the place of the welcome. */
 const justAdded = (page: Page) => page.getByRole("region", { name: "Just added" });
@@ -22,10 +22,10 @@ test("refuses Audiobookshelf before v3", async ({ page }) => {
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
+  await sourceCard(page, "Audiobookshelf").press("Enter");
   await fillSignIn(page);
   try {
-    await expect(page.getByRole("button", { name: "Connect Navidrome" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Back to Sources" })).toBeDisabled();
   } finally {
     respond.resolve();
   }
@@ -55,8 +55,8 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await allowOrigins(otherOrigins);
     await page.clock.install();
     await page.goto("/");
-    await page.getByRole("button", { name: "Connect Audiobookshelf" }).press("Enter");
-    await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeFocused();
+    await sourceCard(page, "Audiobookshelf").press("Enter");
+    await expect(page.getByRole("heading", { name: "Connect Audiobookshelf" })).toBeFocused();
     await expectNoAxeViolations(page);
     await fillSignIn(page);
     const alert = page.getByRole("alert");
@@ -81,7 +81,9 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await expect(page.getByRole("button", { name: "Connect Navidrome" })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sign in again to Audiobookshelf" }),
+    ).toBeVisible();
     await expect(page.getByLabel("Username")).toHaveValue(listener.username);
     await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
 

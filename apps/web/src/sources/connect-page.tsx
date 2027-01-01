@@ -1,45 +1,125 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type {
-  RunningSourceConnection,
-  SourceDetails,
-  SourceFailure,
-  SourceKind,
+import {
+  lacksScheme,
+  type RunningSourceConnection,
+  type SourceDetails,
+  type SourceFailure,
+  type SourceKind,
 } from "@soundfold/core";
-import { sourceRemoval, sourceSignInError } from "@soundfold/text";
+import { sourceName, sourceRemoval, sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
+import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
-import { focusPage, Page } from "../shell/page.tsx";
+import { RadioGroup, RadioGroupSegment } from "#components/ui/radio-group.tsx";
+import { Wordmark } from "#components/wordmark.tsx";
+import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
+import { SourceTile } from "./source-tile.tsx";
 import { useSource } from "./use-source.ts";
 
 const fieldClassName =
-  "mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-body focus-visible:outline-2 focus-visible:outline-ring";
+  "mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 py-2 text-body placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
+/** One narrow column, also in a wide window. */
+const columnClassName = "mx-auto max-w-md px-gutter py-16 wrap-anywhere";
+/** At large text in a narrow window, the headings stop growing before the longest word would break. */
+const displayClassName =
+  "text-display text-balance outline-none [--text-display:min(3rem,calc((100vw-2*var(--spacing-gutter))/4.8))]";
+const headingClassName =
+  "text-heading text-balance outline-none [--text-heading:min(2rem,calc((100vw-2*var(--spacing-gutter))/7.8))]";
+
+const sourceKinds: ReadonlyArray<SourceKind> = ["music", "books-and-shows"];
+
+/** What someone without a connected Source sees first. */
+export function WelcomePage({
+  remembered,
+  choose,
+}: {
+  /** The accounts to sign in to again. */
+  readonly remembered: Readonly<Record<SourceKind, SourceDetails | undefined>>;
+  readonly choose: (kind: SourceKind) => void;
+}) {
+  const { t } = useLingui();
+  const isBack = sourceKinds.some((kind) => remembered[kind]);
+  useEffect(focusPage, []);
+  return (
+    <main className={columnClassName}>
+      <title>{t`Soundfold`}</title>
+      <Wordmark />
+      <h1 tabIndex={-1} className={`mt-16 ${displayClassName}`}>
+        {isBack ? t`Welcome back.` : t`All your audio, together.`}
+      </h1>
+      <p className="mt-3 text-title text-muted-foreground">
+        {isBack ? t`Sign in again to keep listening.` : t`Connect a server to start listening.`}
+      </p>
+      <div className="@container mt-section grid gap-3">
+        {sourceKinds.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => choose(kind)}
+            className="flex items-center gap-4 rounded-2xl border bg-card p-4 @max-[16rem]:px-2 text-start text-body transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+          >
+            {/* At large text in a narrow window, the names need its room. */}
+            <span className="@max-[16rem]:hidden">
+              <SourceTile kind={kind} />
+            </span>
+            <span className="min-w-0 grow">
+              <span className="block">{sourceName(kind)}</span>{" "}
+              <span className="block text-caption text-muted-foreground">
+                {remembered[kind]?.username ??
+                  (kind === "music" ? t`Music` : t`Audiobooks & podcasts`)}
+              </span>
+            </span>
+            <Icon
+              name="caretRight"
+              className="size-5 shrink-0 text-muted-foreground @max-[16rem]:hidden"
+            />
+          </button>
+        ))}
+      </div>
+      <p className="mt-5 text-center text-caption text-muted-foreground">
+        {isBack ? t`You can sign in to the other one later.` : t`You can add another source later.`}
+      </p>
+    </main>
+  );
+}
+
+/** Connects one Source, or signs in to it again. */
 export function ConnectPage({
   kind,
   connection,
   remembered,
   onConnected,
-  chooseOther,
+  back,
 }: ConnectProps & {
-  readonly chooseOther: () => void;
+  /** Goes to the choice of a Source. */
+  readonly back: () => void;
 }) {
   const { t } = useLingui();
   const [pending, setPending] = useState(false);
   useEffect(focusPage, []);
+  const name = sourceName(kind);
+  const heading = remembered ? t`Sign in again to ${name}` : t`Connect ${name}`;
   return (
-    <Page
-      name={remembered ? t`Sign in again` : t`Connect a Source`}
-      intro={
-        kind === "music"
-          ? t`Connect to your Navidrome server.`
-          : t`Connect to your Audiobookshelf server.`
-      }
-    >
+    <main className={columnClassName}>
+      <title>{t`${heading} · Soundfold`}</title>
+      <div className="-ms-3">
+        <Button variant="ghost" aria-label={t`Back to Sources`} disabled={pending} onClick={back}>
+          <Icon name="arrowLeft" data-icon="inline-start" />
+          <Trans>Sources</Trans>
+        </Button>
+      </div>
+      <div className="mt-5">
+        <SourceTile kind={kind} />
+      </div>
+      <h1 tabIndex={-1} className={`mt-4 ${headingClassName}`}>
+        {heading}
+      </h1>
       <ConnectForm
         kind={kind}
         connection={connection}
@@ -48,12 +128,7 @@ export function ConnectPage({
         pending={pending}
         setPending={setPending}
       />
-      <div className="mt-5">
-        <Button variant="secondary" onClick={chooseOther} disabled={pending}>
-          {kind === "music" ? t`Connect Audiobookshelf` : t`Connect Navidrome`}
-        </Button>
-      </div>
-    </Page>
+    </main>
   );
 }
 
@@ -93,10 +168,15 @@ export function ConnectForm({
   }, [pending, failure]);
 
   const submit = useRef<HTMLButtonElement>(null);
+  const [authentication, help] = [useId(), useId()];
+  const canConnect =
+    Boolean(address.trim() && secret && (!passwordMode || username.trim())) &&
+    !pending &&
+    (failure !== "http-confirmation-required" || confirmedAddress === address);
 
   /** `replaces` is the account whose data the listener agreed to remove. */
   async function connect(replaces?: SourceDetails) {
-    if (pending || !secret) return;
+    if (!canConnect) return;
     if (location.protocol === "https:" && /^http:\/\//iu.test(address.trim())) {
       setHttpsRequired(true);
       return;
@@ -122,6 +202,14 @@ export function ConnectForm({
     }
   }
 
+  const isHostedSecurely = location.protocol === "https:";
+  const message = httpsRequired
+    ? t`Use an HTTPS server address when Soundfold is hosted over HTTPS.`
+    : failure &&
+      sourceSignInError(failure, kind, {
+        browserOrigin: location.origin,
+        isHttpsAssumed: !isHostedSecurely && lacksScheme(address),
+      });
   const cleartextConsent = t`I confirm that ${address} is my local server and want to connect without HTTPS.`;
   return (
     <form
@@ -136,9 +224,14 @@ export function ConnectForm({
           <Trans>Server address</Trans>
           <input
             className={fieldClassName}
-            type="url"
+            // A browser refuses an address without a scheme in a field of the type "url".
+            inputMode="url"
+            autoCapitalize="none"
             autoComplete="url"
-            required
+            spellCheck={false}
+            placeholder={
+              kind === "music" ? "https://music.example.com" : "https://books.example.com"
+            }
             value={address}
             onChange={(event) => {
               setAddress(event.target.value);
@@ -149,48 +242,63 @@ export function ConnectForm({
           />
         </label>
         {kind === "music" && (
-          <label className="flex min-h-11 items-center gap-3 text-body">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={passwordMode}
-              onChange={(event) => {
-                setUsePassword(event.target.checked);
+          <div className="text-body">
+            <span id={authentication}>
+              <Trans>Authentication</Trans>
+            </span>
+            <RadioGroup<boolean>
+              variant="segmented"
+              aria-labelledby={authentication}
+              className="mt-2"
+              disabled={pending}
+              value={usePassword}
+              onValueChange={(chosen) => {
+                setUsePassword(chosen);
                 setSecret("");
                 setFailure(undefined);
               }}
-            />
-            <Trans>Use a password</Trans>
-          </label>
+            >
+              <RadioGroupSegment value={false}>
+                <Trans>API key</Trans>
+              </RadioGroupSegment>
+              <RadioGroupSegment value>
+                <Trans>Password</Trans>
+              </RadioGroupSegment>
+            </RadioGroup>
+          </div>
         )}
         {passwordMode && (
           <label className="text-body">
             <Trans>Username</Trans>
             <input
               className={fieldClassName}
+              autoCapitalize="none"
               autoComplete="username"
-              required
+              placeholder={t`Your username`}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
           </label>
         )}
-        <label className="text-body">
-          {passwordMode ? t`Password` : t`API key (recommended)`}
-          <input
-            className={fieldClassName}
-            type="password"
-            autoComplete={passwordMode ? "current-password" : "off"}
-            required
-            value={secret}
-            onChange={(event) => setSecret(event.target.value)}
-          />
-        </label>
-        {!passwordMode && (
-          <p className="text-body text-muted-foreground">
-            <Trans>Create a key for Soundfold in Navidrome under Players &amp; API keys.</Trans>
-          </p>
-        )}
+        <div>
+          <label className="text-body">
+            {passwordMode ? t`Password` : t`API key`}
+            <input
+              className={fieldClassName}
+              type="password"
+              autoComplete={passwordMode ? "current-password" : "off"}
+              placeholder={passwordMode ? t`Your password` : t`Paste your API key`}
+              aria-describedby={passwordMode ? undefined : help}
+              value={secret}
+              onChange={(event) => setSecret(event.target.value)}
+            />
+          </label>
+          {!passwordMode && (
+            <p id={help} className="mt-2 text-caption text-muted-foreground">
+              <Trans>Recommended. Create a key in Navidrome under Players &amp; API keys.</Trans>
+            </p>
+          )}
+        </div>
         {failure === "http-confirmation-required" && (
           <label className="flex min-h-11 items-start gap-3 text-body">
             <input
@@ -204,22 +312,22 @@ export function ConnectForm({
             <span className="wrap-anywhere">{cleartextConsent}</span>
           </label>
         )}
-        <Button
-          ref={submit}
-          type="submit"
-          className="justify-self-start"
-          disabled={
-            pending || (failure === "http-confirmation-required" && confirmedAddress !== address)
-          }
-        >
-          {pending ? t`Connecting…` : t`Connect`}
-        </Button>
+        <div>
+          {/* Always there, because a screen reader announces only what changes inside it. */}
+          <div role="alert" className="text-body text-destructive">
+            {message !== undefined && <p className="pb-5">{message}</p>}
+          </div>
+          <Button
+            ref={submit}
+            type="submit"
+            variant={canConnect || pending ? "default" : "secondary"}
+            className="w-full"
+            disabled={!canConnect}
+          >
+            {pending ? t`Connecting…` : t`Connect`}
+          </Button>
+        </div>
       </fieldset>
-      <div role="alert" className="text-body text-destructive">
-        {httpsRequired
-          ? t`Use an HTTPS server address when Soundfold is hosted over HTTPS.`
-          : failure && sourceSignInError(failure, kind, location.origin)}
-      </div>
       {failure === "replacement-confirmation-required" && state && (
         <RemovalDialog
           words={sourceRemoval(kind, state, true)}

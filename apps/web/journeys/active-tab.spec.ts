@@ -22,7 +22,7 @@ test("a second tab takes over, and the first can take it back", async ({ context
   await expectNoAxeViolations(second);
 
   await useHere(second).press("Enter");
-  await expect(second.getByRole("heading", { name: "Sign in again" })).toBeFocused();
+  await expect(second.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeFocused();
   await routeNavidrome(second);
   await signInForShell(second);
   await expect(second.getByRole("heading", { name: "Library" })).toBeFocused();
@@ -39,11 +39,11 @@ test("a second tab takes over, and the first can take it back", async ({ context
 
 test("a new tab just opens once the other is closed", async ({ context, page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your audio, together." })).toBeVisible();
   await page.close();
   const second = await context.newPage();
   await second.goto("/");
-  await expect(second.getByRole("heading", { name: "Connect a Source" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "All your audio, together." })).toBeVisible();
 });
 
 test("reloading never mistakes the tab for another one", async ({ page }) => {
@@ -52,7 +52,7 @@ test("reloading never mistakes the tab for another one", async ({ page }) => {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Each reload follows the one before.
     await page.reload();
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connect a Source");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("All your audio, together.");
   }
 });
 
@@ -64,10 +64,10 @@ test("coming back from another site opens the app again", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("https://elsewhere.test/");
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeVisible();
   await page.goto("https://elsewhere.test/");
   await page.goto("/library");
-  await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeVisible();
 });
 
 test("the last of two quick takeovers can save", async ({ context, page }) => {

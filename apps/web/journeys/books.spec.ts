@@ -4,7 +4,7 @@ import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { holdBackBooks, routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
 import { holdBackLibrary } from "./made-up-library.ts";
-import { followAddress, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+import { followAddress, routeNavidrome, signInForShell, sourceCard } from "./signed-in-shell.ts";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const row = (page: Page) => page.getByRole("region", { name: "Unfinished Books" });
@@ -21,7 +21,7 @@ const fade = (page: Page) => page.locator("[data-slot=fade]");
 async function openBooks(page: Page) {
   await routeAudiobookshelf(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   await page
     .getByRole("navigation", { name: "Main" })

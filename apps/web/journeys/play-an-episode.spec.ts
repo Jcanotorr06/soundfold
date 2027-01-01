@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { madeUpFlac } from "./made-up-audio.ts";
 import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
-import { followAddress } from "./signed-in-shell.ts";
+import { followAddress, sourceCard } from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
 // Playwright's WebKit for Windows has no FLAC.
@@ -36,7 +36,7 @@ async function openShow(page: Page) {
     contentType: "audio/flac",
   });
   await page.goto("/");
-  await button(page, "Connect Audiobookshelf").click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   // The Episode that was played last on another device.
   await expect(button(page, "Resume Fog Signal")).toBeVisible();

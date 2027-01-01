@@ -84,7 +84,7 @@ Enter the proxy's address when connecting Audiobookshelf in Soundfold. If both t
 
 ## Sign in and check playback
 
-Open Soundfold and choose the server to connect. Enter the server address and sign in with your Navidrome key or password, or your Audiobookshelf username and password. To connect the other server, open **Settings**. Try a track, an audiobook and a podcast episode from the libraries you connected. If sign-in works but the books and podcasts stay empty, check the Audiobookshelf proxy headers above.
+Open Soundfold and choose Navidrome or Audiobookshelf. Enter the server address and sign in with your Navidrome key or password, or your Audiobookshelf username and password. To connect the other server, open **Settings**. Try a track, an audiobook and a podcast episode from the libraries you connected. If sign-in works but the books and podcasts stay empty, check the Audiobookshelf proxy headers above.
 
 ## Update the app
 

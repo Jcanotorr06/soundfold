@@ -1,9 +1,12 @@
 appId: io.github.jcanotorr06.soundfold
 ---
 - extendedWaitUntil:
-    visible: Connect a Source
+    visible: All your audio, together\.
     timeout: 15000
-- runFlow: connect-audiobookshelf.yaml
+- scrollUntilVisible:
+    element: Audiobookshelf, Audiobooks & podcasts
+- tapOn: Audiobookshelf, Audiobooks & podcasts
+- runFlow: fill-in-audiobookshelf.yaml
 # Home has what was played last on another device.
 - extendedWaitUntil:
     visible: Resume .*

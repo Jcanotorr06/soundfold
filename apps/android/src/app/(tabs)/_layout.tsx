@@ -2,12 +2,8 @@ import { useIsFocused, usePathname, useRouter } from "expo-router";
 import { type BottomTabBarProps, Tabs } from "expo-router/js-tabs";
 
 import { ConnectScreen } from "../../sources/connect-screen.tsx";
-import {
-  firstSourceKind,
-  otherSourceKind,
-  sourceCanOpenApp,
-  type SourceKind,
-} from "@soundfold/core";
+import { WelcomeScreen } from "../../sources/welcome-screen.tsx";
+import { onlyRemembered, sourceCanOpenApp, type SourceKind } from "@soundfold/core";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -24,10 +20,8 @@ export default function TabsLayout() {
   const spoken = useSource("books-and-shows", sourceCanOpenApp);
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
   const rememberedSpoken = useSource("books-and-shows", (status) => status?.remembered).state;
-  const [selection, select] = useState<SourceKind>();
-  const kind = selection ?? firstSourceKind(rememberedMusic, rememberedSpoken);
-  const { connection } = kind === "music" ? music : spoken;
-  const remembered = kind === "music" ? rememberedMusic : rememberedSpoken;
+  /** Which Source the listener chose, or null once they went back to choose again. */
+  const [selection, select] = useState<SourceKind | null>();
   const [navigation, setNavigation] = useState(0);
   const [covered, setCovered] = useState(0);
   const [isPastLines, setPastLines] = useState(false);
@@ -41,15 +35,28 @@ export default function TabsLayout() {
   const router = useRouter();
   const path = usePathname();
   const proof = process.env.EXPO_PUBLIC_NOTICES === "1" && path === "/notices";
-  if (connection && !music.state && !spoken.state && !proof) {
+  if (music.connection && spoken.connection && !music.state && !spoken.state && !proof) {
+    const kind =
+      selection === undefined ? onlyRemembered(rememberedMusic, rememberedSpoken) : selection;
+    if (!kind)
+      return (
+        <WelcomeScreen
+          remembered={{ music: rememberedMusic, "books-and-shows": rememberedSpoken }}
+          choose={select}
+        />
+      );
     return (
       <ConnectScreen
         key={kind}
         kind={kind}
-        connection={connection}
-        remembered={remembered}
-        onConnected={() => router.replace("/")}
-        chooseOther={() => select(otherSourceKind(kind))}
+        connection={kind === "music" ? music.connection : spoken.connection}
+        remembered={kind === "music" ? rememberedMusic : rememberedSpoken}
+        onConnected={() => {
+          // For when no Source is left.
+          select(undefined);
+          router.replace("/");
+        }}
+        back={() => select(null)}
       />
     );
   }

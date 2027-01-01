@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
-import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
+import { RadioGroup, RadioGroupItem, RadioGroupSegment } from "#components/ui/radio-group.tsx";
 import { Slider } from "#components/ui/slider.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
@@ -93,6 +93,21 @@ const radios = (
     ))}
   </RadioGroup>
 );
+const segments = [false, true].map((disabled) => (
+  <RadioGroup
+    key={String(disabled)}
+    variant="segmented"
+    aria-label={String(disabled)}
+    defaultValue="chosen"
+    disabled={disabled}
+  >
+    {["chosen", "other"].map((name) => (
+      <RadioGroupSegment key={name} value={name}>
+        {name}
+      </RadioGroupSegment>
+    ))}
+  </RadioGroup>
+));
 
 const checkboxStates = {
   on: { defaultChecked: true },
@@ -187,6 +202,7 @@ createRoot(root).render(
         {icon}
       </Button>
       {radios}
+      {segments}
       {checkboxes}
       {tabs}
       {selects}

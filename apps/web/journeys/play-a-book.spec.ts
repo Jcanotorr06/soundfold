@@ -8,7 +8,7 @@ import {
   routeAudiobookshelf,
   signInForBooks,
 } from "./made-up-books.ts";
-import { followAddress } from "./signed-in-shell.ts";
+import { followAddress, sourceCard } from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
 // Playwright's WebKit for Windows has no FLAC.
@@ -63,7 +63,7 @@ async function openBook(page: Page, id: string) {
 async function openLibrary(page: Page) {
   await routeAudiobookshelf(page, [slackWater, spareRope]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   // Signing in for the first time ends on Home, with the Book that was played last on another device.
   await expect(button(page, "Resume Slack Water")).toBeVisible();

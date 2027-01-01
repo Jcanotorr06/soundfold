@@ -4,14 +4,20 @@ How a listener signs in to each server, keeps that sign-in, and disconnects.
 
 ## Signing in
 
-With no Sources set up, open a **Connect a Source** screen. After the first successful connection, open Home. Home, Search and Library show the Mediums supplied by the connected Sources. The listener can connect the second Source in Settings. Each install can connect to one Navidrome account and one Audiobookshelf account.
+With no Source connected, Soundfold opens its **welcome**: the [wordmark](visual-design.md#wordmark), "All your audio, together." and one card for each server. Both cards look alike, and say "Music" and "Audiobooks & podcasts" instead of Library names, because someone new hasn't met those. A card opens that server's form. The back button there, or Android's own, returns to the cards. The [prototype](https://github.com/Jcanotorr06/soundfold/tree/prototype/onboarding-settings/prototypes/onboarding-settings) shows both.
+
+- **Signing in again.** With one remembered Source, its form opens directly, titled "Sign in again to Navidrome". With both, the welcome says "Welcome back." and the cards show the account names. In the browser this happens on every reload.
+- **The form** has the server address, then **API key** or **Password** for Navidrome, and the fields for that choice. Errors appear directly above **Connect**, which stays grey until the fields are filled in.
+- **In a wide window,** both are one narrow, centered column.
+
+After the first successful connection, open Home. Home, Search and Library show the Mediums supplied by the connected Sources. The listener can connect the second Source in Settings. Each install can connect to one Navidrome account and one Audiobookshelf account.
 
 - **Navidrome 0.65.0 or later.** Recommend an API key created under **Players & API keys**, with a separate key per install. Also offer a username and password. Use OpenSubsonic's token-and-salt authentication for the password option, with a fresh salt for each request. [Navidrome authentication](https://navidrome.org/docs/developers/subsonic-api/#authentication) · [OpenSubsonic authentication](https://opensubsonic.github.io/docs/api-reference/#authentication)
 - **Audiobookshelf v3 or later.** Sign in with a local username and password, discard the password after sign-in, and use the server's access and rotating refresh tokens. Defer OpenID Connect. [Audiobookshelf token flow](https://github.com/advplyr/audiobookshelf/discussions/4460)
-- **Server addresses.** Prefer HTTPS and validate server certificates. Allow plain HTTP for a local server only after the listener confirms the exact address and when the platform permits it. The HTTPS deployment of the browser app follows the [server URL requirements below](#server-access-from-the-browser-app).
+- **Server addresses.** Prefer HTTPS and validate server certificates. An address typed without a scheme is taken as HTTPS, and never falls back to HTTP by itself. If it can't be reached, the error says how to start the address of a local server without HTTPS. Allow plain HTTP for a local server only after the listener confirms the exact address and when the platform permits it. The HTTPS deployment of the browser app follows the [server URL requirements below](#server-access-from-the-browser-app).
 - **Credential storage.** Keep credentials in Android Keystore-backed storage on phone and TV, and use Electron's OS-backed storage on Windows. In the browser, remember the server address and account name. Keep credentials in page memory and ask the listener to sign in again after a reload. [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/) · [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage)
 
-On the sign-in screen, the listener confirms the local HTTP address as entered. Changing it clears the confirmation. After sign-in, Settings shows the Source's address and account name. On a browser reload, **Sign in again** starts with the remembered address and account name and asks for the key or password again.
+On the form, the listener confirms the local HTTP address as entered. Changing it clears the confirmation. After sign-in, Settings shows the Source's address and account name. On a browser reload, the form starts with the remembered address and account name and asks for the key or password again.
 
 ## Android TV setup
 
@@ -29,7 +35,7 @@ Signing in again to the same account on the same server keeps that Source's devi
 
 **Disconnect** in Settings asks for confirmation before removing its credentials, library copy, local Places, Recent Queues, speeds, unsent edits, diagnostics entries and Downloads from the device. If some edits haven't been sent, the confirmation says so. Which of the server's libraries [are hidden](screens.md#hiding-a-servers-libraries) stays, like the other settings. Replacing a Source with a different account or server requires the same confirmation, after the new server accepts the sign-in and before anything is removed.
 
-The Mediums of a disconnected Source leave the app. The other Source keeps everything and goes on playing. If the disconnected one was playing, it stops, and what the other had [Parked](listening.md#places-and-parking) is current again, paused. With no Sources left, **Connect a Source** returns. The servers keep what they have, so connecting the same account again brings back what they hold.
+The Mediums of a disconnected Source leave the app. The other Source keeps everything and goes on playing. If the disconnected one was playing, it stops, and what the other had [Parked](listening.md#places-and-parking) is current again, paused. With no Sources left, the welcome returns. The servers keep what they have, so connecting the same account again brings back what they hold.
 
 If the device can't remove everything, the confirmation says so, and the account stays in Settings for another try.
 
