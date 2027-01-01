@@ -52,9 +52,10 @@ On Android and in the browser, Settings also has **Check for updates**. It conta
 ### Signing
 
 - The package ID is `io.github.jcanotorr06.soundfold`. Changing it would make every listener reinstall and lose what is on the device.
-- Stable APKs and release candidates share that package ID and one signing key, so installing a candidate replaces stable on that device and keeps its data. Each APK in that sequence, including the final release after its candidates, gets a higher `versionCode`. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Android versioning](https://developer.android.com/studio/publish/versioning)
-- The owner holds the release key and keeps two encrypted backups, one in their password manager and one offline. The release workflow signs with a protected copy that nothing else can use.
-- Soundfold Dev has its own package ID and key, so it installs beside stable. When developer verification applies to an unregistered Dev build, install it over USB with Android Debug Bridge (ADB). [Verification FAQ](https://developer.android.com/developer-verification/guides/faq)
+- Stable APKs and release candidates share that package ID and one signing key, so installing a candidate replaces stable on that device and keeps its data. Each APK in that sequence, including the final release after its candidates, gets a higher `versionCode`. It comes from the version: `0.1.0-rc.1` is 10001, and `0.1.0` is 10099. So Android refuses to replace a candidate for a newer version with an older one. [Android app signing](https://developer.android.com/studio/publish/app-signing) · [Android versioning](https://developer.android.com/studio/publish/versioning)
+- The owner holds the release key and keeps two encrypted backups, one in their password manager and one offline. The release workflow signs with a [protected copy](#prepare-the-workflow-copies).
+- The APK has code for the two kinds of processor in phones, `arm64-v8a` and `armeabi-v7a`. It installs on an x86-64 emulator with Android 17 but closes at once there, so try a candidate on a phone.
+- Soundfold Dev has its own package ID, `io.github.jcanotorr06.soundfold.dev`, and key, and opens `soundfold-dev://` links, so it installs beside stable. When developer verification applies to an unregistered Dev build, install it over USB with Android Debug Bridge (ADB). [Verification FAQ](https://developer.android.com/developer-verification/guides/faq)
 
 #### Create the keys
 
@@ -105,17 +106,25 @@ Check the displayed certificate fingerprint against the original for each copy. 
 
 #### Prepare the workflow copies
 
-Keep the encrypted workflow copies in the owner's custody until the [release workflow](https://github.com/Jcanotorr06/soundfold/issues/116) is ready and the repository supports protected GitHub Actions environments. A public repository or a private repository on a plan with environment secrets and branch restrictions can use this setup. [GitHub environment availability](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+`.github/workflows/release.yml` has one signing job. It gets the unsigned APK from the build job, signs it, and stops unless the APK then has the certificate named in the workflow. It runs no code from the repo or its packages. Its key comes from one of two [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments):
 
-- Use separate `android-release` and `android-dev` environments. Permit `main`, `release/*` and `hotfix/*` branch refs for `android-release`, and `develop` for `android-dev`. Any workflow on an allowed ref can request the environment. Use rulesets to restrict creation of those refs to the owner and give the owner control over which commits reach them. Review all workflow changes and the code they run before those changes reach an allowed ref. [GitHub deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags) · [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-- Reference the environments only from their signing jobs. Give each signing job the unsigned APK from the build job and limit the signing job to signing and verifying it. Keep the release merge as the approval to publish and run the Dev signing job only on an owner's manual dispatch. Before provisioning the keys, use throwaway signing material to check that untrusted refs are denied, the Dev job can reach only its own environment, and unreviewed workflow changes cannot reach a branch allowed to sign.
-- Store `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` as environment secrets in each environment. The owner enters the matching passwords directly in GitHub's environment settings. Run the following in the same private PowerShell window as the key creation commands to send each encrypted file straight to its environment as Base64. Keep both values out of repository-level secrets, the checkout and logs. [GitHub environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment)
+| Environment | Branches that may use it |
+| --- | --- |
+| `android-release` | `main`, `release/*`, `hotfix/*` |
+| `android-dev` | `develop` |
+
+Each holds the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Never make them secrets of the whole repository, because every workflow could then read them. Tried on December 31, 2026, while the repo was private: GitHub refused both environments to a workflow on another branch.
+
+- **What GitHub can't stop yet.** Any workflow on one of those branches can ask for its environment. While the repo is private on the free plan, GitHub [can't limit who pushes to them](branching-and-releases.md#protection), so only the owner may have write access. Review every change to a workflow before it reaches one of those branches. When the repo goes public, add a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) that lets only the owner create and update them.
+- **Setting the secrets.** The owner runs the following in the same private PowerShell window as the key creation commands. It sends each encrypted file straight to its environment as Base64, then asks for each password.
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes($releaseStore)) |
     gh secret set ANDROID_KEYSTORE_BASE64 --env android-release --repo Jcanotorr06/soundfold
 [Convert]::ToBase64String([IO.File]::ReadAllBytes($devStore)) |
     gh secret set ANDROID_KEYSTORE_BASE64 --env android-dev --repo Jcanotorr06/soundfold
+gh secret set ANDROID_KEYSTORE_PASSWORD --env android-release --repo Jcanotorr06/soundfold
+gh secret set ANDROID_KEYSTORE_PASSWORD --env android-dev --repo Jcanotorr06/soundfold
 ```
 
 ## Windows

@@ -118,6 +118,7 @@ While the repo is private, GitHub includes [$12 of build time a month](https://d
 
 - Aim for under 10 Linux minutes per PR. That is about 6 cents, or roughly 200 runs a month. One that compiles Kotlin takes longer, so a run is stopped only after 30 minutes.
 - A new push cancels the PR's older run.
+- A candidate, a release and a Soundfold Dev build each take 31 to 34 Linux minutes, about 20 cents, as measured on December 31, 2026. So a release with two candidates uses about 100 of the 2,000.
 - Windows builds run only for a release.
 - If the allowance runs out, an agent runs the same checks on the owner's PC and posts the result in the PR.
 

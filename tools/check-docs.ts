@@ -10,7 +10,7 @@ import { visit } from "unist-util-visit";
 // Checks what docs/code-rules.md#docs lists. Links to other websites are never opened.
 
 // Paths the guides may name before they exist. The ticket that adds one removes it here.
-const PLANNED = ["CHANGELOG.md", "apps/desktop"];
+const PLANNED = ["apps/desktop"];
 
 const GUIDE = /^docs\/(setup\/)?[^/]+\.md$/u;
 const NEEDS_ROW = /^docs\/[^/]+\.md$/u;
