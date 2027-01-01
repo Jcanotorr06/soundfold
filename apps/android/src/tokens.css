@@ -46,6 +46,8 @@
   --text-body--line-height: 1.5;
   --text-caption: 0.875rem;
   --text-caption--line-height: 1.4;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1.4;
   --spacing-gutter: 1.5rem;
   --spacing-covers: 1rem;
   --spacing-section: 2.5rem;

@@ -53,6 +53,7 @@ function ButtonsInEverySize({ variant }: { variant: Variant }) {
     "icon-xs": iconOnly("icon-xs"),
     "icon-sm": iconOnly("icon-sm"),
     icon: iconOnly("icon"),
+    "icon-inset": iconOnly("icon-inset"),
     "icon-lg": iconOnly("icon-lg"),
   };
   return (

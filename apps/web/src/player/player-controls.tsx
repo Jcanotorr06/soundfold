@@ -48,7 +48,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         </Button>
       </div>
       <Button
-        size={size}
+        size={collapsed ? "icon-inset" : "icon-lg"}
         aria-label={playing ? t`Pause` : failed ? t`Try again` : t`Play`}
         aria-busy={isChecking}
         onClick={() => void run(playing ? pause : play)}
@@ -68,7 +68,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
           {isSpoken ? (
             <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
           ) : (
-            <Icon name="skipForwardFill" />
+            <Icon name="skipForwardFill" className={collapsed ? "size-5 max-md:size-5.5" : ""} />
           )}
         </Button>
       </div>

@@ -54,7 +54,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
         busy={isChecking}
         onPress={() => void run(playing ? pause : play)}
       >
-        <PlayPauseIcon />
+        <PlayPauseIcon size={large ? 24 : 20} />
       </ControlButton>
       {hasNext && (
         <ControlButton
@@ -66,7 +66,7 @@ export function PlayerControls({ collapsed = false }: { readonly collapsed?: boo
           {isSpoken ? (
             <SkipIcon name="arrowClockwise" seconds={forwardSeconds} />
           ) : (
-            <Icon name="skipForwardFill" />
+            <Icon name="skipForwardFill" size={large ? 24 : 22} />
           )}
         </ControlButton>
       )}
@@ -91,16 +91,24 @@ function ControlButton({
   readonly onPress: () => void;
   readonly children: ReactNode;
 }) {
+  // The collapsed player draws the circle smaller than what responds to a tap.
+  const isInset = main && !large;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
-      className={`items-center justify-center rounded-full ${large ? "size-16" : "size-12"} ${main ? "bg-primary active:opacity-80" : "active:bg-secondary"} ${disabled ? "opacity-50" : ""}`}
+      className={`items-center justify-center rounded-full ${large ? "size-16" : "size-12"} ${main ? "active:opacity-80" : "active:bg-secondary"} ${main && large ? "bg-primary" : ""} ${disabled ? "opacity-50" : ""}`}
       onPress={onPress}
     >
-      {children}
+      {isInset ? (
+        <View className="size-10 items-center justify-center rounded-full bg-primary">
+          {children}
+        </View>
+      ) : (
+        children
+      )}
     </Pressable>
   );
 }

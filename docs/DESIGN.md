@@ -62,6 +62,11 @@ typography:
     fontSize: 0.875rem
     fontWeight: 400
     lineHeight: 1.4
+  label:
+    fontFamily: Commissioner
+    fontSize: 0.75rem
+    fontWeight: 400
+    lineHeight: 1.4
 spacing:
   step: 4px
   gutter: 24px
@@ -110,9 +115,10 @@ Home, Library, Search, Settings, navigation, notices, and the wide side panel us
 | `heading` | Mona Sans, 125% width | 32 px | 400 | 1.2 | −0.025 em | Section headings |
 | `title` | Commissioner | 20 px | 400 | 1.4 | 0 | Smaller titles, such as menu headings |
 | `body` | Commissioner | 16 px | 400 | 1.5 | 0 | Lists, buttons, fields, and reading text |
-| `caption` | Commissioner | 14 px | 400 | 1.4 | 0 | Metadata, timestamps, and compact navigation |
+| `caption` | Commissioner | 14 px | 400 | 1.4 | 0 | Metadata and timestamps |
+| `label` | Commissioner | 12 px | 400 | 1.4 | 0 | Bottom navigation only |
 
-Use regular weight by default. Reserve bold for the current Track, the collapsed player's title, the current tab, and bold words in an Episode's notes. Use the system fallback for Greek and Cyrillic headings. On Android, use the app's `Text` and apply `font-sans` to a `TextInput` that displays readable text. [Type rules](visual-design.md#type)
+Use regular weight by default. Reserve bold for the current Track, the collapsed player's title, the current view of the library, the current page in the wide navigation, and bold words in an Episode's notes. Use the system fallback for Greek and Cyrillic headings. On Android, use the app's `Text` and apply `font-sans` to a `TextInput` that displays readable text. [Type rules](visual-design.md#type)
 
 ## Layout
 
@@ -140,8 +146,8 @@ Use the existing primitives and variants so controls inherit theme and state sty
 | Buttons | Use pill shapes for labeled actions and circles for icon actions. The default web button is at least 44 px tall with 24 px horizontal padding at default text size. Use `primary` with `primary-foreground` for the main action, `secondary` for quieter actions, and ghost for low-emphasis icon actions. On web, the primary hover uses `primary-hover` and ghost hover uses `secondary`. Preserve the 2 px focus-visible outline, pressed or expanded treatment, and 50% opacity for disabled buttons. Android controls give feedback on press. |
 | Cover tiles and rows | Show the whole cover with a 2-unit radius and faint edge. Put the title and metadata beneath a tile or beside the cover in a list. Keep browsing tiles flat and show a visible focus outline on the tile link. Give interactive Track rows a quiet hover or press state and show the current Track in bold. |
 | Fields and selects | Give fields a visible label, 12-unit radius, `background` fill, `foreground` text, and an `input` border. Use the focus outline for keyboard focus on web. Native selects use pill corners, an end-aligned caret, and the existing disabled style. The `sort` look, for the order of a list, is 36 units tall at default text size, with Phosphor's `arrows-down-up` before the word in place of the caret. Pair validation text with the invalid state. |
-| Navigation and tabs | Wide top navigation uses bold text and a primary underline for the current page. Narrow navigation uses labeled Phosphor icons, outline for inactive and filled for current, with a bold current label. Library tabs use primary-filled pills for the selected Medium and an underline for the selected nested view. Pills are 36 units tall at default text size and grow with larger text. The Medium pills have an [icon](visual-design.md#icons), outline for inactive and filled for selected. A row of tabs or pills stays on one line and [scrolls sideways](screens.md#library) to the edge of the screen. Preserve focus styling as well as selection styling. |
-| Playback | Use Phosphor filled icons for play, pause, and skip. The open player has a seekable progress line, a wave for a Track, one arch per Chapter for a Book, and swells for an Episode. The collapsed player uses a thin, straight, read-only line along the card's edge. |
+| Navigation and tabs | Wide top navigation uses bold text and a primary underline for the current page. Narrow navigation uses labeled Phosphor icons, outline for inactive and filled for current. The current icon and label use `primary`, and every label has regular weight. Library tabs use primary-filled pills for the selected Medium and an underline for the selected nested view. Pills are 36 units tall at default text size and grow with larger text. The Medium pills have an [icon](visual-design.md#icons), outline for inactive and filled for selected. A row of tabs or pills stays on one line and [scrolls sideways](screens.md#library) to the edge of the screen. Preserve focus styling as well as selection styling. |
+| Playback | Use Phosphor filled icons for play, pause, and skip. The open player has a seekable progress line, a wave for a Track, one arch per Chapter for a Book, and swells for an Episode. The collapsed player uses a thin, straight, read-only line along the card's edge. Its play circle is 40 units with a 20-unit icon, inside a target of 48 dp on Android and 44 px in the browser. Next is 22 units, and forward 32. |
 
 ## Do's and Don'ts
 

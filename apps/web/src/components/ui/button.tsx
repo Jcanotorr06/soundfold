@@ -22,6 +22,8 @@ const variants = cva(
         sm: "min-h-9 gap-1.5 px-4 py-1 text-sm has-data-[icon=inline-end]:pe-3 has-data-[icon=inline-start]:ps-3 [&_svg:not([class*='size-'])]:size-4",
         lg: "min-h-13 gap-2 px-8 py-2 text-lg has-data-[icon=inline-end]:pe-6 has-data-[icon=inline-start]:ps-6",
         icon: "size-11 shrink-0",
+        // In a narrow window, the see-through border leaves a circle smaller than what responds to a tap.
+        "icon-inset": "size-11 shrink-0 max-md:border-[0.125rem]",
         "icon-xs": "size-7 shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-9 shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "icon-lg": "size-13 shrink-0",
