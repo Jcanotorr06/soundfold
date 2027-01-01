@@ -2,6 +2,12 @@
 
 What listeners will notice in each version, newest first.
 
+## 0.1.1
+
+The apps work exactly as in 0.1.0, so you don't need to update.
+
+Soundfold's GitHub page now has pictures of the app, and says how to contribute and how to report a security problem in private. The form for reporting other problems now says plainly that everyone can read what you send.
+
 ## 0.1.0
 
 The first release: music, audiobooks and podcasts from your own servers, on Android phones and in the browser. It needs Navidrome 0.65.0 or later, Audiobookshelf 3.0.0 or later, or both.
