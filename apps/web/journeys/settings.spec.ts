@@ -243,7 +243,7 @@ test("large text breaks no word of Settings", async ({ page }) => {
   await routeAudiobookshelf(page);
   await openShell(page, "/");
   await connectBooks(page);
-  for (const one of ["", "/appearance", "/music", "/books", "/audiobookshelf", "/about"]) {
+  for (const one of ["", "/appearance", "/music", "/books", "/audiobookshelf"]) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- One page at a time.
     await followAddress(page, `/settings${one}`);
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.

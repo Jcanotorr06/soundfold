@@ -25,7 +25,7 @@ On TV, the color follows the cover in focus on every screen. Whether TV should b
 - Buttons, links and surfaces take the cover's main hue. Red for anything destructive stays red on every cover.
 - Without a cover, or with one whose colors can't be read, the player or page uses the [base palette](#base-palette). A cover that can't be read is still shown.
 - The blur is made once per cover and kept as a small image, for the last 200 covers until the app closes. Nothing is blurred while the screen is drawn.
-- Light or dark follows the device. Settings can force either one. TV is always dark.
+- Light or dark follows the device. **Settings → Appearance** can force either one. TV is always dark.
 
 Starting values, in OKLCH:
 
@@ -83,7 +83,7 @@ The icon is the progress line: one ripple and one arch, on its own dark navy, `#
 
 ## Wordmark
 
-The name as a logo is "soundfold" in wide Mona Sans, in lowercase, with a dot in the main action color, teal like the played part of the [icon](#app-icon). The dot is drawn larger than the font's own full stop, whose color would be lost. It is on the [welcome](connecting-sources.md#signing-in) and nowhere on everyday screens. Screen readers say "Soundfold". Each app draws it with its own `Wordmark`.
+The name as a logo is "soundfold" in wide Mona Sans, in lowercase, with a dot in the main action color, teal like the played part of the [icon](#app-icon). The dot is drawn larger than the font's own full stop, whose color would be lost. It is on the [welcome](connecting-sources.md#signing-in) and in **Settings → About**, and nowhere on everyday screens. Screen readers say "Soundfold". Each app draws it with its own `Wordmark`.
 
 ## Icons
 
@@ -100,7 +100,7 @@ Where the listener chooses a Medium, in the Library and in Search, Music has `mu
 | Mona Sans, wide | Headings: the `display` and `heading` sizes |
 | Commissioner | Everything smaller: lists, buttons, navigation, captions and the collapsed player |
 
-Both are in regular weight. Bold is only for the current Track or Chapter in a list, the title in the collapsed player, the current view of the library, the current page in the navigation of a wide window, and what an Episode's notes make bold. In the bottom navigation, the filled icon and the color of the main action show the current tab, so its label is no heavier than the others. Those labels have a size of their own, `label`, which is the smallest and isn't for anything else. The light weight is too thin for small captions, for text over color and for TV. Commissioner takes less room than wide Mona Sans, which matters most in titles and lists. It also has Greek and Cyrillic. Mona Sans lacks them, so a heading in either uses the device's own font.
+Both are in regular weight. Bold is only for the current Track or Chapter in a list, the title in the collapsed player, the current view of the library, the current page in the navigation of a wide window, the chosen theme's card in Settings, and what an Episode's notes make bold. In the bottom navigation, the filled icon and the color of the main action show the current tab, so its label is no heavier than the others. Those labels have a size of their own, `label`, which is the smallest and isn't for anything else. The light weight is too thin for small captions, for text over color and for TV. Commissioner takes less room than wide Mona Sans, which matters most in titles and lists. It also has Greek and Cyrillic. Mona Sans lacks them, so a heading in either uses the device's own font.
 
 Both come from their Fontsource packages. Android can't read the font format in those, so `apps/android/fonts` holds the original files. On Android, write text with the app's own `Text`, which sets the typeface and keeps the tails of letters whole at large text. A `TextInput` doesn't get the typeface from there, so give it `font-sans`. One that shows only dots goes without.
 

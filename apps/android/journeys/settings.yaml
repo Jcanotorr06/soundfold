@@ -59,12 +59,11 @@ name: Keeps settings after the app is stopped or killed
 - tapOn:
     text: Home
     index: 0
+# Settings itself, not the screen of it that was left.
 - tapOn: Settings
-
-# A tab opens again on the screen it was left on.
-- assertVisible: ReplayGain
-- tapOn: Back
-- assertVisible: "Music, ReplayGain: Off"
+- assertVisible: Navidrome, .*
+- scrollUntilVisible:
+    element: "Music, ReplayGain: Off"
 
 - openLink: soundfold://settings/appearance
 - scrollUntilVisible:
