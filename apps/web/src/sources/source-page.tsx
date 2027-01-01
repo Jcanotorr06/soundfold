@@ -119,7 +119,7 @@ export function SourcePage({ kind }: { readonly kind: SourceKind }) {
           aria-haspopup="dialog"
           onClick={() => setRemoval("asking")}
         >
-          <Icon name="linkBreak" data-icon="inline-start" className={givesWayClassName} />
+          <Icon name="linkBreak" className={givesWayClassName} />
           {words.action}
         </Button>
       </section>
