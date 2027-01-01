@@ -2,7 +2,11 @@
 appId: io.github.jcanotorr06.soundfold
 ---
 - scrollUntilVisible:
-    element: Connect Audiobookshelf
-    centerElement: true
-- tapOn: Connect Audiobookshelf
+    element: Audiobookshelf, Not connected
+- tapOn: Audiobookshelf, Not connected
+- assertVisible: Connect Audiobookshelf
 - runFlow: fill-in-audiobookshelf.yaml
+# It goes back to Settings.
+- extendedWaitUntil:
+    visible: Audiobookshelf, Connected
+    timeout: 15000

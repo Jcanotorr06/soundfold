@@ -177,8 +177,8 @@ test("Settings have the speed and the skip lengths of Books", async ({ page }) =
   await openBook(page, "spare-rope");
   await main(page).getByRole("button", { name: "Play", exact: true }).click();
   await untilPlaysFrom(page, 0);
-  await followAddress(page, "/settings");
-  const books = page.getByRole("region", { name: "Books" });
+  await followAddress(page, "/settings/books");
+  const books = main(page);
   await books.getByRole("combobox", { name: "Speed" }).selectOption("1.2×");
   await books.getByRole("combobox", { name: "Skip back" }).selectOption("5 seconds");
   await books.getByRole("combobox", { name: "Skip forward" }).selectOption("1 minute");
@@ -187,12 +187,18 @@ test("Settings have the speed and the skip lengths of Books", async ({ page }) =
   await bar(page).getByRole("button", { name: "Forward 60 seconds" }).click();
   await untilPlaysFrom(page, 60);
   await bar(page).getByRole("button", { name: "Back 5 seconds" }).click();
-  const exactly = page.getByRole("radio", { name: "Continue exactly where you stopped" });
-  await exactly.click();
-  await expect(exactly).toBeChecked();
+  await page.getByRole("link", { name: "Back to Settings" }).click();
+  await expect(page.getByRole("link", { name: /^Books/u })).toContainText(
+    "1.2× · 5 s back, 1 min forward",
+  );
+  const goesBack = page.getByRole("switch", { name: "Go back a little when resuming" });
+  await expect(goesBack).toBeChecked();
+  await goesBack.press("Space");
+  await expect(goesBack).not.toBeChecked();
   await waitUntilSaved(page);
   await page.reload();
   await signInForBooks(page);
+  await expect(goesBack).not.toBeChecked();
+  await page.getByRole("link", { name: /^Books/u }).click();
   await expect(books.getByRole("combobox", { name: "Skip back" })).toHaveValue("5");
-  await expect(exactly).toBeChecked();
 });

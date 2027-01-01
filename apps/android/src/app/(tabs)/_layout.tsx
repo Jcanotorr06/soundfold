@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { useIsFocused, usePathname, useRouter } from "expo-router";
 import { type BottomTabBarProps, Tabs } from "expo-router/js-tabs";
 
@@ -16,6 +17,7 @@ const bottomBar = (props: BottomTabBarProps) => <BottomBar {...props} />;
 
 // Every screen that has the bottom bar. A tab that isn't listed here draws nothing.
 export default function TabsLayout() {
+  const { t } = useLingui();
   const music = useSource("music", sourceCanOpenApp);
   const spoken = useSource("books-and-shows", sourceCanOpenApp);
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
@@ -56,6 +58,7 @@ export default function TabsLayout() {
           select(undefined);
           router.replace("/");
         }}
+        from={t`Sources`}
         back={() => select(null)}
       />
     );

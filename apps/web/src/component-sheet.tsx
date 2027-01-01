@@ -21,8 +21,14 @@ import {
   DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu.tsx";
 import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
-import { RadioGroup, RadioGroupItem, RadioGroupSegment } from "#components/ui/radio-group.tsx";
+import {
+  RadioGroup,
+  RadioGroupCard,
+  RadioGroupItem,
+  RadioGroupSegment,
+} from "#components/ui/radio-group.tsx";
 import { Slider } from "#components/ui/slider.tsx";
+import { Switch } from "#components/ui/switch.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 // Every component in every look, at /component-sheet/ in development. The journeys check it, and
@@ -77,6 +83,9 @@ const buttons: Record<Variant, ReactNode> = {
   ghost: <ButtonsInEverySize key="ghost" variant="ghost" />,
   toggle: <ButtonsInEverySize key="toggle" variant="toggle" />,
   destructive: <ButtonsInEverySize key="destructive" variant="destructive" />,
+  "destructive-outline": (
+    <ButtonsInEverySize key="destructive-outline" variant="destructive-outline" />
+  ),
   link: <ButtonsInEverySize key="link" variant="link" />,
 };
 
@@ -109,6 +118,23 @@ const segments = [false, true].map((disabled) => (
   </RadioGroup>
 ));
 
+const cards = [false, true].map((disabled) => (
+  <RadioGroup
+    key={String(disabled)}
+    variant="cards"
+    aria-label={`cards ${disabled}`}
+    defaultValue="chosen"
+    disabled={disabled}
+  >
+    {["chosen", "other"].map((name) => (
+      <RadioGroupCard key={name} value={name}>
+        {icon}
+        {name}
+      </RadioGroupCard>
+    ))}
+  </RadioGroup>
+));
+
 const checkboxStates = {
   on: { defaultChecked: true },
   empty: {},
@@ -119,6 +145,14 @@ const checkboxes = (
   <div className="flex gap-6">
     {Object.entries(checkboxStates).map(([name, state]) => (
       <Checkbox key={name} aria-label={name} {...state} />
+    ))}
+  </div>
+);
+
+const switches = (
+  <div className="flex gap-6">
+    {Object.entries(checkboxStates).map(([name, state]) => (
+      <Switch key={name} aria-label={`switch ${name}`} {...state} />
     ))}
   </div>
 );
@@ -203,7 +237,9 @@ createRoot(root).render(
       </Button>
       {radios}
       {segments}
+      {cards}
       {checkboxes}
+      {switches}
       {tabs}
       {selects}
       {sliders}

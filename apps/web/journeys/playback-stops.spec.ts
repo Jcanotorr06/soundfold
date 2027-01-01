@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
 import { type MadeUpBook, routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
-import { followAddress, signInForShell, sourceCard } from "./signed-in-shell.ts";
+import { followAddress, signInForShell, sourceCard, sourceRow } from "./signed-in-shell.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -223,7 +223,8 @@ test.describe("when one item is broken", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: "Settings" })
       .click();
-    await button(page, "Sign in again to Navidrome").click({ timeout: 15_000 });
+    await sourceRow(page, "Navidrome").click();
+    await button(page, "Sign in again").click({ timeout: 15_000 });
     server.acceptSignIn();
     await signInForShell(page, server.address);
     await expect(notice(page)).toContainText("“Slipway” can go on");

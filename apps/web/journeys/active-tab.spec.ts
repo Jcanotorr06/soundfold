@@ -9,10 +9,14 @@ const elsewhere = (page: Page) =>
   page.getByRole("heading", { name: "Soundfold is open in another tab" });
 const useHere = (page: Page) => page.getByRole("button", { name: "Use it here" });
 const dark = (page: Page) =>
-  page.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "Dark" });
+  page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Dark" });
+const openAppearance = async (page: Page) => {
+  await openShell(page, "/settings");
+  await page.getByRole("link", { name: /^Appearance/u }).click();
+};
 
 test("a second tab takes over, and the first can take it back", async ({ context, page }) => {
-  await openShell(page, "/settings");
+  await openAppearance(page);
   await expect(dark(page)).toBeVisible();
   const second = await context.newPage();
   await second.goto("/library");
@@ -28,6 +32,7 @@ test("a second tab takes over, and the first can take it back", async ({ context
   await expect(second.getByRole("heading", { name: "Library" })).toBeFocused();
   await expect(elsewhere(page)).toBeFocused();
   await second.getByRole("link", { name: "Settings" }).click();
+  await second.getByRole("link", { name: /^Appearance/u }).click();
   await dark(second).click();
 
   // Back on the page it was on, with what the other tab set.
@@ -71,13 +76,13 @@ test("coming back from another site opens the app again", async ({ page }) => {
 });
 
 test("the last of two quick takeovers can save", async ({ context, page }) => {
-  await openShell(page, "/settings");
+  await openAppearance(page);
   await expect(dark(page)).toBeVisible();
   const slow = await context.newPage();
   const last = await context.newPage();
   for (const tab of [slow, last]) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Both must find the first tab open.
-    await tab.goto("/settings");
+    await tab.goto("/settings/appearance");
     // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
     await expect(elsewhere(tab)).toBeVisible();
   }
@@ -113,7 +118,7 @@ test("the last of two quick takeovers can save", async ({ context, page }) => {
 
 test("a second tab has the theme that was chosen", async ({ context, page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await openShell(page, "/settings");
+  await openAppearance(page);
   await dark(page).click();
   const second = await context.newPage();
   await second.emulateMedia({ colorScheme: "light" });

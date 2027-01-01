@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
+  accountOf,
   describeEntry,
   type DiagnosticsEntry,
   type RecentProblem,
@@ -7,22 +8,20 @@ import {
   reportAddress,
   type SourceKind,
 } from "@soundfold/core";
-import { problemText, problemTime } from "@soundfold/text";
-import { Link } from "@tanstack/react-router";
+import { problemText, problemTime, sourceSettingsStatus } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { useId, useState, useSyncExternalStore } from "react";
 
 import { Button, buttonVariants } from "#components/ui/button.tsx";
 
 import { useLibrary } from "../library/use-library.ts";
-import { Page } from "../shell/page.tsx";
-import { SourceState } from "../sources/source-settings.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { diagnostics } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { ExportDiagnostics } from "./export-diagnostics.tsx";
 import { thisApp } from "./export-facts.ts";
+import { SettingsFrame } from "./settings-parts.tsx";
 
 /** The record can have thousands. */
 const AT_A_TIME = 50;
@@ -37,10 +36,10 @@ export function DiagnosticsPage() {
     setCleared(Result.isSuccess(await run(diagnostics.clear)) ? "done" : "failed");
   };
   return (
-    <Page
-      name={t`Diagnostics`}
-      intro={t`What went wrong in the last 7 days. It stays on this device.`}
-    >
+    <SettingsFrame name={t`Diagnostics`}>
+      <p className="mt-4 text-title text-muted-foreground">
+        <Trans>What went wrong in the last 7 days. It stays on this device.</Trans>
+      </p>
       <section className="mt-section">
         <h2 className="text-heading">
           <Trans>Sources</Trans>
@@ -78,21 +77,22 @@ export function DiagnosticsPage() {
           {cleared === "failed" && <Trans>The record couldn't be cleared.</Trans>}
         </output>
       </div>
-      <Link to="/settings" className={buttonVariants({ variant: "link", className: "mt-6 px-0" })}>
-        <Trans>Back to Settings</Trans>
-      </Link>
-    </Page>
+    </SettingsFrame>
   );
 }
 
 function SourceNow({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
   const { state } = useSource(kind);
-  if (!(state?.source ?? state?.remembered)) return null;
+  if (!state || !accountOf(state)) return null;
+  const { message, last } = sourceSettingsStatus(kind, state, location.origin);
   return (
     <div className="mt-4">
       <h3 className="text-title">{kind === "music" ? t`Navidrome` : t`Audiobookshelf`}</h3>
-      <SourceState kind={kind} state={state} />
+      <div className="text-body text-muted-foreground">
+        <p aria-live="polite">{message}</p>
+        <p>{last}</p>
+      </div>
     </div>
   );
 }

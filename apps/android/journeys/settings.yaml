@@ -6,35 +6,35 @@ name: Keeps settings after the app is stopped or killed
 - runFlow: flows/connect-navidrome.yaml
 # Android drops a link that arrives while the app is still starting.
 - assertVisible: Welcome to Soundfold
-- openLink: soundfold://settings
+- tapOn: Settings
+# Nothing plays Books or Shows yet.
+- scrollUntilVisible:
+    element: "Music, ReplayGain: Automatic"
+- assertNotVisible: Books, .*
+- scrollUntilVisible:
+    element: Appearance, System
+    direction: UP
+- tapOn: Appearance, System
 - tapOn: Dark
 - assertVisible:
     text: Dark
     checked: true
 - scrollUntilVisible:
     element: Always on
-    centerElement: true
 - tapOn: Always on
 - assertVisible:
     text: Always on
     checked: true
-- takeScreenshot: settings
+- takeScreenshot: appearance
 
 - killApp
 - openLink: soundfold://settings
-- assertVisible:
-    text: Dark
-    checked: true
 - scrollUntilVisible:
-    element: Always on
-    centerElement: true
-- assertVisible:
-    text: Always on
-    checked: true
+    element: Appearance, Dark · Reduced motion
+- takeScreenshot: settings
 - scrollUntilVisible:
-    element:
-      id: device-name
-    centerElement: true
+    element: Device name, .*
+- tapOn: Device name, .*
 # At its end, because erasing goes back from the cursor.
 - tapOn:
     id: device-name
@@ -42,42 +42,54 @@ name: Keeps settings after the app is stopped or killed
 - eraseText
 - inputText: Kitchen
 - hideKeyboard
-- takeScreenshot: settings-device-name
+- takeScreenshot: device-name
+- tapOn: Back
+- assertVisible: Device name, Kitchen
 
+- scrollUntilVisible:
+    element: "Music, ReplayGain: Automatic"
+- tapOn: "Music, ReplayGain: Automatic"
+- scrollUntilVisible:
+    element: ^Off$
+- tapOn: ^Off$
+- assertVisible:
+    text: ^Off$
+    checked: true
+- takeScreenshot: music
+- tapOn:
+    text: Home
+    index: 0
+- tapOn: Settings
+
+# A tab opens again on the screen it was left on.
+- assertVisible: ReplayGain
+- tapOn: Back
+- assertVisible: "Music, ReplayGain: Off"
+
+- openLink: soundfold://settings/appearance
 - scrollUntilVisible:
     element: Light
     direction: UP
-    centerElement: true
 - tapOn: Light
 - stopApp
-- openLink: soundfold://settings
+- openLink: soundfold://settings/appearance
 - assertVisible:
     text: Light
     checked: true
-- takeScreenshot: settings-light
-- scrollUntilVisible:
-    element: Kitchen
-    centerElement: true
-# It is at the top of the page, where Maestro gives up on centering it only after several tries. With
-# large text, those took 19 to 22 seconds, and its usual limit is 20.
-- scrollUntilVisible:
-    element: Appearance
-    direction: UP
-    centerElement: true
-    timeout: 40000
-
-- tapOn:
-    text: Follow the device
-    index: 0
+- takeScreenshot: appearance-light
+- tapOn: System
 - stopApp
-- openLink: soundfold://settings
+- openLink: soundfold://settings/appearance
 - assertVisible:
-    text: Follow the device
+    text: System
     checked: true
-    index: 0
 - assertNotVisible:
     text: Light|Dark
     checked: true
+- openLink: soundfold://settings
+- assertVisible: Navidrome, .*
+- scrollUntilVisible:
+    element: Device name, Kitchen
 - takeScreenshot: settings-device
 
 - scrollUntilVisible:
@@ -121,8 +133,8 @@ name: Keeps settings after the app is stopped or killed
 - back
 
 - scrollUntilVisible:
-    element: About
-- tapOn: About
+    element: About, Version .+
+- tapOn: About, Version .+
 - assertVisible: Version .+
 - assertVisible: View source code
 - scrollUntilVisible:

@@ -41,6 +41,7 @@ type Reachability = {
   readonly failure: SourceFailure["reason"] | undefined;
   readonly lastReached: number | undefined;
   readonly showInLibrary: boolean;
+  /** From the start of the app, or the listener's own request, until the server has answered or failed to. */
   readonly checking: boolean;
 };
 
@@ -578,7 +579,15 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     storage: own.storage,
     signIn,
     disconnect,
-    retry: logOperation("command.sources.retry", checkAgain),
+    retry: logOperation(
+      "command.sources.retry",
+      Effect.suspend(() => {
+        const { source: current, reachability } = store.getState();
+        if (current && reachability)
+          store.setState({ reachability: { ...reachability, checking: true } });
+        return checkAgain;
+      }),
+    ),
     checkAgain,
     reportPending,
     reportLibraryProblem,

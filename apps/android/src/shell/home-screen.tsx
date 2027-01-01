@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { connectedMediums, hasLines } from "@soundfold/core";
 import { mediumHeading } from "@soundfold/text";
+import { useRouter } from "expo-router";
 import { type ReactNode, useContext, useRef } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
-import { ButtonLink } from "../components/button-link.tsx";
+import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
 import { useListening } from "../playback/use-player.ts";
 import { PullToRefresh } from "../sources/pull-to-refresh.tsx";
@@ -22,7 +23,6 @@ export const HomeScreen = () => (
 );
 
 function Home() {
-  const { t } = useLingui();
   const isListening = useListening(hasLines) ?? false;
   const isLooking = useListening((state) => state.isLooking) ?? true;
   const { setPastLines } = useContext(BarHeightsContext);
@@ -35,10 +35,6 @@ function Home() {
       <SourceLibraryStatus kind="music" onHome />
       <SourceLibraryStatus kind="books-and-shows" onHome />
       <HomeSections />
-      <View className="mt-section">
-        {/* The bottom bar has no room for it. */}
-        <ButtonLink href="/settings" text={t`Settings`} look="secondary" />
-      </View>
     </>
   );
   // Empty for a moment at the start, so that a welcome doesn't flash.
@@ -58,8 +54,25 @@ function Home() {
       >
         <ListeningLines />
       </View>
+      <SettingsButton />
       {rest}
     </Screen>
+  );
+}
+
+/** In the corner above everything else, because the bottom bar has no room for it. */
+function SettingsButton() {
+  const { t } = useLingui();
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t`Settings`}
+      onPress={() => router.navigate("/settings")}
+      className="absolute end-3 top-safe-offset-2 size-12 items-center justify-center rounded-full active:bg-secondary"
+    >
+      <Icon name="gearSix" />
+    </Pressable>
   );
 }
 
@@ -80,6 +93,7 @@ function Welcome({ children }: { readonly children: ReactNode }) {
           </Text>
         ))}
       </View>
+      <SettingsButton />
       {children}
     </Screen>
   );

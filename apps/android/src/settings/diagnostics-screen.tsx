@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import {
+  accountOf,
   describeEntry,
   type DiagnosticsEntry,
   type RecentProblem,
@@ -7,7 +8,7 @@ import {
   reportAddress,
   type SourceKind,
 } from "@soundfold/core";
-import { problemText, problemTime } from "@soundfold/text";
+import { problemText, problemTime, sourceSettingsStatus } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, View } from "react-native";
@@ -16,14 +17,13 @@ import { ButtonLink } from "../components/button-link.tsx";
 import { Button } from "../components/button.tsx";
 import { Text } from "../components/text.tsx";
 import { useLibrary } from "../library/use-library.ts";
-import { Screen } from "../shell/screen.tsx";
-import { SourceState } from "../sources/source-settings.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { diagnostics } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { ExportDiagnostics } from "./export-diagnostics.tsx";
 import { thisApp } from "./export-facts.ts";
+import { SettingsFrame } from "./settings-parts.tsx";
 
 /** The record can have thousands. */
 const AT_A_TIME = 50;
@@ -41,10 +41,10 @@ export function DiagnosticsScreen() {
     AccessibilityInfo.announceForAccessibility(words);
   };
   return (
-    <Screen
-      heading={t`Diagnostics`}
-      intro={t`What went wrong in the last 7 days. It stays on this device.`}
-    >
+    <SettingsFrame name={t`Diagnostics`}>
+      <Text className="mt-4 text-title text-muted-foreground">
+        {t`What went wrong in the last 7 days. It stays on this device.`}
+      </Text>
       <View className="mt-section">
         <Heading text={t`Sources`} />
         <SourceNow kind="music" />
@@ -64,7 +64,7 @@ export function DiagnosticsScreen() {
         <Button look="secondary" text={t`Clear`} onPress={() => void clear()} />
         {said !== undefined && <Text className="text-body text-muted-foreground">{said}</Text>}
       </View>
-    </Screen>
+    </SettingsFrame>
   );
 }
 
@@ -79,13 +79,17 @@ function Heading({ text }: { readonly text: string }) {
 function SourceNow({ kind }: { readonly kind: SourceKind }) {
   const { t } = useLingui();
   const { state } = useSource(kind);
-  if (!(state?.source ?? state?.remembered)) return null;
+  if (!state || !accountOf(state)) return null;
+  const { message, last } = sourceSettingsStatus(kind, state);
   return (
     <View className="mt-4">
       <Text accessibilityRole="header" className="text-title text-foreground">
         {kind === "music" ? t`Navidrome` : t`Audiobookshelf`}
       </Text>
-      <SourceState kind={kind} state={state} />
+      <Text accessibilityLiveRegion="polite" className="text-body text-muted-foreground">
+        {message}
+      </Text>
+      <Text className="text-body text-muted-foreground">{last}</Text>
     </View>
   );
 }

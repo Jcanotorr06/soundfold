@@ -24,12 +24,21 @@ import { ShowPage } from "./library/show-page.tsx";
 import { PlayerPage } from "./player/player-page.tsx";
 import { SearchPage } from "./search/search-page.tsx";
 import { AboutPage } from "./settings/about-page.tsx";
+import { AppearancePage } from "./settings/appearance-page.tsx";
+import { DeviceNamePage } from "./settings/device-name-page.tsx";
 import { DiagnosticsPage } from "./settings/diagnostics-page.tsx";
+import {
+  BookSettingsPage,
+  MusicSettingsPage,
+  ShowSettingsPage,
+} from "./settings/playback-pages.tsx";
 import { SettingsPage } from "./settings/settings-page.tsx";
 import { AppFrame } from "./shell/app-frame.tsx";
 import { HomePage } from "./shell/home-page.tsx";
 import { CrashedPage } from "./shell/crashed-page.tsx";
 import { NotFoundPage } from "./shell/not-found-page.tsx";
+import { sourcePaths } from "./sources/source-paths.ts";
+import { SourcePage, SourceSignInPage } from "./sources/source-page.tsx";
 import { noteCrash } from "./start-up.ts";
 
 const rootRoute = createRootRoute({ component: AppFrame, notFoundComponent: NotFoundPage });
@@ -70,6 +79,31 @@ const pages = [
   createRoute({ getParentRoute, path: "/player", component: PlayerPage }),
   createRoute({ getParentRoute, path: "/search", component: SearchPage }),
   createRoute({ getParentRoute, path: "/settings", component: SettingsPage }),
+  createRoute({
+    getParentRoute,
+    path: sourcePaths.music.page,
+    component: () => <SourcePage kind="music" />,
+  }),
+  createRoute({
+    getParentRoute,
+    path: sourcePaths.music.signIn,
+    component: () => <SourceSignInPage kind="music" />,
+  }),
+  createRoute({
+    getParentRoute,
+    path: sourcePaths["books-and-shows"].page,
+    component: () => <SourcePage kind="books-and-shows" />,
+  }),
+  createRoute({
+    getParentRoute,
+    path: sourcePaths["books-and-shows"].signIn,
+    component: () => <SourceSignInPage kind="books-and-shows" />,
+  }),
+  createRoute({ getParentRoute, path: "/settings/appearance", component: AppearancePage }),
+  createRoute({ getParentRoute, path: "/settings/device-name", component: DeviceNamePage }),
+  createRoute({ getParentRoute, path: "/settings/music", component: MusicSettingsPage }),
+  createRoute({ getParentRoute, path: "/settings/books", component: BookSettingsPage }),
+  createRoute({ getParentRoute, path: "/settings/shows", component: ShowSettingsPage }),
   createRoute({ getParentRoute, path: "/settings/diagnostics", component: DiagnosticsPage }),
   createRoute({ getParentRoute, path: "/settings/about", component: AboutPage }),
 ] as const;

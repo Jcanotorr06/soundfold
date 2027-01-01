@@ -162,8 +162,8 @@ test("a Show keeps its speed, and Settings have that of the others", async ({ pa
   await bar(page).getByRole("combobox", { name: "Speed" }).selectOption("1.2×");
   await expect(main(page).getByRole("combobox", { name: "Speed" })).toHaveValue("1.2");
 
-  await followAddress(page, "/settings");
-  const shows = page.getByRole("region", { name: "Shows" });
+  await followAddress(page, "/settings/shows");
+  const shows = main(page);
   await shows.getByRole("combobox", { name: "Speed" }).selectOption("2×");
   await shows.getByRole("combobox", { name: "Skip forward" }).selectOption("1 minute");
   await expectNoAxeViolations(page);

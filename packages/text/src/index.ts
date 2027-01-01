@@ -13,6 +13,7 @@ import type {
   Offer,
   SearchResult,
   SearchState,
+  Settings,
   SleepTimerEnd,
   SourceFailure,
   SourceKind,
@@ -233,6 +234,30 @@ export const skipText = (direction: "back" | "forward", seconds: number): string
 export function speedText(speed: number): string {
   const number = new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(speed);
   return t`${number}×`;
+}
+
+const shortClock = (seconds: number) =>
+  seconds % 60 === 0 ? t`${seconds / 60} min` : t`${seconds} s`;
+
+/** How a Medium with speech plays, as in "1.2× · 15 s back, 30 s forward", and what a screen reader says. */
+export function speechText(speed: number, backSeconds: number, forwardSeconds: number) {
+  const words = (say: (seconds: number) => string) => {
+    const [rate, back, forward] = [speedText(speed), say(backSeconds), say(forwardSeconds)];
+    return t`${rate} · ${back} back, ${forward} forward`;
+  };
+  return { shown: words(shortClock), spoken: words(spokenClock) };
+}
+
+/** The choices of a theme, as in Settings. */
+export const themeText = (theme: Settings["theme"]): string =>
+  ({ device: t`System`, light: t`Light`, dark: t`Dark` })[theme];
+
+/** What the row for music in Settings says about ReplayGain. */
+export function replayGainText(replayGain: Settings["replayGain"]): string {
+  const choice = { automatic: t`Automatic`, album: t`By album`, track: t`By Track`, off: t`Off` }[
+    replayGain
+  ];
+  return t`ReplayGain: ${choice}`;
 }
 
 /** What a screen reader says for `lengthText`, as in "3 hours 12 minutes". */
@@ -503,7 +528,36 @@ let clockFormat: Intl.DateTimeFormat | undefined;
 const timeOfDay = (time: number) =>
   (clockFormat ??= dateFormat({ hour: "numeric", minute: "2-digit" })).format(time);
 
-/** What Settings says about one account and the work still waiting for it. */
+/** What one server's row in Settings says, and how the dot before it is colored. */
+export function sourceStatus({
+  source,
+  remembered,
+  reachability,
+  pendingEdits = 0,
+  pendingPositions = 0,
+}: SourceStatus): {
+  readonly words: string;
+  readonly tone: "good" | "quiet" | "bad" | "none";
+  /** What the server doesn't have yet, which only matters while something is wrong. */
+  readonly waiting?: string;
+} {
+  if (!source && !remembered) return { words: t`Not connected`, tone: "none" };
+  const failure = reachability?.failure;
+  if (source && (reachability?.checking || (!failure && reachability?.lastReached === undefined)))
+    return { words: t`Checking…`, tone: "quiet" };
+  if (source && !failure) return { words: t`Connected`, tone: "good" };
+  const count = pendingEdits + pendingPositions;
+  const waiting = count > 0 && {
+    waiting: plural(count, { one: "# change waiting", other: "# changes waiting" }),
+  };
+  if (!source || failure === "sign-in-required")
+    return { words: t`Sign in again`, tone: "bad", ...waiting };
+  if (failure === "offline") return { words: t`Offline`, tone: "quiet", ...waiting };
+  if (failure === "unreachable") return { words: t`Can't be reached`, tone: "quiet", ...waiting };
+  return { words: t`Needs attention`, tone: "bad", ...waiting };
+}
+
+/** What Settings and Diagnostics say about one account and the work still waiting for it. */
 export function sourceSettingsStatus(
   kind: SourceKind,
   { source, reachability, pendingEdits, pendingPositions }: SourceStatus,
@@ -517,10 +571,12 @@ export function sourceSettingsStatus(
     pendingPositions !== undefined ||
     reachability?.failure === "sign-in-required";
   let last = t`No successful connection recorded yet.`;
+  let reachedAt = t`Not yet`;
   if (lastReached !== undefined) {
     const date = dateText(lastReached, Date.now());
     const time = timeOfDay(lastReached);
     last = t`Last reached ${date} at ${time}`;
+    reachedAt = t`${date} at ${time}`;
   }
   const failure = reachability?.failure;
   let message: string;
@@ -575,19 +631,11 @@ export function sourceSettingsStatus(
   return {
     message,
     last,
-    edits: knowsPending
-      ? plural(pendingEdits ?? 0, {
-          one: "# edit waiting to be sent",
-          other: "# edits waiting to be sent",
-        })
+    reachedAt,
+    /** How much is waiting to be sent, where that is known. */
+    waiting: knowsPending
+      ? { edits: pendingEdits ?? 0, positions: pendingPositions ?? 0 }
       : undefined,
-    positions: knowsPending
-      ? plural(pendingPositions ?? 0, {
-          one: "# position waiting to be sent",
-          other: "# positions waiting to be sent",
-        })
-      : undefined,
-    retryLabel: t`Try again with ${name}`,
   };
 }
 

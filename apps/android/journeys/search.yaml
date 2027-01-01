@@ -8,9 +8,6 @@ tags:
 - runFlow: flows/connect-navidrome.yaml
 - openLink: soundfold://settings
 - runFlow: flows/connect-audiobookshelf.yaml
-- scrollUntilVisible:
-    element: "Audiobookshelf · fixture"
-    centerElement: true
 
 # Maestro types no accents, and none are needed.
 - openLink: soundfold://search

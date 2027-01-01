@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
-import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { connectBooks, routeAudiobookshelf } from "./made-up-books.ts";
 import { answerAsNavidrome } from "./made-up-library.ts";
-import { openShell, signInForShell } from "./signed-in-shell.ts";
+import { fact, openShell, signInForShell, sourceRow } from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
 const link = (page: Page, name: string) =>
@@ -43,15 +43,14 @@ const keptOf = async (page: Page, server: string) => {
 test("disconnects one Source, and then the other", async ({ page }) => {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await button(page, "Connect Audiobookshelf").click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await connectBooks(page);
   await link(page, "Library").click();
   await expect(page.getByRole("tab", { name: "Books" })).toBeVisible();
   await expect.poll(() => keptOf(page, "navidrome.test")).not.toHaveLength(0);
   await expect.poll(() => keptOf(page, "audiobookshelf.test")).not.toHaveLength(0);
 
   await link(page, "Settings").click();
+  await sourceRow(page, "Navidrome").click();
   const dialog = page.getByRole("alertdialog", { name: "Disconnect Navidrome?" });
   await button(page, "Disconnect Navidrome").press("Enter");
   await expect(dialog).toContainText("Nothing on your server changes.");
@@ -59,12 +58,16 @@ test("disconnects one Source, and then the other", async ({ page }) => {
   await expectNoAxeViolations(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText("Navidrome · fixture")).toBeVisible();
+  await expect(button(page, "Disconnect Navidrome")).toBeVisible();
 
   await button(page, "Disconnect Navidrome").press("Enter");
   await dialog.getByRole("button", { name: "Disconnect Navidrome" }).press("Enter");
   await expect(dialog).toHaveCount(0);
-  await expect(button(page, "Connect Navidrome")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
+  await expect(sourceRow(page, "Navidrome", "Not connected")).toBeVisible();
+  // Only what the connected Source plays still has settings.
+  await expect(page.getByRole("link", { name: /^Music/u })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Books/u })).toBeVisible();
   await expect(page.getByText("Disconnected Navidrome")).toBeAttached();
   expect(await keptOf(page, "navidrome.test")).toEqual([]);
   expect(await keptOf(page, "audiobookshelf.test")).not.toHaveLength(0);
@@ -73,6 +76,7 @@ test("disconnects one Source, and then the other", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Music" })).toHaveCount(0);
 
   await link(page, "Settings").click();
+  await sourceRow(page, "Audiobookshelf").click();
   await button(page, "Disconnect Audiobookshelf").click();
   await page
     .getByRole("alertdialog")
@@ -126,7 +130,8 @@ test("says that an edit hasn't been sent", async ({ page }) => {
     .first()
     .click();
   await link(page, "Settings").click();
-  await expect(page.getByText("1 edit waiting to be sent")).toBeVisible();
+  await sourceRow(page, "Navidrome").click();
+  await expect(fact(page, "Edits waiting")).toHaveText("1");
   await button(page, "Disconnect Navidrome").click();
   await expect(page.getByRole("alertdialog")).toContainText(
     "1 edit hasn't been sent to your server and will be lost.",

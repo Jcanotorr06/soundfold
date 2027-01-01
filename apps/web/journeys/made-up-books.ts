@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import * as Schema from "effect/Schema";
 
 import { madeUpCover } from "./made-up-library.ts";
@@ -10,6 +10,7 @@ import {
   showDetails,
   showLibraries,
 } from "./made-up-shows.ts";
+import { sourceRow } from "./signed-in-shell.ts";
 
 const booksAddress = "https://audiobookshelf.test";
 const DAY = Date.UTC(2025, 0, 1);
@@ -380,6 +381,22 @@ export async function loseProgress(page: Page) {
 }
 
 /** Fills in the form that is shown, which can already have the address and the name. */
+/** Opens Settings, and there the form that connects Audiobookshelf or signs in to it again. */
+export async function openBooksForm(page: Page) {
+  await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+  const row = sourceRow(page, "Audiobookshelf");
+  const isNew = (await row.innerText()).includes("Not connected");
+  await row.click();
+  if (!isNew) await page.getByRole("button", { name: "Sign in again" }).click();
+}
+
+/** Connects the made-up Audiobookshelf from Settings. */
+export async function connectBooks(page: Page) {
+  await openBooksForm(page);
+  await signInForBooks(page);
+  await expect(sourceRow(page, "Audiobookshelf", "Connected")).toBeVisible();
+}
+
 export async function signInForBooks(page: Page) {
   const server = page.getByRole("textbox", { name: "Server address" });
   await server.fill(booksAddress);

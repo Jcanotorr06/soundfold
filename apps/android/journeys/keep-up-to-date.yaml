@@ -34,7 +34,7 @@ name: Finds what is new after pulling down, and hides one of a server's librarie
 
 - openLink: soundfold://settings
 - runFlow: flows/connect-audiobookshelf.yaml
-- openLink: soundfold://settings
+- tapOn: Audiobookshelf, Connected
 - scrollUntilVisible:
     element: Fixture More Books
     centerElement: true
