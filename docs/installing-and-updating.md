@@ -26,11 +26,13 @@ What has been confirmed, as of December 2026:
 
 They live in `docs/setup/` and are linked from the README: installing each app, turning on Android Auto, and preparing the servers for the browser app.
 
-## While releases are private
+## Getting a release
 
-Testers sign in to GitHub in their browser and get the build from GitHub Releases, which keeps GitHub credentials out of Soundfold. They install the APK or the Windows installer over the existing app, or replace their local or hosted browser build. Soundfold doesn't check for updates.
+Anyone can download a build from GitHub Releases, without an account. To update, install the APK or the Windows installer over the existing app, or replace the browser build.
 
-## Once releases are public
+## Update checks
+
+The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) says which release adds these. Until then, Soundfold doesn't check for updates.
 
 An update notice offers only newer stable builds for that app, never release candidates. Soundfold never installs an update itself.
 
@@ -45,7 +47,7 @@ On Android and in the browser, Settings also has **Check for updates**. It conta
 
 - **Getting the update.** Settings links to the official APK, and the listener installs it through Android's usual prompt. Android Auto updates with the phone app. Obtainium is optional.
 - **TV.** When the TV APK ships, Settings shows a QR code for the official release page, so the listener can open the install guide on their phone.
-- **Verification.** The owner completes full developer verification in the Android Developer Console, and registers the release package and signing certificate, before the first public APK. That includes a public release candidate. [Android developer verification](https://developer.android.com/developer-verification)
+- **Verification.** The owner completed full developer verification in the Android Developer Console before the first public APK. Register any new package ID or signing certificate there before its first public APK, release candidates included. [Android developer verification](https://developer.android.com/developer-verification)
 - **Install guide.** It points to the official APK and explains how to allow installs from a browser or file manager if Android asks.
 - **Android Auto guide.** It ships with the Android Auto release and explains how to turn on Android Auto's developer mode and **Unknown sources** on the phone. That is a separate setting from Android's permission to install an APK. [Android Auto testing guide](https://developer.android.com/training/cars/testing)
 
@@ -115,7 +117,7 @@ Check the displayed certificate fingerprint against the original for each copy. 
 
 Each holds the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Never make them secrets of the whole repository, because every workflow could then read them. Tried on December 31, 2026, while the repo was private: GitHub refused both environments to a workflow on another branch.
 
-- **What GitHub can't stop yet.** Any workflow on one of those branches can ask for its environment. While the repo is private on the free plan, GitHub [can't limit who pushes to them](branching-and-releases.md#protection), so only the owner may have write access. Review every change to a workflow before it reaches one of those branches. When the repo goes public, add a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) that lets only the owner create and update them.
+- **Who can use them.** Any workflow on one of those branches can ask for its environment, so [only the owner can create or update them](branching-and-releases.md#protection). Review every change to a workflow before it reaches one of those branches.
 - **Setting the secrets.** The owner runs the following in the same private PowerShell window as the key creation commands. It sends each encrypted file straight to its environment as Base64, then asks for each password.
 
 ```powershell
