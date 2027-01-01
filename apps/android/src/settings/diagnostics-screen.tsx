@@ -13,7 +13,7 @@ import { useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
-import { SecondaryButton } from "../components/secondary-button.tsx";
+import { Button } from "../components/button.tsx";
 import { Text } from "../components/text.tsx";
 import { useLibrary } from "../library/use-library.ts";
 import { Screen } from "../shell/screen.tsx";
@@ -61,7 +61,7 @@ export function DiagnosticsScreen() {
         <ButtonLink href={reportAddress(thisApp)} text={t`Report a problem`} look="secondary" />
       </View>
       <View className="mt-section gap-3">
-        <SecondaryButton text={t`Clear`} onPress={() => void clear()} />
+        <Button look="secondary" text={t`Clear`} onPress={() => void clear()} />
         {said !== undefined && <Text className="text-body text-muted-foreground">{said}</Text>}
       </View>
     </Screen>
@@ -112,7 +112,8 @@ function Problems({ entries }: { readonly entries: ReadonlyArray<DiagnosticsEntr
       ))}
       {problems.length > shown && (
         <View className="mt-4">
-          <SecondaryButton
+          <Button
+            look="secondary"
             text={t`Show more problems`}
             onPress={() => setShown(shown + AT_A_TIME)}
           />
@@ -151,7 +152,12 @@ function TechnicalEntries({ entries }: { readonly entries: ReadonlyArray<Diagnos
     : [];
   return (
     <View className="mt-section">
-      <SecondaryButton text={t`Technical entries`} expanded={open} onPress={() => setOpen(!open)} />
+      <Button
+        look="secondary"
+        text={t`Technical entries`}
+        expanded={open}
+        onPress={() => setOpen(!open)}
+      />
       {open && latest.length === 0 && (
         <Text className="mt-4 text-body text-muted-foreground">{t`There are no entries.`}</Text>
       )}
@@ -166,7 +172,8 @@ function TechnicalEntries({ entries }: { readonly entries: ReadonlyArray<Diagnos
       ))}
       {open && entries.length > shown && (
         <View className="mt-4">
-          <SecondaryButton
+          <Button
+            look="secondary"
             text={t`Show more entries`}
             onPress={() => setShown(shown + AT_A_TIME)}
           />

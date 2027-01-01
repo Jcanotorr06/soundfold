@@ -4,16 +4,21 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import { logProblem } from "./observability.ts";
 import {
+  isOnlyHere,
   StorageFailure,
   type StorageArea,
   type StorageChange,
   type StorageService,
 } from "./storage.ts";
 
-/** What no server has, so losing it must be told. */
-const ONLY_HERE: ReadonlyArray<StorageArea> = ["places", "pending-edits"];
 /** All but the library, which is read from the servers again. */
-const KEPT: ReadonlyArray<StorageArea> = ["format", "settings", ...ONLY_HERE, "diagnostics"];
+const KEPT: ReadonlyArray<StorageArea> = [
+  "format",
+  "settings",
+  "places",
+  "pending-edits",
+  "diagnostics",
+];
 
 /** Reads what can still be read, and says whether any of what is only here couldn't be. */
 const salvage = Effect.fnUntraced(function* (storage: StorageService) {
@@ -21,7 +26,7 @@ const salvage = Effect.fnUntraced(function* (storage: StorageService) {
   let isLost = false;
   for (const area of KEPT) {
     const lose = () => {
-      if (ONLY_HERE.includes(area)) isLost = true;
+      if (isOnlyHere(area)) isLost = true;
     };
     const keys = yield* Effect.orElseSucceed(storage.keys(area), () => undefined);
     if (!keys) lose();
@@ -72,11 +77,11 @@ export const openRecoverableStorage = Effect.fnUntraced(function* (
       : { records: [], isLost: true };
     if (opened) yield* Scope.close(opened.scope, Exit.void);
     opened = undefined;
-    const hadOnlyHere = records.some(({ area }) => ONLY_HERE.includes(area));
+    const hadOnlyHere = records.some(({ area }) => isOnlyHere(area));
     yield* Effect.gen(function* () {
       yield* file.remove;
       yield* (yield* open).write(records);
-    }).pipe(Effect.onError(() => (hadOnlyHere && !isLost ? tellLost : Effect.void)));
+    }).pipe(Effect.onError(() => (isLost || hadOnlyHere ? tellLost : Effect.void)));
     if (isLost) yield* tellLost;
   });
 

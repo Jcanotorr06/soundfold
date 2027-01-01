@@ -3,12 +3,18 @@ import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
 
-/** By the number in "Error code 13: database or disk is full": https://www.sqlite.org/rescode.html */
+/**
+ * By the number in "Error code 13: database or disk is full", or by SQLite's own words, which is all that
+ * `execAsync` gives: https://www.sqlite.org/rescode.html
+ */
 function failure(error: unknown) {
-  const code = /Error code (\d+)/u.exec(String(error))?.[1];
-  if (code === "13") return new StorageFailure({ reason: "full" });
+  const text = String(error);
+  // The last 8 bits are the kind of error. Those above say more about it.
+  const code = Number(/Error code (\d+)/u.exec(text)?.[1] ?? 0) % 256;
+  if (code === 13 || /disk is full/u.test(text)) return new StorageFailure({ reason: "full" });
   // Damaged, or not a database at all.
-  if (code === "11" || code === "26") return new StorageFailure({ reason: "damaged" });
+  if (code === 11 || code === 26 || /malformed|file is not a database/u.test(text))
+    return new StorageFailure({ reason: "damaged" });
   return new StorageFailure({ reason: "unavailable" });
 }
 

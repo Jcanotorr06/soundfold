@@ -6,11 +6,8 @@ import { attemptLocal } from "./attempt-local.ts";
  */
 export function openKeptMark(database: string) {
   const key = `${database}/only-here`;
-  let isSet = false;
   return {
     set() {
-      if (isSet) return;
-      isSet = true;
       attemptLocal(() => localStorage.setItem(key, "1"));
     },
     /** Whether it was there. It isn't any more. */

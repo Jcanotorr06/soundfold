@@ -4,7 +4,7 @@ import type { ErrorBoundaryProps } from "expo-router";
 import { useEffect } from "react";
 import { AccessibilityInfo, View } from "react-native";
 
-import { SecondaryButton } from "../components/secondary-button.tsx";
+import { Button } from "../components/button.tsx";
 import { ExportDiagnostics } from "../settings/export-diagnostics.tsx";
 import { useCommand } from "../use-command.ts";
 import { Screen } from "./screen.tsx";
@@ -23,7 +23,7 @@ export function CrashedScreen({ error, retry }: ErrorBoundaryProps) {
   return (
     <Screen heading={heading} intro={t`This screen stopped working.`}>
       <View className="mt-section gap-4">
-        <SecondaryButton text={t`Reload`} onPress={() => void retry()} />
+        <Button look="primary" text={t`Reload`} onPress={() => void retry()} />
         <ExportDiagnostics />
       </View>
     </Screen>

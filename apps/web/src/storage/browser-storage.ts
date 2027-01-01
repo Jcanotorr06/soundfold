@@ -1,7 +1,7 @@
 import {
+  isOnlyHere,
   noStorage,
   StorageFailure,
-  type StorageArea,
   type StorageKey,
   type StorageService,
 } from "@soundfold/core";
@@ -69,23 +69,22 @@ const transact = <A>(
     }
   });
 
-const isOnlyHere = (area: StorageArea) => area === "places" || area === "pending-edits";
-
 const idOf = ({ area, key }: StorageKey) => [area, key];
 
 /** Gives the open database, until the scope closes. */
-const makeConnection = Effect.fnUntraced(function* (name: string) {
+const makeConnection = Effect.fnUntraced(function* (
+  name: string,
+  /** Runs when there was no database, and one was made. */
+  onNew: Effect.Effect<void> = Effect.void,
+) {
   const connecting = yield* Semaphore.make(1);
   let connection: IDBDatabase | undefined;
   let closed = false;
-  /** Whether the first use found no database, and made one. */
-  let wasMissing: boolean | undefined;
 
   const connect = Effect.gen(function* () {
     if (closed) return yield* new StorageFailure({ reason: "unavailable" });
     if (connection) return connection;
     const { database: opened, isNew } = yield* openDatabase(name);
-    wasMissing ??= isNew;
     // The scope may have closed in the meantime.
     if (closed) {
       opened.close();
@@ -101,6 +100,7 @@ const makeConnection = Effect.fnUntraced(function* (name: string) {
       forget();
     });
     connection = opened;
+    if (isNew) yield* onNew;
     return opened;
   }).pipe((opening) => connecting.withPermit(opening));
 
@@ -110,7 +110,7 @@ const makeConnection = Effect.fnUntraced(function* (name: string) {
       connection?.close();
     }),
   );
-  return { connect, wasMissing: () => wasMissing === true };
+  return { connect };
 });
 
 const readFrom =
@@ -158,22 +158,32 @@ export const openBrowserStorage = Effect.fnUntraced(function* (
   tellLost: Effect.Effect<void> = Effect.void,
 ) {
   const me = crypto.randomUUID();
-  const { connect, wasMissing } = yield* makeConnection(name);
+  const mark = openKeptMark(name);
+  // A browser drops a database that is damaged, and says nothing. That can also happen while it is in use.
+  const { connect } = yield* makeConnection(
+    name,
+    Effect.suspend(() => (mark.take() ? tellLost : Effect.void)),
+  );
   yield* transact(yield* connect, "readwrite", (transaction) => {
     transaction.objectStore(OWNER).put(me, OWNER_KEY);
     return () => {};
   });
-  // A browser drops a database that is damaged, and says nothing.
-  const mark = openKeptMark(name);
-  if (wasMissing() && mark.take()) yield* tellLost;
+  const keys = keysFrom(connect);
+  /** Nothing can be lost any more, as after the last Source was disconnected. */
+  const unmarkIfEmpty = Effect.gen(function* () {
+    const kept = yield* Effect.all([keys("places"), keys("pending-edits")]);
+    if (kept.every((one) => one.length === 0)) mark.take();
+  });
 
   return {
     read: readFrom(connect),
-    keys: keysFrom(connect),
+    keys,
     write: (changes) => {
-      if (changes.some(({ area, value }) => value !== undefined && isOnlyHere(area))) mark.set();
-      return Effect.flatMap(connect, (database) =>
-        transact(database, "readwrite", (transaction) => {
+      const onlyHere = changes.filter(({ area }) => isOnlyHere(area));
+      const write = Effect.flatMap(connect, (database) => {
+        // Only now, so that it can't be taken for the mark of an earlier database.
+        if (onlyHere.some(({ value }) => value !== undefined)) mark.set();
+        return transact(database, "readwrite", (transaction) => {
           const owners = transaction.objectStore(OWNER);
           const records = transaction.objectStore(RECORDS);
           const owner: IDBRequest<unknown> = owners.get(OWNER_KEY);
@@ -190,8 +200,11 @@ export const openBrowserStorage = Effect.fnUntraced(function* (
             }
           });
           return () => {};
-        }),
-      );
+        });
+      });
+      return onlyHere.some(({ value }) => value === undefined)
+        ? Effect.tap(write, () => Effect.ignore(unmarkIfEmpty))
+        : write;
     },
   } satisfies StorageService;
 });

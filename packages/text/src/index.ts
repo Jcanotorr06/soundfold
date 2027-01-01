@@ -372,6 +372,10 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Some Recent Queues could not be read on this device.` };
     case "link-unopened":
       return { message: t`No app on this device could open the link.` };
+    case "export-unshared":
+      return { message: t`The diagnostics file couldn't be shared.` };
+    case "export-uncopied":
+      return { message: t`The browser didn't allow copying. Save the file instead.` };
     case "licences-unreadable":
       return { message: t`Android library licences couldn't be read.` };
     case "queue-full":
@@ -740,6 +744,8 @@ const problemNotices: Readonly<Record<ProblemNotice["type"], ProblemNotice>> = {
   "up-next-refused": { type: "up-next-refused" },
   "up-next-unsaved": { type: "up-next-unsaved" },
   "link-unopened": { type: "link-unopened" },
+  "export-unshared": { type: "export-unshared" },
+  "export-uncopied": { type: "export-uncopied" },
   "licences-unreadable": { type: "licences-unreadable" },
   "play-refused": { type: "play-refused", cause: "" },
   "play-unsaved": { type: "play-unsaved", cause: "" },

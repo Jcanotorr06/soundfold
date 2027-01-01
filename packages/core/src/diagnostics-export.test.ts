@@ -213,6 +213,22 @@ it.effect("an export can be made before anything runs", () =>
   }),
 );
 
+it.effect("an item has one stand-in, however it was come across", () =>
+  Effect.gen(function* () {
+    const { diagnostics, facts, note } = yield* openApp;
+    for (const kind of ["listed book", "book"])
+      yield* note(logProblem("reply.malformed", { item: { kind, id: "hidden-book" } }));
+    for (const kind of ["Up Next Episode", "new episode"])
+      yield* note(logProblem("reply.malformed", { item: { kind, id: "hidden-episode" } }));
+    const text = yield* writeExport(diagnostics, facts);
+    const names = text
+      .split("\n")
+      .filter((line) => line.includes("reply.malformed"))
+      .map((line) => / · ((?:Item|Book|Episode) \d)/u.exec(line)?.[1]);
+    expect(names).toEqual(["Book 1", "Book 1", "Episode 1", "Episode 1"]);
+  }),
+);
+
 it("a report says only the version and the app", () => {
   expect(reportAddress({ app: "Android phone", version: "0.1.0+2" })).toBe(
     "https://github.com/Jcanotorr06/soundfold/issues/new?template=problem.yml&version=0.1.0%2B2&app=Android%20phone",

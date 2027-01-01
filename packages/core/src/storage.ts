@@ -19,6 +19,9 @@ export type StorageArea =
   | "settings"
   | "diagnostics"
   | "format";
+/** Whether no server has what is in it, so that losing it must be told. */
+export const isOnlyHere = (area: StorageArea) => area === "places" || area === "pending-edits";
+
 export type StorageKey = { readonly area: StorageArea; readonly key: string };
 /** @public */
 export type StorageChange = StorageKey & { readonly value: string | undefined };

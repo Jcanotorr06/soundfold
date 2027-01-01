@@ -24,6 +24,8 @@ const makeFile = Effect.gen(function* () {
     damagedAreas: new Set<StorageArea>(),
     damagedKeys: new Set<string>(),
     isStuck: false,
+    /** Nothing can be written after it was removed. */
+    isFull: false,
     removals: 0,
     opened: 0,
     lost: 0,
@@ -47,10 +49,11 @@ const makeFile = Effect.gen(function* () {
     expect(file.opened).toBe(0);
     file.removals += 1;
     records = yield* makePretendStorage;
+    if (file.isFull) file.damagedKeys.add(theme.key);
     if (file.isStuck) return;
     file.isBroken = false;
     file.damagedAreas.clear();
-    file.damagedKeys.clear();
+    if (!file.isFull) file.damagedKeys.clear();
   });
   const start = openRecoverableStorage(
     { open, remove },
@@ -104,6 +107,20 @@ it.effect("lost Places or edits are told, and what can still be read stays", () 
       file.damagedKeys.add(key);
       yield* storage.write([{ area: "places", key, value: "found while writing" }]);
       expect(yield* storage.read(theme)).toBe("dark");
+      expect(file).toMatchObject({ removals: 1, lost: 1 });
+    }
+  }).pipe(Effect.scoped),
+);
+
+it.effect("what is lost because the new file can't be written is told too", () =>
+  Effect.gen(function* () {
+    for (const damagedKey of [album.key, edit.key]) {
+      const { file, start } = yield* makeFile;
+      const storage = yield* start;
+      yield* fill(storage);
+      file.damagedKeys.add(damagedKey);
+      file.isFull = true;
+      yield* Effect.flip(storage.read({ area: "places", key: damagedKey }));
       expect(file).toMatchObject({ removals: 1, lost: 1 });
     }
   }).pipe(Effect.scoped),

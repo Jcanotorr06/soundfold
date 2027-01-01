@@ -443,7 +443,7 @@ export const makeDiagnostics = Effect.gen(function* () {
 
 export type RunningDiagnostics = Effect.Success<typeof makeDiagnostics>;
 
-const timeOf = (moment: number) => DateTime.formatIso(DateTime.makeUnsafe(moment));
+export const timeOf = (moment: number) => DateTime.formatIso(DateTime.makeUnsafe(moment));
 
 /** One technical entry, on one line. */
 export function describeEntry(

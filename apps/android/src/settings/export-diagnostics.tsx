@@ -4,11 +4,11 @@ import * as Result from "effect/Result";
 import { File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
 import { useState } from "react";
-import { AccessibilityInfo, View } from "react-native";
+import { View } from "react-native";
 
-import { SecondaryButton } from "../components/secondary-button.tsx";
+import { Button } from "../components/button.tsx";
 import { Text } from "../components/text.tsx";
-import { diagnostics } from "../start-up.ts";
+import { diagnostics, notices } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { exportFacts } from "./export-facts.ts";
 
@@ -30,29 +30,27 @@ export function ExportDiagnostics() {
   const run = useCommand();
   const [text, setText] = useState<string>();
   const [shown, setShown] = useState(PARTS_AT_A_TIME);
-  const [hasFailed, setHasFailed] = useState(false);
   const parts = text === undefined ? [] : inParts(text);
   const show = async () => {
     setShown(PARTS_AT_A_TIME);
-    setHasFailed(false);
     setText(Result.getOrUndefined(await run(writeExport(diagnostics, await exportFacts()))));
   };
   const share = async (written: string) => {
-    setHasFailed(false);
     try {
       // The app that gets it can still be reading, so it stays until the next one takes its place.
       const file = new File(Paths.cache, "soundfold-diagnostics.txt");
       file.create({ overwrite: true });
       await file.write(written);
       await shareAsync(file.uri, { mimeType: "text/plain" });
+      void run(notices.clear("export-unshared"));
     } catch {
-      setHasFailed(true);
-      AccessibilityInfo.announceForAccessibility(t`The file couldn't be shared.`);
+      void run(notices.show({ type: "export-unshared" }));
     }
   };
   return (
     <View className="gap-4">
-      <SecondaryButton
+      <Button
+        look="secondary"
         text={t`Export diagnostics`}
         expanded={text !== undefined}
         onPress={() => void (text === undefined ? show() : setText(undefined))}
@@ -63,12 +61,7 @@ export function ExportDiagnostics() {
             {t`This is all that the file holds. Addresses, names and titles are left out.`}
           </Text>
           {/* Before the contents, which can be long. */}
-          <SecondaryButton text={t`Share file`} onPress={() => void share(text)} />
-          {hasFailed && (
-            <Text className="text-body text-muted-foreground">
-              {t`The file couldn't be shared.`}
-            </Text>
-          )}
+          <Button look="primary" text={t`Share file`} onPress={() => void share(text)} />
           <View className="gap-4 rounded-lg border border-border p-4">
             {parts.slice(0, shown).map((part) => (
               <Text selectable key={part.from} className="text-caption text-foreground">
@@ -76,7 +69,8 @@ export function ExportDiagnostics() {
               </Text>
             ))}
             {parts.length > shown && (
-              <SecondaryButton
+              <Button
+                look="secondary"
                 text={t`Show more lines`}
                 onPress={() => setShown(shown + PARTS_AT_A_TIME)}
               />

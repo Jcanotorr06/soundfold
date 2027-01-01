@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { Button } from "#components/ui/button.tsx";
 
-import { diagnostics } from "../start-up.ts";
+import { diagnostics, notices } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { exportFacts } from "./export-facts.ts";
 
@@ -27,20 +27,21 @@ export function ExportDiagnostics() {
   const run = useCommand();
   const contents = useId();
   const [text, setText] = useState<string>();
-  const [copied, setCopied] = useState<"done" | "failed">();
+  const [isCopied, setCopied] = useState(false);
   const show = async () => {
-    setCopied(undefined);
+    setCopied(false);
     const written = await run(writeExport(diagnostics, exportFacts()));
     setText(Result.getOrUndefined(written));
   };
   const copy = async (shown: string) => {
-    setCopied(undefined);
+    setCopied(false);
     try {
       // Browsers leave it out where the app has no secure address.
       await navigator.clipboard.writeText(shown);
-      setCopied("done");
+      setCopied(true);
+      void run(notices.clear("export-uncopied"));
     } catch {
-      setCopied("failed");
+      void run(notices.show({ type: "export-uncopied" }));
     }
   };
   return (
@@ -82,10 +83,7 @@ export function ExportDiagnostics() {
         )}
         {/* Always there, because a screen reader announces only what changes inside it. */}
         <output className="mt-4 block text-body text-muted-foreground">
-          {copied === "done" && <Trans>Copied</Trans>}
-          {copied === "failed" && (
-            <Trans>The browser didn't allow copying. Save the file instead.</Trans>
-          )}
+          {isCopied && <Trans>Copied</Trans>}
         </output>
       </div>
     </div>

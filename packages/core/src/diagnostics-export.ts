@@ -1,9 +1,14 @@
 import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type { StoreApi } from "zustand/vanilla";
-import { describeEntry, type DiagnosticsEntry, type RunningDiagnostics } from "./diagnostics.ts";
+import {
+  describeEntry,
+  type DiagnosticsEntry,
+  type RunningDiagnostics,
+  timeOf,
+} from "./diagnostics.ts";
 import { currentItem, type ListeningState, parkedItem } from "./listening.ts";
+import { kindOfMedium } from "./medium-of-kind.ts";
 import { logOperation } from "./observability.ts";
 import type { Medium } from "./player.ts";
 import type { Settings } from "./settings.ts";
@@ -55,9 +60,20 @@ function describeAddress(address: string) {
   return `${scheme.toUpperCase()}, ${LOCAL.test(ipv6 ?? name) ? "local" : "public"} address`;
 }
 
-const timeOf = (moment: number) => DateTime.formatIso(DateTime.makeUnsafe(moment));
-
 type Item = NonNullable<DiagnosticsEntry["item"]>;
+
+const nouns = new Set([
+  "track",
+  "album",
+  "artist",
+  "playlist",
+  "book",
+  "author",
+  "collection",
+  "show",
+  "episode",
+  "library",
+]);
 
 /** Gives each item a name such as "Track 1", and the same one each time. */
 function makeStandIns() {
@@ -65,8 +81,9 @@ function makeStandIns() {
   const byId = new Map<string, string>();
   const counts = new Map<string, number>();
   const nameOf = ({ kind, id }: Item) => {
-    // What a server calls an item can be anything, but these are our own words.
-    const word = /^(?:favourite )?([a-z]{1,20})$/u.exec(kind)?.[1] ?? "item";
+    // Where it was found stands before it, as in "listed book" or "Up Next Episode".
+    const noun = kind.split(" ").at(-1)?.toLowerCase() ?? "";
+    const word = nouns.has(noun) ? noun : "item";
     const label = word.charAt(0).toUpperCase() + word.slice(1);
     if (id === "none") return `${label} without an ID`;
     const key = JSON.stringify([label, id]);
@@ -86,8 +103,7 @@ function makeStandIns() {
   };
 }
 
-const kinds = { music: "track", audiobook: "book", podcast: "episode" } as const;
-const itemOf = (medium: Medium, id: string): Item => ({ kind: kinds[medium], id });
+const itemOf = (medium: Medium, id: string): Item => ({ kind: kindOfMedium[medium], id });
 
 const FORMAT =
   /^(?:(?:audio|video|application)\/)?(?:x-)?(?:aac|alac|aiff?|ape|dsf|flac|m4[ab]|matroska|mp[34]|mpeg|octet-stream|ogg|opus|pcm(?:_[a-z]\d{1,2}[lb]e)?|vorbis|wave?|wavpack|webm|wma|wv)$/iu;
@@ -150,14 +166,26 @@ function describeSource(name: string, status: SourceStatus, version: string | un
   ].join(", ");
 }
 
-/** Those that say something about a problem. A device's name and its libraries' keys are private. */
-function describeSettings({
-  deviceName: _deviceName,
-  hiddenLibraries,
-  ...settings
-}: ExportFacts["settings"]) {
-  const listed = Object.entries(settings).map(([name, value]) => `${name} ${value}`);
-  return `Settings: ${[...listed, `libraries left out ${hiddenLibraries.length}`].join(", ")}`;
+/** Each is named here, so that a new setting stays out until someone has decided that it isn't private. */
+function describeSettings(settings: ExportFacts["settings"]) {
+  const names = [
+    "theme",
+    "reduceMotion",
+    "libraryMedium",
+    "volume",
+    "replayGain",
+    "bookSpeed",
+    "bookBackSeconds",
+    "bookForwardSeconds",
+    "showSpeed",
+    "showBackSeconds",
+    "showForwardSeconds",
+    "goBackOnResume",
+    "saved",
+  ] as const;
+  const listed = names.map((name) => `${name} ${settings[name]}`);
+  const leftOut = `libraries left out ${settings.hiddenLibraries.length}`;
+  return `Settings: ${[...listed, leftOut].join(", ")}`;
 }
 
 /**

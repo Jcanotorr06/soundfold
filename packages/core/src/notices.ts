@@ -42,6 +42,8 @@ export type Notice =
         | "up-next-unsaved"
         | "saved-data-damaged"
         | "link-unopened"
+        | "export-unshared"
+        | "export-uncopied"
         | "licences-unreadable";
     }
   /** So many Tracks couldn't be added. */
@@ -95,8 +97,17 @@ interface Entry {
   millisLeft: number | undefined;
 }
 
-/** When several wait, one that says it of all of them takes their place. */
-const isDamage = ({ notice }: Entry) => notice.type.endsWith("-damaged");
+/** When several of these wait, one that says it of all of them takes their place. */
+const damage = new Set<Notice["type"]>([
+  "saved-data-damaged",
+  "places-damaged",
+  "bookmarks-damaged",
+  "up-next-damaged",
+  "favourites-damaged",
+  "playlists-damaged",
+  "plays-damaged",
+]);
+const isDamage = ({ notice }: Entry) => damage.has(notice.type);
 
 const isUndo = ({ type }: Notice) => type === "queue-replaced";
 /** What isn't a failure has its type as its cause, so a second Undo takes the place of the first. */

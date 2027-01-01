@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import { startBookmarks } from "./bookmarks.ts";
+import { kindOfMedium } from "./medium-of-kind.ts";
 import { currentItem, startListening } from "./listening.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import {
@@ -47,8 +48,6 @@ function withSource<S, A>(
 
 /** More than any player loads ahead. */
 const MOST_FORMATS = 10;
-
-const kindOfMedium = { music: "track", audiobook: "book", podcast: "episode" } as const;
 
 const missingSpoken = Effect.fail(new SourceMissing({ source: "books-and-shows" }));
 

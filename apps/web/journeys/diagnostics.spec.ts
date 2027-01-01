@@ -163,6 +163,14 @@ test("the export is shown as it is saved and copied, without private details", a
     expect(copied.replaceAll("\r\n", "\n")).toBe(text);
   }
 
+  // As where the app has no secure address.
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.getByRole("button", { name: "Copy text" }).press("Enter");
+  await expect(page.locator("[aria-live=polite][aria-atomic=true]")).toContainText(
+    "The browser didn't allow copying.",
+  );
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveCount(0);
+
   await page.setViewportSize({ width: 320, height: 640 });
   await enlargeText(page);
   expect(
@@ -215,6 +223,14 @@ test("a page that stops working can be drawn again, and playback carries on", as
 const lostNotice = (page: Page) =>
   page.getByText("What Soundfold saved on this device was damaged.");
 
+const deleteDatabase = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        indexedDB.deleteDatabase("soundfold").addEventListener("success", () => resolve());
+      }),
+  );
+
 /** Saves a Place, and then loses the database while the app is closed, so that it can't save anything more. */
 async function loseDatabase(page: Page) {
   await openShell(page);
@@ -225,12 +241,7 @@ async function loseDatabase(page: Page) {
     route.fulfill({ contentType: "text/html", body: "<title>blank</title>" }),
   );
   await page.goto("/blank");
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        indexedDB.deleteDatabase("soundfold").addEventListener("success", () => resolve());
-      }),
-  );
+  await deleteDatabase(page);
 }
 
 test("a database that the browser lost is filled again, and a lost Place is told once", async ({
@@ -255,4 +266,17 @@ test("nothing is told when the listener clears the site's data", async ({ page }
   await page.evaluate(() => localStorage.clear());
   await openShell(page);
   await expect(lostNotice(page)).toHaveCount(0);
+});
+
+test("a database that the browser lost while the app is open is told at the next save", async ({
+  page,
+}) => {
+  await openShell(page);
+  await playAlbum(page);
+  const pause = page.getByRole("button", { name: "Pause", exact: true }).last();
+  await expect(pause).toBeVisible();
+  await waitUntilSaved(page);
+  await deleteDatabase(page);
+  await pause.click();
+  await expect(lostNotice(page)).toBeVisible();
 });

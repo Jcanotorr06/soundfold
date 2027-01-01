@@ -1846,7 +1846,7 @@ msgstr "The browser couldn't reach Navidrome. Check the address, the server's ce
 msgid "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
 msgstr "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
 
-#: apps/web/src/settings/export-diagnostics.tsx
+#: packages/text/src/index.ts
 msgid "The browser didn't allow copying. Save the file instead."
 msgstr "The browser didn't allow copying. Save the file instead."
 
@@ -1856,12 +1856,12 @@ msgid "The development core could not start."
 msgstr "The development core could not start."
 
 #: packages/text/src/index.ts
+msgid "The diagnostics file couldn't be shared."
+msgstr "The diagnostics file couldn't be shared."
+
+#: packages/text/src/index.ts
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
-
-#: apps/android/src/settings/export-diagnostics.tsx
-msgid "The file couldn't be shared."
-msgstr "The file couldn't be shared."
 
 #: packages/text/src/index.ts
 msgid "The notes couldn't be loaded."

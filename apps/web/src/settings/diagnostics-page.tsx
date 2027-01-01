@@ -60,6 +60,9 @@ export function DiagnosticsPage() {
         <ExportDiagnostics />
         <a
           href={reportAddress(thisApp)}
+          // In this tab, it would stop playback and forget the sign-in.
+          target="_blank"
+          rel="noopener noreferrer"
           className={buttonVariants({ variant: "link", className: "mt-4 px-0" })}
         >
           <Trans>Report a problem</Trans>
