@@ -2,7 +2,7 @@
 
 Soundfold is a single place to listen to the music, audiobooks and podcasts on your own servers. It connects to [Navidrome](https://www.navidrome.org/) for music and [Audiobookshelf](https://www.audiobookshelf.org/) for audiobooks and podcasts, and treats all three as equally important.
 
-> **Status: planning.** There is no app to install yet. The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) sets out what each release will contain.
+> **Status: early.** The apps for Android phone and browser are on [GitHub Releases](https://github.com/Jcanotorr06/soundfold/releases). The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) sets out what each release contains.
 
 ## Why
 

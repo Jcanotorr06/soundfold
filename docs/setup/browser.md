@@ -4,7 +4,7 @@ Connect [Navidrome](https://www.navidrome.org/) for music and [Audiobookshelf](h
 
 ## Serve the app
 
-Download the browser build from [Soundfold releases](https://github.com/Jcanotorr06/soundfold/releases) when it is available. Extract the whole archive. The folder with `index.html` and `assets/` is the folder your web server serves. Soundfold runs as static files and needs no backend of its own.
+Download the browser build, `soundfold-browser-<version>.zip`, from [Soundfold releases](https://github.com/Jcanotorr06/soundfold/releases). Extract the whole archive. The folder with `index.html` and `assets/` is the folder your web server serves. Soundfold runs as static files and needs no backend of its own.
 
 For use on one computer, open `http://localhost:5173` after starting a local web server. For use from other devices, give Soundfold its own HTTPS hostname, such as `https://soundfold.example.com`. Serve the build at the root of that hostname. Configure your host to serve existing files as they are and to send `index.html` for app routes like `/settings/about`, keeping the requested URL. This lets a saved link open and lets you reload a page inside Soundfold.
 
