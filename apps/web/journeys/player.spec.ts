@@ -15,7 +15,7 @@ import {
 } from "./player-page.ts";
 import { wavesIn } from "./recorded-sound.ts";
 import { recordOutput } from "./record-output.ts";
-import { followAddress } from "./signed-in-shell.ts";
+import { followAddress, sourceCard } from "./signed-in-shell.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -393,7 +393,7 @@ test("a Book plays on when the server has ended the session that its files came 
     );
   });
   await page.goto("/player-development/");
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await followAddress(page, "/player-development?title=Night+Tide");
