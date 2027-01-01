@@ -3,7 +3,38 @@
 Downloads are on Android phone only in v1.
 
 - **What to Download.** Offer individual Tracks, albums, playlists, full Books and individual Episodes that the Source holds. Download from the item's page or the player's more menu. An album or playlist Download takes the Tracks listed when the listener starts it. Keep the original audio, and a Track's lyrics with it. A Track the phone [can't play as it is](playback-engines.md#original-or-converted-audio) is Downloaded converted. Such a Book or Episode only streams, and its page says why it can't be Downloaded. A Book is available offline when all its audio files are ready.
-- **Network.** Downloads can continue in the Android background. Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.
+- **Network.** Downloads [continue in the background](#in-the-background). Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.
 - **Automatic Downloads.** Downloads start in manual mode. The listener can opt in per Show. Check opted-in Shows in the background when the network allows, and Download Episodes published after opt-in once the Source has Fetched them. Older Episodes can be Downloaded on request. Remove an automatic Download when the listener finishes the Episode. Keep unfinished Episodes and manual Downloads until the listener removes them, unless the Source confirms that the audio is gone.
 - **Storage.** Use private app storage with a configurable limit of 10 GB by default. If a Download would exceed the limit or Android reports low storage, pause it and show what needs to be freed. Freeing space or increasing the limit lets pending Downloads continue. Display how much space Downloads use in Settings. [Stalled and failed Downloads](failures-and-diagnostics.md#a-download-stalls) each show a state.
 - **While a Source is unreachable.** Keep cached Library results visible, mark playable Downloads, and keep the **Downloaded** filter one tap away in each Library. A failed refresh keeps the Downloads. If playback reaches an unavailable Track or Episode in the Queue or Up Next, stop there, preserve the order, and offer to jump to the next Downloaded entry when there is one.
+
+## In the background
+
+[Our own Kotlin](adr/0017-own-kotlin-moves-downloads.md) moves the files, in the way that Android allows at that moment:
+
+| | Android 14 and later | Android 10 to 13 |
+| --- | --- | --- |
+| Started while the app is open | Goes on with the screen locked and the app closed, for hours | The same |
+| Started by a check while the app is closed | In turns of about 10 minutes | The same on 12 and 13. As long as it takes on 10 and 11 |
+| After the allowed network was gone | Carries on once it is back | The same. On 12 and 13 in turns of about 10 minutes, until the app is opened |
+| After Android killed the app | Android starts the app again, which carries on | The same |
+| After the listener's **Force stop** | Nothing happens until they open the app, which then carries on | The same |
+
+- **Carrying on** means from the last byte that arrived. Navidrome and Audiobookshelf both allow it for original files, and say when a file has changed, which then begins again. Navidrome can't do it the first time it converts a Track, so that begins again too.
+- **Only on an allowed network.** When Wi-Fi goes and cellular isn't allowed, the transfer stops at once, also when music keeps the app running.
+- **Notification.** While Downloads that began in the open app are under way, one silent notification shows "Downloading 3 of 12" and a progress bar. It names no titles, because it can show on the lock screen. A tap opens Soundfold. Downloads that a check began have none, except on Android 10 and 11, where the service needs it.
+- **Permission.** From Android 13, showing it needs the listener's permission. Ask once, at the first Download, and start that Download without waiting for the answer. Without the permission everything works the same, and Android still lists Soundfold among its active apps.
+- **Checks while the app is closed** start the app without a screen, for a few minutes at most. Android decides when: never sooner than the interval that Soundfold asks for, later while the phone sleeps, and less often for apps that are rarely opened. A check can begin a Download. After a **Force stop**, none runs until the app is opened.
+
+Measured on January 1, 2027, on emulators with Android 10 and 17, with the screen locked, on battery and in deep sleep:
+
+| | Android 10 | Android 17 |
+| --- | --- | --- |
+| 65 minutes for one file | Still running | Still running |
+| App killed partway | Running again after 2 seconds, from the same byte | The same |
+| Wi-Fi gone for 45 seconds, cellular there | Nothing over cellular, then from the same byte | The same |
+| Check with the app closed, which began a transfer | Yes | Yes |
+
+Android 12 and 13 weren't tried. What the table says about them follows from Android's documentation.
+
+The same on the Pixel 9, with and without music, and how often checks run overnight, is still to be measured. [Measuring](measuring.md#downloads-in-the-background) says how.

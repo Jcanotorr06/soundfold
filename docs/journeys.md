@@ -97,6 +97,13 @@ pnpm --filter @soundfold/tools emulator:remove soundfold-avd-ABC123
 
 The command stops the emulator with that name if it is running and removes the temporary AVD and its log. Keep the name to remove the temporary files if startup fails.
 
+Google's Android 10 image gives each app only 16 MB of memory, far less than a phone does, and the player can then fail. Before running anything that plays there, raise it:
+
+```sh
+adb root
+adb shell "setprop dalvik.vm.heapgrowthlimit 192m; stop; start"
+```
+
 ### Cover light
 
 Run the Android journey command with `EXPO_PUBLIC_COVER_LIGHT=1` to build a screen lit by made-up covers and run its journey too. Open `soundfold://cover-light` to see it. To measure how smoothly the phone draws it, leave it open and run `pnpm --filter @soundfold/tools measure:android-frames 20`.

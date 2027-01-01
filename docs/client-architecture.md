@@ -39,7 +39,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 [One running core](adr/0011-one-shared-running-core.md) does the listening on every client: it follows the rules in [Listening](listening.md) and holds [edits](library-data.md#edits) until a server accepts them. It has no React in it.
 
 - **What an app can do with it.** Read the current state and send commands such as "play this Book". Both are grouped by area: player, library, search, home, playlists, Downloads, Sources, settings and notices. The state is published through [Zustand](code-rules.md#state-and-react), and each app adds thin React hooks, so that a screen redraws only when something it reads has changed. Screens never use a player, a server or storage directly.
-- **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open. On Android it can count on running in the background only while a foreground service is on, as it is during playback. Without one, its timers stopped soon after the screen locked and carried on when the app came back. With one, timers, requests, retries and time limits kept working through 10 minutes of deep sleep. These results are from the Pixel 9 and from emulators with Android 10 and 17.
+- **When it runs.** It starts with the app, not with a screen, so that Android Auto and background work need no screen open. On Android it can count on running in the background only while a foreground service is on, as it is during playback. Without one, its timers stopped soon after the screen locked and carried on when the app came back. With one, timers, requests, retries and time limits kept working through 10 minutes of deep sleep. These results are from the Pixel 9 and from emulators with Android 10 and 17. Jobs for [Downloads](downloads.md#in-the-background) keep it running in the same way for as long as Android allows them.
 - **Notices and settings start on their own.** Notices need nothing else, so the strip can still say that the rest of the core didn't start. Settings need only Storage, and are read before the first screen is drawn, so that the app opens in the listener's theme.
 - **One at a time.** It is the only user of a device's stored data. In the browser, a second tab says that Soundfold is open in another tab and offers **Use it here**, which pauses the first tab and takes over. That tab only reads the settings, to follow the listener's theme. Stopping the core pauses its player. A tab knows whose turn it is from a [web lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and every write also checks it inside the database, because a tab can be taken over before it notices. A new tab gives the browser up to 200 ms to finish releasing a closed tab's lock before it offers **Use it here**.
 
@@ -57,7 +57,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Run mark | The core, in Storage. The browser app keeps its own | Whether the app is in use, for the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
 | Cover store | Each client | Fetching the images of covers, keeping them on the device, and giving each one a local address that a screen can show and read colors from |
 | Secure storage | Each client, as set out in [Connecting Sources](connecting-sources.md#signing-in) | Credentials only |
-| Downloader | `apps/android`, phone only | Moving files in the background and reporting space used. The core decides what to Download and when |
+| Downloader | `apps/android`, phone only | Moving one file at a time for each request, also [in the background](downloads.md#in-the-background), carrying on from where it stopped, and reporting progress and space used. The core says how much is left, so that the system keeps the app running or starts it again, and decides what to Download, when, and whether to try again |
 
 Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
@@ -92,7 +92,7 @@ The browser development server exposes `/core-development`. On Android, open `so
 
 ### Native code
 
-Soundfold's Kotlin is a local Expo module in `apps/android/modules/`, because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand. `apps/android/plugins` holds the changes that the generated project needs, such as those that let it build from a long path or one with a space on Windows.
+Soundfold's Kotlin is in two local Expo modules in `apps/android/modules/`, one for playback and one for [Downloads](adr/0017-own-kotlin-moves-downloads.md), because only that app uses it. The library patch is in `patches/` at the repo root, managed by pnpm. Expo generates the rest of the native project, which is never committed or edited by hand. `apps/android/plugins` holds the changes that the generated project needs, such as those that let it build from a long path or one with a space on Windows.
 
 ### Tools
 
