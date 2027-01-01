@@ -62,7 +62,6 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
           >
             {factsWith(lengthText(durationSeconds)).join(" · ")}
           </Text>
-          <DownloadProgress item={item} />
           <View className="mt-6 flex-row flex-wrap items-center gap-2">
             {tracks.length > 0 && (
               <PlayButtons
@@ -87,6 +86,7 @@ function ShownAlbum({ album, tracks, discs, durationSeconds }: AlbumWithTracks) 
               )}
             </View>
           </View>
+          <DownloadProgress item={item} />
         </>
       }
     >

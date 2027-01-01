@@ -74,7 +74,7 @@ interface Device {
 
 const makeDevice = Effect.gen(function* () {
   const storage = yield* makePretendStorage;
-  const { downloader, fixture } = yield* makePretendDownloader(100, 1000);
+  const { downloader, fixture } = yield* makePretendDownloader(100, 1_000_000);
   const answer = Effect.suspend(() =>
     device.sourceProblem
       ? Effect.fail(new SourceFailure({ reason: device.sourceProblem }))
@@ -359,6 +359,41 @@ it.effect("goes on with the rest of an album when one Track fails", () =>
   }),
 );
 
+it.effect("stops when the phone is full, until the app is opened again", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(
+      (move) => move,
+      () => Effect.fail(new DownloadFailure({ reason: "space" })),
+    );
+    yield* app.downloads.add(album, ["one", "two", "three", "four"]);
+    yield* TestClock.adjust("1 hour");
+    expect(device.transfers).toEqual(["track-one", "track-two"]);
+    expect(device.keptRunning.at(-1)).toBe("off");
+    yield* app.downloads.setForeground(true);
+    yield* settle;
+    expect(app.downloads.progress(album)).toEqual({ finished: 4, total: 4 });
+  }),
+);
+
+it.effect("plays at once when an earlier run left many files to remove", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* settle;
+    const { downloader } = device;
+    device.downloader = { ...downloader, remove: () => Effect.never };
+    yield* app.kill;
+    const removing = yield* openApp(device);
+    yield* Effect.forkDetach(removing.downloads.remove(album));
+    yield* settle;
+    yield* Effect.forkDetach(removing.kill);
+    const later = yield* openApp(device);
+    yield* later.core.commands.player.playTracks(tracks, 0);
+    expect(later.played).toEqual(["https://music.test/one"]);
+  }),
+);
+
 it.effect("doesn't save the whole list again for each Track of a long playlist", () =>
   Effect.gen(function* () {
     const device = yield* makeDevice;
@@ -372,12 +407,12 @@ it.effect("doesn't save the whole list again for each Track of a long playlist",
           return storage.write(changes);
         }),
     };
-    // The pretend phone is full after ten files.
     const ids = Array.from({ length: 2000 }, (_, index) => `track-of-a-long-playlist-${index}`);
     const app = yield* openApp(device);
     yield* app.downloads.add(playlist, ids);
     while (device.transfers.length < ids.length) yield* settle;
     expect(saved).toBeLessThan(500_000);
+    expect(app.downloads.progress(playlist)).toEqual({ finished: 2000, total: 2000 });
   }),
 );
 
@@ -414,7 +449,13 @@ it.effect("leaves no broken Download and no unknown file when it is killed after
       yield* Effect.forkDetach(
         Effect.andThen(
           app.add("one"),
-          Effect.andThen(app.add("two"), Effect.andThen(settle, app.remove("one"))),
+          Effect.gen(function* () {
+            yield* app.downloads.add(album, ["two", "three", "four"]);
+            yield* app.downloads.add(playlist, ["four", "five"]);
+            yield* settle;
+            yield* app.downloads.remove(album);
+            yield* app.remove("one");
+          }),
         ),
       );
       yield* TestClock.adjust("1 second");

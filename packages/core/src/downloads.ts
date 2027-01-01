@@ -160,11 +160,15 @@ export const startDownloads = Effect.fnUntraced(function* (
 
   const stateOf = (id: string, { url }: Entry): DownloadState =>
     url ? "downloaded" : id === movingId && hasArrived ? "under-way" : "waiting";
-  const publish = () =>
+  /** What `progress` counted since the last change. */
+  const counted = new Map<string, { readonly finished: number; readonly total: number }>();
+  const publish = () => {
+    counted.clear();
     store.setState({
       tracks: new Map(Array.from(open?.entries ?? [], ([id, entry]) => [id, stateOf(id, entry)])),
       downloads: open?.downloads ?? new Map(),
     });
+  };
 
   const save = (owner: SourceDetails, downloads: ReadonlyMap<string, Download>) =>
     storage.write([
@@ -203,7 +207,21 @@ export const startDownloads = Effect.fnUntraced(function* (
       ),
   );
 
-  /** Reads what was saved, and removes the files that nothing there asks for. */
+  /** Removes the files that no Download needs. Another change can come between two of them. */
+  const clean = (owner: SourceDetails, ids: ReadonlyArray<string>) =>
+    Effect.forEach(
+      ids,
+      (id) =>
+        editing.withPermit(
+          Effect.suspend(() =>
+            // It may have been Downloaded again, or belong to another account by now.
+            open?.owner === owner && !open.entries.has(id) ? forget(owner, id) : Effect.void,
+          ),
+        ),
+      { discard: true },
+    );
+
+  /** Reads what was saved, and finds the files that nothing there asks for. */
   const read = Effect.fnUntraced(function* (owner: SourceDetails) {
     const files = yield* findFiles;
     const stored = yield* storage.read(keyFor(owner));
@@ -226,8 +244,8 @@ export const startDownloads = Effect.fnUntraced(function* (
       const url = files.get(id);
       entries.set(id, { id, attempts: 0, isSetAside: false, ...(url && { url }) });
     }
-    for (const id of files.keys()) if (!entries.has(id)) yield* forget(owner, id);
-    return { owner, downloads, entries };
+    const leftOver = Array.from(files.keys()).filter((id) => !entries.has(id));
+    return { now: { owner, downloads, entries }, leftOver };
   });
 
   /** Removes all files, unless an account still has Downloads. */
@@ -320,9 +338,13 @@ export const startDownloads = Effect.fnUntraced(function* (
       return wait;
     }
     sourceWait = 1000;
+    if (failure.reason === "space") {
+      // The others don't fit either.
+      for (const other of pending()) other.isSetAside = true;
+      return 0;
+    }
     entry.attempts += 1;
-    entry.isSetAside =
-      entry.attempts >= MOST_ATTEMPTS || failure.reason === "missing" || failure.reason === "space";
+    entry.isSetAside = entry.attempts >= MOST_ATTEMPTS || failure.reason === "missing";
     return entry.isSetAside ? 0 : 1000 * 2 ** (entry.attempts - 1);
   });
 
@@ -360,11 +382,15 @@ export const startDownloads = Effect.fnUntraced(function* (
           Effect.as(logProblem("downloads.read", { error }), undefined),
         ),
       );
-    open = opening;
+    open = opening?.now;
     publish();
     yield* Deferred.succeed(opened, undefined);
     if (!owner || !opening) return yield* stopRunning;
-    return yield* moveAll(owner);
+    // Playback doesn't wait for this, because a long playlist can leave thousands of files.
+    return yield* Effect.all([clean(owner, opening.leftOver), moveAll(owner)], {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   yield* accountChangesOf({
@@ -436,30 +462,21 @@ export const startDownloads = Effect.fnUntraced(function* (
       ),
     );
 
-  /** Removes the files that no Download needs. Another change can come between two of them. */
-  const clean = (owner: SourceDetails, ids: ReadonlyArray<string>) =>
-    Effect.forEach(
-      ids,
-      (id) =>
-        editing.withPermit(
-          Effect.suspend(() =>
-            // It may have been Downloaded again, or belong to another account by now.
-            open?.owner === owner && !open.entries.has(id) ? forget(owner, id) : Effect.void,
-          ),
-        ),
-      { discard: true },
-    );
-
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
-    /** How many of its Tracks are on the device, or nothing without a Download of its own. */
+    /**
+     * How many of its Tracks are on the device, or nothing without a Download of its own. It is the same
+     * object until something changes.
+     */
     progress: (item: DownloadItem) => {
+      const name = nameOf(item);
       const { tracks, downloads } = store.getState();
-      const download = downloads.get(nameOf(item));
-      if (!download) return undefined;
-      const { trackIds } = download;
-      const here = trackIds.filter((id) => tracks.get(id) === "downloaded");
-      return { finished: here.length, total: trackIds.length };
+      const trackIds = downloads.get(name)?.trackIds;
+      if (!trackIds) return undefined;
+      const here = () => trackIds.filter((id) => tracks.get(id) === "downloaded").length;
+      const progress = counted.get(name) ?? { finished: here(), total: trackIds.length };
+      counted.set(name, progress);
+      return progress;
     },
     /** The file of a Track, once all of it is on the device. */
     find: Effect.fnUntraced(function* (trackId: string) {
@@ -478,11 +495,10 @@ export const startDownloads = Effect.fnUntraced(function* (
           const { owner, entries } = now;
           const name = nameOf({ kind, id });
           if (now.downloads.has(name) || trackIds.length === 0) return;
-          // A playlist can have a Track more than once.
-          const download = { kind, id, trackIds: Array.from(new Set(trackIds)) };
+          const download = { kind, id, trackIds };
           const downloads = new Map(now.downloads).set(name, download);
           yield* save(owner, downloads);
-          for (const trackId of download.trackIds)
+          for (const trackId of trackIds)
             if (!entries.has(trackId))
               entries.set(trackId, { id: trackId, attempts: 0, isSetAside: false });
           open = { owner, downloads, entries };

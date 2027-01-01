@@ -3,6 +3,7 @@ import type { DownloadItem, DownloadState, RunningDownloads, Track } from "@soun
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
+import { useMusicLibrary } from "../library/use-music-library.ts";
 import { useCommand } from "../use-command.ts";
 
 export const DownloadsContext = createContext<RunningDownloads | undefined>(undefined);
@@ -36,33 +37,39 @@ export function useDownloadWords(trackId: string) {
 /** How much of an album or a playlist is on the phone, or nothing without a Download of its own. */
 export function useDownloadProgress(item: DownloadItem) {
   const downloads = useContext(DownloadsContext);
-  const subscribe = downloads?.state.subscribe ?? emptySubscribe;
-  const finished = useSyncExternalStore(subscribe, () => downloads?.progress(item)?.finished);
-  const total = useSyncExternalStore(subscribe, () => downloads?.progress(item)?.total);
-  return finished === undefined || total === undefined ? undefined : { finished, total };
+  return useSyncExternalStore(downloads?.state.subscribe ?? emptySubscribe, () =>
+    downloads?.progress(item),
+  );
 }
 
 /**
- * What the menu and the page of something with Tracks have for its Download. Its Tracks are looked up once
- * it is chosen.
+ * What can be done with the Download of something with Tracks. They are looked up once `add` is called.
+ * Until the whole library has arrived the first time, an album or a playlist can lack some of its Tracks.
  */
-export function useDownloadMenu() {
-  const { t } = useLingui();
+export function useDownloadActions() {
   const run = useCommand();
   const downloads = useContext(DownloadsContext);
-  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>) => {
-    if (!downloads) return [];
-    const add = () =>
-      run(
-        downloads.add(
-          item,
-          tracks().map(({ id }) => id),
-        ),
-      );
-    return [
-      downloads.progress(item)
-        ? { name: t`Remove Download`, onPress: () => void run(downloads.remove(item)) }
-        : { name: t`Download`, onPress: () => void add() },
-    ] satisfies ReadonlyArray<MenuItem>;
+  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
+  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>) =>
+    downloads && {
+      canAdd: isWhole === true || item.kind === "track",
+      add: () => {
+        const ids = tracks().map(({ id }) => id);
+        void run(downloads.add(item, ids));
+      },
+      remove: () => void run(downloads.remove(item)),
+    };
+}
+
+/** What a menu has for the Download of a Track, an album or a playlist, once it opens. */
+export function useDownloadMenu() {
+  const { t } = useLingui();
+  const downloads = useContext(DownloadsContext);
+  const actionsOf = useDownloadActions();
+  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>): ReadonlyArray<MenuItem> => {
+    const actions = actionsOf(item, tracks);
+    if (!actions) return [];
+    if (downloads?.progress(item)) return [{ name: t`Remove Download`, onPress: actions.remove }];
+    return actions.canAdd ? [{ name: t`Download`, onPress: actions.add }] : [];
   };
 }

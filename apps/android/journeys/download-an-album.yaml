@@ -21,9 +21,9 @@ name: Downloads an album and a playlist, finds both after a restart, and removes
 - waitForAnimationToEnd
 - takeScreenshot: album-not-downloaded
 - tapOn: ^Download$
-- extendedWaitUntil:
-    visible: ^Downloaded$
-    timeout: 20000
+- scrollUntilVisible:
+    element: ^Downloaded$
+    centerElement: true
 - assertVisible: ^Remove Download$
 - takeScreenshot: album-downloaded
 - scrollUntilVisible:

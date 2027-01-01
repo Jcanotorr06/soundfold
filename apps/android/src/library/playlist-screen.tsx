@@ -80,7 +80,6 @@ function ShownPlaylist({
                     {factsWith(lengthText(durationSeconds)).join(" · ")}
                   </Text>
                 )}
-                <DownloadProgress item={item} />
                 {(tracks.length > 0 || hasDownload) && (
                   <View className="mt-6 flex-row flex-wrap items-center gap-2">
                     {tracks.length > 0 && (
@@ -104,7 +103,8 @@ function ShownPlaylist({
                       />
                     )}
                   </View>
-                )}{" "}
+                )}
+                <DownloadProgress item={item} />
               </>
             }
           />
