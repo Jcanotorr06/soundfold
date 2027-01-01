@@ -37,7 +37,7 @@ import {
   dismiss,
 } from "./audiobookshelf-library.ts";
 import { type Ask, coverPath } from "./audiobookshelf-lists.ts";
-import { resolveSpoken } from "./audiobookshelf-playback.ts";
+import { resolveOriginals, resolveSpoken } from "./audiobookshelf-playback.ts";
 import { readEpisodeNotes, readShows, readShowsForHome } from "./audiobookshelf-shows.ts";
 import { audiobookshelfUpNext } from "./audiobookshelf-up-next.ts";
 import { followServerClock } from "./server-clock.ts";
@@ -306,6 +306,13 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
       ask,
       Effect.map(signedIn, ({ current }) => current),
     ),
+    resolveOriginals: resolveOriginals(
+      ask,
+      Effect.map(signedIn, ({ current, token }) => ({
+        address: current.address,
+        headers: bearer(token),
+      })),
+    ),
     // Pictures need no sign-in, so an address holds none.
     resolveCover: (coverId) =>
       Effect.flatMap(signedIn, ({ current }) => {
@@ -411,5 +418,6 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
       | "changeUpNext"
       | "resolveCover"
       | "resolveSpoken"
+      | "resolveOriginals"
     >;
 });

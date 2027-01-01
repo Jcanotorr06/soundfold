@@ -79,7 +79,8 @@ interface Jumps {
 async function measureJumps({ name, request, sweep, places, fileSeconds }: Jumps) {
   const [resume = 0, ...others] = places;
   await open({ ...request, at: String(resume), paused: "1" });
-  await untilState("PAUSED", 30);
+  // Moving three hours onto an emulator takes a while.
+  await untilState("PAUSED", 60);
   const recording = await record(6 + places.length * 6, async () => {
     await listen();
     for (const place of others) {
@@ -104,50 +105,60 @@ async function measureJumps({ name, request, sweep, places, fileSeconds }: Jumps
   }
 }
 
-/** Compares what is heard after a jump with the original. */
-export async function measureSeeking() {
+/**
+ * Compares what is heard after a jump with the original. With `downloaded`, the MP3 files are on the phone,
+ * and the others are left out.
+ */
+export async function measureSeeking(downloaded: boolean) {
   await requireUnlocked();
+  const from = downloaded ? ", Downloaded" : "";
+  const place = downloaded ? { downloaded: "1" } : {};
   // Making it takes the longest, so the others are measured meanwhile.
   const making = threeHourBook();
   console.log("| Book | How | To | From the reference |");
   console.log("| --- | --- | --- | --- |");
-  await measureJumps({
-    name: "AAC, original",
-    request: { title: "Brass Key" },
-    sweep: FIXTURE_SWEEP,
-    places: [40, 12, 50],
-    fileSeconds: 60,
-  });
-  await measureJumps({
-    name: "ALAC, converted",
-    request: { title: "Copper Bell" },
-    sweep: FIXTURE_SWEEP,
-    places: [200, 250, 20],
-    fileSeconds: 300,
-  });
-  await measureJumps({
-    name: "12-minute VBR MP3",
-    request: { title: "A Long Séjour" },
-    sweep: FIXTURE_SWEEP,
-    places: [605, 125, 336, 46],
-    fileSeconds: FIXTURE_SECONDS,
-  });
-  await withFiles({ "short.mpeg": await fixtureBook() }, (address) =>
-    measureJumps({
-      name: "Two VBR MP3 files",
+  if (!downloaded) {
+    await measureJumps({
+      name: "AAC, original",
+      request: { title: "Brass Key" },
+      sweep: FIXTURE_SWEEP,
+      places: [40, 12, 50],
+      fileSeconds: 60,
+    });
+    await measureJumps({
+      name: "ALAC, converted",
+      request: { title: "Copper Bell" },
+      sweep: FIXTURE_SWEEP,
+      places: [200, 250, 20],
+      fileSeconds: 300,
+    });
+  }
+  await withFiles({ "short.mpeg": await fixtureBook() }, async (address) => {
+    await measureJumps({
+      name: `12-minute VBR MP3${from}`,
+      request: downloaded
+        ? { ...place, book: `${address}/short.mpeg`, duration: String(FIXTURE_SECONDS) }
+        : { title: "A Long Séjour" },
+      sweep: FIXTURE_SWEEP,
+      places: [605, 125, 336, 46],
+      fileSeconds: FIXTURE_SECONDS,
+    });
+    await measureJumps({
+      name: `Two VBR MP3 files${from}`,
       request: {
+        ...place,
         book: `${address}/short.mpeg|${address}/short.mpeg`,
         duration: `${FIXTURE_SECONDS}|${FIXTURE_SECONDS}`,
       },
       sweep: FIXTURE_SWEEP,
       places: [FIXTURE_SECONDS + 336, 125, FIXTURE_SECONDS + 46],
       fileSeconds: FIXTURE_SECONDS,
-    }),
-  );
+    });
+  });
   await withFiles({ "long.mpeg": await making }, (address) =>
     measureJumps({
-      name: "Three-hour VBR MP3",
-      request: { book: `${address}/long.mpeg`, duration: String(THREE_HOURS) },
+      name: `Three-hour VBR MP3${from}`,
+      request: { ...place, book: `${address}/long.mpeg`, duration: String(THREE_HOURS) },
       sweep: LONG_SWEEP,
       places: [5405, 10_405, 1505],
       fileSeconds: THREE_HOURS,

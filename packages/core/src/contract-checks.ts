@@ -1074,6 +1074,8 @@ export function checkBooksAndShowsSource(input: {
       const item = { kind: "book", id: book.id } as const;
       const media = yield* source.resolveSpoken(item, []);
       yield* check(media.files.length > 1, "resolve-all-parts-of-fixture-book");
+      const originals = yield* source.resolveOriginals(item);
+      yield* check(originals.files.length === book.parts?.length, "resolve-originals-of-book");
       yield* checkSpokenProgress(source, item, book.durationSeconds);
       const { id, showId } = episode;
       const heard = { kind: "episode", id, showId } as const;

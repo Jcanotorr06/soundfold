@@ -20,7 +20,7 @@ import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { useMotion } from "../device-settings.ts";
-import { useDownloadMenu } from "../downloads/use-downloads.ts";
+import { useDownloadMenu, useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { EpisodeNotes } from "../library/episode-notes.tsx";
 import { useAddToUpNext } from "../library/add-to-up-next.tsx";
 import { UpNextList } from "../library/up-next-list.tsx";
@@ -83,6 +83,7 @@ export function PlayerScreen() {
   const goToArtist = useGoToArtist("player");
   const goToBook = useGoToBook("player");
   const download = useDownloadMenu();
+  const downloadSpoken = useSpokenDownloadMenu();
   const goToAuthor = useGoToAuthor("player");
   const goToShow = useGoToShow("player");
   const addToUpNext = useAddToUpNext();
@@ -128,7 +129,12 @@ export function PlayerScreen() {
             {book && (
               <WithMenu
                 name={book.title}
-                items={() => [...completion, goToBook(book.id), ...goToAuthor(book.authors)]}
+                items={() => [
+                  ...completion,
+                  goToBook(book.id),
+                  ...goToAuthor(book.authors),
+                  ...downloadSpoken(book),
+                ]}
                 className=""
               />
             )}
@@ -139,6 +145,7 @@ export function PlayerScreen() {
                   ...addToUpNext(episode),
                   ...episodeCompletion(episode.id, isEpisodeFinished),
                   goToShow(episode.showId),
+                  ...downloadSpoken(episode),
                 ]}
                 className=""
               />

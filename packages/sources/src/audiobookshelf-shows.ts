@@ -5,10 +5,12 @@ import * as Stream from "effect/Stream";
 
 import {
   type Ask,
+  AudioFormat,
   changedItems,
   coverIdOf,
   decode,
   everyLibrary,
+  formatsOf,
   itemsInFull,
   librariesOf,
   libraryPath,
@@ -46,7 +48,10 @@ const RawEpisode = Schema.Struct({
   publishedAt: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
   addedAt: Schema.Finite,
   duration: Schema.Finite,
-  audioFile: Schema.Struct({ metadata: Schema.Struct({ filename: Schema.String }) }),
+  audioFile: Schema.Struct({
+    metadata: Schema.Struct({ filename: Schema.String }),
+    ...AudioFormat.fields,
+  }),
 });
 const Recent = Schema.Struct({ episodes: list });
 const RecentEpisode = Schema.Struct({
@@ -74,6 +79,7 @@ const toEpisode = (
   addedAt,
   ...(typeof publishedAt === "number" ? { publishedAt } : {}),
   durationSeconds: duration,
+  formats: formatsOf([audioFile]),
 });
 
 /** With the notes of every Episode, a Show can be megabytes, so each is asked for on its own. */
@@ -122,7 +128,14 @@ export const readShows =
         // A scan can save a Show's date before its new Episodes, so they are counted too.
         isUnchanged: ({ id, updatedAt, media }) => {
           const show = known(id);
-          return show?.updatedAt === updatedAt && show.episodeCount === media.numEpisodes;
+          // One from an older app lacks their formats. An Episode that can't be read keeps lacking them.
+          const hasFormats =
+            show?.episodes.length === 0 || show?.episodes.some(({ formats }) => formats);
+          return (
+            hasFormats === true &&
+            show?.updatedAt === updatedAt &&
+            show.episodeCount === media.numEpisodes
+          );
         },
         readDetails: readDetails(known),
         atOnce: DETAILED,

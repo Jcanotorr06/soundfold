@@ -34,7 +34,7 @@ adb shell "am start -a android.intent.action.VIEW -d 'soundfold://player-develop
 
 A new number for `run` starts again. `album` takes several titles with `%7C` between them. `gain=track` uses each Track's own gain, `index` and `at` choose the Track and the second to start from, and `paused=1` only loads it.
 
-For a Book or an Episode, give its `title` instead of `album`. Or give the address of an MP3 as `book` and its length in seconds as `duration`; several with `%7C` between them are one Book. `at` and `paused` work here too, `speed` sets the speed, and `back` and `forward` set the skip lengths in seconds. With none of the three, `seek=<seconds>` and `speed=<number>` change what plays.
+For a Book or an Episode, give its `title` instead of `album`. Or give the address of an MP3 as `book` and its length in seconds as `duration`; several with `%7C` between them are one Book. `downloaded=1` moves those files onto the phone first, and plays them from there. `at` and `paused` work here too, `speed` sets the speed, and `back` and `forward` set the skip lengths in seconds. With none of the three, `seek=<seconds>` and `speed=<number>` change what plays.
 
 With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Android 13 or later on the phone, run `pnpm --filter @soundfold/tools measure:android` with one of these:
 
@@ -44,7 +44,7 @@ With `adb` and [scrcpy](https://github.com/Genymobile/scrcpy) on PATH, and Andro
 | `cut 60` | What the lock screen is told while the connection is cut for that many seconds during playback, and after it returns. Try less and more than 2 minutes |
 | `cut-before-start 20` | The same, with the connection cut before the first sound. Add `silent` to either one for a server that takes requests and never answers, as when it is out of reach |
 | `cold-start` | Whether Play on a headset, after Android closed the app, looks for a newer Place before any sound |
-| `seeking` | How far from the original a Book resumes and jumps: AAC, ALAC that Audiobookshelf converts, a 12-minute MP3, two MP3 files as one Book, and a three-hour MP3 |
+| `seeking` | How far from the original a Book resumes and jumps: AAC, ALAC that Audiobookshelf converts, a 12-minute MP3, two MP3 files as one Book, and a three-hour MP3. With `seeking downloaded`, it first moves the MP3 files onto the phone, and plays them from there |
 | `speeds` | How fast and how high a rising tone sounds at 0.5× to 3×, and that music after it plays at normal speed, also after a restart |
 | `skips` | How far the buttons of a headset move a Book, with the screen locked |
 | `interruption` | How loud music and a Book are while a notification sounds. Turn off Do Not Disturb first |

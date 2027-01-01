@@ -1,4 +1,4 @@
-import { SourceFailure, type SourceEffect } from "@soundfold/core";
+import { type Book, SourceFailure, type SourceEffect } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -16,6 +16,17 @@ export type Ask = (
 
 export const text = Schema.optionalKey(Schema.NullOr(Schema.String));
 export const list = Schema.Array(Schema.Unknown);
+
+/** What the server says about one file, as far as it tells whether a device can play it. */
+export const AudioFormat = Schema.Struct({ mimeType: text, codec: text });
+/** Each kind of audio once, because a Book can have hundreds of files. */
+export function formatsOf(files: ReadonlyArray<typeof AudioFormat.Type>): Book["formats"] & object {
+  const formats = files.map(({ mimeType, codec }) => ({
+    ...(mimeType ? { contentType: mimeType } : {}),
+    ...(codec ? { codec } : {}),
+  }));
+  return Array.from(new Map(formats.map((format) => [JSON.stringify(format), format])).values());
+}
 
 const Libraries = Schema.Struct({
   libraries: Schema.Array(

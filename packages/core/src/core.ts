@@ -49,6 +49,9 @@ function withSource<S, A>(
     : Effect.fail(new SourceMissing({ source: kind }));
 }
 
+/** How much the length of a Book's file can differ between two times that the server is asked. */
+const SAME_LENGTH_SECONDS = 1;
+
 /** More than any player loads ahead. */
 const MOST_FORMATS = 10;
 
@@ -158,29 +161,46 @@ export const startCore = Effect.gen(function* () {
     );
   /** What was last found to play for each item that was loaded lately, as the type of its file. */
   const formats = new Map<string, string>();
-  const findDownload = ({ id, medium }: PlaybackItem) =>
-    medium === "music" && musicOnDevice?.downloads
-      ? musicOnDevice.downloads.find(id)
-      : Effect.undefined;
-  /** From this device if it is there, without asking the server anything. */
-  const resolveTrack = Effect.fnUntraced(function* (item: PlaybackItem) {
-    const file = yield* findDownload(item);
-    const { id, durationSeconds } = item;
-    return file
-      ? ({ files: [{ ...file, durationSeconds }] } satisfies PlaybackMedia)
-      : yield* withSource(music, "music", (source) => source.resolveTrack(id, capabilities));
+  const findDownload = Effect.fnUntraced(function* (item: PlaybackItem) {
+    const { id, medium, parts, durationSeconds } = item;
+    const downloads = medium === "music" ? musicOnDevice?.downloads : spokenOnDevice?.downloads;
+    const files = yield* downloads?.find({ kind: kindOfMedium[medium], id }) ?? Effect.undefined;
+    if (!files) return undefined;
+    const lengths = parts ?? [durationSeconds];
+    const isSameBook =
+      files.length === lengths.length &&
+      files.every(
+        (file, index) =>
+          Math.abs((file.durationSeconds ?? 0) - (lengths[index] ?? 0)) < SAME_LENGTH_SECONDS ||
+          file.durationSeconds === undefined,
+      );
+    // The server has other files for the Book by now, where its Chapters and Places are elsewhere.
+    if (medium === "audiobook" && !isSameBook) return undefined;
+    const withLength = (file: (typeof files)[number], index: number) => ({
+      ...file,
+      durationSeconds: lengths[index] ?? durationSeconds,
+    });
+    const [first, ...others] = files;
+    return {
+      files: [withLength(first, 0), ...others.map((file, index) => withLength(file, index + 1))],
+    } satisfies PlaybackMedia;
   });
   const listening = yield* startListening(
     (item) => {
       const { id, medium, showId } = item;
       return Effect.mapBoth(
-        medium === "music"
-          ? resolveTrack(item)
-          : medium === "audiobook"
-            ? resolveSpoken({ kind: "book", id })
-            : showId === undefined
-              ? Effect.die("An Episode came without its Show.")
-              : resolveSpoken({ kind: "episode", id, showId }),
+        // From this device if it is there, without asking the server anything.
+        Effect.flatMap(findDownload(item), (media) =>
+          media
+            ? Effect.succeed(media)
+            : medium === "music"
+              ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
+              : medium === "audiobook"
+                ? resolveSpoken({ kind: "book", id })
+                : showId === undefined
+                  ? Effect.die("An Episode came without its Show.")
+                  : resolveSpoken({ kind: "episode", id, showId }),
+        ),
         {
           onFailure: mediaFailure,
           onSuccess: (media) => {
@@ -197,9 +217,9 @@ export const startCore = Effect.gen(function* () {
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
     (item) =>
-      Effect.flatMap(findDownload(item), (file) =>
+      Effect.flatMap(findDownload(item), (media) =>
         // The server has nothing to do with a file on this device.
-        file
+        media
           ? Effect.undefined
           : askSource(
               item.medium === "music"

@@ -5,6 +5,7 @@ import { Pressable } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Name } from "../components/text.tsx";
+import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { useAddToUpNext } from "./add-to-up-next.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useEpisodeCompletion } from "./use-completion.ts";
@@ -15,10 +16,12 @@ export function useEpisodeMenu() {
   const goToShow = useGoToShow();
   const completion = useEpisodeCompletion();
   const add = useAddToUpNext();
+  const download = useSpokenDownloadMenu();
   return (episode: EpisodeOfShow): ReadonlyArray<MenuItem> => [
     ...add(episode),
     ...completion(episode.id, episode.heard?.finished),
     goToShow(episode.showId),
+    ...download(episode),
   ];
 }
 

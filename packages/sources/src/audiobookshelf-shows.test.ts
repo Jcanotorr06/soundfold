@@ -16,7 +16,7 @@ const episode = (id: string, more: object = {}) => ({
   addedAt: 6,
   duration: 60,
   description: "<p>Long notes</p>",
-  audioFile: { metadata: { filename: `${id}.mp3` } },
+  audioFile: { metadata: { filename: `${id}.mp3` }, mimeType: "audio/mpeg", codec: "mp3" },
   ...more,
 });
 
@@ -91,6 +91,7 @@ it.effect("Shows of several libraries arrive as one, and only one that changed i
         addedAt: 6,
         publishedAt: 5,
         durationSeconds: 60,
+        formats: [{ contentType: "audio/mpeg", codec: "mp3" }],
       },
     ]);
     expect(shares.at(-1)).toBe(1);

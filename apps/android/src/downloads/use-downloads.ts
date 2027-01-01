@@ -1,5 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import type { DownloadItem, DownloadState, RunningDownloads, Track } from "@soundfold/core";
+import type {
+  Book,
+  DownloadItem,
+  DownloadState,
+  EpisodeInShow,
+  RunningDownloads,
+  Track,
+} from "@soundfold/core";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
@@ -10,11 +17,17 @@ export const DownloadsContext = createContext<RunningDownloads | undefined>(unde
 
 const emptySubscribe = () => () => {};
 
+/** Something with Tracks, or one of them. */
+type TracksItem = Parameters<RunningDownloads["add"]>[0];
+type Spoken = Book | EpisodeInShow;
+export const itemOf = (spoken: Spoken) =>
+  ({ kind: "showId" in spoken ? "episode" : "book", id: spoken.id }) as const;
+
 /** How far the Download of a Track is, or nothing without one. */
 export function useDownloadState(trackId: string): DownloadState | undefined {
-  const state = useContext(DownloadsContext)?.state;
-  return useSyncExternalStore(state?.subscribe ?? emptySubscribe, () =>
-    state?.getState().tracks.get(trackId),
+  const downloads = useContext(DownloadsContext);
+  return useSyncExternalStore(downloads?.subscribe ?? emptySubscribe, () =>
+    downloads?.trackState(trackId),
   );
 }
 
@@ -34,42 +47,78 @@ export function useDownloadWords(trackId: string) {
   }
 }
 
-/** How much of an album or a playlist is on the phone, or nothing without a Download of its own. */
+/** How much of something is on the phone, or nothing without a Download of its own. */
 export function useDownloadProgress(item: DownloadItem) {
   const downloads = useContext(DownloadsContext);
-  return useSyncExternalStore(downloads?.state.subscribe ?? emptySubscribe, () =>
+  return useSyncExternalStore(downloads?.subscribe ?? emptySubscribe, () =>
     downloads?.progress(item),
   );
 }
 
+/** What can be done with the Download of something. `add` is missing while it can't be Downloaded. */
+interface DownloadActions {
+  readonly add?: () => void;
+  readonly remove: () => void;
+}
+
 /**
- * What can be done with the Download of something with Tracks. They are looked up once `add` is called.
- * Until the whole library has arrived the first time, an album or a playlist can lack some of its Tracks.
+ * For a Track, an album or a playlist. Its Tracks are looked up once `add` is called. Until the whole
+ * library has arrived the first time, an album or a playlist can lack some of them.
  */
-export function useDownloadActions() {
+export function useTrackDownloads() {
   const run = useCommand();
   const downloads = useContext(DownloadsContext);
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
-  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>) =>
+  return (item: TracksItem, tracks: () => ReadonlyArray<Track>): DownloadActions | undefined =>
     downloads && {
-      canAdd: isWhole === true || item.kind === "track",
-      add: () => {
-        const ids = tracks().map(({ id }) => id);
-        void run(downloads.add(item, ids));
-      },
+      ...((isWhole === true || item.kind === "track") && {
+        add: () => {
+          const ids = tracks().map(({ id }) => id);
+          void run(downloads.add(item, ids));
+        },
+      }),
       remove: () => void run(downloads.remove(item)),
     };
 }
 
-/** What a menu has for the Download of a Track, an album or a playlist, once it opens. */
-export function useDownloadMenu() {
+/** For a Book or an Episode. */
+export function useSpokenDownloads() {
+  const run = useCommand();
+  const downloads = useContext(DownloadsContext);
+  return (spoken: Spoken): DownloadActions | undefined =>
+    downloads && {
+      ...(downloads.canKeep(spoken) === true && {
+        add: () => void run(downloads.addSpoken(spoken)),
+      }),
+      remove: () => void run(downloads.remove(itemOf(spoken))),
+    };
+}
+
+/** Whether the phone can't play it as it is, so that it only streams. */
+export const useOnlyStreams = (spoken: Spoken) =>
+  useContext(DownloadsContext)?.canKeep(spoken) === false;
+
+function useMenuItem() {
   const { t } = useLingui();
   const downloads = useContext(DownloadsContext);
-  const actionsOf = useDownloadActions();
-  return (item: DownloadItem, tracks: () => ReadonlyArray<Track>): ReadonlyArray<MenuItem> => {
-    const actions = actionsOf(item, tracks);
+  return (item: DownloadItem, actions: DownloadActions | undefined): ReadonlyArray<MenuItem> => {
     if (!actions) return [];
     if (downloads?.progress(item)) return [{ name: t`Remove Download`, onPress: actions.remove }];
-    return actions.canAdd ? [{ name: t`Download`, onPress: actions.add }] : [];
+    return actions.add ? [{ name: t`Download`, onPress: actions.add }] : [];
   };
+}
+
+/** What a menu has for the Download of a Track, an album or a playlist, once it opens. */
+export function useDownloadMenu() {
+  const menuItem = useMenuItem();
+  const actionsOf = useTrackDownloads();
+  return (item: TracksItem, tracks: () => ReadonlyArray<Track>) =>
+    menuItem(item, actionsOf(item, tracks));
+}
+
+/** The same for a Book or an Episode. */
+export function useSpokenDownloadMenu() {
+  const menuItem = useMenuItem();
+  const actionsOf = useSpokenDownloads();
+  return (spoken: Spoken) => menuItem(itemOf(spoken), actionsOf(spoken));
 }

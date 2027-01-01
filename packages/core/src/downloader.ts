@@ -18,7 +18,7 @@ export class DownloadFailure extends Data.TaggedError("DownloadFailure")<{
 }> {}
 
 /** What is left to move, which the system can show while the app is closed. */
-type DownloadWork = {
+export type DownloadWork = {
   readonly finished: number;
   readonly total: number;
   readonly overCellular: boolean;

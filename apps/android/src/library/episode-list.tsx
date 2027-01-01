@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import { Icon } from "../components/icon.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Name, Text } from "../components/text.tsx";
+import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -36,6 +37,7 @@ export function EpisodeList({
   const goToShow = useGoToShow();
   const completion = useEpisodeCompletion();
   const add = useAddToUpNext();
+  const download = useSpokenDownloadMenu();
   return (
     <RowList
       items={episodes}
@@ -50,6 +52,7 @@ export function EpisodeList({
             ...add(episode),
             ...completion(episode.id, episode.heard?.finished),
             ...(isOfOneShow ? [] : [goToShow(episode.showId)]),
+            ...download(episode),
           ]}
           className="grow flex-row items-center border-b border-border"
         >

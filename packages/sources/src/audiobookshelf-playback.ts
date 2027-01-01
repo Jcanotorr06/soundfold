@@ -1,18 +1,36 @@
 import {
   type AudioCapabilities,
+  canPlay,
   HLS,
   type PlaybackFile,
   type PlaybackMedia,
   type SourceEffect,
+  SourceFailure,
   type SpokenMedia,
 } from "@soundfold/core";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { type Ask, decode } from "./audiobookshelf-lists.ts";
+import { type Ask, decode, list, text } from "./audiobookshelf-lists.ts";
 
 const CONVERTED = 2;
+
+const File = Schema.Struct({
+  /** What the server finds the file by. */
+  ino: Schema.NonEmptyString,
+  duration: Schema.Finite,
+  mimeType: text,
+  codec: text,
+});
+const BookFiles = Schema.Struct({
+  media: Schema.Struct({ tracks: Schema.NonEmptyArray(File) }),
+});
+const ShowFiles = Schema.Struct({
+  media: Schema.Struct({ episodes: list }),
+});
+const EpisodeFile = Schema.Struct({ id: Schema.NonEmptyString, audioFile: File });
+const isEpisodeFile = Schema.is(EpisodeFile);
 
 const Session = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -59,16 +77,12 @@ export function resolveSpoken(
       }).pipe(Effect.flatMap(decode(Session)));
 
     const supportedMimeTypes = [...new Set(capabilities.map(({ contentType }) => contentType))];
-    const canPlay = ({ mimeType, codec }: (typeof Session.Type)["audioTracks"][number]) =>
-      capabilities.some(
-        (able) =>
-          able.contentType === mimeType &&
-          // The server has many names for WAV's one codec, such as "pcm_s16le".
-          (!able.codec || !codec || codec === able.codec || codec.startsWith(`${able.codec}_`)),
-      );
     let session = yield* open({ supportedMimeTypes });
     // The server looks only at the type, which AAC and ALAC share.
-    if (session.playMethod !== CONVERTED && !session.audioTracks.every(canPlay))
+    const isPlayable = session.audioTracks.every(({ mimeType, codec }) =>
+      canPlay(capabilities, { contentType: mimeType, codec }),
+    );
+    if (session.playMethod !== CONVERTED && !isPlayable)
       session = yield* open({ supportedMimeTypes, forceTranscode: true });
 
     const toFile = ({
@@ -98,3 +112,38 @@ export function resolveSpoken(
     return media;
   });
 }
+
+/**
+ * Finds the files of a Book or an Episode through the item itself, which needs the sign-in. It opens no
+ * session: that could end the one that plays, and counts as listening.
+ */
+export const resolveOriginals = (
+  ask: Ask,
+  /** What the server needs to give a file, as of now. */
+  device: SourceEffect<{
+    readonly address: string;
+    readonly headers: Readonly<Record<string, string>>;
+  }>,
+) =>
+  Effect.fnUntraced(function* (item: SpokenMedia) {
+    const path = `/api/items/${encodeURIComponent(item.kind === "book" ? item.id : item.showId)}`;
+    const reply = yield* ask("api.items.read", `${path}?expanded=1`);
+    // This comes after the request, which renews a session that has ended.
+    const { address, headers } = yield* device;
+    const toFile = ({ ino, duration, mimeType, codec }: typeof File.Type): PlaybackFile => ({
+      url: Redacted.make(`${address}${path}/file/${encodeURIComponent(ino)}/download`),
+      headers: Redacted.make(headers),
+      durationSeconds: duration,
+      ...(mimeType ? { contentType: mimeType } : {}),
+      ...(codec ? { codec } : {}),
+    });
+    if (item.kind === "book") {
+      const { media } = yield* decode(BookFiles)(reply);
+      const [first, ...others] = media.tracks;
+      return { files: [toFile(first), ...others.map(toFile)] } satisfies PlaybackMedia;
+    }
+    const { media } = yield* decode(ShowFiles)(reply);
+    const episode = media.episodes.filter(isEpisodeFile).find(({ id }) => id === item.id);
+    if (!episode) return yield* new SourceFailure({ reason: "missing" });
+    return { files: [toFile(episode.audioFile)] } satisfies PlaybackMedia;
+  });

@@ -71,6 +71,7 @@ const books: ReadonlyArray<Book> = [
       { title: "Chapter 1", startSeconds: 0 },
       { title: "Chapter 2", startSeconds: 30 },
     ],
+    formats: [{ contentType: "audio/flac" }],
     updatedAt: 1,
   },
 ];
@@ -86,6 +87,7 @@ const shows: ReadonlyArray<Show> = [
         libraryId: "shows",
         durationSeconds: 60,
         publishedAt: 1,
+        formats: [{ contentType: "audio/flac" }],
       },
     ],
     episodeCount: 1,
@@ -102,6 +104,15 @@ function fixtureFile(id: string, durationSeconds: number) {
 }
 
 const missing = Effect.fail(new SourceFailure({ reason: "missing" }));
+const spokenMedia = ({ kind, id }: SpokenItem) => {
+  const files: PlaybackMedia["files"] | undefined =
+    kind === "book" && id === "book"
+      ? [fixtureFile("book-1", 30), fixtureFile("book-2", 30)]
+      : kind === "episode" && id === "episode"
+        ? [fixtureFile("episode", 60)]
+        : undefined;
+  return files ? Effect.succeed<PlaybackMedia>({ files }) : missing;
+};
 const spokenKey = ({ kind, id }: SpokenItem) => `${kind}/${id}`;
 const favouriteKey = ({ kind, id }: Favourite) => `${kind}/${id}`;
 
@@ -453,21 +464,8 @@ export const makePretendServerWith = Effect.fnUntraced(function* (tracks: Readon
             return upNext;
           }),
         ),
-      resolveSpoken: (item) =>
-        request(
-          "resolve-spoken",
-          Effect.suspend(() => {
-            if (item.kind === "book" && item.id === "book") {
-              return Effect.succeed<PlaybackMedia>({
-                files: [fixtureFile("book-1", 30), fixtureFile("book-2", 30)],
-              });
-            }
-            if (item.kind === "episode" && item.id === "episode") {
-              return Effect.succeed<PlaybackMedia>({ files: [fixtureFile("episode", 60)] });
-            }
-            return missing;
-          }),
-        ),
+      resolveSpoken: (item) => request("resolve-spoken", spokenMedia(item)),
+      resolveOriginals: (item) => request("resolve-originals", spokenMedia(item)),
     };
   }
 

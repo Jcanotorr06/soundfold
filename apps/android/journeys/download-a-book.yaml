@@ -1,0 +1,155 @@
+appId: io.github.jcanotorr06.soundfold
+name: Downloads a Book and an Episode, finds and plays both after a restart, and removes them
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+    # Android would ask whether it may show the notification, over the screen.
+    permissions:
+      all: allow
+- runFlow: flows/start-with-audiobookshelf.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: The Atlas 2, Ana Núñez, 30 seconds left
+    timeout: 15000
+- scrollUntilVisible:
+    element: The Atlas 2, Ana Núñez, 30 seconds left
+    centerElement: true
+- tapOn: More for The Atlas 2
+- scrollUntilVisible:
+    element: ^Download$
+- takeScreenshot: book-menu
+- back
+- tapOn: The Atlas 2, Ana Núñez, 30 seconds left
+- scrollUntilVisible:
+    element: ^Download$
+    centerElement: true
+- waitForAnimationToEnd
+- takeScreenshot: book-not-downloaded
+# It has two files, and counts as Downloaded once both are there.
+- tapOn: ^Download$
+- scrollUntilVisible:
+    element: ^Downloaded$
+    timeout: 30000
+    centerElement: true
+- assertVisible: ^Remove Download$
+- takeScreenshot: book-downloaded
+- back
+# The phone can't play this one as it is.
+- scrollUntilVisible:
+    element: Copper Bell, Ben Ode.*
+    centerElement: true
+- tapOn: Copper Bell, Ben Ode.*
+- scrollUntilVisible:
+    element: This can only be streamed, .*
+    centerElement: true
+- assertNotVisible: ^Download$
+- takeScreenshot: book-only-streams
+- back
+- scrollUntilVisible:
+    element:
+      id: mediums
+    direction: UP
+- tapOn: ^Shows$
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: More for Épisode 10
+    centerElement: true
+- tapOn: More for Épisode 10
+- scrollUntilVisible:
+    element: ^Download$
+- takeScreenshot: episode-menu
+- tapOn: ^Download$
+- tapOn: Épisode 10, .*
+- scrollUntilVisible:
+    element: ^Downloaded$
+    timeout: 30000
+    centerElement: true
+- assertVisible: ^Remove Download$
+- takeScreenshot: episode-downloaded
+- stopApp
+- launchApp
+- tapOn: Library
+- tapOn: ^Books$
+- scrollUntilVisible:
+    element: The Atlas 2, Ana Núñez, .*
+    centerElement: true
+- tapOn: The Atlas 2, Ana Núñez, .*
+- scrollUntilVisible:
+    element: ^Remove Download$
+    centerElement: true
+- assertVisible: ^Downloaded$
+- tapOn:
+    text: ^Resume$
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: The Atlas 2, Chapter .
+    timeout: 15000
+- tapOn:
+    text: The Atlas 2, Chapter .
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+# A jump into the other file, and back.
+- scrollUntilVisible:
+    element:
+      text: ^Chapters$
+      childOf:
+        id: player
+    centerElement: true
+- tapOn:
+    text: ^Chapters$
+    childOf:
+      id: player
+- scrollUntilVisible:
+    element:
+      text: Chapter 2, .*
+      childOf:
+        id: player
+    centerElement: true
+- tapOn:
+    text: Chapter 2, .*
+    childOf:
+      id: player
+- extendedWaitUntil:
+    visible: You moved to another Chapter
+    timeout: 5000
+- tapOn:
+    text: More for The Atlas 2
+    childOf:
+      id: player
+- scrollUntilVisible:
+    element: ^Remove Download$
+- takeScreenshot: player-menu
+- tapOn: ^Remove Download$
+- tapOn: Close the player
+- scrollUntilVisible:
+    element: ^Download$
+    centerElement: true
+- assertNotVisible: ^Downloaded$
+- back
+- scrollUntilVisible:
+    element:
+      id: mediums
+    direction: UP
+- tapOn: ^Shows$
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: Épisode 10, .*
+    centerElement: true
+- tapOn: Épisode 10, .*
+- scrollUntilVisible:
+    element: ^Remove Download$
+    centerElement: true
+- tapOn: ^Remove Download$
+- assertVisible: ^Download$
+- assertNotVisible: ^Downloaded$

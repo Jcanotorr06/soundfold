@@ -660,6 +660,99 @@ fixture("asks Audiobookshelf to convert only what the device can't play", () =>
   }),
 );
 
+/** Asks as the Downloader does, for the rest of a file. */
+const askForRest = ({ url, headers }: PlaybackFile, from: number) =>
+  Effect.promise(async () => {
+    const reply = await fetch(Redacted.value(url), {
+      headers: { ...(headers && Redacted.value(headers)), Range: `bytes=${from}-` },
+    });
+    const { byteLength } = await reply.arrayBuffer();
+    const size = Number(/\/(\d+)$/u.exec(reply.headers.get("content-range") ?? "")?.[1]);
+    return {
+      status: reply.status,
+      isWhole: byteLength === size - from,
+      hasVersion: reply.headers.has("last-modified"),
+    };
+  });
+
+const Sessions = Schema.Struct({ total: Schema.Int });
+const countSessions = adminRequest("/api/sessions?itemsPerPage=1", "GET").pipe(
+  Effect.flatMap(Schema.decodeUnknownEffect(Sessions)),
+  Effect.map(({ total }) => total),
+);
+
+fixture("hands over the files of Books and Episodes without disturbing what plays", () =>
+  Effect.gen(function* () {
+    const { source, book, episode } = yield* openLibrary;
+    const [atlas, signal] = [yield* book("The Atlas 2"), yield* episode("Épisode 10")];
+    // Both of the names that the server knows this device by are in use.
+    const playing = [
+      ...(yield* source.resolveSpoken(atlas, [mp3])).files,
+      ...(yield* source.resolveSpoken(signal, [mp3])).files,
+    ];
+    const progress = yield* source.readAllProgress;
+    const sessions = yield* countSessions;
+
+    const files = [];
+    for (const item of [atlas, signal, yield* book("Brass Key"), yield* episode("Slack Water")])
+      files.push(...(yield* source.resolveOriginals(item)).files);
+    expect(files).toMatchObject([
+      { durationSeconds: 45, ...mp3 },
+      { durationSeconds: 45, ...mp3 },
+      { durationSeconds: 20, ...mp3 },
+      { durationSeconds: 60, ...aac },
+      { durationSeconds: 20, ...mp3 },
+    ]);
+    for (const file of files)
+      expect(yield* askForRest(file, 1000)).toEqual({
+        status: 206,
+        isWhole: true,
+        hasVersion: true,
+      });
+
+    for (const file of playing) expect(yield* askForAudio(file)).toBe(206);
+    expect(yield* source.readAllProgress).toEqual(progress);
+    expect(yield* countSessions).toBe(sessions);
+    for (const missing of [
+      { kind: "book", id: "missing" },
+      { ...signal, id: "missing" },
+    ] as const)
+      expect((yield* Effect.flip(source.resolveOriginals(missing))).reason).toBe("missing");
+  }),
+);
+
+fixture("says what kinds of audio a Book and an Episode are", () =>
+  Effect.gen(function* () {
+    const source = yield* makeAudiobookshelf(network);
+    yield* source.signIn(address, credentials, () => Effect.void);
+    const books = (yield* Stream.runCollect(source.readBooks(() => undefined))).flatMap(
+      (part) => part.books,
+    );
+    const formatsOf = (title: string) => books.find((one) => one.title === title)?.formats;
+    expect(formatsOf("The Atlas 2")).toEqual([mp3]);
+    expect(formatsOf("Copper Bell")).toEqual([alac]);
+    const shows = (yield* Stream.runCollect(source.readShows(() => undefined))).flatMap(
+      (part) => part.shows,
+    );
+    for (const { formats } of shows.flatMap(({ episodes }) => episodes))
+      expect(formats).toEqual([mp3]);
+
+    // A copy from before this was read is read again, and then no more.
+    const older = new Map(
+      books.map((book) => {
+        const copy = { ...book };
+        delete copy.formats;
+        return [book.id, copy];
+      }),
+    );
+    const again = yield* Stream.runCollect(source.readBooks((id) => older.get(id)));
+    expect(again.flatMap((part) => part.books)).toHaveLength(books.length);
+    const known = new Map(books.map((book) => [book.id, book]));
+    const unchanged = yield* Stream.runCollect(source.readBooks((id) => known.get(id)));
+    expect(unchanged.flatMap((part) => part.books)).toEqual([]);
+  }),
+);
+
 fixture("reads Books with a session that has to be renewed first", () =>
   Effect.gen(function* () {
     let refreshes = 0;

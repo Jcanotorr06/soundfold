@@ -15,6 +15,8 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { SpokenDownloadButton, SpokenDownloadStatus } from "../downloads/download-button.tsx";
+import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { ResumeFromDevice } from "../playback/resume-from-device.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -58,6 +60,7 @@ function ShownBook({ book }: { readonly book: Book }) {
   const series = useBooksLibrary((library) => library.seriesOf(book)) ?? [];
   const completion = useBookCompletion(book);
   const goToAuthor = useGoToAuthor();
+  const download = useSpokenDownloadMenu();
   const chapters = chaptersOf(book);
   const readers = namesText(narrators);
   const factsWith = (length: string) => [...(year === undefined ? [] : [year]), length];
@@ -80,6 +83,7 @@ function ShownBook({ book }: { readonly book: Book }) {
           </Text>
           <View className="mt-6 flex-row flex-wrap items-center gap-2">
             <PlayBook book={book} />
+            <SpokenDownloadButton spoken={book} />
             {series.map(({ id, title: name, sequence }) => (
               <ButtonLink
                 key={id}
@@ -90,10 +94,11 @@ function ShownBook({ book }: { readonly book: Book }) {
             ))}
             <WithMenu
               name={title}
-              items={() => [...completion, ...goToAuthor(authors)]}
+              items={() => [...completion, ...goToAuthor(authors), ...download(book)]}
               className=""
             />
           </View>
+          <SpokenDownloadStatus spoken={book} />
           <ResumeFromDevice item={{ kind: "book", id: book.id }} />
         </>
       }
