@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import { startBookmarks } from "./bookmarks.ts";
-import { startListening } from "./listening.ts";
+import { currentItem, startListening } from "./listening.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import {
   defaultSkips,
@@ -44,6 +44,9 @@ function withSource<S, A>(
     ? use(source.value)
     : Effect.fail(new SourceMissing({ source: kind }));
 }
+
+/** More than any player loads ahead. */
+const MOST_FORMATS = 10;
 
 const kindOfMedium = { music: "track", audiobook: "book", podcast: "episode" } as const;
 
@@ -150,9 +153,11 @@ export const startCore = Effect.gen(function* () {
     withSource(booksAndShows, "books-and-shows", (source) =>
       source.resolveSpoken(media, capabilities),
     );
+  /** What was last found to play for each item that was loaded lately, as the type of its file. */
+  const formats = new Map<string, string>();
   const listening = yield* startListening(
     ({ id, medium, showId }) =>
-      Effect.mapError(
+      Effect.mapBoth(
         medium === "music"
           ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
           : medium === "audiobook"
@@ -160,7 +165,17 @@ export const startCore = Effect.gen(function* () {
             : showId === undefined
               ? Effect.die("An Episode came without its Show.")
               : resolveSpoken({ kind: "episode", id, showId }),
-        mediaFailure,
+        {
+          onFailure: mediaFailure,
+          onSuccess: (media) => {
+            const [{ contentType = "unknown type", codec }] = media.files;
+            formats.delete(id);
+            formats.set(id, codec === undefined ? contentType : `${contentType} ${codec}`);
+            const [oldest] = formats.keys();
+            if (formats.size > MOST_FORMATS && oldest !== undefined) formats.delete(oldest);
+            return media;
+          },
+        },
       ),
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
@@ -371,6 +386,8 @@ export const startCore = Effect.gen(function* () {
   }).pipe(Effect.forkScoped);
   return {
     state: listening.state,
+    /** The type and codec of what is current, once it was loaded. */
+    audioFormat: () => formats.get(currentItem(listening.state.getState())?.id ?? ""),
     commands,
     /** Shows what was listened to last on any device, unless something plays. For when the app comes back. */
     lookElsewhere: listening.lookElsewhere,

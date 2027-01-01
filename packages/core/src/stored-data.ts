@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { logProblem } from "./observability.ts";
 import { Storage, StorageFailure, type StorageChange, type StorageService } from "./storage.ts";
 
 /** Says what to change in data that one version left, so that the next one can use it. */
@@ -101,10 +102,23 @@ export const openStoredData = Effect.fnUntraced(function* (
   const writeAs = (version: number, changes: ReadonlyArray<StorageChange>) =>
     storage.write([...changes, { ...VERSION, value: String(version) }]);
 
+  /**
+   * What is stored could be of any version. The library can be read from the servers again. The rest can't,
+   * so it stays, and whatever uses a record checks it.
+   */
+  const startAgain = Effect.gen(function* () {
+    yield* logProblem("storage.version", { error: new StorageFailure({ reason: "damaged" }) });
+    const keys = yield* storage.keys("library");
+    yield* writeAs(
+      newest,
+      keys.map((key) => ({ area: "library", key, value: undefined })),
+    );
+    return newest;
+  });
+
   const stored = yield* storage.read(VERSION);
-  const version = stored === undefined ? newest : Number(stored);
-  if (!Number.isInteger(version) || version < 1)
-    return yield* new StorageFailure({ reason: "damaged" });
+  let version = stored === undefined ? newest : Number(stored);
+  if (!Number.isInteger(version) || version < 1) version = yield* startAgain;
   if (version > newest) return yield* new StorageFailure({ reason: "newer-version" });
   for (const [index, step] of steps.slice(version - 1).entries()) {
     // Each step and its version are saved together, so an app that is killed carries on from there.

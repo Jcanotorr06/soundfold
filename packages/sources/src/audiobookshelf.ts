@@ -139,6 +139,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
       }
     | undefined;
   let state: SignInState = "signed-out";
+  let versionSaid: string | undefined;
 
   const saveSession = Effect.fnUntraced(function* (
     address: string,
@@ -181,6 +182,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
     const { serverVersion } = yield* Schema.decodeUnknownEffect(Status)(status).pipe(
       Effect.mapError(invalidReply),
     );
+    versionSaid = serverVersion;
     const version = /^(\d+)\.\d+\.\d+(?:$|[-+])/u.exec(serverVersion);
     if (!version) return yield* invalidReply();
     if (Number(version[1]) < 3) return yield* fail("unsupported-version");
@@ -356,6 +358,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
       ),
     accountName: (session) =>
       Option.getOrUndefined(Option.map(readSession(session), (tokens) => tokens.username)),
+    serverVersion: () => versionSaid,
     signInState: Effect.sync(() => state),
     checkReachability: lock.withPermit(
       Effect.gen(function* () {

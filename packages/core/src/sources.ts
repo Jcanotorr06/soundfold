@@ -181,6 +181,8 @@ export interface SourceAccountConnection extends SourceConnection<SourceSignIn> 
   /** Keep a rotating session ready while the client is running. */
   readonly maintainSession?: SourceEffect<never>;
   readonly accountName: (session: SourceSession) => string | undefined;
+  /** As the server last said it. */
+  readonly serverVersion?: () => string | undefined;
 }
 
 export interface MusicPlaylistService {

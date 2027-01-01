@@ -54,6 +54,17 @@ const codeErrors = new Set(["TypeError", "RangeError", "ReferenceError"]);
 export const logProblem = (operation: string, about?: AboutProblem) =>
   Effect.logWarning(new Problem(operation, about));
 
+/** An error with its message, if that names code. Any other can hold what a library was given. */
+const aboutError = (error: unknown): AboutProblem => ({
+  error,
+  ...(error instanceof Error && codeErrors.has(error.name)
+    ? { detail: { message: error.message, hide: [] } }
+    : {}),
+});
+
+/** For a screen that stopped because drawing it failed. */
+export const logCrash = (error: unknown) => logProblem("screen.crashed", aboutError(error));
+
 /**
  * Supply a fixed operation name. Request data does not enter this log. A failure goes into the
  * diagnostics record, with a message only if it is of a mistake in code.
@@ -70,14 +81,7 @@ export function logOperation<A, E, R>(
       // Something else took over, which is no failure.
       if (Cause.hasInterruptsOnly(cause)) return Effect.void;
       const error = Cause.squash(cause);
-      return logProblem(name, {
-        ...about(),
-        error,
-        // These name code. The message of any other error can hold what a library was given.
-        ...(error instanceof Error && codeErrors.has(error.name)
-          ? { detail: { message: error.message, hide: [] } }
-          : {}),
-      });
+      return logProblem(name, { ...about(), ...aboutError(error) });
     }),
     Effect.withLogSpan(name),
     Effect.withSpan(name),

@@ -457,7 +457,12 @@ it.effect("no private detail of a playback error, a Source reply or a bug reache
     }
     const bug = `Cannot read properties of undefined (reading 'length')`;
     yield* record.note(logOperation("command.bug", Effect.die(new TypeError(bug))));
-    const written = stored.join("\n") + record.entries().map(describeEntry).join("\n");
+    const written =
+      stored.join("\n") +
+      record
+        .entries()
+        .map((each) => describeEntry(each))
+        .join("\n");
     expect(written).toContain("track-1");
     expect(written).toContain("unsupported-media");
     expect(written).toContain("TypeError");

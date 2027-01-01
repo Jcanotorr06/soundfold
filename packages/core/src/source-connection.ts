@@ -569,6 +569,7 @@ export const startSourceConnection = Effect.fnUntraced(function* (
 
   return {
     state: { subscribe: store.subscribe, getState: store.getState },
+    serverVersion: () => source.serverVersion?.(),
     /** Where whatever holds data of this Source keeps it, so that Disconnect can remove all of it. */
     storage: own.storage,
     signIn,

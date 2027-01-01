@@ -86,6 +86,27 @@ it.effect("an older app leaves a newer version's data alone", () =>
   }),
 );
 
+it.effect("a version that is damaged costs only the library, which the servers have", () =>
+  Effect.gen(function* () {
+    const storage = yield* makeOldData;
+    const library = { area: "library", key: "music" } as const;
+    const edits = { area: "pending-edits", key: "favourites" } as const;
+    yield* (yield* open(storage, [splitNames])).write([
+      { ...library, value: "a copy" },
+      { ...edits, value: "an edit" },
+    ]);
+    yield* storage.write([{ area: "format", key: "version", value: "?" }]);
+
+    yield* open(storage, [splitNames]);
+    const again = yield* open(storage, [splitNames]);
+    expect(yield* again.read(library)).toBeUndefined();
+    expect(yield* again.read(edits)).toBe("an edit");
+    expect(yield* again.read(first)).toBe("Jane");
+    yield* again.write([{ ...library, value: "a new copy" }]);
+    expect(yield* again.read(library)).toBe("a new copy");
+  }),
+);
+
 it.effect("Places in Books that an older version kept are still there", () =>
   Effect.gen(function* () {
     const storage = yield* makePretendStorage;

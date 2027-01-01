@@ -296,6 +296,10 @@ msgstr "{title} has ended"
 msgid "{total} s"
 msgstr "{total} s"
 
+#: packages/text/src/index.ts
+msgid "A screen stopped working."
+msgstr "A screen stopped working."
+
 #: apps/android/src/settings/about-screen.tsx
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/about-page.tsx
@@ -691,6 +695,14 @@ msgstr "Continued from {0}"
 msgid "Continued from another device"
 msgstr "Continued from another device"
 
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Copy text"
+msgstr "Copy text"
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "Core development"
@@ -803,6 +815,16 @@ msgstr "Episode unavailable"
 msgid "Episodes"
 msgstr "Episodes"
 
+#: apps/android/src/settings/export-diagnostics.tsx
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Export diagnostics"
+msgstr "Export diagnostics"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Export the record first, and attach it to your report."
+msgstr "Export the record first, and attach it to your report."
+
 #: apps/web/src/library/track-table.tsx
 msgid "Favourite"
 msgstr "Favourite"
@@ -853,6 +875,11 @@ msgstr "Genre"
 #: apps/web/src/library/library-page.tsx
 msgid "Genres"
 msgstr "Genres"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Get help"
+msgstr "Get help"
 
 #: packages/text/src/index.ts
 msgid "Go back"
@@ -1393,6 +1420,11 @@ msgstr "Reduce motion"
 msgid "Refresh"
 msgstr "Refresh"
 
+#: apps/android/src/shell/crashed-screen.tsx
+#: apps/web/src/shell/crashed-page.tsx
+msgid "Reload"
+msgstr "Reload"
+
 #: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/up-next-list.tsx
@@ -1439,6 +1471,11 @@ msgstr "Repeat this Track"
 msgid "ReplayGain"
 msgstr "ReplayGain"
 
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Report a problem"
+msgstr "Report a problem"
+
 #: apps/android/src/library/book-screen.tsx
 #: apps/android/src/library/episode-screen.tsx
 #: apps/web/src/library/play-buttons.tsx
@@ -1474,6 +1511,10 @@ msgstr "Running interface checks…"
 #: apps/web/src/player/bookmark-editor.tsx
 msgid "Save"
 msgstr "Save"
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Save file"
+msgstr "Save file"
 
 #: packages/text/src/index.ts
 msgid "Saved bookmarks were damaged. Some unsent changes may have been lost."
@@ -1540,6 +1581,10 @@ msgstr "Set timer"
 msgid "Settings"
 msgstr "Settings"
 
+#: apps/android/src/settings/export-diagnostics.tsx
+msgid "Share file"
+msgstr "Share file"
+
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
 #: packages/text/src/index.ts
@@ -1555,6 +1600,10 @@ msgstr "Show libraries"
 #: apps/web/src/settings/diagnostics-page.tsx
 msgid "Show more entries"
 msgstr "Show more entries"
+
+#: apps/android/src/settings/export-diagnostics.tsx
+msgid "Show more lines"
+msgstr "Show more lines"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -1661,6 +1710,11 @@ msgstr "Something from {name} couldn't be removed from this device."
 #: packages/text/src/index.ts
 msgid "Something that Soundfold had saved on this device was damaged."
 msgstr "Something that Soundfold had saved on this device was damaged."
+
+#: apps/android/src/shell/crashed-screen.tsx
+#: apps/web/src/shell/crashed-page.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
 
 #: packages/text/src/index.ts
 msgid "Something went wrong in Soundfold."
@@ -1792,6 +1846,10 @@ msgstr "The browser couldn't reach Navidrome. Check the address, the server's ce
 msgid "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
 msgstr "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
 
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "The browser didn't allow copying. Save the file instead."
+msgstr "The browser didn't allow copying. Save the file instead."
+
 #: apps/android/src/app/core-development.tsx
 #: apps/web/src/player/core-development-page.tsx
 msgid "The development core could not start."
@@ -1800,6 +1858,10 @@ msgstr "The development core could not start."
 #: packages/text/src/index.ts
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
+
+#: apps/android/src/settings/export-diagnostics.tsx
+msgid "The file couldn't be shared."
+msgstr "The file couldn't be shared."
 
 #: packages/text/src/index.ts
 msgid "The notes couldn't be loaded."
@@ -1985,6 +2047,15 @@ msgstr "This Episode isn't in your library."
 msgid "This genre isn't in your library."
 msgstr "This genre isn't in your library."
 
+#: apps/android/src/settings/export-diagnostics.tsx
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "This is all that the file holds. Addresses, names and titles are left out."
+msgstr "This is all that the file holds. Addresses, names and titles are left out."
+
+#: apps/web/src/shell/crashed-page.tsx
+msgid "This page stopped working."
+msgstr "This page stopped working."
+
 #: apps/android/src/library/playlist-screen.tsx
 #: apps/web/src/library/playlist-page.tsx
 msgid "This playlist isn't in your library."
@@ -1997,6 +2068,10 @@ msgstr "This removes your Audiobookshelf sign-in and saved library from this dev
 #: packages/text/src/index.ts
 msgid "This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes."
 msgstr "This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes."
+
+#: apps/android/src/shell/crashed-screen.tsx
+msgid "This screen stopped working."
+msgstr "This screen stopped working."
 
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
@@ -2160,6 +2235,14 @@ msgstr "What is on your servers will appear here."
 #: packages/text/src/index.ts
 msgid "What is saved on this device is from a newer version of Soundfold."
 msgstr "What is saved on this device is from a newer version of Soundfold."
+
+#: packages/text/src/index.ts
+msgid "What Soundfold saved on this device was damaged. Some Places or unsent changes may have been lost."
+msgstr "What Soundfold saved on this device was damaged. Some Places or unsent changes may have been lost."
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "What the file holds"
+msgstr "What the file holds"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx

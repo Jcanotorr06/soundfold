@@ -29,6 +29,25 @@ it.effect("one cause gives one notice until it has cleared and come back", () =>
   }),
 );
 
+it.effect("several things that were damaged give one notice, which goes at once", () =>
+  Effect.gen(function* () {
+    const notices = yield* makeNotices;
+    const shown = () => notices.state.getState().notice;
+    yield* notices.show({ type: "places-damaged" });
+    expect(shown()?.type).toBe("places-damaged");
+    yield* notices.show({ type: "favourites-damaged" });
+    yield* notices.show({ type: "plays-damaged", cause: "plays-damaged" });
+    expect(shown()?.type).toBe("saved-data-damaged");
+    // Its Source was disconnected.
+    yield* notices.clear("favourites-damaged");
+    yield* notices.clear("plays-damaged");
+    expect(shown()?.type).toBe("places-damaged");
+    yield* notices.show({ type: "up-next-damaged" });
+    yield* notices.dismiss(shown()?.id ?? 0);
+    expect(shown()).toBeUndefined();
+  }),
+);
+
 const replaced = (action = Effect.void) => ({ type: "queue-replaced", action }) as const;
 
 it.effect("a failure waits until a running Undo has finished", () =>

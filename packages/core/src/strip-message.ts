@@ -45,7 +45,7 @@ export function stripMessage(message: string, privateWords: ReadonlyArray<string
       REMOVED,
     )
     .replaceAll(/\bbearer\s.*/giu, REMOVED)
-    .replaceAll(/\b(?=\w*\d)(?=\w*[a-z])[\w-]{20,}/giu, REMOVED);
+    .replaceAll(/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{20,}/giu, REMOVED);
   // What is left of a path has no start to go by, so a title with spaces could stay in part.
   const rest = text.replaceAll(/\b(?:application|audio|text|video)\/[\w.+-]+/gu, "");
   if (/[^\s\\/][\\/][^\s\\/]/u.test(rest)) return REMOVED;

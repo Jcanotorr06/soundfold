@@ -40,6 +40,7 @@ export type Notice =
         | "up-next-damaged"
         | "up-next-refused"
         | "up-next-unsaved"
+        | "saved-data-damaged"
         | "link-unopened"
         | "licences-unreadable";
     }
@@ -94,6 +95,9 @@ interface Entry {
   millisLeft: number | undefined;
 }
 
+/** When several wait, one that says it of all of them takes their place. */
+const isDamage = ({ notice }: Entry) => notice.type.endsWith("-damaged");
+
 const isUndo = ({ type }: Notice) => type === "queue-replaced";
 /** What isn't a failure has its type as its cause, so a second Undo takes the place of the first. */
 const causeOf = (notice: Notice) => ("cause" in notice ? notice.cause : notice.type);
@@ -123,6 +127,15 @@ export const makeNotices = Effect.gen(function* () {
     return entries.find(({ notice }) => isUndo(notice)) ?? newest;
   }
 
+  /** What is shown for it, which speaks for everything that was damaged. */
+  function shownFor(entry: Entry | undefined): ShownNotice | undefined {
+    if (!entry || !isDamage(entry) || entries.filter(isDamage).length < 2) return entry?.notice;
+    const { id } = entry.notice;
+    const shown = store.getState().notice;
+    if (shown?.id === id && shown.type === "saved-data-damaged") return shown;
+    return { type: "saved-data-damaged", id };
+  }
+
   function change(update: () => void): Effect.Effect<void> {
     return Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -131,7 +144,7 @@ export const makeNotices = Effect.gen(function* () {
       update();
 
       const top = choose();
-      store.setState({ notice: top?.notice });
+      store.setState({ notice: shownFor(top) });
       if (top?.millisLeft === undefined || holds.size > 0) return;
       const started = { on: top, since: now };
       countdown = started;
@@ -148,7 +161,8 @@ export const makeNotices = Effect.gen(function* () {
 
   const remove = (id: number) =>
     change(() => {
-      entries = entries.filter(({ notice }) => notice.id !== id);
+      const isForAll = entries.some((entry) => entry.notice.id === id && isDamage(entry));
+      entries = entries.filter((entry) => entry.notice.id !== id && !(isForAll && isDamage(entry)));
     });
 
   function add(notice: Notice) {
