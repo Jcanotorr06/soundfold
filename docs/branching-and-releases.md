@@ -15,9 +15,7 @@ How a change gets from an idea to an installed release.
 
 `<type>` is a Conventional Commits type. Branch names that T3 creates (`t3/...`) are fine as they are.
 
-### Until 0.1.0
-
-`main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, and GitHub reads the issue form from there. So when `AGENTS.md`, this file or `.github/ISSUE_TEMPLATE` changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
+Only release and hotfix branches merge into `main`, never `develop`. GitHub reads issue forms, and offers the button to run a workflow, only from the default branch. Changes to those take effect with the next release.
 
 ## Where tickets come from
 
@@ -74,7 +72,7 @@ Only the newest version gets fixes. Someone on an older one updates.
 
 ### Builds from `develop`
 
-Made only when the owner asks: run the **Release** workflow on `develop`, with `gh workflow run release.yml --ref develop`. GitHub allows that once the workflow is on `main` too. The run's page then has the APK for 3 days, as the artifact named `signed`. These builds install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one, and with [their own icon](visual-design.md#app-icon). PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
+Made only when the owner asks: run the **Release** workflow on `develop`, with `gh workflow run release.yml --ref develop`. GitHub allows that once `0.1.0` has brought the workflow to `main`. The run's page then has the APK for 3 days, as the artifact named `signed`. These builds install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one, and with [their own icon](visual-design.md#app-icon). PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
 
 ## Protection
 
