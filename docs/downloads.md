@@ -30,7 +30,7 @@ Measured on January 1, 2027, on emulators with Android 10 and 17, with the scree
 
 | | Android 10 | Android 17 |
 | --- | --- | --- |
-| 65 minutes for one file | Still running | Still running |
+| 65 minutes for one file | Finished over one connection, the same as sent | The same |
 | App killed partway | Running again after 2 seconds, from the same byte | The same |
 | Wi-Fi gone for 45 seconds, cellular there | Nothing over cellular, then from the same byte | The same |
 | Check with the app closed, which began a transfer | Yes | Yes |
