@@ -9,7 +9,8 @@ import {
 // What the native project that Expo generates needs before it builds correctly from this repo.
 
 // The Ninja in Android's default CMake 3.22.1 can't make a path of more than 260 characters, and the
-// native code that pnpm installs goes past that. The Ninja in this version can.
+// native code that pnpm installs goes past that. The Ninja in this version can. The release workflow
+// installs the same version.
 const NEWER_CMAKE = `subprojects {
   ["com.android.application", "com.android.library"].each { id ->
     plugins.withId(id) { android.externalNativeBuild.cmake.version = "3.31.6" }
@@ -58,6 +59,11 @@ tasks.withType(com.facebook.react.tasks.BundleHermesCTask).configureEach {
 }
 `;
 
+// Expo's template signs a release with a debug key that anyone has. The release workflow signs later.
+const UNSIGNED = `
+if (project.hasProperty("unsigned")) android.buildTypes.release.signingConfig = null
+`;
+
 const KTLINT = `
 configurations { soundfoldKtlint }
 dependencies { soundfoldKtlint "com.pinterest.ktlint:ktlint-cli:1.8.0" }
@@ -71,7 +77,7 @@ tasks.register("ktlintCheck", JavaExec) {
 
 const withBundleSettings: ConfigPlugin = (config) =>
   withAppBuildGradle(config, (app) => {
-    app.modResults.contents += RELATIVE_HERMES + WATCH_PACKAGES + KTLINT;
+    app.modResults.contents += RELATIVE_HERMES + WATCH_PACKAGES + UNSIGNED + KTLINT;
     return app;
   });
 
