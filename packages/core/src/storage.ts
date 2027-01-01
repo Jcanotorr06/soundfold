@@ -16,9 +16,13 @@ export type StorageArea =
   | "library"
   | "places"
   | "pending-edits"
+  /** What to keep on the device. Its files are elsewhere. */
+  | "downloads"
   | "settings"
   | "diagnostics"
   | "format";
+/** Says that the record of what to keep may be gone, although its files aren't. Disconnect removes it. */
+export const LOST_DOWNLOADS = { area: "downloads", key: '["downloads","lost"]' } as const;
 /** Whether no server has what is in it, so that losing it must be told. */
 export const isOnlyHere = (area: StorageArea) => area === "places" || area === "pending-edits";
 

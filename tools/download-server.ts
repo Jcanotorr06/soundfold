@@ -80,6 +80,8 @@ export function startDownloadServer(port: number): Promise<Server> {
       const end = before.length === 0 ? Math.floor(bytes / 2) : bytes;
       before.push(Number(/\d+/u.exec(request.headers.range ?? "")?.[0] ?? 0));
       void sendFile(request, reply, name, { bytes, seconds: 0, end });
+    } else if (kind === "empty") {
+      reply.writeHead(200, { "Content-Type": "audio/mpeg" }).end();
     } else if (kind === "beginnings") {
       reply.end(beginnings.get(name)?.join(","));
     } else if (kind === "log") {

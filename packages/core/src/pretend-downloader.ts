@@ -11,6 +11,8 @@ const fixtureFile = (name: string): PlaybackFile => ({
   durationSeconds: 30,
 });
 
+const addressOf = (key: string) => Redacted.make(`file://${key}`);
+
 /** Every file has the same length, which the test sets. */
 export const makePretendDownloader = Effect.fnUntraced(function* (
   fileBytes: number,
@@ -23,6 +25,8 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
   const spaceUsed = () => files.values().reduce((used, bytes) => used + bytes, 0);
   const lostPartway = fixtureFile("lost-partway");
   const missing = fixtureFile("missing");
+  const errorDocument = fixtureFile("error-document");
+  const empty = fixtureFile("empty");
   let isRunning = false;
 
   const downloader: DownloaderService = {
@@ -35,8 +39,10 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
     transfer: (key, file) =>
       Effect.gen(function* () {
         if (file === missing) return yield* new DownloadFailure({ reason: "missing" });
+        if (file === errorDocument || file === empty)
+          return yield* new DownloadFailure({ reason: "unavailable" });
         const kept = files.get(key) ?? 0;
-        if (kept === fileBytes) return;
+        if (kept === fileBytes) return addressOf(key);
         if (spaceUsed() - kept + fileBytes > capacityBytes) {
           return yield* new DownloadFailure({ reason: "space" });
         }
@@ -51,7 +57,14 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
           totalBytes: fileBytes,
         });
         if (isLost) return yield* new DownloadFailure({ reason: "connection" });
+        return addressOf(key);
       }),
+    files: Effect.sync(() =>
+      Array.from(files, ([key, bytes]) => ({
+        key,
+        ...(bytes === fileBytes && { url: addressOf(key) }),
+      })),
+    ),
     remove: (key) => Effect.sync(() => void files.delete(key)),
     spaceUsedBytes: Effect.sync(spaceUsed),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
@@ -60,6 +73,8 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
     file: fixtureFile("audio"),
     lostPartway,
     missing,
+    errorDocument,
+    empty,
     bytes: fileBytes,
     beginnings: Effect.succeed(beginnings),
   };

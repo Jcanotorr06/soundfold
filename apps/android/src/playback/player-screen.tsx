@@ -20,6 +20,7 @@ import { Text } from "../components/text.tsx";
 import { CoverGlow, Lit } from "../cover-light/cover-light.tsx";
 import { Cover } from "../cover-light/cover.tsx";
 import { useMotion } from "../device-settings.ts";
+import { useDownloadMenu } from "../downloads/use-downloads.ts";
 import { EpisodeNotes } from "../library/episode-notes.tsx";
 import { useAddToUpNext } from "../library/add-to-up-next.tsx";
 import { UpNextList } from "../library/up-next-list.tsx";
@@ -81,6 +82,7 @@ export function PlayerScreen() {
   const goToAlbum = useGoToAlbum("player");
   const goToArtist = useGoToArtist("player");
   const goToBook = useGoToBook("player");
+  const download = useDownloadMenu();
   const goToAuthor = useGoToAuthor("player");
   const goToShow = useGoToShow("player");
   const addToUpNext = useAddToUpNext();
@@ -118,6 +120,7 @@ export function PlayerScreen() {
                   ...addToPlaylist(() => [track]),
                   goToAlbum(track.albumId),
                   ...goToArtist(track.artistIds),
+                  ...download(track),
                 ]}
                 className=""
               />

@@ -83,7 +83,7 @@ The icon is the progress line: one ripple and one arch, on its own dark navy, `#
 
 ## Icons
 
-Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the MIT licence: the outline version, and the filled one for the current tab, the chosen Medium, and play, pause and skip. Android draws them with `react-native-svg`. An icon without a word beside it needs an accessible name.
+Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the MIT licence: the outline version, and the filled one for the current tab, the chosen Medium, a Downloaded Track, and play, pause and skip. Android draws them with `react-native-svg`. An icon without a word beside it needs an accessible name.
 
 Where the listener chooses a Medium, in the Library and in Search, Music has `music-notes`, Books `book-open` and Shows `microphone`, each beside its name. The other pills have words only.
 

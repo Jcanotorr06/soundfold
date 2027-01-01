@@ -96,6 +96,8 @@ const UNREACHABLE = "http://localhost:9/";
 const MISSING = "file:///soundfold/missing";
 
 const failure = playerFailure;
+/** Not when it is on this device. */
+const isOnServer = ({ url }: PlaybackFile) => Redacted.value(url).startsWith("http");
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 interface List {
@@ -610,6 +612,7 @@ export async function startAndroidEngine(
         const file = entry?.found;
         if (!file || file instanceof PlayerFailure)
           return failureOf(entry, failure("unavailable", said));
+        if (!isOnServer(file)) return failureOf(entry, failure("unsupported-media", said));
         return ask(file).then(
           () => failureOf(entry, failure("unsupported-media", said)),
           (reason: unknown) =>
@@ -637,7 +640,7 @@ export async function startAndroidEngine(
         (entry.item.parts !== undefined || entry.isConversion === true) &&
         file !== undefined &&
         // What the build brings can't be asked for this way, and doesn't go away.
-        (!Redacted.value(file.url).startsWith("http") ||
+        (!isOnServer(file) ||
           (await ask(file).then(
             () => true,
             (reason: unknown) => {

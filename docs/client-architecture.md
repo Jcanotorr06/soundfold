@@ -49,7 +49,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | --- | --- | --- |
 | Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens. Told to unload, it keeps nothing of the list, also not in what a library or the system saves of it. When it gives up, it reports the failed state first and then the reason |
 | Last listening | Only an Android development build, for the [cold-start measurement](measuring.md) | A made-up newer Place. Everywhere else, the core [asks the Sources itself](listening.md#checking-for-a-newer-place) |
-| Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, [what the device is called](listening.md#the-shared-queue), the Storage that [keeps the Queue](listening.md#the-queue), where the core records each [play](library-data.md#edits), and which Tracks [the server no longer has](listening.md#what-the-server-no-longer-has) |
+| Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, [what the device is called](listening.md#the-shared-queue), the Storage that [keeps the Queue](listening.md#the-queue), where the core records each [play](library-data.md#edits), what is [Downloaded](downloads.md), and which Tracks [the server no longer has](listening.md#what-the-server-no-longer-has) |
 | Books and Shows on the device | Each client's start-up, from other parts of the core | Whose Books and Shows they are, the library they are in, the Storage that [keeps their Places](listening.md#places-and-parking) and each Show's speed and auto-play, their settings, and the notices |
 | Music Source | `packages/sources` | Music, playlists, favourites, lyrics, the shared Queue and reporting plays |
 | Books and Shows Source | `packages/sources` | Books, Shows, Episodes, progress, bookmarks, Up Next, Subscribing and Fetching |
@@ -57,7 +57,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 | Run mark | The core, in Storage. The browser app keeps its own | Whether the app is in use, for the [diagnostics record](failures-and-diagnostics.md#the-diagnostics-record) |
 | Cover store | Each client | Fetching the images of covers, keeping them on the device, and giving each one a local address that a screen can show and read colors from |
 | Secure storage | Each client, as set out in [Connecting Sources](connecting-sources.md#signing-in) | Credentials only |
-| Downloader | `apps/android`, phone only | Moving one file at a time for each request, also [in the background](downloads.md#in-the-background), carrying on from where it stopped, and reporting progress and space used. The core says how much is left, so that the system keeps the app running or starts it again, and decides what to Download, when, and whether to try again |
+| Downloader | `apps/android`, phone only | Moving one file at a time for each request, also [in the background](downloads.md#in-the-background), carrying on from where it stopped, saying which files are there, and reporting progress and space used. The core says how much is left, so that the system keeps the app running or starts it again, and decides what to Download, when, and whether to try again |
 
 Clocks and network access are passed in too. That keeps the shared packages free of platform code and lets tests control time and failures. These interfaces are [Effect](code-rules.md#effect) services, so each one names the failures it can report.
 
@@ -87,6 +87,7 @@ The browser development server exposes `/core-development`. On Android, open `so
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.
 - **An older Soundfold leaves newer data alone.** It runs without storage instead.
+- **What to Download is a record, and the files are apart from it.** The record never says that a file is there, because the app can be killed between the two. `packages/core/src/downloads.ts` compares them at each start.
 - **A damaged version** costs only the library, which is read from the servers again. The rest stays, as each record is checked when it is read.
 - **Without storage,** as when a browser refuses it, the app still opens. [Settings says](failures-and-diagnostics.md#soundfold-itself-breaks) that nothing is saved.
 

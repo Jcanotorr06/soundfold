@@ -6,6 +6,8 @@ import { Pressable, View } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Name } from "../components/text.tsx";
+import { DownloadMark } from "../downloads/download-mark.tsx";
+import { useDownloadWords } from "../downloads/use-downloads.ts";
 import { AddToUpNextButton } from "../library/add-to-up-next.tsx";
 import { useAlbumMenu } from "../library/album-grid.tsx";
 import { useBookMenu } from "../library/book-grid.tsx";
@@ -111,16 +113,19 @@ function TrackRow({ result }: { readonly result: Result<"track"> }) {
   const music = useMusicLibrary((library) => library);
   const menu = useTrackMenu();
   const { id, title, coverId } = result.item;
+  const download = useDownloadWords(id);
   return (
     <Row
       result={result}
       coverId={coverId}
+      spokenState={download}
       plays={() => {
         if (core && music)
           void run(core.commands.player.playAlbum(...fromItsAlbum(music, result.item)));
       }}
       menu={() => menu(result.item)}
     >
+      <DownloadMark trackId={id} />
       <FavouriteButton kind="track" id={id} title={title} />
     </Row>
   );
@@ -174,12 +179,15 @@ function Row({
   result,
   coverId,
   menu,
+  spokenState,
   children,
   ...tap
 }: {
   readonly result: SearchResult;
   readonly coverId: string | undefined;
   readonly menu?: (() => ReadonlyArray<MenuItem>) | undefined;
+  /** What else a screen reader says of it. */
+  readonly spokenState?: string | undefined;
   /** Its other buttons. */
   readonly children?: ReactNode;
 } & ({ readonly opens: Href } | { readonly plays: () => void })) {
@@ -191,7 +199,9 @@ function Row({
     <>
       <Pressable
         accessibilityRole={"opens" in tap ? "link" : "button"}
-        accessibilityLabel={`${item.title}, ${kindText(kind, detail)}`}
+        accessibilityLabel={[item.title, kindText(kind, detail), spokenState]
+          .filter(Boolean)
+          .join(", ")}
         className="min-h-14 min-w-0 flex-1 flex-row items-center gap-4 py-3 active:bg-secondary"
         onPress={() => ("opens" in tap ? router.push(tap.opens) : tap.plays())}
         onLongPress={openMenu}

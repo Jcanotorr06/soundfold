@@ -6,11 +6,14 @@ import * as Stream from "effect/Stream";
 import { startBookmarks } from "./bookmarks.ts";
 import { kindOfMedium } from "./medium-of-kind.ts";
 import { currentItem, startListening } from "./listening.ts";
+import { MusicOnDevice } from "./music-queue.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import {
   defaultSkips,
   isSpoken,
   type Medium,
+  type PlaybackItem,
+  type PlaybackMedia,
   Player,
   PlayerFailure,
   type RemoteCommand,
@@ -127,6 +130,7 @@ export const startCore = Effect.gen(function* () {
   const player = yield* Player;
   const music = yield* Effect.serviceOption(MusicSource);
   const booksAndShows = yield* Effect.serviceOption(BooksAndShowsSource);
+  const musicOnDevice = Option.getOrUndefined(yield* Effect.serviceOption(MusicOnDevice));
   const spokenOnDevice = Option.getOrUndefined(yield* Effect.serviceOption(SpokenOnDevice));
   const {
     readAllBookmarks,
@@ -154,11 +158,24 @@ export const startCore = Effect.gen(function* () {
     );
   /** What was last found to play for each item that was loaded lately, as the type of its file. */
   const formats = new Map<string, string>();
+  const findDownload = ({ id, medium }: PlaybackItem) =>
+    medium === "music" && musicOnDevice?.downloads
+      ? musicOnDevice.downloads.find(id)
+      : Effect.undefined;
+  /** From this device if it is there, without asking the server anything. */
+  const resolveTrack = Effect.fnUntraced(function* (item: PlaybackItem) {
+    const file = yield* findDownload(item);
+    const { id, durationSeconds } = item;
+    return file
+      ? ({ files: [{ ...file, durationSeconds }] } satisfies PlaybackMedia)
+      : yield* withSource(music, "music", (source) => source.resolveTrack(id, capabilities));
+  });
   const listening = yield* startListening(
-    ({ id, medium, showId }) =>
-      Effect.mapBoth(
+    (item) => {
+      const { id, medium, showId } = item;
+      return Effect.mapBoth(
         medium === "music"
-          ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
+          ? resolveTrack(item)
           : medium === "audiobook"
             ? resolveSpoken({ kind: "book", id })
             : showId === undefined
@@ -175,13 +192,21 @@ export const startCore = Effect.gen(function* () {
             return media;
           },
         },
-      ),
+      );
+    },
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
-    (medium) =>
-      medium === "music"
-        ? askSource(Option.getOrUndefined(music))
-        : askSource(Option.getOrUndefined(booksAndShows)),
+    (item) =>
+      Effect.flatMap(findDownload(item), (file) =>
+        // The server has nothing to do with a file on this device.
+        file
+          ? Effect.undefined
+          : askSource(
+              item.medium === "music"
+                ? Option.getOrUndefined(music)
+                : Option.getOrUndefined(booksAndShows),
+            ),
+      ),
   );
   /** For what the listener does with something that goes on playing, other than changing the Queue. */
   const takingOver = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>

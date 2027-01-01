@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import type * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 import type { PlaybackFile } from "./player.ts";
@@ -37,6 +38,12 @@ export type DownloadEvent =
    */
   | { readonly type: "running" };
 
+export type DownloadedFile = {
+  readonly key: string;
+  /** Where the file is on the device. Missing until all of it has arrived. */
+  readonly url?: Redacted.Redacted;
+};
+
 export interface DownloaderService {
   /**
    * Asks the system to keep the app running until `work` is undefined, and to start the app again if it
@@ -47,9 +54,14 @@ export interface DownloaderService {
   /**
    * Moves one file, once. It carries on from what an earlier attempt with this key left, as long as the
    * server still has the same file. What arrived also stays after a failure or an interruption. The caller
-   * looks up the address just before, and decides whether to try again.
+   * looks up the address just before, and decides whether to try again. It gives where the file now is.
    */
-  readonly transfer: (key: string, file: PlaybackFile) => Effect.Effect<void, DownloadFailure>;
+  readonly transfer: (
+    key: string,
+    file: PlaybackFile,
+  ) => Effect.Effect<Redacted.Redacted, DownloadFailure>;
+  /** Every file that is there, also what an unfinished transfer left, and whatever an earlier run left. */
+  readonly files: Effect.Effect<ReadonlyArray<DownloadedFile>, DownloadFailure>;
   /** Removes the file and what an unfinished transfer left. */
   readonly remove: (key: string) => Effect.Effect<void, DownloadFailure>;
   /** Counts unfinished files too. */

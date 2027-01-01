@@ -5,6 +5,7 @@ import * as Semaphore from "effect/Semaphore";
 import { logProblem } from "./observability.ts";
 import {
   isOnlyHere,
+  LOST_DOWNLOADS,
   StorageFailure,
   type StorageArea,
   type StorageChange,
@@ -17,6 +18,7 @@ const KEPT: ReadonlyArray<StorageArea> = [
   "settings",
   "places",
   "pending-edits",
+  "downloads",
   "diagnostics",
 ];
 
@@ -24,9 +26,11 @@ const KEPT: ReadonlyArray<StorageArea> = [
 const salvage = Effect.fnUntraced(function* (storage: StorageService) {
   const records: Array<StorageChange> = [];
   let isLost = false;
+  let areDownloadsLost = false;
   for (const area of KEPT) {
     const lose = () => {
       if (isOnlyHere(area)) isLost = true;
+      if (area === "downloads") areDownloadsLost = true;
     };
     const keys = yield* Effect.orElseSucceed(storage.keys(area), () => undefined);
     if (!keys) lose();
@@ -37,7 +41,7 @@ const salvage = Effect.fnUntraced(function* (storage: StorageService) {
       });
     }
   }
-  return { records, isLost };
+  return { records, isLost, areDownloadsLost };
 });
 
 /**
@@ -72,9 +76,10 @@ export const openRecoverableStorage = Effect.fnUntraced(function* (
     wasRebuilt = true;
     yield* logProblem("storage.rebuild", { error: new StorageFailure({ reason: "damaged" }) });
     // What can't even be opened may have held anything.
-    const { records, isLost } = opened
+    const { records, isLost, areDownloadsLost } = opened
       ? yield* salvage(opened.storage)
-      : { records: [], isLost: true };
+      : { records: [], isLost: true, areDownloadsLost: true };
+    if (areDownloadsLost) records.push({ ...LOST_DOWNLOADS, value: "true" });
     if (opened) yield* Scope.close(opened.scope, Exit.void);
     opened = undefined;
     const hadOnlyHere = records.some(({ area }) => isOnlyHere(area));

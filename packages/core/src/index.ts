@@ -23,6 +23,7 @@ export {
 export { type ExportFacts, reportAddress, writeExport } from "./diagnostics-export.ts";
 export * from "./recent-problems.ts";
 export * from "./downloader.ts";
+export * from "./downloads.ts";
 export {
   type JustAddedItem,
   makeHome,
