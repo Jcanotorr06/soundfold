@@ -33,6 +33,7 @@ export function NoticesPage() {
     <Page name={texts.name}>
       <p data-testid="taken">{taken}</p>
       <div className="mt-4 flex flex-wrap gap-4">
+        <Button onClick={() => setCrashing(true)}>{texts.crash}</Button>
         <Button onClick={() => show({ type: "queue-replaced", action: take("undone") })}>
           {texts.replace}
         </Button>
@@ -41,7 +42,6 @@ export function NoticesPage() {
         </Button>
         <Button onClick={() => show(skipped)}>{texts.skip}</Button>
         <Button onClick={() => void run(notices.clear(skipped.cause))}>{texts.clear}</Button>
-        <Button onClick={() => setCrashing(true)}>{texts.crash}</Button>
       </div>
       {/* Longer than the window, as most pages will be. */}
       <ul className="mt-section flex flex-col gap-4">

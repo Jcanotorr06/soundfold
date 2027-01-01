@@ -209,34 +209,36 @@ test("a page that stops working can be drawn again, and playback carries on", as
   await expect(page.getByRole("heading", { name: "notices" })).toBeFocused();
   await expect(pause).toBeVisible();
   await openDiagnostics(page);
-  await expect(problems(page)).toContainText("A screen stopped working.");
+  await expect(problems(page).filter({ hasText: "A screen stopped working." })).toHaveCount(1);
 });
 
-const loseDatabase = (page: Page) =>
-  page.evaluate(
+const lostNotice = (page: Page) =>
+  page.getByText("What Soundfold saved on this device was damaged.");
+
+/** Saves a Place, and then loses the database while the app is closed, so that it can't save anything more. */
+async function loseDatabase(page: Page) {
+  await openShell(page);
+  await playAlbum(page);
+  await expect(page.getByRole("button", { name: "Pause", exact: true }).last()).toBeVisible();
+  await waitUntilSaved(page);
+  await page.route("**/blank", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>blank</title>" }),
+  );
+  await page.goto("/blank");
+  await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
         indexedDB.deleteDatabase("soundfold").addEventListener("success", () => resolve());
       }),
   );
+}
 
 test("a database that the browser lost is filled again, and a lost Place is told once", async ({
   page,
 }) => {
-  const lost = page.getByText("What Soundfold saved on this device was damaged.");
-  await openShell(page);
-  await playAlbum(page);
-  await expect(page.getByRole("button", { name: "Pause", exact: true }).last()).toBeVisible();
-  await waitUntilSaved(page);
-  // The app is on another page, so that it can't save anything afterwards.
-  await page.route("**/blank", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<title>blank</title>" }),
-  );
-  await page.goto("/blank");
   await loseDatabase(page);
-
   await openShell(page);
-  await expect(lost).toBeVisible();
+  await expect(lostNotice(page)).toBeVisible();
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Library" })
@@ -245,12 +247,12 @@ test("a database that the browser lost is filled again, and a lost Place is told
 
   await page.reload();
   await signInForShell(page);
-  await expect(lost).toHaveCount(0);
+  await expect(lostNotice(page)).toHaveCount(0);
+});
 
-  // As when the listener clears the site's data.
-  await page.goto("/blank");
+test("nothing is told when the listener clears the site's data", async ({ page }) => {
   await loseDatabase(page);
   await page.evaluate(() => localStorage.clear());
   await openShell(page);
-  await expect(lost).toHaveCount(0);
+  await expect(lostNotice(page)).toHaveCount(0);
 });
