@@ -70,7 +70,7 @@ export function BottomBar({ state, emitter, navigateToTab }: BottomTabBarProps) 
                 color={selected ? "--primary" : "--muted-foreground"}
               />
               <Text
-                className={`text-center text-caption ${selected ? "font-bold text-foreground" : "text-muted-foreground"}`}
+                className={`text-center text-label ${selected ? "text-primary" : "text-muted-foreground"}`}
               >
                 {label}
               </Text>

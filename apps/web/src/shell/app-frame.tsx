@@ -82,14 +82,11 @@ function BottomNavigation() {
           to={to}
           activeOptions={{ exact: to === "/" }}
           aria-keyshortcuts={to === "/search" ? "Control+K" : undefined}
-          className="group flex min-h-14 min-w-max grow basis-0 flex-col items-center justify-center px-1 text-caption text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:font-bold aria-[current=page]:text-foreground"
+          className="flex min-h-14 min-w-max grow basis-0 flex-col items-center justify-center px-1 text-label text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:text-primary"
         >
           {({ isActive }) => (
             <>
-              <Icon
-                name={isActive ? current : icon}
-                className="size-6 group-aria-[current=page]:text-primary"
-              />
+              <Icon name={isActive ? current : icon} className="size-6" />
               {name}
             </>
           )}

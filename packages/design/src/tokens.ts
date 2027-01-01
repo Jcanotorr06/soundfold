@@ -68,6 +68,8 @@ export const textSizes = {
   title: { size: 20, lineHeight: 1.4, letterSpacing: 0 },
   body: { size: 16, lineHeight: 1.5, letterSpacing: 0 },
   caption: { size: 14, lineHeight: 1.4, letterSpacing: 0 },
+  /** Only for the names in the bottom navigation. */
+  label: { size: 12, lineHeight: 1.4, letterSpacing: 0 },
 } as const;
 
 /** How wide Mona Sans is drawn, as a percentage of its normal width. */

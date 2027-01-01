@@ -37,6 +37,7 @@ A tap on the playback notification opens the player, also when the app was close
 One row, 64 dp high: the cover, title and artist, play, next, and a small cover for each Parked Medium. A Book or Episode has forward in place of next, and a Book shows its Chapter in place of the artist.
 
 - Tapping the cover or the title opens the player. One tap on a Parked cover resumes it.
+- The circle of the play button is drawn smaller than the area that responds to a tap, and its icon a little smaller than next, so that neither button outweighs the other. Forward is larger, so that its seconds can be read.
 - With two Mediums Parked, next gives way, so that the title keeps its room.
 - [Once something has ended](#when-playback-ends), the card says so and has a small cover for each offer instead of its controls and its progress line.
 - Progress is a thin, straight line along the card's edge. It can't be dragged, and screen readers skip it. Moving through a recording, and previous, are in the player.
