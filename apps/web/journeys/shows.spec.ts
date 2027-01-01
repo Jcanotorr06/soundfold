@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
-import { followAddress } from "./signed-in-shell.ts";
+import { followAddress, sourceCard } from "./signed-in-shell.ts";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const row = (page: Page) => page.getByRole("region", { name: "Unfinished Episodes" });
@@ -17,7 +17,7 @@ const sortBy = (page: Page) => page.getByRole("combobox", { name: "Sort by" });
 async function openShows(page: Page) {
   await routeAudiobookshelf(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   await page
     .getByRole("navigation", { name: "Main" })

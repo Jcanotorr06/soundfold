@@ -463,7 +463,9 @@ export function notesError(reason: SourceFailure["reason"]): string {
   }
 }
 
-const sourceName = (kind: SourceKind) => (kind === "music" ? t`Navidrome` : t`Audiobookshelf`);
+/** Names a server, as its makers write it. */
+export const sourceName = (kind: SourceKind) =>
+  kind === "music" ? t`Navidrome` : t`Audiobookshelf`;
 const sourceNameOf = (medium: Medium) =>
   sourceName(medium === "music" ? "music" : "books-and-shows");
 
@@ -635,17 +637,32 @@ function removalError(kind: SourceKind) {
   return t`Soundfold couldn't remove everything from ${name}. Try again.`;
 }
 
+function unreachableAtSignIn(kind: SourceKind, browserOrigin?: string) {
+  if (!browserOrigin)
+    return t`Soundfold couldn't reach ${sourceName(kind)}. Check the server address and your network connection.`;
+  return kind === "books-and-shows"
+    ? t`The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add ${browserOrigin} to allowedOrigins.`
+    : t`The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests.`;
+}
+
 /** Messages at the sign-in form, where the listener can still change what they entered. */
 export function sourceSignInError(
   reason: SourceFailure["reason"],
   kind: SourceKind,
-  browserOrigin?: string,
-) {
+  {
+    browserOrigin,
+    isHttpsAssumed = false,
+  }: {
+    readonly browserOrigin?: string;
+    /** Whether the address was typed without a scheme, and a local server may not have HTTPS. */
+    readonly isHttpsAssumed?: boolean;
+  } = {},
+): string | undefined {
   const audiobookshelf = kind === "books-and-shows";
   const server = sourceName(kind);
   switch (reason) {
     case "invalid-address":
-      return t`Enter a server address that starts with https:// or http://.`;
+      return t`Enter a server address, such as https://music.example.com.`;
     case "http-confirmation-required":
     case "replacement-confirmation-required":
       return undefined;
@@ -653,12 +670,12 @@ export function sourceSignInError(
       return removalError(kind);
     case "offline":
       return t`This device is offline. Connect to a network and try again.`;
-    case "unreachable":
-      if (!browserOrigin)
-        return t`Soundfold couldn't reach ${server}. Check the server address and your network connection.`;
-      return audiobookshelf
-        ? t`The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add ${browserOrigin} to allowedOrigins.`
-        : t`The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests.`;
+    case "unreachable": {
+      const problem = unreachableAtSignIn(kind, browserOrigin);
+      return isHttpsAssumed
+        ? t`${problem} If it is a local server without HTTPS, start its address with http://.`
+        : problem;
+    }
     case "untrusted-certificate":
       return t`This device doesn't trust the server's certificate. Check the server's HTTPS setup.`;
     case "server-error":

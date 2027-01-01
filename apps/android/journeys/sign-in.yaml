@@ -6,9 +6,26 @@ name: Connects Navidrome with an API key, remembers the Source after a restart, 
 - launchApp:
     clearState: true
 
-- assertVisible: Connect a Source
+- assertVisible: All your audio, together\.
+- assertVisible: Soundfold
+- takeScreenshot: welcome
 
-- takeScreenshot: connect-a-source
+# Android's own back goes to the choice of a server too, and doesn't close the app.
+- scrollUntilVisible:
+    element: Audiobookshelf, Audiobooks & podcasts
+- tapOn: Audiobookshelf, Audiobooks & podcasts
+- assertVisible: Connect Audiobookshelf
+- assertNotVisible: API key
+- takeScreenshot: connect-audiobookshelf
+- back
+- assertVisible: All your audio, together\.
+- scrollUntilVisible:
+    element: Navidrome, Music
+- tapOn: Navidrome, Music
+- assertVisible: Connect Navidrome
+- takeScreenshot: connect-navidrome
+- tapOn: Back to Sources
+- assertVisible: All your audio, together\.
 
 - runFlow: flows/connect-navidrome.yaml
 
@@ -55,14 +72,14 @@ name: Connects Navidrome with an API key, remembers the Source after a restart, 
 - tapOn:
     id: confirm-removal
 - extendedWaitUntil:
-    visible: Connect a Source
+    visible: All your audio, together\.
     timeout: 15000
 - takeScreenshot: disconnected
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: Connect a Source
+    visible: All your audio, together\.
     timeout: 15000
-- assertVisible:
-    id: server-address
+- scrollUntilVisible:
+    element: Navidrome, Music
 - assertNotVisible: http://localhost:14533

@@ -128,8 +128,12 @@ type ParseAddress = (address: string) => {
   readonly href: string;
 };
 
+/** Whether the listener typed an address without a scheme. It is then taken to be HTTPS, and never HTTP. */
+export const lacksScheme = (address: string) =>
+  !/^(?:https?:|[a-z][a-z\d+.-]*:\/\/)/iu.test(address.trim());
+
 function sourceAddress(raw: string, parse: ParseAddress) {
-  const address = raw.trim();
+  const address = lacksScheme(raw) ? `https://${raw.trim()}` : raw.trim();
   if (!/^https?:\/\//iu.test(address) || /[?#\\@\s]/u.test(address)) {
     return Effect.fail(new SourceFailure({ reason: "invalid-address" }));
   }
@@ -589,13 +593,12 @@ export const startSourceConnection = Effect.fnUntraced(function* (
 export type RunningSourceConnection = Effect.Success<ReturnType<typeof startSourceConnection>>;
 export type SourceConnections = Readonly<Record<SourceKind, RunningSourceConnection>>;
 
-export const otherSourceKind = (kind: SourceKind): SourceKind =>
-  kind === "music" ? "books-and-shows" : "music";
-
-export const firstSourceKind = (
+/** The Source to sign in to again without asking which, if the device remembers just one. */
+export const onlyRemembered = (
   music: SourceDetails | undefined,
   spoken: SourceDetails | undefined,
-): SourceKind => (music || !spoken ? "music" : "books-and-shows");
+): SourceKind | undefined =>
+  music && spoken ? undefined : music ? "music" : spoken && "books-and-shows";
 
 /** The library opens on the Medium last browsed, or on the first one if that is no longer connected. */
 export const mediumToBrowse = (

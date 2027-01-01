@@ -81,9 +81,13 @@ The icon is the progress line: one ripple and one arch, on its own dark navy, `#
 - **Browser** has a tab icon, and icons for when a listener adds Soundfold to a home screen. Its manifest doesn't ask to open as an app, so most browsers open an ordinary page.
 - **Soundfold Dev** has a pale ground and a blue band that says DEV, also in one color. The build uses `dev-foreground.png` and `dev-monochrome.png` from `apps/android/icons`, on `#EDF5F7`.
 
+## Wordmark
+
+The name as a logo is "soundfold" in wide Mona Sans, in lowercase, with a dot in the main action color, teal like the played part of the [icon](#app-icon). The dot is drawn larger than the font's own full stop, whose color would be lost. It is on the [welcome](connecting-sources.md#signing-in) and nowhere on everyday screens. Screen readers say "Soundfold". Each app draws it with its own `Wordmark`.
+
 ## Icons
 
-Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the MIT licence: the outline version, and the filled one for the current tab, the chosen Medium, a Downloaded Track, and play, pause and skip. Android draws them with `react-native-svg`. An icon without a word beside it needs an accessible name.
+Both apps use [Phosphor](https://phosphoricons.com) icons, which are under the MIT licence: the outline version, and the filled one for the current tab, the chosen Medium, a Downloaded Track, and play, pause and skip. Android draws them with `react-native-svg`. An icon without a word beside it needs an accessible name. A server has the icon of its first Medium on a neutral tile, never its own logo.
 
 Where the listener chooses a Medium, in the Library and in Search, Music has `music-notes`, Books `book-open` and Shows `microphone`, each beside its name. The other pills have words only.
 

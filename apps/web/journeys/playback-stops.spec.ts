@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
 import { type MadeUpBook, routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
-import { followAddress, signInForShell } from "./signed-in-shell.ts";
+import { followAddress, signInForShell, sourceCard } from "./signed-in-shell.ts";
 
 // Each waits for real sound, so they run side by side.
 test.describe.configure({ mode: "parallel" });
@@ -72,7 +72,7 @@ async function openSpoken(page: Page, server: AudioServer, path: string, soundOf
       send(typeof input === "string" && input.includes("/public/session/") ? address : input, init);
   }, `${server.address}/${soundOf}`);
   await page.goto("/");
-  await button(page, "Connect Audiobookshelf").click();
+  await sourceCard(page, "Audiobookshelf").click();
   await signInForBooks(page);
   await expect(bar(page)).toBeVisible();
   await followAddress(page, path);

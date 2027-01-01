@@ -1,25 +1,36 @@
 import { useLingui } from "@lingui/react/macro";
-import type {
-  RunningSourceConnection,
-  SourceDetails,
-  SourceFailure,
-  SourceKind,
+import {
+  lacksScheme,
+  type RunningSourceConnection,
+  type SourceDetails,
+  type SourceFailure,
+  type SourceKind,
 } from "@soundfold/core";
-import { sourceRemoval, sourceSignInError } from "@soundfold/text";
+import { sourceName, sourceRemoval, sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
-import { useState } from "react";
-import { AccessibilityInfo, Pressable, TextInput, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Pressable,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { CheckBox } from "../components/check-box.tsx";
+import { Icon } from "../components/icon.tsx";
+import { Segmented } from "../components/segmented.tsx";
 import { Text } from "../components/text.tsx";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
+import { SourceTile } from "./source-tile.tsx";
 import { useSource } from "./use-source.ts";
 
 const inputClassName =
-  "mt-2 min-h-12 rounded-xl border border-input bg-background px-3 py-2 text-body text-foreground";
+  "mt-2 min-h-12 rounded-xl border border-input bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground";
 
 type ConnectProps = {
   readonly kind: SourceKind;
@@ -28,27 +39,52 @@ type ConnectProps = {
   readonly onConnected: () => void;
 };
 
+/** Connects one Source, or signs in to it again. */
 export function ConnectScreen({
   kind,
   connection,
   remembered,
   onConnected,
-  chooseOther,
+  back,
 }: ConnectProps & {
-  readonly chooseOther: () => void;
+  /** Goes to the choice of a Source. */
+  readonly back: () => void;
 }) {
   const { t } = useLingui();
+  const { width } = useWindowDimensions();
   const [pending, setPending] = useState(false);
-  const other = kind === "music" ? t`Connect Audiobookshelf` : t`Connect Navidrome`;
+  const name = sourceName(kind);
+  useEffect(() => {
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!pending) back();
+      return true;
+    });
+    return () => listener.remove();
+  }, [pending, back]);
   return (
-    <Screen
-      heading={remembered ? t`Sign in again` : t`Connect a Source`}
-      intro={
-        kind === "music"
-          ? t`Connect to your Navidrome server.`
-          : t`Connect to your Audiobookshelf server.`
-      }
-    >
+    <Screen>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t`Back to Sources`}
+        accessibilityState={{ disabled: pending }}
+        disabled={pending}
+        onPress={back}
+        className="-ms-3 min-h-12 flex-row items-center gap-2 self-start rounded-full px-3 active:bg-secondary disabled:opacity-50"
+      >
+        <Icon name="arrowLeft" color="--muted-foreground" />
+        <Text className="text-body text-muted-foreground">{t`Sources`}</Text>
+      </Pressable>
+      <View className="mt-5">
+        <SourceTile kind={kind} />
+      </View>
+      <Text
+        accessibilityRole="header"
+        // At large text, it stops growing before its longest word would break.
+        maxFontSizeMultiplier={Math.max(1, (width * 0.11) / 32)}
+        className="mt-4 text-heading text-foreground"
+      >
+        {remembered ? t`Sign in again to ${name}` : t`Connect ${name}`}
+      </Text>
       <ConnectForm
         kind={kind}
         connection={connection}
@@ -57,16 +93,6 @@ export function ConnectScreen({
         pending={pending}
         setPending={setPending}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={other}
-        className="mt-5 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
-        onPress={chooseOther}
-        disabled={pending}
-        accessibilityState={{ disabled: pending }}
-      >
-        <Text className="text-lg text-foreground">{other}</Text>
-      </Pressable>
     </Screen>
   );
 }
@@ -95,11 +121,13 @@ export function ConnectForm({
 
   const addressLabel = t`Server address`;
   const usernameLabel = t`Username`;
-  const secretLabel = passwordMode ? t`Password` : t`API key (recommended)`;
-  const modeLabel = t`Use a password`;
+  const secretLabel = passwordMode ? t`Password` : t`API key`;
+  const authenticationLabel = t`Authentication`;
   const consentLabel = t`I confirm that ${address} is my local server and want to connect without HTTPS.`;
   const connectLabel = pending ? t`Connecting…` : t`Connect`;
-  const message = failure && sourceSignInError(failure, kind);
+  const wordsFor = (reason: SourceFailure["reason"]) =>
+    sourceSignInError(reason, kind, { isHttpsAssumed: lacksScheme(address) });
+  const message = failure && wordsFor(failure);
   const needsConsent = failure === "http-confirmation-required";
   const canConnect =
     Boolean(address.trim() && secret && (!passwordMode || username.trim())) &&
@@ -127,7 +155,7 @@ export function ConnectForm({
       setPending(false);
       // TalkBack reads a dialog by itself.
       if (reason !== "replacement-confirmation-required")
-        AccessibilityInfo.announceForAccessibility(sourceSignInError(reason, kind) ?? consentLabel);
+        AccessibilityInfo.announceForAccessibility(wordsFor(reason) ?? consentLabel);
     } else {
       setSecret("");
       onConnected();
@@ -135,7 +163,7 @@ export function ConnectForm({
   }
 
   return (
-    <View className="mt-section gap-5">
+    <View className="mt-8 gap-5">
       <View>
         <Text className="text-body text-foreground">{addressLabel}</Text>
         <TextInput
@@ -145,6 +173,7 @@ export function ConnectForm({
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
+          placeholder={kind === "music" ? "https://music.example.com" : "https://books.example.com"}
           editable={!pending}
           value={address}
           onChangeText={(value) => {
@@ -155,16 +184,25 @@ export function ConnectForm({
         />
       </View>
       {kind === "music" && (
-        <CheckBox
-          label={modeLabel}
-          checked={passwordMode}
-          disabled={pending}
-          onPress={() => {
-            setUsePassword(!usePassword);
-            setSecret("");
-            setFailure(undefined);
-          }}
-        />
+        <View className="gap-2">
+          <Text importantForAccessibility="no" className="text-body text-foreground">
+            {authenticationLabel}
+          </Text>
+          <Segmented
+            name={authenticationLabel}
+            value={passwordMode ? "password" : "api-key"}
+            options={[
+              { value: "api-key", label: t`API key` },
+              { value: "password", label: t`Password` },
+            ]}
+            disabled={pending}
+            onChange={(chosen) => {
+              setUsePassword(chosen === "password");
+              setSecret("");
+              setFailure(undefined);
+            }}
+          />
+        </View>
       )}
       {passwordMode && (
         <View>
@@ -174,6 +212,7 @@ export function ConnectForm({
             accessibilityLabel={usernameLabel}
             autoCapitalize="none"
             autoCorrect={false}
+            placeholder={t`Your username`}
             editable={!pending}
             value={username}
             onChangeText={setUsername}
@@ -190,16 +229,17 @@ export function ConnectForm({
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry
+          placeholder={passwordMode ? t`Your password` : t`Paste your API key`}
           editable={!pending}
           value={secret}
           onChangeText={setSecret}
         />
+        {!passwordMode && (
+          <Text className="mt-2 text-caption text-muted-foreground">
+            {t`Recommended. Create a key in Navidrome under Players & API keys.`}
+          </Text>
+        )}
       </View>
-      {!passwordMode && (
-        <Text className="text-body text-muted-foreground">
-          {t`Create a key for Soundfold in Navidrome under Players & API keys.`}
-        </Text>
-      )}
       {needsConsent && (
         <CheckBox
           label={consentLabel}
@@ -208,17 +248,21 @@ export function ConnectForm({
           onPress={() => setConfirmedAddress(confirmedAddress === address ? undefined : address)}
         />
       )}
+      {message !== undefined && <Text className="text-body text-destructive">{message}</Text>}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={connectLabel}
         accessibilityState={{ disabled: !canConnect }}
         disabled={!canConnect}
-        className="min-h-12 justify-center self-start rounded-full bg-primary px-6 py-2 active:opacity-80 disabled:opacity-50"
+        className={`min-h-12 items-center justify-center rounded-full px-6 py-2 active:opacity-80 disabled:opacity-50 ${canConnect || pending ? "bg-primary" : "bg-secondary"}`}
         onPress={() => void connect()}
       >
-        <Text className="text-lg text-primary-foreground">{connectLabel}</Text>
+        <Text
+          className={`text-lg ${canConnect || pending ? "text-primary-foreground" : "text-foreground"}`}
+        >
+          {connectLabel}
+        </Text>
       </Pressable>
-      {message && <Text className="text-body text-destructive">{message}</Text>}
       {failure === "replacement-confirmation-required" && state && (
         <RemovalDialog
           words={sourceRemoval(kind, state, true)}

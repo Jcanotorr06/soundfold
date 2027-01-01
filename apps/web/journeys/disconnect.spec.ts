@@ -78,11 +78,10 @@ test("disconnects one Source, and then the other", async ({ page }) => {
     .getByRole("alertdialog")
     .getByRole("button", { name: "Disconnect Audiobookshelf" })
     .click();
-  await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeFocused();
-  await expect(page.getByRole("textbox", { name: "Server address" })).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "All your audio, together." })).toBeFocused();
   expect(await keptOf(page, "audiobookshelf.test")).toEqual([]);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Connect a Source" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All your audio, together." })).toBeVisible();
 });
 
 test("another server asks before it takes the place of the first", async ({ page }) => {
@@ -90,9 +89,9 @@ test("another server asks before it takes the place of the first", async ({ page
   await openShell(page, "/library");
   await expect.poll(() => keptOf(page, "navidrome.test")).not.toHaveLength(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Sign in again" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeVisible();
   await page.getByRole("textbox", { name: "Server address" }).fill("https://other.test");
-  await page.getByLabel("API key (recommended)").fill("made-up-key");
+  await page.getByLabel("API key", { exact: true }).fill("made-up-key");
   await button(page, "Connect").click();
   const dialog = page.getByRole("alertdialog", { name: "Use another Navidrome account?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
