@@ -4,7 +4,7 @@ import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { pressTimes } from "./keyboard.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
-import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { connectBooks, routeAudiobookshelf } from "./made-up-books.ts";
 import { holdBackLibrary } from "./made-up-library.ts";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
@@ -19,9 +19,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { level:
 async function openSearch(page: Page) {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await connectBooks(page);
   await page.keyboard.press("Control+k");
   await expect(box(page)).toBeFocused();
 }

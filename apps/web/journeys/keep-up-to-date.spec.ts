@@ -1,9 +1,9 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
-import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { connectBooks, routeAudiobookshelf } from "./made-up-books.ts";
 import { type Library, makeLibrary } from "./made-up-library.ts";
-import { openShell } from "./signed-in-shell.ts";
+import { openShell, sourceRow } from "./signed-in-shell.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const album = (page: Page, name: string) =>
@@ -167,8 +167,8 @@ test("Settings hides one of a server's libraries on this device, but never the l
 }) => {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await button(page, "Connect Audiobookshelf").click();
-  await signInForBooks(page);
+  await connectBooks(page);
+  await sourceRow(page, "Audiobookshelf").click();
   const libraries = page.getByRole("group", { name: "Book libraries" });
   const [main, more] = [
     libraries.getByRole("checkbox", { name: "Main shelf" }),
@@ -186,6 +186,7 @@ test("Settings hides one of a server's libraries on this device, but never the l
   await expect(album(page, "Night Tide")).toHaveCount(2);
   await expect(album(page, "First Light")).toHaveCount(0);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await sourceRow(page, "Audiobookshelf").click();
   await more.click();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(album(page, "First Light").first()).toBeVisible();

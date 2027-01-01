@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoAxeViolations } from "./axe.ts";
-import { enlargeText } from "./enlarge-text.ts";
-import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
-import { routeNavidrome, signInForShell, sourceCard } from "./signed-in-shell.ts";
+import { brokenWords, enlargeText } from "./enlarge-text.ts";
+import { connectBooks, routeAudiobookshelf } from "./made-up-books.ts";
+import { fact, routeNavidrome, signInForShell, sourceCard, sourceRow } from "./signed-in-shell.ts";
 
 const address = "http://127.0.0.1:14533";
 
@@ -50,8 +50,9 @@ test("signs in to Navidrome from the keyboard and asks again after reload", asyn
 
   await expect(page.getByRole("heading", { name: "Welcome to Soundfold" })).toBeFocused();
   await page.getByRole("link", { name: "Settings" }).press("Enter");
-  await expect(page.getByText("Navidrome · fixture")).toBeVisible();
-  await expect(page.getByText(address, { exact: true })).toBeVisible();
+  await sourceRow(page, "Navidrome", "Connected").press("Enter");
+  await expect(fact(page, "Account")).toHaveText("fixture");
+  await expect(fact(page, "Server address")).toHaveText(address);
   await page.reload();
 
   await expect(page.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeVisible();
@@ -80,10 +81,7 @@ test("offers both servers, and only an account to sign in to again", async ({ pa
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in again to Navidrome" })).toBeFocused();
   await signInForShell(page);
-  await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByRole("button", { name: "Connect Audiobookshelf" }).click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await connectBooks(page);
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Welcome back." })).toBeFocused();
@@ -122,27 +120,10 @@ test("large text breaks no name on the welcome and the form", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await enlargeText(page);
-  /** Each word that doesn't fit on one line. */
-  const broken = () =>
-    page.locator("main").evaluate((main) => {
-      const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-      const found: Array<string> = [];
-      while (texts.nextNode()) {
-        const node = texts.currentNode;
-        for (const { 0: word, index } of (node.textContent ?? "").matchAll(/\S+/gu)) {
-          const range = document.createRange();
-          range.setStart(node, index);
-          range.setEnd(node, index + word.length);
-          const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
-          if (lines.size > 1) found.push(word);
-        }
-      }
-      return found;
-    });
-  expect(await broken()).toEqual([]);
+  expect(await brokenWords(page)).toEqual([]);
   await sourceCard(page, "Audiobookshelf").click();
-  expect(await broken()).toEqual([]);
+  expect(await brokenWords(page)).toEqual([]);
   await page.getByRole("button", { name: "Back to Sources" }).click();
   await sourceCard(page, "Navidrome").click();
-  expect(await broken()).toEqual([]);
+  expect(await brokenWords(page)).toEqual([]);
 });

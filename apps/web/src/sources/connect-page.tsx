@@ -15,7 +15,7 @@ import { Icon } from "#components/icon.tsx";
 import { Button } from "#components/ui/button.tsx";
 import { RadioGroup, RadioGroupSegment } from "#components/ui/radio-group.tsx";
 import { Wordmark } from "#components/wordmark.tsx";
-import { focusPage } from "../shell/page.tsx";
+import { focusPage, headingClassName } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
 import { SourceTile } from "./source-tile.tsx";
@@ -26,11 +26,9 @@ const fieldClassName =
 
 /** One narrow column, also in a wide window. */
 const columnClassName = "mx-auto max-w-md px-gutter py-16 wrap-anywhere";
-/** At large text in a narrow window, the headings stop growing before the longest word would break. */
+/** At large text in a narrow window, it stops growing before the longest word would break. */
 const displayClassName =
   "text-display text-balance outline-none [--text-display:min(3rem,calc((100vw-2*var(--spacing-gutter))/4.8))]";
-const headingClassName =
-  "text-heading text-balance outline-none [--text-heading:min(2rem,calc((100vw-2*var(--spacing-gutter))/7.8))]";
 
 const sourceKinds: ReadonlyArray<SourceKind> = ["music", "books-and-shows"];
 
@@ -95,9 +93,11 @@ export function ConnectPage({
   connection,
   remembered,
   onConnected,
+  from,
   back,
 }: ConnectProps & {
-  /** Goes to the choice of a Source. */
+  /** The name of the page that `back` goes to. */
+  readonly from: string;
   readonly back: () => void;
 }) {
   const { t } = useLingui();
@@ -109,9 +109,9 @@ export function ConnectPage({
     <main className={columnClassName}>
       <title>{t`${heading} · Soundfold`}</title>
       <div className="-ms-3">
-        <Button variant="ghost" aria-label={t`Back to Sources`} disabled={pending} onClick={back}>
+        <Button variant="ghost" aria-label={t`Back to ${from}`} disabled={pending} onClick={back}>
           <Icon name="arrowLeft" data-icon="inline-start" />
-          <Trans>Sources</Trans>
+          {from}
         </Button>
       </div>
       <div className="mt-5">
@@ -139,7 +139,7 @@ type ConnectProps = {
   readonly onConnected: () => void;
 };
 
-export function ConnectForm({
+function ConnectForm({
   kind,
   connection,
   remembered,

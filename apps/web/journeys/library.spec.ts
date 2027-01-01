@@ -4,7 +4,7 @@ import { expectNoAxeViolations } from "./axe.ts";
 import { NO_COLOR } from "./base-colors.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { pressTimes } from "./keyboard.ts";
-import { routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { connectBooks, routeAudiobookshelf } from "./made-up-books.ts";
 import { answerAsNavidrome, holdBackLibrary } from "./made-up-library.ts";
 import { openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
 
@@ -273,9 +273,7 @@ test("a row of tabs stays on one line, and scrolls until the chosen one is in vi
 }) => {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await connectBooks(page);
   await page.getByRole("link", { name: "Library" }).click();
   await page.setViewportSize({ width: 320, height: 640 });
   await enlargeText(page);

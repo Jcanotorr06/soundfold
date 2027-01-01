@@ -16,21 +16,23 @@ name: Gets around with the bottom bar, links and the back button
 - back
 - assertVisible: Welcome to Soundfold
 
-- scrollUntilVisible:
-    element: Settings
-    centerElement: true
 - tapOn: Settings
-- assertVisible: Appearance
+- assertVisible: Navidrome, Connected
+- scrollUntilVisible:
+    element: Appearance, .*
+- tapOn: Appearance, .*
+- assertVisible: Reduce motion
+- tapOn: Back
+- assertVisible: Appearance, .*
 - back
-# Home is where it was left, at its end.
-- assertVisible: Settings
+- assertVisible: Welcome to Soundfold
 
 - openLink: soundfold://library
 - extendedWaitUntil:
     visible: La Brújula 2, Les Étincelles
     timeout: 15000
 - openLink: soundfold://settings
-- assertVisible: Appearance
+- assertVisible: Navidrome, Connected
 # The topmost one, because Android can have a Home button of its own below it.
 - tapOn:
     text: Home

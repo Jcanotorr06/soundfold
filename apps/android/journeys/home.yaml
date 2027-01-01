@@ -12,9 +12,6 @@ tags:
     timeout: 15000
 - openLink: soundfold://settings
 - runFlow: flows/connect-audiobookshelf.yaml
-- scrollUntilVisible:
-    element: "Audiobookshelf · fixture"
-    centerElement: true
 
 # Two Queues of short Tracks, so that the first becomes a Recent Queue.
 - tapOn: Library

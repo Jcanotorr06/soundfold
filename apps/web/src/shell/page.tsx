@@ -1,6 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 
+/**
+ * The smaller heading of a page that Settings or the welcome opens. At large text in a narrow window, it
+ * stops growing before "Audiobookshelf" would break.
+ */
+export const headingClassName =
+  "text-heading text-balance outline-none [--text-heading:min(2rem,calc((100vw-2*var(--spacing-gutter))/7.8))]";
+
 /** The heading of a page. The browser's tab and history show its name. */
 export function PageHeading({
   name,
@@ -51,7 +58,9 @@ export function Page({
   readonly children?: ReactNode;
 }) {
   return (
-    <main className={`mx-auto px-gutter py-16 wrap-anywhere ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
+    <main
+      className={`relative mx-auto px-gutter py-16 wrap-anywhere ${wide ? "max-w-6xl" : "max-w-3xl"}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <div>
           <PageHeading name={name} heading={heading} intro={intro} isHeadingSeen={isHeadingSeen} />

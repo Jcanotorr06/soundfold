@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
-import { type MadeUpBook, routeAudiobookshelf, signInForBooks } from "./made-up-books.ts";
+import { connectBooks, type MadeUpBook, routeAudiobookshelf } from "./made-up-books.ts";
 import { followAddress, signInForShell } from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
@@ -72,10 +72,7 @@ const goHome = (page: Page) =>
 
 async function signIn(page: Page) {
   await signInForShell(page, server.address);
-  await page.getByRole("link", { name: "Settings" }).first().click();
-  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
+  await connectBooks(page);
 }
 
 /** Plays from an item's page until something was heard, which makes it the current Medium. */

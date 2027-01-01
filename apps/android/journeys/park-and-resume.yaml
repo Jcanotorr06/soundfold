@@ -8,9 +8,6 @@ tags:
 - runFlow: flows/connect-navidrome.yaml
 - openLink: soundfold://settings
 - runFlow: flows/connect-audiobookshelf.yaml
-- scrollUntilVisible:
-    element: "Audiobookshelf · fixture"
-    centerElement: true
 
 # The Book lasts for 12 minutes.
 - tapOn: Library

@@ -9,7 +9,12 @@ export function Icon({
   size = 24,
 }: {
   readonly name: IconName;
-  readonly color?: "--foreground" | "--muted-foreground" | "--primary" | "--primary-foreground";
+  readonly color?:
+    | "--foreground"
+    | "--muted-foreground"
+    | "--primary"
+    | "--primary-foreground"
+    | "--destructive";
   readonly size?: number;
 }) {
   const fill = String(useCSSVariable(color));

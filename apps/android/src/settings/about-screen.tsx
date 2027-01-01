@@ -7,9 +7,10 @@ import { Pressable, View } from "react-native";
 
 import { ButtonLink } from "../components/button-link.tsx";
 import { Text } from "../components/text.tsx";
-import { Screen } from "../shell/screen.tsx";
+import { Wordmark } from "../components/wordmark.tsx";
 import { notices as appNotices } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
+import { SettingsFrame } from "./settings-parts.tsx";
 
 const noticesFromJson = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -66,9 +67,12 @@ export function AboutScreen() {
   }
 
   return (
-    <Screen heading={t`About`}>
+    <SettingsFrame name={t`About`}>
+      <View className="mt-section">
+        <Wordmark />
+      </View>
       {version !== undefined && (
-        <Text className="mt-4 text-title text-muted-foreground">
+        <Text className="mt-1 text-body text-muted-foreground">
           <Trans>Version {version}</Trans>
         </Text>
       )}
@@ -107,7 +111,7 @@ export function AboutScreen() {
         </View>
       )}
       {notices.map(licenceRow)}
-    </Screen>
+    </SettingsFrame>
   );
 }
 

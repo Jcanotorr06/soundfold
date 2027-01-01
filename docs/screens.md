@@ -18,7 +18,7 @@ A Parked Medium can be Dismissed only on home, so it can't happen by accident.
 
 ## Getting around
 
-On the phone, the bottom bar holds Home, Library and Search, each an icon with its name below. It is attached to the edge, and the collapsed player floats just above it as a card. The page shows around the card. Neither hides on scrolling. Settings opens from Home.
+On the phone, the bottom bar holds Home, Library and Search, each an icon with its name below. It is attached to the edge, and the collapsed player floats just above it as a card. The page shows around the card. Neither hides on scrolling. [Settings](#settings) opens from the gear in the top corner of Home.
 
 ### Long names
 
@@ -146,7 +146,7 @@ On the phone, pulling down the library or Home looks for changes. In the browser
 
 ### Hiding a server's libraries
 
-When a server has several libraries for one Medium, Settings lists them below that Source, each with a checkbox. An unchecked one is left out of the library, Search and Home on this device. The last checked one can't be unchecked. Something from a hidden library still opens and plays from a Queue, a playlist or a Parked line.
+When a server has several libraries for one Medium, the server's page in [Settings](#settings) lists them, each with a checkbox. An unchecked one is left out of the library, Search and Home on this device. The last checked one can't be unchecked. Something from a hidden library still opens and plays from a Queue, a playlist or a Parked line.
 
 ## Search
 
@@ -194,6 +194,38 @@ One small strip just above the bottom bar, or above the collapsed player when th
 - **The way back**, after [a jump from another device](listening.md#checking-for-a-newer-place) or a tap on a Chapter or bookmark: until a minute has been listened to.
 
 [Failures and diagnostics](failures-and-diagnostics.md#notices) covers failure notices and which notice waits for which. Every notice also has a button that dismisses it. Time limits pause under the [accessibility rules](accessibility-and-text.md#design-rules).
+
+## Settings
+
+Settings is one short list that says how each server is doing and what is set now. A row opens a page of its own, a change takes effect at once, and nothing needs saving.
+
+| Group | Rows |
+| --- | --- |
+| Sources | Navidrome and Audiobookshelf, each with [its status](#the-page-of-a-server) |
+| This device | Appearance, with the theme and whether motion is reduced, and Device name |
+| Playback | Music, with ReplayGain. Books and Shows, each with its speed and skip lengths. A switch for going back a little when resuming |
+| Support | Diagnostics, and About with the version |
+
+- **Only what can be used.** The rows under Playback for the Mediums of a Source that isn't connected are left out. Their values are kept for when it is.
+- **Going back.** Every page of Settings has an arrow before its title. Settings itself has one where it opens from Home, and not where it is in the navigation.
+- **In a wide window,** Settings is one centered column.
+- **Appearance** shows System, Light and Dark as cards with a small picture of each theme, and [Reduce motion](accessibility-and-text.md#design-rules) as a list.
+
+[What each setting starts as](listening.md#settings) is listed with the playback rules. TV keeps its own layout, which is still to be designed.
+
+### The page of a server
+
+| Status | Color | When |
+| --- | --- | --- |
+| Connected | Teal | The last check was answered |
+| Checking… | Grey | The app has just opened, or the listener asked for a check |
+| Offline, Can't be reached | Grey | The network or the server is away, which usually passes by itself |
+| Sign in again, Needs attention | Red | Only the listener can solve it |
+| Not connected | No dot | The row opens the [sign-in form](connecting-sources.md#signing-in) |
+
+A colored dot repeats the words and never stands alone. While something is wrong, the row also says how many changes are waiting, as in "Can't be reached · 2 changes waiting".
+
+The page has the server's name once, with its status. Below it are [what is wrong](failures-and-diagnostics.md#a-source-cant-be-reached) and one button: **Check connection**, **Try again** or **Sign in again**. Then come the account, the server address and when it was last reached, what is waiting to be sent, and [its libraries](#hiding-a-servers-libraries). [**Disconnect**](connecting-sources.md#recovering-or-removing-a-source) is last, by itself.
 
 ## With only one Source
 

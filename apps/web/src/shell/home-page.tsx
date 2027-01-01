@@ -1,8 +1,9 @@
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { connectedMediums, hasLines } from "@soundfold/core";
 import { mediumHeading } from "@soundfold/text";
 import { Link } from "@tanstack/react-router";
 
+import { Icon } from "#components/icon.tsx";
 import { buttonVariants } from "#components/ui/button.tsx";
 
 import { useListening } from "../player/use-player.ts";
@@ -21,21 +22,26 @@ export function HomePage() {
   const isLooking = useListening((state) => state.isLooking) ?? true;
   // Neither for a moment at the start, so that a welcome doesn't flash.
   const isWelcome = !isListening && !isLooking;
-  const buttons = (
-    <div className="mt-section flex flex-wrap gap-3">
-      <RefreshButton />
-      {/* The bottom bar has no room for it. In a wide window it is at the top. */}
-      <Link to="/settings" className={`${buttonVariants({ variant: "secondary" })} md:hidden`}>
-        <Trans>Settings</Trans>
-      </Link>
-    </div>
-  );
   // The same page either way, so that its heading keeps focus when the last line goes.
   return (
     <Page
       name={t`Home`}
       wide
       isHeadingSeen={isWelcome}
+      action={
+        // The bottom bar has no room for it. In a wide window it is in the navigation.
+        <Link
+          to="/settings"
+          aria-label={t`Settings`}
+          className={buttonVariants({
+            variant: "ghost",
+            size: "icon",
+            className: "absolute end-3 top-2.5 md:hidden",
+          })}
+        >
+          <Icon name="gearSix" className="size-6" />
+        </Link>
+      }
       {...(isWelcome && {
         heading: t`Welcome to Soundfold`,
         intro: t`One place to listen to everything on your own servers.`,
@@ -52,7 +58,11 @@ export function HomePage() {
       <SourceLibraryStatus kind="music" onHome />
       <SourceLibraryStatus kind="books-and-shows" onHome />
       {(isListening || isWelcome) && <HomeSections />}
-      {(isListening || isWelcome) && buttons}
+      {(isListening || isWelcome) && (
+        <div className="mt-section">
+          <RefreshButton />
+        </div>
+      )}
     </Page>
   );
 }

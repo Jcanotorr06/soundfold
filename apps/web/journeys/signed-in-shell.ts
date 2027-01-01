@@ -13,6 +13,17 @@ export async function routeNavidrome(page: Page, library: Library = makeLibrary(
 export const sourceCard = (page: Page, name: "Navidrome" | "Audiobookshelf") =>
   page.getByRole("button", { name: new RegExp(`^${name} `, "u") });
 
+/** A server's row in Settings, which also says how the server is doing. */
+export const sourceRow = (page: Page, name: "Navidrome" | "Audiobookshelf", status = "") =>
+  page.getByRole("link", { name: new RegExp(`^${name} ${status}`, "u") });
+
+/** What a server's page says next to this name. */
+export const fact = (page: Page, name: string) =>
+  page
+    .getByRole("main")
+    .locator("dl > div", { has: page.getByText(name, { exact: true }) })
+    .getByRole("definition");
+
 export async function signInForShell(page: Page, server = address, key = "made-up-key") {
   const field = page.getByRole("textbox", { name: "Server address" });
   const card = sourceCard(page, "Navidrome");

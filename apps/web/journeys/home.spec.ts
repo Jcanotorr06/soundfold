@@ -4,13 +4,20 @@ import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { type AudioServer, madeUpFlac, startAudioServer } from "./made-up-audio.ts";
 import {
+  connectBooks,
   holdBackBooks,
   type MadeUpBook,
   routeAudiobookshelf,
-  signInForBooks,
 } from "./made-up-books.ts";
 import { holdBackLibrary, makeLibrary } from "./made-up-library.ts";
-import { followAddress, openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+import {
+  fact,
+  followAddress,
+  openShell,
+  routeNavidrome,
+  signInForShell,
+  sourceRow,
+} from "./signed-in-shell.ts";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -27,13 +34,6 @@ async function expectMoving(page: Page) {
 const goHome = (page: Page) =>
   page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
 const abortRoute = (route: Route) => route.abort();
-
-async function connectBooks(page: Page) {
-  await page.getByRole("link", { name: "Settings" }).first().click();
-  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
-  await signInForBooks(page);
-  await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
-}
 
 async function queueSpokenChanges(page: Page) {
   await section(page, "New Episodes").getByRole("button", { name: "More for Episode 10" }).click();
@@ -162,13 +162,20 @@ test("a Source outage stays quiet, shows waiting work and clears when the networ
   const navigation = page.getByRole("navigation", { name: "Main" });
   const settings = navigation.getByRole("link", { name: "Settings" });
   await settings.click();
-  await page.getByRole("button", { name: "Try again with Audiobookshelf" }).press("Enter");
+  await sourceRow(page, "Audiobookshelf").press("Enter");
+  await page.getByRole("button", { name: /^(?:Check connection|Try again)$/u }).press("Enter");
   await expect(
     page.getByText(/The browser couldn't reach Audiobookshelf.*allowedOrigins/u),
   ).toBeVisible();
-  await expect(page.getByText("1 edit waiting to be sent", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 position waiting to be sent", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Last reached/u)).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(fact(page, "Edits waiting")).toHaveText("1");
+  await expect(fact(page, "Positions waiting")).toHaveText("1");
+  await expect(fact(page, "Last reached")).toHaveText(/^Today at \d/u);
+  await page.getByRole("link", { name: "Back to Settings" }).press("Enter");
+  await expect(
+    sourceRow(page, "Audiobookshelf", "Can't be reached · 2 changes waiting$"),
+  ).toBeVisible();
+  await expect(sourceRow(page, "Navidrome", "Connected$")).toBeVisible();
 
   await goHome(page);
   const status = page.getByText("Can't reach Audiobookshelf. Showing your saved library.");
@@ -190,8 +197,9 @@ test("a Source outage stays quiet, shows waiting work and clears when the networ
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(status).toHaveCount(0);
   await settings.click();
-  await expect(page.getByText("0 edits waiting to be sent", { exact: true })).toHaveCount(2);
-  await expect(page.getByText("0 positions waiting to be sent", { exact: true })).toHaveCount(2);
+  await sourceRow(page, "Audiobookshelf", "Connected$").click();
+  await expect(fact(page, "Edits waiting")).toHaveText("0");
+  await expect(fact(page, "Positions waiting")).toHaveText("0");
 });
 
 test("Settings keeps saved waiting work and offers recovery when the only sign-in is rejected", async ({
@@ -208,25 +216,31 @@ test("Settings keeps saved waiting work and offers recovery when the only sign-i
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" });
   await settings.click();
-  const edit = page.getByText("1 edit waiting to be sent", { exact: true });
-  const savedPosition = page.getByText("1 position waiting to be sent", { exact: true });
-  await expect(edit).toBeVisible();
-  await expect(savedPosition).toBeVisible();
+  await sourceRow(page, "Audiobookshelf").click();
+  const edits = fact(page, "Edits waiting");
+  const positions = fact(page, "Positions waiting");
+  await expect(edits).toHaveText("1");
+  await expect(positions).toHaveText("1");
   await page.reload();
   await signInForShell(page);
-  await expect(edit).toBeVisible();
-  await expect(savedPosition).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in again to Audiobookshelf" })).toBeVisible();
+  await expect(edits).toHaveText("1");
+  await expect(positions).toHaveText("1");
+  await expect(page.getByRole("button", { name: "Sign in again" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Settings" }).click();
+  await sourceRow(page, "Navidrome", "Connected$").click();
   await page.route("https://navidrome.test/rest/ping", (route) =>
     route.fulfill({ status: 401, headers: { "access-control-allow-origin": "*" } }),
   );
-  await page.getByRole("button", { name: "Try again with Navidrome" }).press("Enter");
+  await page.getByRole("button", { name: "Check connection" }).press("Enter");
   await expect(
     page.getByText("Navidrome rejected the sign-in. Sign in again to reconnect."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in again to Navidrome" })).toBeFocused();
-  await expect(edit).toBeVisible();
-  await expect(savedPosition).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in again" })).toBeFocused();
+  await page.getByRole("link", { name: "Back to Settings" }).click();
+  await expect(sourceRow(page, "Navidrome", "Sign in again$")).toBeVisible();
+  await expect(
+    sourceRow(page, "Audiobookshelf", "Sign in again · 2 changes waiting$"),
+  ).toBeVisible();
   await goHome(page);
   await expect(
     page.getByText("Navidrome rejected the sign-in. Sign in again in Settings."),

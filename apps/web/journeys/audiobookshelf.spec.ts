@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openBooksForm } from "./made-up-books.ts";
 import {
   audiobookshelf as address,
   fillSignIn,
@@ -7,7 +8,7 @@ import {
   openFixtureSettings,
 } from "./audiobookshelf-fixture.ts";
 import { expectNoAxeViolations } from "./axe.ts";
-import { routeNavidrome, signInForShell, sourceCard } from "./signed-in-shell.ts";
+import { routeNavidrome, signInForShell, sourceCard, sourceRow } from "./signed-in-shell.ts";
 
 /** On Home whether or not there is something to go on with, which takes the place of the welcome. */
 const justAdded = (page: Page) => page.getByRole("region", { name: "Just added" });
@@ -77,8 +78,8 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     await expect(justAdded(page)).toContainText("Book · ");
 
     await page.getByRole("link", { name: "Settings" }).first().press("Enter");
-    await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Connect Navidrome" })).toBeVisible();
+    await expect(sourceRow(page, "Audiobookshelf", "Connected")).toBeVisible();
+    await expect(sourceRow(page, "Navidrome", "Not connected")).toBeVisible();
 
     await page.reload();
     await expect(
@@ -92,12 +93,9 @@ test("connects Audiobookshelf first or from Settings with its exact browser orig
     const other = await context?.newPage();
     if (!context || !other) throw new Error("The journey needs a second browser context.");
     const connectFromSettings = async () => {
-      await other.getByRole("link", { name: "Settings" }).first().press("Enter");
-      await other
-        .getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u })
-        .press("Enter");
+      await openBooksForm(other);
       await fillSignIn(other);
-      await expect(other.getByText("Audiobookshelf · fixture")).toBeVisible();
+      await expect(sourceRow(other, "Audiobookshelf", "Connected")).toBeVisible();
     };
     try {
       await routeNavidrome(other);

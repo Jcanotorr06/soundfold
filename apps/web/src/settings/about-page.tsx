@@ -1,7 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Link } from "@tanstack/react-router";
 
-import { Page } from "../shell/page.tsx";
+import { Wordmark } from "#components/wordmark.tsx";
+
+import { SettingsFrame } from "./settings-parts.tsx";
 
 const linkClassName = "flex min-h-12 w-fit items-center text-link underline underline-offset-4";
 const version = import.meta.env.SOUNDFOLD_VERSION;
@@ -9,8 +10,11 @@ const version = import.meta.env.SOUNDFOLD_VERSION;
 export function AboutPage() {
   const { t } = useLingui();
   return (
-    <Page name={t`About`}>
-      <p className="mt-4 text-title text-muted-foreground">
+    <SettingsFrame name={t`About`}>
+      <div className="mt-section">
+        <Wordmark />
+      </div>
+      <p className="mt-1 text-body text-muted-foreground">
         <Trans>Version {version}</Trans>
       </p>
       <div className="mt-section space-y-3 text-body">
@@ -35,9 +39,6 @@ export function AboutPage() {
           <Trans>Third-party licences</Trans>
         </a>
       </div>
-      <Link to="/settings" className={`mt-section ${linkClassName}`}>
-        <Trans>Back to Settings</Trans>
-      </Link>
-    </Page>
+    </SettingsFrame>
   );
 }

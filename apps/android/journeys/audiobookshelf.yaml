@@ -8,14 +8,14 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
 - assertVisible: Music
 - assertNotVisible: Audiobooks
 - assertNotVisible: Podcasts
-- assertNotVisible: Connect Audiobookshelf
 - openLink: soundfold://settings
 - runFlow: flows/connect-audiobookshelf.yaml
-- scrollUntilVisible:
-    element: "Audiobookshelf · fixture"
-    centerElement: true
-- assertVisible: http://localhost:14378
+- assertVisible: Navidrome, Connected
 - takeScreenshot: audiobookshelf-in-settings
+- tapOn: Audiobookshelf, Connected
+- scrollUntilVisible:
+    element: Server address, http://localhost:14378
+- takeScreenshot: audiobookshelf-page
 - stopApp
 - launchApp
 - extendedWaitUntil:
@@ -33,12 +33,12 @@ name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
     element: ^Just added$
 - takeScreenshot: both-sources
 - openLink: soundfold://settings
-- scrollUntilVisible:
-    element: "Navidrome · fixture"
-    centerElement: true
-- scrollUntilVisible:
-    element: "Audiobookshelf · fixture"
-    centerElement: true
+- extendedWaitUntil:
+    visible: Navidrome, Connected
+    timeout: 15000
+- extendedWaitUntil:
+    visible: Audiobookshelf, Connected
+    timeout: 15000
 # The library reopens on the Medium last browsed.
 - tapOn: Library
 - assertVisible:

@@ -127,7 +127,7 @@ test("the Queue stays open beside the pages, and closes with Escape", async ({ p
   await expect(panel(page)).toBeVisible();
   // The page makes room for it.
   const [content, side] = await Promise.all([
-    page.getByRole("radiogroup").first().boundingBox(),
+    page.getByRole("link", { name: /^Appearance/u }).boundingBox(),
     panel(page).boundingBox(),
   ]);
   expect((content?.x ?? 0) + (content?.width ?? 0)).toBeLessThanOrEqual(side?.x ?? 0);

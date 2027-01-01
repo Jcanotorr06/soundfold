@@ -10,15 +10,9 @@ import { sourceName, sourceRemoval, sourceSignInError } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import { useEffect, useState } from "react";
-import {
-  AccessibilityInfo,
-  BackHandler,
-  Pressable,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AccessibilityInfo, BackHandler, Pressable, TextInput, View } from "react-native";
 
+import { CappedHeading } from "../components/capped-heading.tsx";
 import { CheckBox } from "../components/check-box.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Segmented } from "../components/segmented.tsx";
@@ -45,13 +39,14 @@ export function ConnectScreen({
   connection,
   remembered,
   onConnected,
+  from,
   back,
 }: ConnectProps & {
-  /** Goes to the choice of a Source. */
+  /** The name of the screen that `back` goes to. */
+  readonly from: string;
   readonly back: () => void;
 }) {
   const { t } = useLingui();
-  const { width } = useWindowDimensions();
   const [pending, setPending] = useState(false);
   const name = sourceName(kind);
   useEffect(() => {
@@ -65,26 +60,21 @@ export function ConnectScreen({
     <Screen>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t`Back to Sources`}
+        accessibilityLabel={t`Back to ${from}`}
         accessibilityState={{ disabled: pending }}
         disabled={pending}
         onPress={back}
         className="-ms-3 min-h-12 flex-row items-center gap-2 self-start rounded-full px-3 active:bg-secondary disabled:opacity-50"
       >
         <Icon name="arrowLeft" color="--muted-foreground" />
-        <Text className="text-body text-muted-foreground">{t`Sources`}</Text>
+        <Text className="text-body text-muted-foreground">{from}</Text>
       </Pressable>
       <View className="mt-5">
         <SourceTile kind={kind} />
       </View>
-      <Text
-        accessibilityRole="header"
-        // At large text, it stops growing before its longest word would break.
-        maxFontSizeMultiplier={Math.max(1, (width * 0.11) / 32)}
-        className="mt-4 text-heading text-foreground"
-      >
+      <CappedHeading className="mt-4">
         {remembered ? t`Sign in again to ${name}` : t`Connect ${name}`}
-      </Text>
+      </CappedHeading>
       <ConnectForm
         kind={kind}
         connection={connection}
@@ -97,7 +87,7 @@ export function ConnectScreen({
   );
 }
 
-export function ConnectForm({
+function ConnectForm({
   kind,
   connection,
   remembered,

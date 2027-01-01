@@ -5,7 +5,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoAxeViolations } from "./axe.ts";
 import { enlargeText } from "./enlarge-text.ts";
 import { answerAsNavidrome, makeLibrary } from "./made-up-library.ts";
-import { followAddress, openShell, routeNavidrome, signInForShell } from "./signed-in-shell.ts";
+import {
+  followAddress,
+  openShell,
+  routeNavidrome,
+  signInForShell,
+  sourceRow,
+} from "./signed-in-shell.ts";
 import { waitUntilSaved } from "./wait-until-saved.ts";
 
 const openDiagnostics = async (page: Page) => {
@@ -197,7 +203,7 @@ test("a page that stops working can be drawn again, and playback carries on", as
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })
     .click();
-  await page.getByRole("button", { name: "Connect Navidrome" }).click();
+  await sourceRow(page, "Navidrome", "Not connected").click();
   await signInForShell(page);
   await playAlbum(page);
   const pause = page.getByRole("button", { name: "Pause", exact: true }).last();

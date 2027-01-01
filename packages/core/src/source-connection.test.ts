@@ -43,10 +43,12 @@ it.effect("a brief Source failure stays quiet and a longer one clears on recover
 
         failed = true;
         yield* connection.retry;
+        expect(connection.state.getState().reachability?.checking).toBe(true);
         yield* TestClock.adjust("9 seconds");
         expect(connection.state.getState().reachability).toMatchObject({
           failure: "unreachable",
           showInLibrary: false,
+          checking: false,
         });
 
         yield* TestClock.adjust("1 second");

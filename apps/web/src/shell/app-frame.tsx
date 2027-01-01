@@ -135,6 +135,7 @@ export function AppFrame() {
 }
 
 function SourceGate() {
+  const { t } = useLingui();
   const music = useSource("music", sourceCanOpenApp);
   const spoken = useSource("books-and-shows", sourceCanOpenApp);
   const rememberedMusic = useSource("music", (status) => status?.remembered).state;
@@ -165,6 +166,7 @@ function SourceGate() {
       kind={kind}
       connection={kind === "music" ? music.connection : spoken.connection}
       remembered={remembered}
+      from={t`Sources`}
       back={() => select(null)}
       onConnected={() => {
         // For when no Source is left.

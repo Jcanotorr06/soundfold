@@ -257,6 +257,7 @@ test("Space plays and pauses, unless a control uses it", async ({ page }) => {
   await expect(bar(page).getByRole("button", { name: "Play" })).toBeVisible();
 
   await goTo(page, "Settings");
+  await page.getByRole("link", { name: /^Appearance/u }).click();
   await page.getByRole("radio", { name: "Dark" }).press("Space");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(button(page, "Play")).toBeVisible();
@@ -521,6 +522,7 @@ test("what plays is saved for other devices under the name from Settings", async
   await page.goto("/");
   await signInForShell(page, server.address);
   await goTo(page, "Settings");
+  await page.getByRole("link", { name: /^Device name/u }).click();
   const name = page.getByRole("textbox", { name: "Device name" });
   await expect(name).toHaveValue(/^\w+ \(\w+\)$/u);
   await name.fill("  Küche ");
@@ -542,6 +544,7 @@ test("what plays is saved for other devices under the name from Settings", async
 
   // Without a name, it has the usual one again.
   await goTo(page, "Settings");
+  await page.getByRole("link", { name: "Device name Küche" }).click();
   await name.fill("");
   await name.blur();
   await expect(name).toHaveValue(/^\w+ \(\w+\)$/u);

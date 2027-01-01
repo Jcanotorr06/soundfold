@@ -29,9 +29,9 @@ function Libraries({ kind, name }: { readonly kind: LibraryKind; readonly name: 
   if (libraries.length < 2) return null;
   const shown = libraries.filter(({ isHidden }) => !isHidden);
   return (
-    <fieldset className="mt-4" aria-describedby={intro}>
-      <legend className="text-body">{name}</legend>
-      <p id={intro} className="text-caption text-muted-foreground">
+    <fieldset className="mt-section" aria-describedby={intro}>
+      <legend className="text-caption text-muted-foreground">{name}</legend>
+      <p id={intro} className="mt-2 mb-1 text-body">
         {t`Your library, Search and Home show the checked ones on this device. At least one stays checked.`}
       </p>
       {libraries.map((library) => (

@@ -29,39 +29,29 @@ name: Connects Navidrome with an API key, remembers the Source after a restart, 
 
 - runFlow: flows/connect-navidrome.yaml
 
-- scrollUntilVisible:
-    element: Settings
-
-    centerElement: true
-
 - tapOn: Settings
-
-# With large text, the slow swipes to the Sources can take longer than the usual 20 seconds.
+- extendedWaitUntil:
+    visible: Navidrome, Connected
+    timeout: 15000
+- takeScreenshot: settings-sources
+- tapOn: Navidrome, Connected
+- assertVisible: Check connection
 - scrollUntilVisible:
-    element: "Navidrome · fixture"
-
-    centerElement: true
-    timeout: 40000
-
-- assertVisible: http://localhost:14533
-
+    element: Server address, http://localhost:14533
 - takeScreenshot: connected-source
 - stopApp
 - launchApp
 - extendedWaitUntil:
     visible: Welcome to Soundfold
     timeout: 15000
-- openLink: soundfold://settings
-- scrollUntilVisible:
-    element: "Navidrome · fixture"
-    centerElement: true
-    timeout: 40000
-- assertVisible: http://localhost:14533
-
+- tapOn: Settings
+- extendedWaitUntil:
+    visible: Navidrome, Connected
+    timeout: 15000
+- tapOn: Navidrome, Connected
 - scrollUntilVisible:
     element: Disconnect Navidrome
     centerElement: true
-    timeout: 40000
 - tapOn: Disconnect Navidrome
 - assertVisible: Disconnect Navidrome\?
 - assertVisible: .*Nothing on your server changes\.

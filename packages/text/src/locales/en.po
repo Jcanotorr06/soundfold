@@ -56,21 +56,11 @@ msgstr "{0, plural, one {# Book} other {# Books}}"
 msgid "{0, plural, one {# Chapter} other {# Chapters}}"
 msgstr "{0, plural, one {# Chapter} other {# Chapters}}"
 
-#. placeholder {0}: pendingEdits ?? 0
-#: packages/text/src/index.ts
-msgid "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
-msgstr "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
-
 #. placeholder {0}: episodes.length
 #: apps/android/src/library/show-screen.tsx
 #: apps/web/src/library/show-page.tsx
 msgid "{0, plural, one {# Episode} other {# Episodes}}"
 msgstr "{0, plural, one {# Episode} other {# Episodes}}"
-
-#. placeholder {0}: pendingPositions ?? 0
-#: packages/text/src/index.ts
-msgid "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
-msgstr "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
 
 #. placeholder {0}: tracks.length
 #: apps/web/src/library/track-table.tsx
@@ -102,9 +92,22 @@ msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The 
 msgid "{0} left"
 msgstr "{0} left"
 
+#. placeholder {0}: seconds / 60
+#: packages/text/src/index.ts
+msgid "{0} min"
+msgstr "{0} min"
+
+#: packages/text/src/index.ts
+msgid "{count, plural, one {# change waiting} other {# changes waiting}}"
+msgstr "{count, plural, one {# change waiting} other {# changes waiting}}"
+
 #: apps/web/src/library/track-table.tsx
 msgid "{count} Tracks"
 msgstr "{count} Tracks"
+
+#: packages/text/src/index.ts
+msgid "{date} at {time}"
+msgstr "{date} at {time}"
 
 #: packages/text/src/index.ts
 msgid "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
@@ -155,12 +158,6 @@ msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 msgid "{minutes} min"
 msgstr "{minutes} min"
 
-#. placeholder {0}: account.username
-#: apps/android/src/sources/source-settings.tsx
-#: apps/web/src/sources/source-settings.tsx
-msgid "{name} · {0}"
-msgstr "{name} · {0}"
-
 #: packages/text/src/index.ts
 msgid "{name} · {more}"
 msgstr "{name} · {more}"
@@ -170,6 +167,7 @@ msgid "{name} · {time}"
 msgstr "{name} · {time}"
 
 #: apps/web/src/player/player-page.tsx
+#: apps/web/src/settings/settings-parts.tsx
 #: apps/web/src/shell/page.tsx
 msgid "{name} · Soundfold"
 msgstr "{name} · Soundfold"
@@ -246,6 +244,14 @@ msgstr "{name}, {detail}"
 msgid "{name}, {remaining}"
 msgstr "{name}, {remaining}"
 
+#: apps/android/src/settings/settings-parts.tsx
+msgid "{name}, {spokenValue}"
+msgstr "{name}, {spokenValue}"
+
+#: apps/android/src/sources/source-screen.tsx
+msgid "{name}, {value}"
+msgstr "{name}, {value}"
+
 #: packages/text/src/index.ts
 msgid "{number}×"
 msgstr "{number}×"
@@ -274,6 +280,10 @@ msgstr "{position} of {whole}"
 msgid "{problem} If it is a local server without HTTPS, start its address with http://."
 msgstr "{problem} If it is a local server without HTTPS, start its address with http://."
 
+#: packages/text/src/index.ts
+msgid "{rate} · {back} back, {forward} forward"
+msgstr "{rate} · {back} back, {forward} forward"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "{recentCount, plural, one {# Queue} other {# Queues}}"
@@ -292,6 +302,10 @@ msgid "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
 msgstr "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
 
 #: packages/text/src/index.ts
+msgid "{seconds} s"
+msgstr "{seconds} s"
+
+#: packages/text/src/index.ts
 msgid "{server} returned a server error. Try again when the server is ready."
 msgstr "{server} returned a server error. Try again when the server is ready."
 
@@ -300,6 +314,11 @@ msgstr "{server} returned a server error. Try again when the server is ready."
 msgid "{spoken} left"
 msgstr "{spoken} left"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "{themeName} · Reduced motion"
+msgstr "{themeName} · Reduced motion"
+
 #: packages/text/src/index.ts
 msgid "{title} has ended"
 msgstr "{title} has ended"
@@ -307,6 +326,15 @@ msgstr "{title} has ended"
 #: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "10 s after a minute away, 30 s after an hour"
+msgstr "10 s after a minute away, 30 s after an hour"
+
+#: apps/android/src/settings/settings-screen.tsx
+msgid "10 seconds after a minute away, 30 seconds after an hour"
+msgstr "10 seconds after a minute away, 30 seconds after an hour"
 
 #: packages/text/src/index.ts
 msgid "A screen stopped working."
@@ -318,6 +346,11 @@ msgstr "A screen stopped working."
 #: apps/web/src/settings/settings-page.tsx
 msgid "About"
 msgstr "About"
+
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Account"
+msgstr "Account"
 
 #: apps/android/src/library/add-to-up-next.tsx
 #: apps/web/src/library/add-to-up-next.tsx
@@ -403,18 +436,18 @@ msgstr "All"
 msgid "All your audio, together."
 msgstr "All your audio, together."
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Always by album"
 msgstr "Always by album"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Always by Track"
 msgstr "Always by Track"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/appearance-screen.tsx
+#: apps/web/src/settings/appearance-page.tsx
 msgid "Always on"
 msgstr "Always on"
 
@@ -431,7 +464,9 @@ msgstr "Android library licences couldn't be read."
 msgid "API key"
 msgstr "API key"
 
+#: apps/android/src/settings/appearance-screen.tsx
 #: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/appearance-page.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Appearance"
 msgstr "Appearance"
@@ -465,9 +500,7 @@ msgid "Audiobooks & podcasts"
 msgstr "Audiobooks & podcasts"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
-#: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
-#: apps/web/src/sources/source-settings.tsx
 #: packages/text/src/index.ts
 msgid "Audiobookshelf"
 msgstr "Audiobookshelf"
@@ -505,20 +538,31 @@ msgstr "Authors"
 msgid "Auto-play the next Episode"
 msgstr "Auto-play the next Episode"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: packages/text/src/index.ts
+msgid "Automatic"
+msgstr "Automatic"
+
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Automatic: by album when one plays in order"
 msgstr "Automatic: by album when one plays in order"
 
-#: apps/web/src/settings/about-page.tsx
-#: apps/web/src/settings/diagnostics-page.tsx
-msgid "Back to Settings"
-msgstr "Back to Settings"
+#: apps/android/src/settings/settings-parts.tsx
+msgid "Back"
+msgstr "Back"
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
-msgid "Back to Sources"
-msgstr "Back to Sources"
+msgid "Back to {from}"
+msgstr "Back to {from}"
+
+#: apps/web/src/settings/settings-parts.tsx
+msgid "Back to Home"
+msgstr "Back to Home"
+
+#: apps/web/src/settings/settings-parts.tsx
+msgid "Back to Settings"
+msgstr "Back to Settings"
 
 #: apps/android/src/library/book-screen.tsx
 #: apps/web/src/library/book-page.tsx
@@ -552,7 +596,9 @@ msgstr "Bookmark title"
 msgid "Bookmarks"
 msgstr "Bookmarks"
 
+#: apps/android/src/settings/playback-screens.tsx
 #: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/playback-pages.tsx
 #: apps/web/src/settings/settings-page.tsx
 #: packages/text/src/index.ts
 msgid "Books"
@@ -567,6 +613,18 @@ msgid "By {owner}"
 msgstr "By {owner}"
 
 #: packages/text/src/index.ts
+msgid "By album"
+msgstr "By album"
+
+#: packages/text/src/index.ts
+msgid "By Track"
+msgstr "By Track"
+
+#: packages/text/src/index.ts
+msgid "Can't be reached"
+msgstr "Can't be reached"
+
+#: packages/text/src/index.ts
 msgid "Can't reach {name}. Showing your saved library."
 msgstr "Can't reach {name}. Showing your saved library."
 
@@ -576,11 +634,6 @@ msgstr "Can't reach {name}. Showing your saved library."
 #: apps/web/src/sources/removal-dialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
-
-#: apps/android/src/sources/source-settings.tsx
-#: apps/web/src/sources/source-settings.tsx
-msgid "Cancel {name} sign-in"
-msgstr "Cancel {name} sign-in"
 
 #: apps/android/src/playback/offers.tsx
 #: apps/web/src/player/offers.tsx
@@ -601,6 +654,11 @@ msgstr "Chapter {number}"
 msgid "Chapters"
 msgstr "Chapters"
 
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Check connection"
+msgstr "Check connection"
+
 #: packages/text/src/index.ts
 msgid "Check the address and make sure the server runs Audiobookshelf v3 or later."
 msgstr "Check the address and make sure the server runs Audiobookshelf v3 or later."
@@ -612,6 +670,10 @@ msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or late
 #: packages/text/src/index.ts
 msgid "Checking the connection…"
 msgstr "Checking the connection…"
+
+#: packages/text/src/index.ts
+msgid "Checking…"
+msgstr "Checking…"
 
 #: apps/android/src/search/search-screen.tsx
 #: apps/android/src/settings/diagnostics-screen.tsx
@@ -675,9 +737,7 @@ msgid "Connect"
 msgstr "Connect"
 
 #: apps/android/src/sources/connect-screen.tsx
-#: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/connect-page.tsx
-#: apps/web/src/sources/source-settings.tsx
 msgid "Connect {name}"
 msgstr "Connect {name}"
 
@@ -685,6 +745,10 @@ msgstr "Connect {name}"
 #: apps/web/src/sources/connect-page.tsx
 msgid "Connect a server to start listening."
 msgstr "Connect a server to start listening."
+
+#: packages/text/src/index.ts
+msgid "Connected"
+msgstr "Connected"
 
 #: packages/text/src/index.ts
 msgid "Connected."
@@ -695,10 +759,10 @@ msgstr "Connected."
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
-msgid "Continue exactly where you stopped"
-msgstr "Continue exactly where you stopped"
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Connection"
+msgstr "Connection"
 
 #. placeholder {0}: notice.device
 #: packages/text/src/index.ts
@@ -731,8 +795,7 @@ msgstr "Core interface checks"
 msgid "Custom time in minutes"
 msgstr "Custom time in minutes"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: packages/text/src/index.ts
 msgid "Dark"
 msgstr "Dark"
 
@@ -741,7 +804,9 @@ msgstr "Dark"
 msgid "Delete bookmark"
 msgstr "Delete bookmark"
 
+#: apps/android/src/settings/device-name-screen.tsx
 #: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/device-name-page.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Device name"
 msgstr "Device name"
@@ -757,11 +822,6 @@ msgstr "Diagnostics"
 #: apps/web/src/library/album-page.tsx
 msgid "Disc {disc}"
 msgstr "Disc {disc}"
-
-#: apps/android/src/sources/source-settings.tsx
-#: apps/web/src/sources/source-settings.tsx
-msgid "Disconnect"
-msgstr "Disconnect"
 
 #: packages/text/src/index.ts
 msgid "Disconnect {name}"
@@ -813,6 +873,11 @@ msgstr "Downloading {current} of {total}"
 #: apps/android/src/downloads/android-downloader.ts
 msgid "Downloads"
 msgstr "Downloads"
+
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Edits waiting"
+msgstr "Edits waiting"
 
 #: packages/text/src/index.ts
 msgid "End of chapter"
@@ -885,18 +950,18 @@ msgstr "Finished"
 msgid "Finished looking for changes"
 msgstr "Finished looking for changes"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/appearance-screen.tsx
+#: apps/web/src/settings/appearance-page.tsx
 msgid "Follow the device"
 msgstr "Follow the device"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "For each Book that you haven't given a speed of its own."
 msgstr "For each Book that you haven't given a speed of its own."
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "For each Show that you haven't given a speed of its own."
 msgstr "For each Show that you haven't given a speed of its own."
 
@@ -922,8 +987,8 @@ msgstr "Go back"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
-msgid "Go back a little"
-msgstr "Go back a little"
+msgid "Go back a little when resuming"
+msgstr "Go back a little when resuming"
 
 #: apps/android/src/library/use-go-to.ts
 #: apps/web/src/library/go-to-artist-items.tsx
@@ -969,11 +1034,6 @@ msgstr "Go to Library"
 msgid "Go to Show"
 msgstr "Go to Show"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
-msgid "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
-msgstr "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
-
 #: apps/android/src/shell/bottom-bar.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -1003,6 +1063,11 @@ msgstr "Just added"
 msgid "Last passed: {lastPassed}"
 msgstr "Last passed: {lastPassed}"
 
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Last reached"
+msgstr "Last reached"
+
 #: packages/text/src/index.ts
 msgid "Last reached {date} at {time}"
 msgstr "Last reached {date} at {time}"
@@ -1018,8 +1083,7 @@ msgstr "Length"
 msgid "Library"
 msgstr "Library"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: packages/text/src/index.ts
 msgid "Light"
 msgstr "Light"
 
@@ -1036,6 +1100,11 @@ msgstr "Loading your library"
 #: apps/web/src/shell/app-frame.tsx
 msgid "Main"
 msgstr "Main"
+
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Manage connection"
+msgstr "Manage connection"
 
 #: packages/text/src/index.ts
 msgid "Mark as finished"
@@ -1103,7 +1172,11 @@ msgstr "Move up"
 msgid "Moved to {0} of {1}"
 msgstr "Moved to {0} of {1}"
 
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/android/src/settings/settings-screen.tsx
 #: apps/android/src/sources/welcome-screen.tsx
+#: apps/web/src/settings/playback-pages.tsx
+#: apps/web/src/settings/settings-page.tsx
 #: apps/web/src/sources/connect-page.tsx
 #: packages/text/src/index.ts
 msgid "Music"
@@ -1120,21 +1193,23 @@ msgid "Name"
 msgstr "Name"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
-#: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
-#: apps/web/src/sources/source-settings.tsx
 #: packages/text/src/index.ts
 msgid "Navidrome"
 msgstr "Navidrome"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/device-name-screen.tsx
+#: apps/web/src/settings/device-name-page.tsx
 msgid "Navidrome and your other devices show who played last by this name. Give each device its own."
 msgstr "Navidrome and your other devices show who played last by this name. Give each device its own."
 
 #: packages/text/src/index.ts
 msgid "Navidrome rejected the sign-in. Check your API key or username and password."
 msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
+
+#: packages/text/src/index.ts
+msgid "Needs attention"
+msgstr "Needs attention"
 
 #: apps/android/src/library/shows.tsx
 #: apps/android/src/shell/home-sections.tsx
@@ -1228,6 +1303,14 @@ msgstr "None of your Books is in a series."
 msgid "None of your Books names its author."
 msgstr "None of your Books names its author."
 
+#: packages/text/src/index.ts
+msgid "Not connected"
+msgstr "Not connected"
+
+#: packages/text/src/index.ts
+msgid "Not yet"
+msgstr "Not yet"
+
 #: apps/android/src/library/episode-notes.tsx
 #: apps/android/src/playback/player-screen.tsx
 #: apps/web/src/library/episode-notes.tsx
@@ -1255,11 +1338,16 @@ msgid "Nothing is in the Queue."
 msgstr "Nothing is in the Queue."
 
 #: apps/android/src/playback/sleep-timer.tsx
-#: apps/android/src/settings/settings-screen.tsx
+#: apps/android/src/settings/playback-screens.tsx
 #: apps/web/src/player/sleep-timer.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/web/src/settings/playback-pages.tsx
+#: packages/text/src/index.ts
 msgid "Off"
 msgstr "Off"
+
+#: packages/text/src/index.ts
+msgid "Offline"
+msgstr "Offline"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
@@ -1331,6 +1419,11 @@ msgstr "Play {title}"
 msgid "Play next"
 msgstr "Play next"
 
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Playback"
+msgstr "Playback"
+
 #: packages/text/src/index.ts
 msgid "Playback stopped, because several Tracks in a row can't be played."
 msgstr "Playback stopped, because several Tracks in a row can't be played."
@@ -1367,8 +1460,8 @@ msgstr "Playlist order"
 msgid "Playlists"
 msgstr "Playlists"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Plays music at an even loudness. A change applies from the next Track."
 msgstr "Plays music at an even loudness. A change applies from the next Track."
 
@@ -1385,6 +1478,11 @@ msgstr "Podcasts"
 #: apps/web/src/player/progress-line.tsx
 msgid "Position"
 msgstr "Position"
+
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Positions waiting"
+msgstr "Positions waiting"
 
 #: apps/android/src/playback/player-controls.tsx
 #: apps/web/src/player/player-controls.tsx
@@ -1458,8 +1556,8 @@ msgstr "Recommended. Create a key in Navidrome under Players & API keys."
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/appearance-screen.tsx
+#: apps/web/src/settings/appearance-page.tsx
 msgid "Reduce motion"
 msgstr "Reduce motion"
 
@@ -1518,10 +1616,14 @@ msgstr "Repeat the Queue"
 msgid "Repeat this Track"
 msgstr "Repeat this Track"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "ReplayGain"
 msgstr "ReplayGain"
+
+#: packages/text/src/index.ts
+msgid "ReplayGain: {choice}"
+msgstr "ReplayGain: {choice}"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -1545,11 +1647,6 @@ msgstr "Resume {title}"
 #: apps/web/src/player/resume-from-device.tsx
 msgid "Resume from this device"
 msgstr "Resume from this device"
-
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
-msgid "Resuming Books and Episodes"
-msgstr "Resuming Books and Episodes"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
@@ -1616,7 +1713,9 @@ msgid "Series"
 msgstr "Series"
 
 #: apps/android/src/sources/connect-screen.tsx
+#: apps/android/src/sources/source-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
+#: apps/web/src/sources/source-page.tsx
 msgid "Server address"
 msgstr "Server address"
 
@@ -1627,9 +1726,11 @@ msgstr "Set timer"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/android/src/shell/home-screen.tsx
+#: apps/android/src/sources/source-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 #: apps/web/src/shell/app-frame.tsx
 #: apps/web/src/shell/home-page.tsx
+#: apps/web/src/sources/source-page.tsx
 msgid "Settings"
 msgstr "Settings"
 
@@ -1663,8 +1764,10 @@ msgid "Show more problems"
 msgstr "Show more problems"
 
 #: apps/android/src/library/shows.tsx
+#: apps/android/src/settings/playback-screens.tsx
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/library/shows-view.tsx
+#: apps/web/src/settings/playback-pages.tsx
 #: apps/web/src/settings/settings-page.tsx
 #: packages/text/src/index.ts
 msgid "Shows"
@@ -1683,10 +1786,14 @@ msgstr "Shuffle"
 msgid "Shuffle the Queue"
 msgstr "Shuffle the Queue"
 
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+#: packages/text/src/index.ts
+msgid "Sign in again"
+msgstr "Sign in again"
+
 #: apps/android/src/sources/connect-screen.tsx
-#: apps/android/src/sources/source-settings.tsx
 #: apps/web/src/sources/connect-page.tsx
-#: apps/web/src/sources/source-settings.tsx
 msgid "Sign in again to {name}"
 msgstr "Sign in again to {name}"
 
@@ -1704,13 +1811,13 @@ msgstr "Sign in required."
 msgid "Signed in to {name} again. “{0}” can go on."
 msgstr "Signed in to {name} again. “{0}” can go on."
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Skip back"
 msgstr "Skip back"
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/playback-screens.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Skip forward"
 msgstr "Skip forward"
 
@@ -1848,25 +1955,39 @@ msgstr "Soundfold needs Audiobookshelf v3 or later. Update your server and try a
 msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
 
+#: apps/android/src/app/(tabs)/_layout.tsx
 #: apps/android/src/settings/diagnostics-screen.tsx
-#: apps/android/src/sources/connect-screen.tsx
-#: apps/android/src/sources/source-settings.tsx
+#: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
-#: apps/web/src/sources/connect-page.tsx
-#: apps/web/src/sources/source-settings.tsx
+#: apps/web/src/settings/settings-page.tsx
+#: apps/web/src/shell/app-frame.tsx
 msgid "Sources"
 msgstr "Sources"
 
 #: apps/android/src/playback/speed-select.tsx
-#: apps/android/src/settings/settings-screen.tsx
+#: apps/android/src/settings/playback-screens.tsx
 #: apps/web/src/player/speed-select.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/web/src/settings/playback-pages.tsx
 msgid "Speed"
 msgstr "Speed"
 
 #: apps/android/src/playback/extra-buttons.ts
 msgid "Speed, {now}"
 msgstr "Speed, {now}"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Support"
+msgstr "Support"
+
+#: apps/android/src/sources/source-screen.tsx
+#: apps/web/src/sources/source-page.tsx
+msgid "Sync"
+msgstr "Sync"
+
+#: packages/text/src/index.ts
+msgid "System"
+msgstr "System"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -1973,6 +2094,11 @@ msgstr "The sleep timer could not be changed."
 msgid "The Up Next change could not be saved on this device."
 msgstr "The Up Next change could not be saved on this device."
 
+#: apps/android/src/settings/appearance-screen.tsx
+#: apps/web/src/settings/appearance-page.tsx
+msgid "Theme"
+msgstr "Theme"
+
 #: apps/android/src/library/books.tsx
 #: apps/web/src/library/books-view.tsx
 msgid "There are no Books on your server yet."
@@ -2038,7 +2164,7 @@ msgstr "This author isn't in your library."
 msgid "This Book isn't in your library."
 msgstr "This Book isn't in your library."
 
-#: apps/web/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-page.tsx
 msgid "This browser couldn't remember the server address and account name."
 msgstr "This browser couldn't remember the server address and account name."
 
@@ -2046,6 +2172,11 @@ msgstr "This browser couldn't remember the server address and account name."
 #: apps/web/src/library/book-group-pages.tsx
 msgid "This collection isn't in your library."
 msgstr "This collection isn't in your library."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "This device"
+msgstr "This device"
 
 #: packages/text/src/index.ts
 msgid "This device didn't trust the certificate from {name}."
@@ -2190,18 +2321,14 @@ msgstr "Tracks"
 #: apps/android/src/library/episode-notes.tsx
 #: apps/android/src/playback/player-controls.tsx
 #: apps/android/src/shell/listening-lines.tsx
-#: apps/android/src/sources/source-settings.tsx
+#: apps/android/src/sources/source-screen.tsx
 #: apps/web/src/library/episode-notes.tsx
 #: apps/web/src/player/player-controls.tsx
 #: apps/web/src/shell/listening-lines.tsx
-#: apps/web/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-page.tsx
 #: packages/text/src/index.ts
 msgid "Try again"
 msgstr "Try again"
-
-#: packages/text/src/index.ts
-msgid "Try again with {name}"
-msgstr "Try again with {name}"
 
 #: apps/android/src/playback/extra-buttons.ts
 msgid "Turn repeat off"
@@ -2262,7 +2389,9 @@ msgid "Username"
 msgstr "Username"
 
 #: apps/android/src/settings/about-screen.tsx
+#: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/about-page.tsx
+#: apps/web/src/settings/settings-page.tsx
 msgid "Version {version}"
 msgstr "Version {version}"
 
@@ -2399,8 +2528,8 @@ msgstr "Your server refused the playlist change."
 msgid "Your server refused the Up Next change."
 msgstr "Your server refused the Up Next change."
 
-#: apps/android/src/settings/settings-screen.tsx
-#: apps/web/src/settings/settings-page.tsx
+#: apps/android/src/settings/settings-parts.tsx
+#: apps/web/src/settings/settings-parts.tsx
 msgid "Your settings couldn't be saved. They last until you close Soundfold."
 msgstr "Your settings couldn't be saved. They last until you close Soundfold."
 

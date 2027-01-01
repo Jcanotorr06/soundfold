@@ -13,6 +13,10 @@ const variants = cva(
         ghost: "hover:bg-muted aria-expanded:bg-muted",
         toggle: "hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary",
         destructive: "bg-card text-destructive hover:bg-secondary",
+        // Stands by itself at the end of a page, for what can't be undone.
+        // At large text in a narrow `@container`, its words need the room.
+        "destructive-outline":
+          "border-destructive text-destructive hover:bg-secondary @max-[16rem]:px-2",
         link: "text-link underline underline-offset-4 hover:text-foreground",
       },
       size: {
