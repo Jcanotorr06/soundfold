@@ -147,8 +147,9 @@ test("settings are kept after the browser is killed", async ({
 });
 
 test("the app opens and settings work when the browser refuses storage", async ({ page }) => {
-  // A sandboxed page is one that the browser itself refuses storage and locks.
-  await page.route("**/*", async (route) => {
+  // A sandboxed page is one that the browser itself refuses storage and locks. WebKit also offers
+  // the page's own blob: addresses here, which Playwright can't fetch.
+  await page.route(/^http/u, async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,

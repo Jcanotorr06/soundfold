@@ -178,7 +178,7 @@ test("albums, playlists, selected Tracks and the player add to a playlist", asyn
   await expectNoAxeViolations(page);
 });
 
-test("a Track is added to a playlist using only the keyboard", async ({ page }) => {
+test("a Track is added to a playlist using only the keyboard", async ({ browserName, page }) => {
   const library = makeLibrary();
   await openShell(page, "/library", library);
   const views = page.getByRole("tablist", { name: "View" });
@@ -206,7 +206,9 @@ test("a Track is added to a playlist using only the keyboard", async ({ page }) 
   await tabTo(page, views.getByRole("tab", { name: "Tracks" }), "Shift+Tab");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await tabTo(page, tile(page, /Morning/u));
+  // Safari reaches links with Option+Tab, but no key does in Playwright's WebKit on Windows.
+  if (browserName === "webkit") await tile(page, /Morning/u).focus();
+  else await tabTo(page, tile(page, /Morning/u));
   await expect(tile(page, /Morning/u)).toContainText("5 Tracks");
   await page.keyboard.press("Enter");
   await expect(heading(page, "Morning")).toBeFocused();
