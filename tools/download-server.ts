@@ -57,7 +57,8 @@ async function sendFile(
     // oxlint-disable-next-line no-await-in-loop -- It sends one part after the other.
     await sleep(Math.max(isWritable ? 0 : 5, due - performance.now()));
   }
-  if (end < bytes) reply.destroy();
+  // Everything that was written still arrives before the connection ends.
+  if (end < bytes) request.socket.end();
   else reply.end();
   return { begin, place };
 }
@@ -78,8 +79,7 @@ export function startDownloadServer(port: number): Promise<Server> {
       beginnings.set(name, before);
       const end = before.length === 0 ? Math.floor(bytes / 2) : bytes;
       before.push(Number(/\d+/u.exec(request.headers.range ?? "")?.[0] ?? 0));
-      // Long enough that the phone has read what was sent before the connection goes.
-      void sendFile(request, reply, name, { bytes, seconds: 1, end });
+      void sendFile(request, reply, name, { bytes, seconds: 0, end });
     } else if (kind === "beginnings") {
       reply.end(beginnings.get(name)?.join(","));
     } else if (kind === "log") {

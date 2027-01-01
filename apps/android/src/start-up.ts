@@ -246,5 +246,7 @@ if (process.env.EXPO_PUBLIC_LIBRARY_MEASUREMENTS === "1") {
 }
 
 if (process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1") {
-  void import("./downloads/downloads-development.ts");
+  void import("./downloads/downloads-development.ts").then(({ moveDevelopmentFiles }) =>
+    Effect.runPromise(moveDevelopmentFiles),
+  );
 }

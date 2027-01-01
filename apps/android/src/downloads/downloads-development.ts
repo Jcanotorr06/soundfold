@@ -2,8 +2,9 @@ import type { DownloadFailure } from "@soundfold/core";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
-import * as Scope from "effect/Scope";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as BackgroundTask from "expo-background-task";
 import { File, Paths } from "expo-file-system";
@@ -29,7 +30,8 @@ export type DownloadsRequest = {
   readonly run?: string;
 };
 
-type Kept = {
+/** What outlives a start of the app. */
+type Saved = {
   readonly run?: string | undefined;
   readonly server: string;
   readonly bytes: number;
@@ -44,38 +46,47 @@ const CHECK = "downloads-development-check";
 const RETRY = Duration.seconds(10);
 
 const file = new File(Paths.document, "downloads-development.json");
-let kept: Kept = file.exists
+let saved: Saved = file.exists
   ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only this file writes it.
-    (JSON.parse(file.textSync()) as Kept)
+    (JSON.parse(file.textSync()) as Saved)
   : { server: "", bytes: 0, seconds: 0, total: 0, finished: 0, log: [] };
 
-function keep(change: Partial<Kept>) {
-  kept = { ...kept, ...change };
-  file.writeSync(JSON.stringify(kept));
+function save(change: Partial<Saved>) {
+  saved = { ...saved, ...change };
+  file.writeSync(JSON.stringify(saved));
 }
 
 /** Lines reach the server once there is a connection. */
 const log = (text: string) =>
   Effect.promise(async () => {
-    keep({ log: [...kept.log, `${new Date().toISOString()} ${text}`] });
-    const lines = kept.log;
-    const reply = await deviceFetch(`${kept.server}/log`, {
+    save({ log: [...saved.log, `${new Date().toISOString()} ${text}`] });
+    const lines = saved.log;
+    const reply = await deviceFetch(`${saved.server}/log`, {
       // oxlint-disable-next-line lingui/no-unlocalized-strings -- This is for a server.
       method: "POST",
       body: lines.join("\n"),
     }).catch(() => undefined);
-    if (reply?.ok) keep({ log: kept.log.slice(lines.length) });
+    if (reply?.ok) save({ log: saved.log.slice(lines.length) });
   });
 
-const scope = Scope.makeUnsafe();
+type Moves = {
+  readonly moveNow: Effect.Effect<void>;
+  /** Each check hands over what to call once it is over. */
+  readonly checks: Queue.Queue<() => void>;
+  readonly scope: Scope.Scope;
+};
+let setMoves: (moves: Moves) => void = () => {};
+const moves = new Promise<Moves>((resolve) => (setMoves = resolve));
 
-const running = Effect.runPromise(
+/** Never ends. The startup file runs it. */
+export const moveDevelopmentFiles = Effect.scoped(
   Effect.gen(function* () {
+    const scope = yield* Effect.scope;
     const downloader = yield* makeAndroidDownloader;
     const moving = yield* FiberHandle.make<void, DownloadFailure>();
 
     const moveNext = Effect.gen(function* () {
-      const { finished, total, server, bytes, seconds } = kept;
+      const { finished, total, server, bytes, seconds } = saved;
       const key = `development-${String(finished)}`;
       yield* downloader.keepRunning({ finished, total, overCellular: false });
       yield* downloader.transfer(key, {
@@ -87,10 +98,10 @@ const running = Effect.runPromise(
       const moved = new File(downloadsModule().address(key)).info({ md5: true });
       yield* log(`finished ${key} ${String(moved.size)} ${moved.md5 ?? ""}`);
       yield* downloader.remove(key);
-      keep({ finished: finished + 1 });
+      save({ finished: finished + 1 });
     });
     const moveAll = Effect.gen(function* () {
-      while (kept.finished < kept.total) {
+      while (saved.finished < saved.total) {
         yield* moveNext.pipe(
           Effect.catch(({ reason }) =>
             Effect.andThen(log(`failed: ${reason}`), Effect.sleep(RETRY)),
@@ -102,7 +113,7 @@ const running = Effect.runPromise(
     });
     /** Also ends a wait before the next attempt. */
     const moveNow = Effect.suspend(() =>
-      kept.finished < kept.total
+      saved.finished < saved.total
         ? Effect.andThen(FiberHandle.clear(moving), FiberHandle.run(moving, moveAll))
         : Effect.void,
     );
@@ -113,32 +124,44 @@ const running = Effect.runPromise(
       Stream.runForEach(() => Effect.andThen(Effect.forkIn(log("running"), scope), moveNow)),
       Effect.forkScoped,
     );
+    const checks = yield* Queue.unbounded<() => void>();
+    yield* Effect.forkScoped(
+      Effect.forever(
+        Effect.gen(function* () {
+          const done = yield* Queue.take(checks);
+          save({ total: saved.total + 1 });
+          yield* log("check");
+          yield* moveNow;
+          done();
+        }),
+      ),
+    );
     yield* Effect.forkScoped(log("started"));
     yield* moveNow;
-    return { moveNow };
-  }).pipe(Scope.provide(scope)),
+    setMoves({ moveNow, checks, scope });
+    return yield* Effect.never;
+  }),
 );
 
 TaskManager.defineTask(CHECK, async () => {
-  const { moveNow } = await running;
-  keep({ total: kept.total + 1 });
-  await Effect.runPromise(Effect.andThen(log("check"), moveNow));
+  const { checks } = await moves;
+  await new Promise<void>((done) => Queue.offerUnsafe(checks, done));
   return BackgroundTask.BackgroundTaskResult.Success;
 });
 
 export const startDevelopmentDownloads = (request: DownloadsRequest) =>
   Effect.gen(function* () {
-    if (request.run === undefined || request.run === kept.run) return;
-    const { moveNow } = yield* Effect.promise(() => running);
-    keep({
+    if (request.run === undefined || request.run === saved.run) return;
+    const { moveNow, scope } = yield* Effect.promise(() => moves);
+    save({
       run: request.run,
-      server: request.server ?? kept.server,
+      server: request.server ?? saved.server,
       bytes: Number(request.bytes ?? 1_000_000),
       seconds: Number(request.seconds ?? 0),
       finished: 0,
       total: Number(request.files ?? 0),
     });
-    yield* log(`asked: ${String(kept.total)}`);
+    yield* log(`asked: ${String(saved.total)}`);
     const minutes = Number(request.check ?? 0);
     yield* Effect.promise(async () => {
       await BackgroundTask.unregisterTaskAsync(CHECK);
@@ -152,4 +175,4 @@ export const startDevelopmentDownloads = (request: DownloadsRequest) =>
   });
 
 export const developmentDownloads = () =>
-  `${String(kept.finished)} of ${String(kept.total)}\n${kept.log.join("\n")}`;
+  `${String(saved.finished)} of ${String(saved.total)}\n${saved.log.join("\n")}`;

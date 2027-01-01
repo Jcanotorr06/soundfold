@@ -20,7 +20,7 @@ AppRegistry.registerHeadlessTask("SoundfoldDownloads", () => () => new Promise((
 
 const ANDROID_13 = 33;
 
-/** Asks once. Downloads also work without it, but then Android shows no notification. */
+/** Ask only at the first Download. Downloads also work without it, but then Android shows no notification. */
 export const askToShowDownloads = Effect.promise(async () => {
   if (Number(Platform.Version) < ANDROID_13) return;
   const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
@@ -109,7 +109,7 @@ export const makeAndroidDownloader = Effect.gen(function* () {
         // Waits for it, so that the next attempt finds the file closed.
         return Effect.promise(async () => {
           android.cancel(attempt);
-          await moving.catch(() => {});
+          await moving;
         });
       }),
     remove: (key) => Effect.promise(() => android.remove(key)),

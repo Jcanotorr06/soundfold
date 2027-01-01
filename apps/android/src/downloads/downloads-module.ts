@@ -11,7 +11,9 @@ interface DownloadsEvents {
 }
 
 export type TransferResult =
-  | { readonly result: "finished" | "connection" | "space" | "unavailable" }
+  | {
+      readonly result: "finished" | "connection" | "no-allowed-network" | "space" | "unavailable";
+    }
   /** The server sent something other than the file. */
   | { readonly result: "reply"; readonly status: number; readonly contentType: string | null };
 

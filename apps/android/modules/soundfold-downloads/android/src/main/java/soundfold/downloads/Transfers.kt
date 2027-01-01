@@ -82,19 +82,24 @@ internal object Transfers {
         onProgress: (received: Long, total: Long?) -> Unit,
     ): Map<String, Any?> {
         if (files.finished(key).exists()) return mapOf("result" to "finished")
-        try {
-            val partial = files.partial(key)
-            val version = files.version(key).takeIf { it.exists() }?.readText()
-            // Without a version, the server could have another file by now.
-            if (version == null) partial.delete()
-            val kept = partial.length()
-            val request =
+        val request =
+            try {
                 Request
                     .Builder()
                     .url(url)
                     .header("Accept-Encoding", "identity")
                     .header("Cache-Control", "no-store")
                     .apply { headers.forEach { (name, value) -> header(name, value) } }
+            } catch (_: IllegalArgumentException) {
+                // The address or a header can't be sent.
+                return mapOf("result" to "unavailable")
+            }
+        try {
+            val partial = files.partial(key)
+            val version = files.version(key).takeIf { it.exists() }?.readText()
+            // Without a version, the server could have another file by now.
+            if (version == null) partial.delete()
+            val kept = partial.length()
             if (version != null && kept > 0) request.header("Range", "bytes=$kept-").header("If-Range", version)
             val call = client.newCall(request.build())
             calls[attempt] = call
@@ -109,9 +114,6 @@ internal object Transfers {
         } catch (error: IOException) {
             val isFull = generateSequence<Throwable>(error) { it.cause }.any { it.isNoSpace() }
             return mapOf("result" to if (isFull) "space" else "connection")
-        } catch (_: IllegalArgumentException) {
-            // The address or a header can't be sent.
-            return mapOf("result" to "unavailable")
         }
     }
 

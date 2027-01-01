@@ -39,7 +39,7 @@ private const val NOTIFICATION = 1_358_000_003
 private const val CHANNEL = "downloads"
 private const val PROGRESS_STEPS = 1000
 
-/** The shortest that Android takes. It doubles each time that the job is stopped. */
+/** The shortest that Android takes. It grows by this much each time that the job is stopped. */
 private const val BACKOFF_MILLIS = 10_000L
 
 /** Long enough to move from one access point to the next. */
@@ -97,6 +97,12 @@ internal object KeepRunning {
     private var service: DownloadService? = null
 
     @Volatile private var work: Work? = null
+
+    /** What was there before everything was stopped. Null until then. */
+    private var stopped: Work? = null
+
+    /** Whether the service has a network that it may use. */
+    private var hasNetwork = true
     private var headless: Pair<HeadlessJsTaskContext, Int>? = null
 
     /** Tells TypeScript that Android lets the app run. */
@@ -109,6 +115,7 @@ internal object KeepRunning {
         next: Work,
     ) {
         work = next
+        stopped = null
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val scheduled = scheduler.allPendingJobs.filter { it.extras.getBoolean("overCellular") == next.overCellular }
         if (scheduled.none { it.id == USER_INITIATED }) {
@@ -119,19 +126,22 @@ internal object KeepRunning {
                 schedule(context, scheduler, next, isUserInitiated = false)
             }
         }
-        if (Build.VERSION.SDK_INT < 34 && service == null) DownloadService.start(context)
+        // The setting for cellular can have changed.
+        networkChanged(networkOf(context))
+        // Without a network, the job starts it later.
+        if (Build.VERSION.SDK_INT < 34 && service == null && isNetworkAllowed(context)) DownloadService.start(context)
         showProgress(context)
     }
 
     fun stop(context: Context) {
+        stopped = work ?: stopped
         work = null
         val scheduler = context.getSystemService(JobScheduler::class.java)
         for ((parameters, job) in jobs) job.jobFinished(parameters, false)
         jobs.clear()
         scheduler.cancel(USER_INITIATED)
         scheduler.cancel(ORDINARY)
-        service?.stopSelf()
-        service = null
+        stopService()
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION)
         letSleep()
     }
@@ -147,7 +157,7 @@ internal object KeepRunning {
             JobInfo
                 .Builder(id, ComponentName(context, DownloadJob::class.java))
                 .setRequiredNetworkType(if (work.overCellular) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED)
-                .setBackoffCriteria(BACKOFF_MILLIS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setBackoffCriteria(BACKOFF_MILLIS, JobInfo.BACKOFF_POLICY_LINEAR)
                 .setExtras(work.toExtras())
                 .setPersisted(true)
         if (isUserInitiated && Build.VERSION.SDK_INT >= 34) job.setUserInitiated(true)
@@ -158,17 +168,21 @@ internal object KeepRunning {
     fun jobStarted(
         job: DownloadJob,
         parameters: JobParameters,
-    ) {
+    ): Boolean {
+        // Android was already starting it when everything was stopped.
+        if (stopped != null) return false
         jobs[parameters] = job
-        if (work == null) work = Work.from(parameters.extras)
+        val current = work ?: Work.from(parameters.extras)
+        work = current
         if (Build.VERSION.SDK_INT >= 34) {
             if (parameters.isUserInitiatedJob) {
-                job.setNotification(parameters, NOTIFICATION, notification(job), JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
+                job.setNotification(parameters, NOTIFICATION, notification(job, current), JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
             }
         } else if (service == null) {
             DownloadService.start(job)
         }
         wake(job)
+        return true
     }
 
     /** Android ends it. It starts the job again by itself, once the network is there. */
@@ -184,21 +198,36 @@ internal object KeepRunning {
 
     fun serviceStarted(started: DownloadService): Boolean {
         val scheduler = started.getSystemService(JobScheduler::class.java)
-        val current = work ?: scheduler.getPendingJob(ORDINARY)?.let { Work.from(it.extras) } ?: return false
-        work = current
+        work = work ?: scheduler.getPendingJob(ORDINARY)?.let { Work.from(it.extras) }
+        // Android ends the app when a service that it was asked to start shows no notification, even if the service
+        // was stopped before it began.
+        val shown = work ?: stopped ?: return false
         try {
-            started.startForeground(NOTIFICATION, notification(started), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            started.startForeground(NOTIFICATION, notification(started, shown), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } catch (error: IllegalStateException) {
             if (Build.VERSION.SDK_INT >= 31 && error is ForegroundServiceStartNotAllowedException) return false
             throw error
         }
+        if (work == null) {
+            started.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+            return false
+        }
         service = started
+        hasNetwork = true
+        networkChanged(networkOf(started))
         wake(started)
         return true
     }
 
-    fun serviceStopped(stopped: DownloadService) {
-        if (service === stopped) service = null
+    fun serviceStopped(ended: DownloadService) {
+        if (service === ended) stopService()
+    }
+
+    private fun stopService() {
+        main.removeCallbacks(stopWithoutNetwork)
+        service?.stopSelf()
+        service = null
+        if (!isRunning) letSleep()
     }
 
     fun progressed(context: Context) =
@@ -208,27 +237,34 @@ internal object KeepRunning {
         }
 
     /** A job notices this by itself. A service would go on without a network, and say that it is Downloading. */
-    fun networkChanged() {
-        val current = service ?: return
-        main.removeCallbacks(stopWithoutNetwork)
-        if (isNetworkAllowed(current)) return
-        Transfers.cancelAll()
-        main.postDelayed(stopWithoutNetwork, NETWORK_GRACE_MILLIS)
+    fun networkChanged(network: NetworkCapabilities?) {
+        if (service == null || isAllowed(network) == hasNetwork) return
+        hasNetwork = !hasNetwork
+        if (hasNetwork) {
+            main.removeCallbacks(stopWithoutNetwork)
+            onRunning?.invoke()
+        } else {
+            Transfers.cancelAll()
+            main.postDelayed(stopWithoutNetwork, NETWORK_GRACE_MILLIS)
+        }
     }
 
-    private val stopWithoutNetwork = Runnable { service?.stopSelf() }
+    private val stopWithoutNetwork = Runnable { stopService() }
 
     private fun showProgress(context: Context) {
         // An ordinary job has no notification, because the listener didn't start it just now.
         val isShown =
             service != null || (Build.VERSION.SDK_INT >= 34 && jobs.keys.any { it.isUserInitiatedJob })
-        if (isShown && work != null) {
-            context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(context))
+        val current = work
+        if (isShown && current != null) {
+            context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(context, current))
         }
     }
 
-    private fun notification(context: Context): Notification {
-        val current = work ?: Work()
+    private fun notification(
+        context: Context,
+        current: Work,
+    ): Notification {
         context
             .getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, current.channelName, NotificationManager.IMPORTANCE_LOW))
@@ -251,10 +287,15 @@ internal object KeepRunning {
             .build()
     }
 
-    fun isNetworkAllowed(context: Context): Boolean {
+    fun isNetworkAllowed(context: Context) = isAllowed(networkOf(context))
+
+    private fun isAllowed(network: NetworkCapabilities?) =
+        network != null &&
+            (work?.overCellular == true || network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+
+    private fun networkOf(context: Context): NetworkCapabilities? {
         val manager = context.getSystemService(ConnectivityManager::class.java)
-        val network = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        return work?.overCellular == true || network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return manager.getNetworkCapabilities(manager.activeNetwork)
     }
 
     /** Starts the app's TypeScript if it isn't there, and keeps its timers going without a screen. */
@@ -289,10 +330,7 @@ internal object KeepRunning {
 }
 
 internal class DownloadJob : JobService() {
-    override fun onStartJob(parameters: JobParameters): Boolean {
-        KeepRunning.jobStarted(this, parameters)
-        return true
-    }
+    override fun onStartJob(parameters: JobParameters) = KeepRunning.jobStarted(this, parameters)
 
     override fun onStopJob(parameters: JobParameters) = KeepRunning.jobStopped(this, parameters)
 }
@@ -309,9 +347,9 @@ internal class DownloadService : Service() {
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities,
-            ) = KeepRunning.networkChanged()
+            ) = KeepRunning.networkChanged(capabilities)
 
-            override fun onLost(network: Network) = KeepRunning.networkChanged()
+            override fun onLost(network: Network) = KeepRunning.networkChanged(null)
         }
 
     override fun onCreate() {

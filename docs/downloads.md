@@ -21,7 +21,7 @@ Downloads are on Android phone only in v1.
 | After the listener's **Force stop** | Nothing happens until they open the app, which then carries on | The same |
 
 - **Carrying on** means from the last byte that arrived. Navidrome and Audiobookshelf both allow it for original files, and say when a file has changed, which then begins again. Navidrome can't do it the first time it converts a Track, so that begins again too.
-- **Only on an allowed network.** When Wi-Fi goes and cellular isn't allowed, the transfer stops at once, also when music keeps the app running.
+- **Only on an allowed network.** When Wi-Fi goes and cellular isn't allowed, the transfer stops at once, also when music keeps the app running. It then waits, and doesn't count attempts as failed until there is an allowed network again.
 - **Notification.** While Downloads that began in the open app are under way, one silent notification shows "Downloading 3 of 12" and a progress bar. It names no titles, because it can show on the lock screen. A tap opens Soundfold. Downloads that a check began have none, except on Android 10 and 11, where the service needs it.
 - **Permission.** From Android 13, showing it needs the listener's permission. Ask once, at the first Download, and start that Download without waiting for the answer. Without the permission everything works the same, and Android still lists Soundfold among its active apps.
 - **Checks while the app is closed** start the app without a screen, for a few minutes at most. Android decides when: never sooner than the interval that Soundfold asks for, later while the phone sleeps, and less often for apps that are rarely opened. A check can begin a Download. After a **Force stop**, none runs until the app is opened.
