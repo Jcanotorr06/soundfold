@@ -8,6 +8,12 @@ export const makePretendStorage = Effect.sync(() => {
   const records = new Map<string, string>();
   return {
     read: (key) => Effect.sync(() => records.get(recordKey(key))),
+    keys: (area) =>
+      Effect.sync(() =>
+        Array.from(records.keys()).flatMap((id) =>
+          id.startsWith(`${area}/`) ? [id.slice(area.length + 1)] : [],
+        ),
+      ),
     write: (changes) =>
       Effect.sync(() => {
         for (const { area, key, value } of changes) {

@@ -47,7 +47,7 @@ Apps never import each other, with one exception. `apps/web` defines a short lis
 
 | Interface | Filled in by | Responsible for |
 | --- | --- | --- |
-| Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens. When it gives up, it reports the failed state first and then the reason |
+| Player | `apps/web`, `apps/android` | Playing the list it is given, joining its items, and reporting what happens. Told to unload, it keeps nothing of the list, also not in what a library or the system saves of it. When it gives up, it reports the failed state first and then the reason |
 | Last listening | Only an Android development build, for the [cold-start measurement](measuring.md) | A made-up newer Place. Everywhere else, the core [asks the Sources itself](listening.md#checking-for-a-newer-place) |
 | Music on the device | Each client's start-up, from other parts of the core | Whose music it is, its covers, [what the device is called](listening.md#the-shared-queue), the Storage that [keeps the Queue](listening.md#the-queue), where the core records each [play](library-data.md#edits), and which Tracks [the server no longer has](listening.md#what-the-server-no-longer-has) |
 | Books and Shows on the device | Each client's start-up, from other parts of the core | Whose Books and Shows they are, the library they are in, the Storage that [keeps their Places](listening.md#places-and-parking) and each Show's speed and auto-play, their settings, and the notices |
@@ -82,6 +82,8 @@ The browser development server exposes `/core-development`. On Android, open `so
 
 [SQLite on Android and IndexedDB in the browser](adr/0015-sqlite-and-indexeddb-for-stored-data.md) keep the same simple records, each with an area and a key. A write saves all its changes or none. The browser keeps one mark outside of it, in `localStorage`: that the app is in use, which tells the next start whether [it closed unexpectedly](failures-and-diagnostics.md#the-diagnostics-record). A page that is closing can still change that, but not a database.
 
+- **Each record belongs to one Source or to none.** `packages/core/src/source-storage.ts` tells whose it is by its area and key, so that [Disconnect](connecting-sources.md#recovering-or-removing-a-source) can remove all of a Source's and nothing else. A new kind of record gets its key there. What holds a Source's data writes through the Storage of that Source's connection, which drops writes that arrive after it was disconnected.
+- **Android keeps no copy of a reply.** React Native would save each one with its whole address, which holds a credential for a cover. Every request goes through `apps/android/src/sources/device-fetch.ts`, which prevents that.
 - **It has a version,** one for everything a device stores, saved along with every write. When a new version of Soundfold stores something another way, add a step to `packages/core/src/stored-data.ts` that turns the old records into the new ones. Never change a step that was released.
 - **An upgrade that is cut off** carries on from its last finished step.
 - **An older Soundfold leaves newer data alone.** It runs without storage instead.

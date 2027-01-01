@@ -462,6 +462,7 @@ it.effect("the library works without storage", () =>
     const { source } = makeServer();
     const full: StorageService = {
       read: () => Effect.undefined,
+      keys: () => Effect.succeed([]),
       write: () => Effect.fail(new StorageFailure({ reason: "full" })),
     };
     const library = yield* start(source, full);

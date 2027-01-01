@@ -328,6 +328,11 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
       Effect.map(Clock.currentTimeMillis, (at) => {
         claim = { item, at };
       }),
+    /** Nothing that was played here counts any more, because the account was removed from this device. */
+    forget: () => {
+      claim = undefined;
+      heardFrom = undefined;
+    },
     /** Whether another device that started later saves instead. */
     isSilent: (item: SpokenItem) => claimOf(item)?.isSilent === true,
   };

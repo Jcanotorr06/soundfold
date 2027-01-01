@@ -173,6 +173,11 @@ export interface PlayerService {
   /** Ends once something is heard, it gives up, or another command takes over. */
   readonly play: Effect.Effect<void, PlayerFailure>;
   readonly pause: Effect.Effect<void, PlayerFailure>;
+  /**
+   * Stop, and keep nothing of the list, also not for after a restart or in the system's own controls.
+   * The sleep timer goes too.
+   */
+  readonly unload: Effect.Effect<void, PlayerFailure>;
   readonly seek: (positionSeconds: number) => Effect.Effect<void, PlayerFailure>;
   readonly skipTo: (index: number) => Effect.Effect<void, PlayerFailure>;
   /**

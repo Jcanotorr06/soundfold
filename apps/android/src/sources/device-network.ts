@@ -1,12 +1,12 @@
 ﻿import { makeFetchNetwork } from "@soundfold/core";
-import { fetch } from "expo/fetch";
 import { isDeviceOnline } from "../playback/android-player.ts";
+import { deviceFetch } from "./device-fetch.ts";
 
 export const deviceNetwork = makeFetchNetwork(
   (address, options) => {
     const controller = new AbortController();
     return {
-      response: fetch(address, { ...options, signal: controller.signal }),
+      response: deviceFetch(address, { ...options, signal: controller.signal }),
       cancel: () => controller.abort(),
     };
   },

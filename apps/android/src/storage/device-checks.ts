@@ -24,7 +24,7 @@ export const deviceChecks = {
   ),
   // From the Audiobookshelf fixture, which serves a picture without signing in.
   "device covers": Effect.suspend(() =>
-    checkCovers(openDeviceCovers("covers")({ address: "checks", username: String(Date.now()) }), {
+    checkCovers(openDeviceCovers("music")({ address: "checks", username: String(Date.now()) }), {
       picture: Redacted.make("http://localhost:14378/favicon.ico"),
       notAPicture: Redacted.make("http://localhost:14378/status"),
     }),

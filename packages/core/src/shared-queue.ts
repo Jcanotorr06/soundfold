@@ -346,6 +346,15 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       stopped = undefined;
       sharing.setUnsent(false);
     },
+    /** The account was removed from this device, so nothing that was heard here is shared any more. */
+    forget: () => {
+      own = undefined;
+      saved = undefined;
+      stopped = undefined;
+      reported = undefined;
+      others = new Map();
+      role = "silent";
+    },
     /** A Source can be reached again. */
     retry: Effect.sync(signal),
     /** The listener did something with what plays here, so this device takes over again. */

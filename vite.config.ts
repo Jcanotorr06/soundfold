@@ -54,6 +54,7 @@ const PACKAGE_IMPORT_PATTERNS = [
 const RESTRICTED_IMPORTS = [
   { name: "effect", message: 'Import one module, as in import * as Effect from "effect/Effect".' },
   { name: "zustand", message: "Use zustand/vanilla, which has no React in it." },
+  { name: "expo/fetch", message: "Use deviceFetch, which keeps no reply on the device." },
 ];
 
 /** Finds the single lowercase words on a screen that lingui/no-unlocalized-strings lets through. */

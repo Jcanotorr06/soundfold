@@ -273,7 +273,7 @@ test("a row of tabs stays on one line, and scrolls until the chosen one is in vi
 }) => {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
   await signInForBooks(page);
   await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
   await page.getByRole("link", { name: "Library" }).click();

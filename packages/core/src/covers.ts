@@ -7,6 +7,7 @@ import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import type { SourceDetails } from "./source-connection.ts";
 import type { SourceEffect } from "./sources.ts";
+import type { SourceKind } from "./storage.ts";
 
 export class CoverUnavailable extends Data.TaggedError("CoverUnavailable")<{}> {}
 
@@ -33,6 +34,7 @@ const AT_ONCE = 6;
 
 /** Finds covers by ID, on the device or else on the server, and remembers the last `most` addresses. */
 export const makeCovers = Effect.fnUntraced(function* (
+  kind: SourceKind,
   resolve: (coverId: string) => SourceEffect<Redacted.Redacted>,
   most = 400,
 ) {
@@ -71,6 +73,7 @@ export const makeCovers = Effect.fnUntraced(function* (
           orElse: () => Effect.fail(new CoverUnavailable()),
         }),
         (fetching) => logOperation("server.cover", fetching),
+        Effect.annotateLogs({ source: kind }),
       ));
     // Another screen may have asked for the same one, or another account may have signed in.
     const earlier = shown(coverId);
@@ -82,13 +85,19 @@ export const makeCovers = Effect.fnUntraced(function* (
     return earlier ?? (yield* new CoverUnavailable());
   });
 
+  function forget() {
+    for (const address of addresses.values()) store?.release?.(address);
+    addresses.clear();
+    store = undefined;
+  }
+
   return {
     open: Effect.fnUntraced(function* (opening: Effect.Effect<CoverStore, never, Scope.Scope>) {
-      for (const address of addresses.values()) store?.release?.(address);
-      addresses.clear();
-      store = undefined;
+      forget();
       store = yield* opening;
     }),
+    /** Shows none until an account's covers are opened. */
+    forget,
     shown,
     /** Goes on trying until the cover is there. Interrupt it when nobody waits for it any more. */
     load: (coverId: string): Effect.Effect<string> =>

@@ -49,6 +49,15 @@ export const openDeviceStorage = Effect.fnUntraced(function* (file: string) {
         );
         return record ? String(JSON.parse(record.value)) : undefined;
       }),
+    keys: (area) =>
+      alone(async () => {
+        const records = await database.getAllAsync<{ key: string }>(
+          // oxlint-disable-next-line lingui/no-unlocalized-strings -- This is a query.
+          "SELECT key FROM records WHERE area = ?",
+          area,
+        );
+        return records.map(({ key }) => key);
+      }),
     write: (changes) =>
       alone(() =>
         database.withTransactionAsync(async () => {

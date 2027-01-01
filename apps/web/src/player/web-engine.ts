@@ -131,7 +131,7 @@ function makeDeck(): Deck {
 export function startWebEngine(
   emit: (event: PlayerEvent) => void,
   /** Keeps a record of each request for audio. */
-  log: (request: Promise<unknown>) => void,
+  log: (request: Promise<unknown>, playing: PlaybackItem | undefined) => void,
 ) {
   const decks = [makeDeck(), makeDeck()] as const;
   const output = makeOutput(decks.map(({ element }) => element));
@@ -598,7 +598,7 @@ export function startWebEngine(
 
   function open(file: PlaybackFile, from: number, signal: AbortSignal) {
     const request = openFile(file, from, signal);
-    log(request);
+    log(request, item());
     return request;
   }
 
@@ -982,7 +982,7 @@ export function startWebEngine(
         file.contentType === HLS
           ? loadConversion(deck, file, seconds, self)
           : loadDirectly(deck, file, seconds, signal);
-      log(loading);
+      log(loading, item());
       await loading;
     });
     arrive(deck, section);
@@ -1322,6 +1322,21 @@ export function startWebEngine(
       return promise;
     },
     pause,
+    unload: () => {
+      armSleep(undefined);
+      sleepPaused = false;
+      wanted = false;
+      answerPlay?.();
+      stopLoading();
+      decks.forEach(empty);
+      output.rest();
+      list = undefined;
+      index = -1;
+      book = undefined;
+      finished = undefined;
+      resting = undefined;
+      tick();
+    },
     setSleepTimer: (next: SleepTimer | undefined) => {
       armSleep(next);
       tick();

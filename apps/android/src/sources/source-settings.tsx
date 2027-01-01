@@ -1,12 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
-import type { SourceKind, SourceStatus } from "@soundfold/core";
-import { sourceSettingsStatus } from "@soundfold/text";
+import { accountOf, type SourceKind, type SourceStatus } from "@soundfold/core";
+import { sourceRemoval, sourceSettingsStatus } from "@soundfold/text";
+import * as Result from "effect/Result";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { AccessibilityInfo, Pressable, View } from "react-native";
 
 import { Text } from "../components/text.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-screen.tsx";
+import { type Removal, RemovalDialog } from "./removal-dialog.tsx";
 import { ServerLibraries } from "./server-libraries.tsx";
 import { useSource } from "./use-source.ts";
 
@@ -46,11 +48,12 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
+  const [removal, setRemoval] = useState<Removal>();
   if (!connection || !state) return null;
 
   const { source, remembered } = state;
   const name = kind === "music" ? t`Navidrome` : t`Audiobookshelf`;
-  const account = source ?? remembered;
+  const account = accountOf(state);
   const status = account && sourceSettingsStatus(kind, state);
   const label = editing
     ? t`Cancel ${name} sign-in`
@@ -58,6 +61,15 @@ function Source({ kind }: { readonly kind: SourceKind }) {
       ? t`Sign in again to ${name}`
       : t`Connect ${name}`;
   const action = source ? t`Try again` : label;
+  const words = sourceRemoval(kind, state);
+  const disconnect = async () => {
+    setRemoval("removing");
+    const result = await run(connection.disconnect);
+    if (Result.isFailure(result)) return setRemoval("failed");
+    setRemoval(undefined);
+    setEditing(false);
+    AccessibilityInfo.announceForAccessibility(words.done);
+  };
   return (
     <View className="mt-4">
       {account && (
@@ -75,16 +87,38 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           )}
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={(source && status?.retryLabel) || action}
-        accessibilityState={source ? {} : { expanded: editing, disabled: pending }}
-        className="mt-2 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
-        onPress={() => (source ? void run(connection.retry) : setEditing(!editing))}
-        disabled={!source && pending}
-      >
-        <Text className="text-lg text-foreground">{action}</Text>
-      </Pressable>
+      <View className="mt-2 flex-row flex-wrap gap-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={(source && status?.retryLabel) || action}
+          accessibilityState={source ? {} : { expanded: editing, disabled: pending }}
+          className="min-h-12 justify-center rounded-full bg-secondary px-6 py-2 active:opacity-80"
+          onPress={() => (source ? void run(connection.retry) : setEditing(!editing))}
+          disabled={!source && pending}
+        >
+          <Text className="text-lg text-foreground">{action}</Text>
+        </Pressable>
+        {account && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={words.action}
+            accessibilityState={{ disabled: pending }}
+            disabled={pending}
+            onPress={() => setRemoval("asking")}
+            className="min-h-12 justify-center rounded-full px-6 py-2 active:bg-secondary disabled:opacity-50"
+          >
+            <Text className="text-lg text-destructive">{t`Disconnect`}</Text>
+          </Pressable>
+        )}
+      </View>
+      {removal && (
+        <RemovalDialog
+          words={words}
+          progress={removal}
+          confirm={() => void disconnect()}
+          close={() => setRemoval(undefined)}
+        />
+      )}
       {source && <ServerLibraries kind={kind} />}
       {!source && editing && (
         <ConnectForm

@@ -108,11 +108,27 @@ const readFrom =
       }),
     );
 
+const keysFrom =
+  (connect: Effect.Effect<IDBDatabase, StorageFailure>): StorageService["keys"] =>
+  (area) =>
+    Effect.flatMap(connect, (database) =>
+      transact(database, "readonly", (transaction) => {
+        // A list sorts after every text, so this ends after the last key of the area.
+        const range = IDBKeyRange.bound([area], [area, []]);
+        const request = transaction.objectStore(RECORDS).getAllKeys(range);
+        return () =>
+          request.result.flatMap((id) =>
+            Array.isArray(id) && typeof id[1] === "string" ? [id[1]] : [],
+          );
+      }),
+    );
+
 /** Reads what another tab keeps, until the scope closes. It can't write. */
 export const readBrowserStorage = Effect.fnUntraced(function* (name: string) {
   const { connect } = yield* makeConnection(name);
   return {
     read: readFrom(connect),
+    keys: keysFrom(connect),
     write: noStorage.write,
   } satisfies StorageService;
 });
@@ -131,6 +147,7 @@ export const openBrowserStorage = Effect.fnUntraced(function* (name: string) {
 
   return {
     read: readFrom(connect),
+    keys: keysFrom(connect),
     write: (changes) =>
       Effect.flatMap(connect, (database) =>
         transact(database, "readwrite", (transaction) => {

@@ -49,6 +49,9 @@ export type Notice =
   | { readonly type: "gone-from-server"; readonly title: string }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure)
+  /** What a rejected sign-in stopped can go on, because the listener has signed in again. */
+  | ({ readonly type: "resume-offered"; readonly medium: Medium; readonly title: string } & Offer &
+      Failure)
   /** It stays at its Place. The action tries again, and is missing where that can't help. */
   | ({
       readonly type: "playback-stopped";

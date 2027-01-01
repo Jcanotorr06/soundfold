@@ -1,12 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SourceKind, SourceStatus } from "@soundfold/core";
-import { sourceSettingsStatus } from "@soundfold/text";
-import { useState } from "react";
+import { accountOf, type SourceKind, type SourceStatus } from "@soundfold/core";
+import { sourceRemoval, sourceSettingsStatus } from "@soundfold/text";
+import * as Result from "effect/Result";
+import { useRef, useState } from "react";
 
 import { Button } from "#components/ui/button.tsx";
+import { announce } from "../shell/announcer.tsx";
 import { focusPage } from "../shell/page.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectForm } from "./connect-page.tsx";
+import { type Removal, RemovalDialog } from "./removal-dialog.tsx";
 import { ServerLibraries } from "./server-libraries.tsx";
 import { useSource } from "./use-source.ts";
 
@@ -45,13 +48,24 @@ function Source({ kind }: { readonly kind: SourceKind }) {
   const { connection, state } = useSource(kind);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
+  const [removal, setRemoval] = useState<Removal>();
+  const first = useRef<HTMLButtonElement>(null);
   if (!connection || !state) return null;
 
   const { source, remembered, storageUnavailable } = state;
   const name = kind === "music" ? t`Navidrome` : t`Audiobookshelf`;
-  const account = source ?? remembered;
+  const account = accountOf(state);
   const status = account && sourceSettingsStatus(kind, state, window.location.origin);
   const button = remembered ? t`Sign in again to ${name}` : t`Connect ${name}`;
+  const words = sourceRemoval(kind, state);
+  const disconnect = async () => {
+    setRemoval("removing");
+    const result = await run(connection.disconnect);
+    if (Result.isFailure(result)) return setRemoval("failed");
+    setRemoval(undefined);
+    setEditing(false);
+    announce(words.done);
+  };
   return (
     <div className="mt-4">
       {account && (
@@ -71,16 +85,38 @@ function Source({ kind }: { readonly kind: SourceKind }) {
           {status.positions && <p>{status.positions}</p>}
         </div>
       )}
-      <Button
-        variant="secondary"
-        className="mt-2"
-        aria-label={source ? status?.retryLabel : undefined}
-        aria-expanded={source ? undefined : editing}
-        onClick={() => (source ? void run(connection.retry) : setEditing(!editing))}
-        disabled={!source && pending}
-      >
-        {source ? t`Try again` : editing ? t`Cancel ${name} sign-in` : button}
-      </Button>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          ref={first}
+          variant="secondary"
+          aria-label={source ? status?.retryLabel : undefined}
+          aria-expanded={source ? undefined : editing}
+          onClick={() => (source ? void run(connection.retry) : setEditing(!editing))}
+          disabled={!source && pending}
+        >
+          {source ? t`Try again` : editing ? t`Cancel ${name} sign-in` : button}
+        </Button>
+        {account && (
+          <Button
+            variant="destructive"
+            aria-label={words.action}
+            aria-haspopup="dialog"
+            disabled={pending}
+            onClick={() => setRemoval("asking")}
+          >
+            <Trans>Disconnect</Trans>
+          </Button>
+        )}
+      </div>
+      {removal && (
+        <RemovalDialog
+          words={words}
+          progress={removal}
+          confirm={() => void disconnect()}
+          close={() => setRemoval(undefined)}
+          focusAfter={first}
+        />
+      )}
       {!source && editing && (
         <ConnectForm
           kind={kind}

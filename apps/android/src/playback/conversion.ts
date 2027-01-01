@@ -1,6 +1,6 @@
 import { audioReplyFailure, type PlaybackFile, PlayerFailure } from "@soundfold/core";
 import * as Redacted from "effect/Redacted";
-import { fetch } from "expo/fetch";
+import { deviceFetch } from "../sources/device-fetch.ts";
 
 /** Audiobookshelf converts into pieces of this many seconds. */
 const PIECE_SECONDS = 6;
@@ -32,7 +32,7 @@ async function isMade(file: PlaybackFile, piece: number, limit: number, signal: 
   const timer = setTimeout(stop, limit);
   try {
     const address = Redacted.value(file.url).replace(/output\.m3u8$/u, `output-${piece}.ts`);
-    const { status } = await fetch(address, { credentials: "omit", signal: request.signal });
+    const { status } = await deviceFetch(address, { credentials: "omit", signal: request.signal });
     if (status === 404) return false;
     const reason = audioReplyFailure(status, undefined);
     if (reason) throw reason;

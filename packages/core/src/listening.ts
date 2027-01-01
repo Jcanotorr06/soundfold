@@ -43,7 +43,7 @@ import {
   type SleepTimerEnd,
   silenceLimits,
 } from "./player.ts";
-import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
+import { accountChangesOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
 import {
   type AddedWhere,
   addTracks,
@@ -245,6 +245,28 @@ const SAVE_EVERY_SECONDS = 5;
 const MOST_BROKEN = 3;
 /** The cause of the notice that playback stopped. There is one at a time. */
 const STOPPED = "playback";
+/** What else is told about each kind of Source. It is over once that Source was removed. */
+const musicNotices = [
+  "queue-replaced",
+  "queue-full",
+  "recent-queues-unreadable",
+  "favourite-refused",
+  "favourite-unsaved",
+  "favourites-damaged",
+  "playlist-refused",
+  "playlist-unsaved",
+  "playlists-damaged",
+] as const;
+const spokenNotices = [
+  "places-damaged",
+  "completion-unsaved",
+  "bookmark-refused",
+  "bookmark-unsaved",
+  "bookmarks-damaged",
+  "up-next-damaged",
+  "up-next-refused",
+  "up-next-unsaved",
+] as const;
 /** Names the notice about one broken Track. */
 const causeOf = ({ id }: Pick<PlaybackItem, "id">) => `track:${id}` as const;
 /** A cover for the lock screen isn't worth a longer silence. */
@@ -438,6 +460,8 @@ type Candidate =
       readonly spoken: Spoken | undefined;
       readonly progress: SpokenItem & Progress;
     };
+
+type AccountChange = Stream.Success<ReturnType<typeof accountChangesOf>>;
 
 /** Plays the Queue, a Book, an Episode or another list, and keeps the Queue and every Place. docs/listening.md */
 export const startListening = Effect.fnUntraced(function* (
@@ -2012,7 +2036,10 @@ export const startListening = Effect.fnUntraced(function* (
 
   const findKeptSpoken = Effect.gen(function* () {
     if (!spokenDevice || !places || !spokenOwner || soughtSpoken) return;
+    const forAccount = spokenOwner;
     const isInOrder = yield* places.read;
+    // It was removed meanwhile.
+    if (spokenOwner !== forAccount) return;
     soughtSpoken = true;
     showShowSettings(places, spokenOwner);
     showPlaces(spokenOwner);
@@ -2034,7 +2061,10 @@ export const startListening = Effect.fnUntraced(function* (
 
   const findQueue = Effect.gen(function* () {
     if (!account || soughtQueue) return;
+    const forAccount = account;
     const found = yield* kept?.find ?? Effect.undefined;
+    // It was removed meanwhile.
+    if (account !== forAccount) return;
     soughtQueue = true;
     heldBack = undefined;
     queueSharing = kept?.sharing(account) ?? {};
@@ -2208,22 +2238,126 @@ export const startListening = Effect.fnUntraced(function* (
     if (!currentSpoken(store.getState())) yield* drop;
   });
 
-  /** The listener has signed in again, so the notice about that has done its work. */
-  const clearSignIn = (isMusic: boolean) =>
-    Effect.suspend(() => {
-      const { playbackFailure, player: now } = store.getState();
-      return notices &&
-        playbackFailure?.reason === "sign-in-required" &&
-        (now.item?.medium === "music") === isMusic
-        ? notices.clear(STOPPED)
-        : Effect.void;
+  /** The listener has signed in again. What the rejected sign-in stopped can go on, but not by itself. */
+  const offerResume = Effect.fnUntraced(function* (isMusic: boolean) {
+    const { playbackFailure, player: now } = store.getState();
+    const { item } = now;
+    if (
+      !notices ||
+      !item ||
+      playbackFailure?.reason !== "sign-in-required" ||
+      (item.medium === "music") !== isMusic
+    )
+      return;
+    yield* notices.clear(STOPPED);
+    // One that only failed to load while it was paused wasn't cut off.
+    if (now.status !== "failed" || !wasCutOff) return;
+    const { medium, title } = item;
+    yield* notices.show({
+      type: "resume-offered",
+      cause: STOPPED,
+      medium,
+      title,
+      action: play.pipe(Effect.catch((error) => logProblem("player.try-again", { error }))),
     });
+  });
 
-  const followAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
+  const clearNotices = (causes: Iterable<NoticeCause>) =>
+    Effect.forEach(causes, (cause) => notices?.clear(cause) ?? Effect.void, { discard: true });
+
+  /** What was Parked is current once nothing else is. It stays paused. */
+  const showParkedSpoken = Effect.fnUntraced(function* (
+    parked: Exclude<Parked, { readonly medium: "music" }>,
+  ) {
+    const spoken = parkedSpoken(parked);
+    if (spokenOwner) places?.setCurrent(spokenOwner, spoken);
+    chooseSpoken(spoken, "paused", parked.positionSeconds);
+    unheard = { from: parked.positionSeconds, to: parked.positionSeconds };
+    // At once, because the lock screen shows what the player has.
+    yield* Effect.ignore(start(loadSpoken));
+  });
+
+  /** What both have to forget once an account was removed. */
+  function forgetAnswers() {
+    elsewhere = {};
+    answeredAt = undefined;
+    stillWantsMissing = undefined;
+  }
+
+  /** Leaves nothing of the music, because its account was removed from this device. */
+  const forgetMusic = Effect.gen(function* () {
+    // At once, so that nothing more is saved for it.
+    owner = undefined;
+    account = undefined;
+    heldBack = undefined;
+    lastKept = undefined;
+    soughtQueue = false;
+    leavingTracks = new Set();
+    kept?.forget();
+    places?.forgetMusic();
+    forgetAnswers();
+    store.setState({ recentQueues: [] });
+    if (continued && "queue" in continued.from) yield* forgetContinued;
+    if (!currentSpoken(store.getState())) {
+      yield* drop;
+      yield* Effect.ignore(player.unload);
+      const [parked] = store.getState().parked;
+      if (parked && parked.medium !== "music") yield* showParkedSpoken(parked);
+    }
+    shared?.forget();
+    queueSharing = {};
+    showParked();
+    yield* savePlaces;
+    yield* clearNotices([...musicNotices, ...toldBroken]);
+    toldBroken.clear();
+    countBrokenAnew();
+  });
+
+  /** Leaves nothing of the Books and Shows, because their account was removed from this device. */
+  const forgetSpoken = Effect.gen(function* () {
+    // At once, so that nothing more is saved for it.
+    spokenOwner = undefined;
+    soughtSpoken = false;
+    spokenStart = undefined;
+    unheard = undefined;
+    sought = undefined;
+    leavingSpoken = undefined;
+    isCarryingOn = false;
+    spokenClockAhead = 0;
+    outdone = new Map();
+    stuckInUpNext.clear();
+    places?.forget();
+    progressSync?.forget();
+    forgetAnswers();
+    store.setState({
+      bookPlaces: new Map(),
+      recoverable: new Map(),
+      showSpeeds: new Map(),
+      showsWithoutAutoPlay: new Set(),
+    });
+    spokenDevice?.library.shows.followPlaces(new Map());
+    if (continued && "spoken" in continued.from) yield* forgetContinued;
+    if (currentSpoken(store.getState())) {
+      yield* forgetWayBack;
+      yield* drop;
+      yield* Effect.ignore(player.unload);
+      const queue = parkedQueue();
+      if (queue) {
+        heldBack = undefined;
+        showKept(queue);
+        yield* Effect.ignore(start(loadQueue));
+      }
+    }
+    showParked();
+    yield* clearNotices(spokenNotices);
+  });
+
+  const followAccount = Effect.fnUntraced(function* (next: AccountChange) {
     if (!next) return;
+    if (next === "removed") return yield* forgetMusic;
     // Signed in again, which can be after its Queue stopped here.
     if (account && isSameAccount(account, next)) {
-      yield* clearSignIn(true);
+      yield* offerResume(true);
       return yield* shared?.retry ?? Effect.void;
     }
     if (account) yield* forget;
@@ -2235,9 +2369,10 @@ export const startListening = Effect.fnUntraced(function* (
     yield* ask;
   });
 
-  const followSpokenAccount = Effect.fnUntraced(function* (next: SourceDetails | undefined) {
+  const followSpokenAccount = Effect.fnUntraced(function* (next: AccountChange) {
     if (!next) return;
-    if (spokenOwner && isSameAccount(spokenOwner, next)) return yield* clearSignIn(false);
+    if (next === "removed") return yield* forgetSpoken;
+    if (spokenOwner && isSameAccount(spokenOwner, next)) return yield* offerResume(false);
     if (currentSpoken(store.getState())) {
       yield* refreshPlace;
       yield* leaveSpoken;
@@ -3042,14 +3177,17 @@ export const startListening = Effect.fnUntraced(function* (
       reportWaiting(remembered);
     }
     yield* followSpokenAccount(source);
-    yield* accountsOf(spokenDevice.connection).pipe(
+    yield* accountChangesOf(spokenDevice.connection).pipe(
       Stream.runForEach(followSpokenAccount),
       Effect.forkScoped,
     );
   }
   if (device) {
     yield* followAccount(device.connection.getState().source);
-    yield* accountsOf(device.connection).pipe(Stream.runForEach(followAccount), Effect.forkScoped);
+    yield* accountChangesOf(device.connection).pipe(
+      Stream.runForEach(followAccount),
+      Effect.forkScoped,
+    );
   }
 
   return {

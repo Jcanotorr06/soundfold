@@ -1,6 +1,6 @@
 appId: io.github.jcanotorr06.soundfold
 
-name: Connects Navidrome with an API key and remembers the Source after a restart
+name: Connects Navidrome with an API key, remembers the Source after a restart, and disconnects it
 
 ---
 - launchApp:
@@ -19,10 +19,12 @@ name: Connects Navidrome with an API key and remembers the Source after a restar
 
 - tapOn: Settings
 
+# With large text, the slow swipes to the Sources can take longer than the usual 20 seconds.
 - scrollUntilVisible:
     element: "Navidrome · fixture"
 
     centerElement: true
+    timeout: 40000
 
 - assertVisible: http://localhost:14533
 
@@ -36,4 +38,31 @@ name: Connects Navidrome with an API key and remembers the Source after a restar
 - scrollUntilVisible:
     element: "Navidrome · fixture"
     centerElement: true
+    timeout: 40000
 - assertVisible: http://localhost:14533
+
+- scrollUntilVisible:
+    element: Disconnect Navidrome
+    centerElement: true
+    timeout: 40000
+- tapOn: Disconnect Navidrome
+- assertVisible: Disconnect Navidrome\?
+- assertVisible: .*Nothing on your server changes\.
+- takeScreenshot: disconnect
+- tapOn: Cancel
+- assertNotVisible: Disconnect Navidrome\?
+- tapOn: Disconnect Navidrome
+- tapOn:
+    id: confirm-removal
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- takeScreenshot: disconnected
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- assertVisible:
+    id: server-address
+- assertNotVisible: http://localhost:14533

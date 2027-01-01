@@ -112,6 +112,7 @@ export const openStoredData = Effect.fnUntraced(function* (
   }
   return {
     read: storage.read,
+    keys: storage.keys,
     write: (changes) => writeAs(newest, changes),
   } satisfies StorageService;
 });

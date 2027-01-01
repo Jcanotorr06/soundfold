@@ -68,7 +68,7 @@ const goHome = (page: Page) =>
 async function signIn(page: Page) {
   await signInForShell(page, server.address);
   await page.getByRole("link", { name: "Settings" }).first().click();
-  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
   await signInForBooks(page);
   await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
 }

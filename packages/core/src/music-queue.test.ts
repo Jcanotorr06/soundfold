@@ -158,6 +158,7 @@ function killedAfter(count: number, storage: StorageService): StorageService {
   let done = 0;
   return {
     read: storage.read,
+    keys: storage.keys,
     write: (changes) =>
       Effect.suspend(() => (++done > count ? Effect.never : storage.write(changes))),
   };
@@ -210,6 +211,7 @@ it.effect("a save that failed is made up for by the next one", () =>
     let isFull = true;
     const { core, advance } = yield* openApp({
       read: storage.read,
+      keys: storage.keys,
       write: (changes) =>
         Effect.suspend(() =>
           isFull ? Effect.fail(new StorageFailure({ reason: "full" })) : storage.write(changes),
@@ -859,6 +861,7 @@ it.effect("the device keeps the last 10 replaced Queues, and no others in its st
     const stored = new Set<string>();
     const storage: StorageService = {
       read: pretend.read,
+      keys: pretend.keys,
       write: (changes) => {
         for (const { key, value } of changes)
           if (value === undefined) stored.delete(key);

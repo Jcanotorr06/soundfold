@@ -23,7 +23,7 @@ it.effect("a cover is fetched once and kept by its ID, whatever its address", ()
   Effect.gen(function* () {
     const { asked, resolve } = makeAddresses();
     const kept = yield* makePretendCovers;
-    const covers = yield* makeCovers(resolve);
+    const covers = yield* makeCovers("music", resolve);
     yield* covers.open(Effect.succeed(kept));
     expect(covers.shown("one")).toBeUndefined();
     const address = yield* covers.load("one");
@@ -31,7 +31,7 @@ it.effect("a cover is fetched once and kept by its ID, whatever its address", ()
     yield* covers.load("one");
 
     // After a restart.
-    const again = yield* makeCovers(resolve);
+    const again = yield* makeCovers("music", resolve);
     yield* again.open(Effect.succeed(kept));
     expect(yield* again.load("one")).toBe(address);
     expect(asked).toEqual(["one"]);
@@ -43,7 +43,7 @@ it.effect("a cover is tried again until it arrives, even if the server never ans
     const { resolve } = makeAddresses();
     const kept = yield* makePretendCovers;
     let tries = 0;
-    const covers = yield* makeCovers(resolve);
+    const covers = yield* makeCovers("music", resolve);
     yield* covers.open(
       Effect.succeed({
         ...kept,
@@ -65,7 +65,7 @@ it.effect("a cover of the last account isn't shown for the next one", () =>
   Effect.gen(function* () {
     const { resolve } = makeAddresses();
     const network = yield* Latch.make();
-    const covers = yield* makeCovers((id) => Effect.tap(resolve(id), () => network.await));
+    const covers = yield* makeCovers("music", (id) => Effect.tap(resolve(id), () => network.await));
     yield* covers.open(makePretendCovers);
     yield* Effect.forkChild(covers.load("one"), { startImmediately: true });
     yield* covers.open(makePretendCovers);
@@ -79,7 +79,7 @@ it.effect("only a few are fetched at a time, and one scrolled past before its tu
   Effect.gen(function* () {
     const { asked, resolve } = makeAddresses();
     const network = yield* Latch.make();
-    const covers = yield* makeCovers((id) => Effect.tap(resolve(id), () => network.await));
+    const covers = yield* makeCovers("music", (id) => Effect.tap(resolve(id), () => network.await));
     yield* covers.open(makePretendCovers);
     const ids = Array.from({ length: 20 }, (_, index) => String(index));
     const loads = yield* Effect.forEach(ids, (id) =>
@@ -103,7 +103,7 @@ it.effect("the covers seen longest ago are let go", () =>
       ...(yield* makePretendCovers),
       release: (address) => released.push(address),
     };
-    const covers = yield* makeCovers(resolve, 2);
+    const covers = yield* makeCovers("music", resolve, 2);
     yield* covers.open(Effect.succeed(store));
     const first = yield* covers.load("one");
     const second = yield* covers.load("two");

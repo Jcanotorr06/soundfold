@@ -36,6 +36,7 @@ const openRecord = Effect.gen(function* () {
     diagnostics.open(
       {
         read: inner.read,
+        keys: inner.keys,
         write: (changes) => {
           for (const { value } of changes) if (value !== undefined) written.push(value);
           return inner.write(changes);

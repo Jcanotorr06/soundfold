@@ -217,6 +217,19 @@ test.describe("when one item is broken", () => {
     await expect(bar(page)).toContainText("SlipwayTry again");
     await notice(page).getByRole("button", { name: "Dismiss" }).click();
     await expect(notice(page)).toHaveCount(0);
+
+    // Once the listener signs in again, it is offered and doesn't start by itself.
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Settings" })
+      .click();
+    await button(page, "Sign in again to Navidrome").click({ timeout: 15_000 });
+    server.acceptSignIn();
+    await signInForShell(page, server.address);
+    await expect(notice(page)).toContainText("“Slipway” can go on");
+    await notice(page).getByRole("button", { name: "Resume" }).click();
+    await untilPosition(page, 1);
+    await expect(notice(page)).toHaveCount(0);
   });
 
   for (const [medium, title, path] of [

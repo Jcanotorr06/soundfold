@@ -544,6 +544,7 @@ function killedAfter(count: number, storage: StorageService): StorageService {
   let done = 0;
   return {
     read: storage.read,
+    keys: storage.keys,
     write: (changes) =>
       Effect.suspend(() => (++done > count ? Effect.never : storage.write(changes))),
   };

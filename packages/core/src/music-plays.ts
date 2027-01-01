@@ -13,7 +13,7 @@ import type { Notice } from "./notices.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import type { PlaybackItem } from "./player.ts";
 import {
-  accountsOf,
+  accountChangesOf,
   isSameAccount,
   type SourceDetails,
   type SourceStatus,
@@ -189,10 +189,12 @@ export const startMusicPlays = Effect.fnUntraced(function* (
     if (after.success === playedAt) yield* clearNotice("play-refused");
   });
 
-  yield* accountsOf(connection).pipe(
-    Stream.switchMap((owner) =>
+  yield* accountChangesOf(connection).pipe(
+    Stream.switchMap((change) =>
       Stream.fromEffectDrain(
         Effect.gen(function* () {
+          const owner = change === "removed" ? undefined : change;
+          if (change === "removed") loaded = undefined;
           changed();
           yield* clearNotice("play-refused");
           yield* clearNotice("play-unsaved");

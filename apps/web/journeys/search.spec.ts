@@ -19,7 +19,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { level:
 async function openSearch(page: Page) {
   await routeAudiobookshelf(page);
   await openShell(page, "/settings");
-  await page.getByRole("button", { name: /Audiobookshelf$/u }).click();
+  await page.getByRole("button", { name: /(?:Connect|again to) Audiobookshelf$/u }).click();
   await signInForBooks(page);
   await expect(page.getByText("Audiobookshelf · fixture")).toBeVisible();
   await page.keyboard.press("Control+k");

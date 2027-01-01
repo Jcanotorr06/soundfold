@@ -109,6 +109,14 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
       }),
     ),
 
+    /** Lets go of all of it, because the account was removed from this device. */
+    forget() {
+      for (const items of Object.values(kinds)) items.clear();
+      account = undefined;
+      scannedAt = undefined;
+      leftovers = [];
+    },
+
     /** Loads what is stored for this account, and says so after each kind. */
     open: Effect.fnUntraced(function* (owner: SourceDetails, loaded: () => void) {
       for (const items of Object.values(kinds)) items.clear();
