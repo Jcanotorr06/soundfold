@@ -9,7 +9,12 @@ import { AccessibilityInfo, Pressable, View } from "react-native";
 import { CappedHeading } from "../components/capped-heading.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
-import { GroupHeading, Ruled, SettingsFrame } from "../settings/settings-parts.tsx";
+import {
+  GroupHeading,
+  Ruled,
+  SettingsFrame,
+  useHasRoomForIcons,
+} from "../settings/settings-parts.tsx";
 import { useCommand } from "../use-command.ts";
 import { ConnectScreen } from "./connect-screen.tsx";
 import { type Removal, RemovalDialog } from "./removal-dialog.tsx";
@@ -33,6 +38,7 @@ export function SourceScreen({ kind }: { readonly kind: SourceKind }) {
   const run = useCommand();
   const router = useRouter();
   const { connection, state } = useSource(kind);
+  const hasRoom = useHasRoomForIcons();
   const [removal, setRemoval] = useState<Removal>();
   const account = accountOf(state);
   useLeave(state !== undefined && !account);
@@ -109,8 +115,8 @@ export function SourceScreen({ kind }: { readonly kind: SourceKind }) {
           onPress={() => setRemoval("asking")}
           className="min-h-12 flex-row items-center justify-center gap-2 rounded-full border border-destructive px-6 py-2 active:bg-secondary"
         >
-          <Icon name="linkBreak" color="--destructive" size={20} />
-          <Text className="shrink text-lg text-destructive">{words.action}</Text>
+          {hasRoom && <Icon name="linkBreak" color="--destructive" size={20} />}
+          <Text className="shrink text-center text-lg text-destructive">{words.action}</Text>
         </Pressable>
       </View>
       {removal && (
@@ -138,18 +144,25 @@ function Facts({
       <View className="border-y border-border">
         <Ruled>
           {facts.map((fact) => (
-            // TalkBack reads the name and the value together.
-            <View
-              key={fact.name}
-              accessible
-              className="flex-row flex-wrap justify-between gap-x-4 gap-y-0.5 py-3"
-            >
-              <Text className="text-body text-muted-foreground">{fact.name}</Text>
-              <Text className="shrink text-body text-foreground">{fact.value}</Text>
-            </View>
+            <Fact key={fact.name} {...fact} />
           ))}
         </Ruled>
       </View>
+    </View>
+  );
+}
+
+function Fact({ name, value }: { readonly name: string; readonly value: string }) {
+  const { t } = useLingui();
+  return (
+    // TalkBack reads the name and the value together.
+    <View
+      accessible
+      accessibilityLabel={t`${name}, ${value}`}
+      className="flex-row flex-wrap justify-between gap-x-4 gap-y-0.5 py-3"
+    >
+      <Text className="text-body text-muted-foreground">{name}</Text>
+      <Text className="shrink text-body text-foreground">{value}</Text>
     </View>
   );
 }

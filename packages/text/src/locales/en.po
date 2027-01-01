@@ -248,6 +248,10 @@ msgstr "{name}, {remaining}"
 msgid "{name}, {spokenValue}"
 msgstr "{name}, {spokenValue}"
 
+#: apps/android/src/sources/source-screen.tsx
+msgid "{name}, {value}"
+msgstr "{name}, {value}"
+
 #: packages/text/src/index.ts
 msgid "{number}×"
 msgstr "{number}×"

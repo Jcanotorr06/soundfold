@@ -37,7 +37,7 @@ export function AppearanceScreen() {
                 accessibilityState={{ checked }}
                 onPress={() => change({ theme: one })}
                 // The thicker border of the chosen one takes its room from the padding.
-                className={`items-center rounded-2xl bg-card active:bg-secondary ${isSideBySide ? "grow basis-0 gap-2.5" : "flex-row gap-4 px-2"} ${checked ? "border-2 border-primary p-[11px]" : "border border-border p-3"}`}
+                className={`items-center rounded-2xl bg-card active:bg-secondary ${isSideBySide ? "grow basis-0 gap-2.5" : "flex-row gap-4"} ${checked ? "border-2 border-primary p-[11px]" : "border border-border p-3"}`}
               >
                 <ThemePreview theme={one} />
                 <Text className={`text-caption text-foreground ${checked ? "font-bold" : ""}`}>
