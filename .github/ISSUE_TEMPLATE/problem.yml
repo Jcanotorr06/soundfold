@@ -31,4 +31,4 @@ body:
       description: |
         In Soundfold, open Settings → Diagnostics and choose **Export diagnostics**. Then drag the text file here.
 
-        The file leaves out addresses, names and titles. Once this repo is public, everyone can read your report and the file, so look through both before you send them.
+        The file leaves out addresses, names and titles. Everyone can read your report and the file, so look through both before you send them.

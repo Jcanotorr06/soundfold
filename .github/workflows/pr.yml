@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job, because GitHub bills each one as at least a minute.
+  # One job, so that the packages are installed only once.
   check:
     name: Check
     runs-on: ubuntu-latest

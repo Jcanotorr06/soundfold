@@ -114,15 +114,12 @@ Every PR runs the [checks in the code rules](code-rules.md#checks) and the core 
 
 When the Android Kotlin check applies, local `pnpm verify` checks for a JDK before running any PR check. Set `JAVA_HOME` to the JDK directory if Java is unavailable.
 
-While the repo is private, GitHub includes [$12 of build time a month](https://docs.github.com/en/billing/concepts/product-billing/github-actions), about 2,000 Linux minutes. Without a payment method, builds stop when it runs out.
+GitHub builds public repos for free, so these limits are there to keep PRs quick:
 
-- Aim for under 10 Linux minutes per PR. That is about 6 cents, or roughly 200 runs a month. One that compiles Kotlin takes longer, so a run is stopped only after 30 minutes.
+- Aim for under 10 minutes per PR. One that compiles Kotlin takes longer, so a run is stopped only after 30 minutes.
 - A new push cancels the PR's older run.
-- A candidate, a release and a Soundfold Dev build each take 31 to 34 Linux minutes, about 20 cents, as measured on December 31, 2026. So a release with two candidates uses about 100 of the 2,000.
+- A candidate, a release and a Soundfold Dev build each take 31 to 34 minutes of build time, as measured on December 31, 2026.
 - Windows builds run only for a release.
-- If the allowance runs out, an agent runs the same checks on the owner's PC and posts the result in the PR.
-
-Public repos build for free, so revisit these limits when the repo goes public.
 
 ## Before a release
 

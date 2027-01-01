@@ -72,10 +72,15 @@ Only the newest version gets fixes. Someone on an older one updates.
 
 ### Builds from `develop`
 
-Made only when the owner asks: run the **Release** workflow on `develop`, with `gh workflow run release.yml --ref develop`. GitHub allows that once `0.1.0` has brought the workflow to `main`. The run's page then has the APK for 3 days, as the artifact named `signed`. These builds install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one, and with [their own icon](visual-design.md#app-icon). PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
+Made only when the owner asks: run the **Release** workflow on `develop`, with `gh workflow run release.yml --ref develop`. The run's page then has the APK for 3 days, as the artifact named `signed`. These builds install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one, and with [their own icon](visual-design.md#app-icon). PRs run checks but don't build every app, because [that takes about half an hour](testing.md#ci).
 
 ## Protection
 
-GitHub can't protect branches in a private repo on the free plan. Until the repo is public, a hook blocks pushes to `develop` and `main`. `pnpm install` turns it on for the clone. It then covers every worktree whose branch contains `.githooks`.
+GitHub enforces these rules:
 
-When the repo goes public, replace the hook with GitHub's branch protection: PRs and passing checks required on `develop` and `main`. Leave "Automatically delete head branches" off until then, because a merged PR from `main` into `develop` could delete `main`.
+- **`develop` and `main`** change only through a PR whose `Check` and `Title` checks have passed. Nobody can skip this, force-push to them or delete them, the owner included.
+- **A PR into either** also needs an approving review, its comments resolved, and no serious finding from [CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/about-code-scanning-with-codeql). Only the owner can skip these, and has to for their own PRs, because nobody can approve their own. Read what CodeQL found first. It scans the TypeScript and the workflows, not the Kotlin.
+- **`develop`, `main`, `release/...` and `hotfix/...`** can be created and updated only by the owner, because workflows on them can [use the signing keys](installing-and-updating.md#prepare-the-workflow-copies).
+- **PRs from outside contributors** run no workflow until the owner approves the run. Read any change to a workflow, a script or a dependency first. Their runs never get the signing keys.
+
+Report and handle vulnerabilities as [`SECURITY.md`](../SECURITY.md) says, never in a public issue or PR.
