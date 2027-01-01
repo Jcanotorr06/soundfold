@@ -13,8 +13,9 @@ import {
   type PlayerCheckFixture,
 } from "./contract-checks.ts";
 import { makePretendCovers, type CoverUnavailable } from "./covers.ts";
-import { Downloader, makePretendDownloader, type DownloadFailure } from "./downloader.ts";
+import { Downloader, type DownloadFailure } from "./downloader.ts";
 import type { PlayerFailure } from "./player.ts";
+import { makePretendDownloader } from "./pretend-downloader.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServer } from "./pretend-server.ts";
 import { makePretendSecureStorage, makePretendStorage } from "./pretend-storage.ts";
@@ -81,7 +82,11 @@ export const pretendChecks: Record<string, Effect.Effect<void, CheckFailure>> = 
       notAPicture: Redacted.make("fixture://error.txt"),
     }),
   ),
-  downloader: Downloader.use((service) => checkDownloader(service, 128)).pipe(
-    Effect.provideServiceEffect(Downloader, makePretendDownloader(128, 128)),
+  downloader: Effect.scoped(
+    Effect.flatMap(makePretendDownloader(128, 256), ({ downloader, fixture }) =>
+      Downloader.use((service) => checkDownloader(service, fixture)).pipe(
+        Effect.provideService(Downloader, downloader),
+      ),
+    ),
   ),
 };

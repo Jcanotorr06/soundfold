@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import type { CoverStore } from "./covers.ts";
 import type { DownloaderService } from "./downloader.ts";
 import {
+  type PlaybackFile,
   type PlaybackItem,
   type PlaybackMedia,
   PlayerFailure,
@@ -133,21 +134,69 @@ export function checkCovers(
   return Effect.andThen(Effect.scoped(beforeRestart), Effect.scoped(afterRestart));
 }
 
-const fixtureFile = { url: Redacted.make("fixture://audio"), durationSeconds: 30 };
+export type DownloaderCheckFixture = {
+  readonly file: PlaybackFile;
+  /** As long as `file`. The first time it is asked for, the connection is lost partway. */
+  readonly lostPartway: PlaybackFile;
+  readonly missing: PlaybackFile;
+  readonly bytes: number;
+  /** At which byte each request for `lostPartway` began. */
+  readonly beginnings: Effect.Effect<ReadonlyArray<number>>;
+};
 
-export function checkDownloader(downloader: DownloaderService, fixtureBytes: number) {
+const failureReason = (transfer: ReturnType<DownloaderService["transfer"]>) =>
+  Effect.match(transfer, { onFailure: ({ reason }) => reason, onSuccess: () => undefined });
+
+export function checkDownloader(downloader: DownloaderService, fixture: DownloaderCheckFixture) {
+  const { bytes } = fixture;
   return Effect.gen(function* () {
-    yield* check((yield* downloader.spaceUsedBytes) === 0, "empty-download-storage");
-    yield* downloader.transfer("fixture", fixtureFile);
-    yield* check((yield* downloader.spaceUsedBytes) === fixtureBytes, "count-downloaded-bytes");
-    yield* downloader.transfer("fixture", fixtureFile);
-    yield* check(
-      (yield* downloader.spaceUsedBytes) === fixtureBytes,
-      "retry-does-not-double-count",
+    const events = yield* downloader.observe;
+    const spaceUsed = downloader.spaceUsedBytes;
+    yield* check((yield* spaceUsed) === 0, "empty-download-storage");
+
+    yield* downloader.keepRunning({ finished: 0, total: 1, overCellular: true });
+    yield* events.pipe(
+      Stream.filter((event) => event.type === "running"),
+      Stream.take(1),
+      Stream.runDrain,
     );
+    const transfer = downloader.transfer("fixture", fixture.file);
+    // As when a stopped attempt hasn't quite ended before the next one begins.
+    yield* Effect.all([transfer, transfer], { concurrency: "unbounded" });
+    yield* check((yield* spaceUsed) === bytes, "count-downloaded-bytes");
+    const progress = yield* events.pipe(
+      Stream.filter((event) => event.type === "progress"),
+      Stream.takeUntil(({ receivedBytes }) => receivedBytes === bytes),
+      Stream.runLast,
+    );
+    yield* check(
+      Option.getOrUndefined(progress)?.key === "fixture" &&
+        Option.getOrUndefined(progress)?.totalBytes === bytes,
+      "report-download-progress",
+    );
+    yield* transfer;
+    yield* check((yield* spaceUsed) === bytes, "retry-does-not-double-count");
+
+    const lost = yield* failureReason(downloader.transfer("lost", fixture.lostPartway));
+    yield* check(lost === "connection", "report-lost-connection");
+    const kept = (yield* spaceUsed) - bytes;
+    yield* check(kept > 0 && kept < bytes, "keep-what-arrived");
+    yield* downloader.transfer("lost", fixture.lostPartway);
+    yield* check((yield* spaceUsed) === 2 * bytes, "finish-after-lost-connection");
+    yield* check(
+      (yield* fixture.beginnings).join() === `0,${String(kept)}`,
+      "carry-on-from-where-it-was",
+    );
+
+    const missing = yield* failureReason(downloader.transfer("missing", fixture.missing));
+    yield* check(missing === "missing", "report-missing-file");
+    yield* check((yield* spaceUsed) === 2 * bytes, "keep-nothing-of-a-missing-file");
+
+    yield* downloader.remove("lost");
+    yield* check((yield* spaceUsed) === bytes, "remove-only-one-download");
     yield* downloader.remove("fixture");
-    yield* check((yield* downloader.spaceUsedBytes) === 0, "release-downloaded-bytes");
-  });
+    yield* check((yield* spaceUsed) === 0, "release-downloaded-bytes");
+  }).pipe(Effect.ensuring(Effect.ignore(downloader.keepRunning(undefined))), Effect.scoped);
 }
 
 export type PlayerCheckFixture = {
