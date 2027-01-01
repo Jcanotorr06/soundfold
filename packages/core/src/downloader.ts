@@ -6,7 +6,14 @@ import type * as Stream from "effect/Stream";
 import type { PlaybackFile } from "./player.ts";
 
 export class DownloadFailure extends Data.TaggedError("DownloadFailure")<{
-  readonly reason: "space" | "connection" | "missing" | "sign-in-required" | "unavailable";
+  readonly reason:
+    | "space"
+    | "connection"
+    /** There is none, or only cellular while that isn't allowed. A `running` event follows once there is. */
+    | "no-allowed-network"
+    | "missing"
+    | "sign-in-required"
+    | "unavailable";
 }> {}
 
 /** What is left to move, which the system can show while the app is closed. */
