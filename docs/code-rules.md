@@ -9,7 +9,6 @@ A rule either fails the check or is off: there are no warnings. To make an excep
 | When | What runs |
 | --- | --- |
 | Commit | Format and lint the changed files, and check the commit message |
-| Push | Block direct pushes to `develop` and `main` |
 | PR | Format, lint and types across the whole repo, unused code, every commit message, the PR title, the [docs](#docs), the [English text file](accessibility-and-text.md#text), the few rules only `tools/check-repo.ts` can see, and the [tests the change affects](testing.md#ci) |
 
 `pnpm check` runs format, lint and types across the repo. `pnpm fix` corrects what it can.
@@ -22,7 +21,7 @@ Markdown isn't formatted, because the formatter pads every table row and one cha
 - **Unused code fails a PR.** knip finds files, exports and dependencies that nothing uses.
 - **Rules of our own** live in a small local lint plugin, `tools/lint-plugin`. Three are borrowed from [T3 Code](https://github.com/pingdotgg/t3code/tree/main/oxlint-plugin-t3code) and keep its MIT notice: a disabled rule needs a reason, no hand-written `useMemo` or `useCallback`, and no JavaScript features that Hermes lacks in `apps/android` and the packages. The others cover package boundaries, files that only re-export, exceptions in the core and the Sources, "left" and "right" in styles, `dark:` classes and links inside a `Button` in the web app, and fixed waits and retries in tests.
 - **Rules are proven by breaking them.** `tools/planted-violations.test.ts` breaks each rule on this page and each package boundary in a copy of the repo, and expects the check to fail. A tool update then can't turn one off unnoticed. Add a case with each new rule: the test fails for a rule in `vite.config.ts` without one. The exceptions are pnpm's own install rules under [Dependencies](#dependencies), which need the network and were tried by hand.
-- **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would block a push to `develop`. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
+- **Hooks live in `.githooks`.** `pnpm install` turns them on by setting `core.hooksPath`. Vite+'s own hooks stay off, because they live in a generated folder that a new worktree doesn't have until it is installed. Until then nothing would check a commit. If packages aren't installed, the commit hooks stop and say to run `pnpm install`.
 - **Keep checkouts at 100 characters or fewer on Windows.** At 115, type-aware linting failed with "The system cannot find the path specified". An Android build needs a shorter one still: it worked at 35 characters and failed at 56, where Android's compiler can no longer be started.
 
 ## Commit messages

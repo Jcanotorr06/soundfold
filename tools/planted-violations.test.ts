@@ -524,7 +524,6 @@ beforeAll(async () => {
     scope: () => run("pnpm exec commitlint", "feat(player): add a thing"),
     fixup: () => run("pnpm exec commitlint", "fixup! feat: add a thing"),
     hook: () => run("sh .githooks/commit-msg message.txt"),
-    push: () => run("sh .githooks/pre-push", "refs/heads/x 1 refs/heads/develop 2\n"),
     goodMessage: () => run("pnpm exec commitlint", "feat(core): add a thing"),
   };
   await Promise.all(
@@ -625,7 +624,6 @@ it.each([
   ["scope", "scope must be one of"],
   ["fixup", "type may not be empty"],
   ["hook", "type may not be empty"],
-  ["push", "Push to develop blocked"],
   ["docs", "docs/downloads.md has no row"],
 ])("%s: %s", (name, message) => {
   expect(results[name]?.code).toBe(1);
