@@ -5,5 +5,5 @@ name: Runs the shared interface checks on the device
 - openLink: soundfold://core-checks
 - tapOn: Run interface checks
 - extendedWaitUntil:
-    visible: 13 of 13 interface checks passed.
+    visible: 14 of 14 interface checks passed.
     timeout: 120000

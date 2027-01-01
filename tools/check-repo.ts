@@ -42,6 +42,7 @@ const NATIVE_CODE = new Set([
   "@expo/log-box",
   "expo",
   "expo-asset",
+  "expo-background-task",
   "expo-constants",
   "expo-file-system",
   "expo-font",
@@ -55,12 +56,15 @@ const NATIVE_CODE = new Set([
   "expo-sharing",
   "expo-sqlite",
   "expo-status-bar",
+  "expo-task-manager",
   "react-native-audio-browser",
   "react-native-nitro-modules",
   "react-native-safe-area-context",
   "react-native-screens",
   "react-native-svg",
+  "soundfold-downloads",
   "soundfold-playback",
+  "unimodules-app-loader",
 ]);
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));

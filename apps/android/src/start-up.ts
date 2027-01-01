@@ -244,3 +244,7 @@ export const developmentCore = __DEV__ ? startDevelopmentCore() : undefined;
 if (process.env.EXPO_PUBLIC_LIBRARY_MEASUREMENTS === "1") {
   void import("./library/library-measurements.tsx").then(({ watchLibrary }) => watchLibrary());
 }
+
+if (process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1") {
+  void import("./downloads/downloads-development.ts");
+}

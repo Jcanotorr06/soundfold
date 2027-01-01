@@ -779,6 +779,14 @@ msgstr "Dismiss {title}"
 msgid "Dismissed {title}"
 msgstr "Dismissed {title}"
 
+#: apps/android/src/downloads/android-downloader.ts
+msgid "Downloading {current} of {total}"
+msgstr "Downloading {current} of {total}"
+
+#: apps/android/src/downloads/android-downloader.ts
+msgid "Downloads"
+msgstr "Downloads"
+
 #: packages/text/src/index.ts
 msgid "End of chapter"
 msgstr "End of chapter"

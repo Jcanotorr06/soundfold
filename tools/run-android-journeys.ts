@@ -15,6 +15,7 @@ import * as ExpoEnv from "@expo/env";
 import { isScalar, isSeq, parseAllDocuments } from "yaml";
 
 import { fail, requireAndroidSdk, requireJava, windows } from "./android-sdk.ts";
+import { DOWNLOAD_PORT, startDownloadServer } from "./download-server.ts";
 
 const looks = [
   { name: "light", night: "no", scale: "1.0" },
@@ -60,7 +61,11 @@ function journeyBuildEnvironment() {
   ExpoEnv.loadProjectEnv(process.cwd(), { mode: "production", systemEnv: release, silent: true });
   // Prebuild and release bundling load different dotenv modes. Give both the release flags so the
   // bundle, the native assets and the journeys agree.
-  const flags = [...Object.values(optionalJourneys), "EXPO_PUBLIC_PLAYER_DEVELOPMENT"];
+  const flags = [
+    ...Object.values(optionalJourneys),
+    "EXPO_PUBLIC_PLAYER_DEVELOPMENT",
+    "EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT",
+  ];
   for (const name of flags) original[name] = release[name] === "1" ? "1" : "0";
   return original;
 }
@@ -284,7 +289,9 @@ async function main() {
       await runJourneys("core-checks-journeys", "core-checks");
   }
 
-  const fixturePorts = ["tcp:14533", "tcp:14378"];
+  // The shared Downloader checks need a server that loses a connection.
+  const downloads = hasPretendPlayer ? await startDownloadServer(DOWNLOAD_PORT) : undefined;
+  const fixturePorts = ["tcp:14533", "tcp:14378", ...(downloads ? [`tcp:${DOWNLOAD_PORT}`] : [])];
   const forwarded = device("reverse", "--list").toString().split(/\r?\n/u);
   const restore: Array<() => void> = [
     () => setNightMode(nightMode),
@@ -326,6 +333,7 @@ async function main() {
     }
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
+    downloads?.close();
   }
 }
 
