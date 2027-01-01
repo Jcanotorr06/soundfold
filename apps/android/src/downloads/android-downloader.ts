@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import {
   audioReplyFailure,
+  type DownloadedFile,
   type DownloadEvent,
   DownloadFailure,
   type DownloaderService,
@@ -10,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import { Directory, File } from "expo-file-system";
 import { AppRegistry, PermissionsAndroid, Platform } from "react-native";
 
 import { downloadsModule, type TransferResult } from "./downloads-module.ts";
@@ -39,6 +41,28 @@ function failureOf(result: TransferResult): DownloadFailure | undefined {
   const reason = audioReplyFailure(result.status, result.contentType)?.reason;
   return new DownloadFailure({ reason: (reason && replyReasons[reason]) ?? "unavailable" });
 }
+
+/**
+ * Whole files and what belongs to unfinished ones. Our Kotlin names them, with the key first, in
+ * `DownloadFiles` in Transfers.kt.
+ */
+const FILE = /^(.+)\.(audio|part|version)$/u;
+
+function findFiles(android: ReturnType<typeof downloadsModule>): ReadonlyArray<DownloadedFile> {
+  const found = new Map<string, DownloadedFile>();
+  for (const file of new File(android.address("any")).parentDirectory.list()) {
+    const [, encoded, kind] = FILE.exec(file.name) ?? [];
+    if (encoded === undefined || file instanceof Directory) continue;
+    const key = decodeURIComponent(encoded);
+    if (kind === "audio" && file.size > 0)
+      found.set(key, { key, url: Redacted.make(android.address(key)) });
+    else if (!found.has(key)) found.set(key, { key });
+  }
+  return Array.from(found.values());
+}
+
+/** The module's exceptions can hold an address, so they aren't passed on. */
+const unavailable = () => new DownloadFailure({ reason: "unavailable" });
 
 let attempts = 0;
 
@@ -91,7 +115,7 @@ export const makeAndroidDownloader = Effect.gen(function* () {
         if (begins && isRunning) publish({ type: "running" });
       }),
     transfer: (key, file) =>
-      Effect.callback<void, DownloadFailure>((resume) => {
+      Effect.callback<Redacted.Redacted, DownloadFailure>((resume) => {
         const attempt = (attempts += 1);
         const moving = android.transfer(
           attempt,
@@ -99,21 +123,25 @@ export const makeAndroidDownloader = Effect.gen(function* () {
           Redacted.value(file.url),
           file.headers ? Redacted.value(file.headers) : {},
         );
-        void moving.then(
-          (result) => {
-            const failure = failureOf(result);
-            resume(failure ? Effect.fail(failure) : Effect.void);
-          },
-          (defect: unknown) => resume(Effect.die(defect)),
-        );
+        const end = async () => {
+          const failure = failureOf(await moving);
+          if (failure) return Effect.fail(failure);
+          const address = android.address(key);
+          if (new File(address).size > 0) return Effect.succeed(Redacted.make(address));
+          // A server that fails to convert can end its reply without a single byte.
+          await android.remove(key);
+          return Effect.fail(unavailable());
+        };
+        void end().then(resume, () => resume(Effect.fail(unavailable())));
         // Waits for it, so that the next attempt finds the file closed.
         return Effect.promise(async () => {
           android.cancel(attempt);
           await moving;
         });
       }),
-    remove: (key) => Effect.promise(() => android.remove(key)),
-    spaceUsedBytes: Effect.promise(() => android.spaceUsed()),
+    files: Effect.try({ try: () => findFiles(android), catch: unavailable }),
+    remove: (key) => Effect.tryPromise({ try: () => android.remove(key), catch: unavailable }),
+    spaceUsedBytes: Effect.tryPromise({ try: () => android.spaceUsed(), catch: unavailable }),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
   } satisfies DownloaderService;
 });

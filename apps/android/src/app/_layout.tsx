@@ -10,6 +10,7 @@ import { SafeAreaListener } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 
 import { CoverLight } from "../cover-light/cover-light.tsx";
+import { DownloadsContext } from "../downloads/use-downloads.ts";
 import { LibrariesContext, useCoverSource } from "../library/use-library.ts";
 import { isPlayerLink } from "../playback/player-link.ts";
 import { CoreContext, useListening } from "../playback/use-player.ts";
@@ -44,28 +45,30 @@ export default function RootLayout() {
         <SourceContext.Provider value={running.sources}>
           <RefreshContext.Provider value={running.refresh}>
             <LibrariesContext.Provider value={running.libraries}>
-              <CoreContext.Provider value={running.core}>
-                <HomeContext.Provider value={running.home}>
-                  <SearchContext.Provider value={running.search}>
-                    <PlayerLight>
-                      <Stack screenOptions={{ headerShown: false }}>
-                        <Stack.Screen
-                          name="player"
-                          // Android's own sheet, as high as the screen. Swiping down closes it, once its
-                          // content is scrolled to the top.
-                          options={{
-                            presentation: "formSheet",
-                            sheetAllowedDetents: [1],
-                            sheetShouldOverflowTopInset: true,
-                            sheetCornerRadius: 0,
-                          }}
-                        />
-                      </Stack>
-                      <StartInPlayer />
-                    </PlayerLight>
-                  </SearchContext.Provider>
-                </HomeContext.Provider>
-              </CoreContext.Provider>
+              <DownloadsContext.Provider value={running.downloads}>
+                <CoreContext.Provider value={running.core}>
+                  <HomeContext.Provider value={running.home}>
+                    <SearchContext.Provider value={running.search}>
+                      <PlayerLight>
+                        <Stack screenOptions={{ headerShown: false }}>
+                          <Stack.Screen
+                            name="player"
+                            // Android's own sheet, as high as the screen. Swiping down closes it, once its
+                            // content is scrolled to the top.
+                            options={{
+                              presentation: "formSheet",
+                              sheetAllowedDetents: [1],
+                              sheetShouldOverflowTopInset: true,
+                              sheetCornerRadius: 0,
+                            }}
+                          />
+                        </Stack>
+                        <StartInPlayer />
+                      </PlayerLight>
+                    </SearchContext.Provider>
+                  </HomeContext.Provider>
+                </CoreContext.Provider>
+              </DownloadsContext.Provider>
             </LibrariesContext.Provider>
           </RefreshContext.Provider>
         </SourceContext.Provider>

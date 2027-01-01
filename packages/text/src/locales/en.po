@@ -779,6 +779,18 @@ msgstr "Dismiss {title}"
 msgid "Dismissed {title}"
 msgstr "Dismissed {title}"
 
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Download"
+msgstr "Download"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Downloaded"
+msgstr "Downloaded"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Downloading"
+msgstr "Downloading"
+
 #: apps/android/src/downloads/android-downloader.ts
 msgid "Downloading {current} of {total}"
 msgstr "Downloading {current} of {total}"
@@ -1440,6 +1452,10 @@ msgstr "Reload"
 msgid "Remove"
 msgstr "Remove"
 
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Remove Download"
+msgstr "Remove Download"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Removed from the Queue"
@@ -1868,6 +1884,10 @@ msgid "The diagnostics file couldn't be shared."
 msgstr "The diagnostics file couldn't be shared."
 
 #: packages/text/src/index.ts
+msgid "The Download change could not be saved on this device."
+msgstr "The Download change could not be saved on this device."
+
+#: packages/text/src/index.ts
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
 
@@ -2225,6 +2245,10 @@ msgstr "View source code"
 #: apps/web/src/player/volume.tsx
 msgid "Volume"
 msgstr "Volume"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting to Download"
+msgstr "Waiting to Download"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx

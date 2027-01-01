@@ -139,6 +139,10 @@ export type DownloaderCheckFixture = {
   /** As long as `file`. The first time it is asked for, the connection is lost partway. */
   readonly lostPartway: PlaybackFile;
   readonly missing: PlaybackFile;
+  /** The server answers "200 OK" with a document that says what went wrong. */
+  readonly errorDocument: PlaybackFile;
+  /** The server answers "200 OK" without a single byte, as when a conversion fails. */
+  readonly empty: PlaybackFile;
   readonly bytes: number;
   /** At which byte each request for `lostPartway` began. */
   readonly beginnings: Effect.Effect<ReadonlyArray<number>>;
@@ -153,6 +157,7 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
     const events = yield* downloader.observe;
     const spaceUsed = downloader.spaceUsedBytes;
     yield* check((yield* spaceUsed) === 0, "empty-download-storage");
+    yield* check((yield* downloader.files).length === 0, "list-no-download");
 
     yield* downloader.keepRunning({ finished: 0, total: 1, overCellular: true });
     yield* events.pipe(
@@ -162,7 +167,7 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
     );
     const transfer = downloader.transfer("fixture", fixture.file);
     // As when a stopped attempt hasn't quite ended before the next one begins.
-    yield* Effect.all([transfer, transfer], { concurrency: "unbounded" });
+    const [url] = yield* Effect.all([transfer, transfer], { concurrency: "unbounded" });
     yield* check((yield* spaceUsed) === bytes, "count-downloaded-bytes");
     const progress = yield* events.pipe(
       Stream.filter((event) => event.type === "progress"),
@@ -181,6 +186,14 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
     yield* check(lost === "connection", "report-lost-connection");
     const kept = (yield* spaceUsed) - bytes;
     yield* check(kept > 0 && kept < bytes, "keep-what-arrived");
+    const files = new Map((yield* downloader.files).map((file) => [file.key, file.url]));
+    yield* check(files.size === 2 && files.has("lost"), "list-every-download");
+    yield* check(files.get("lost") === undefined, "give-no-address-of-half-a-file");
+    const listed = files.get("fixture");
+    yield* check(
+      listed !== undefined && Redacted.value(listed) === Redacted.value(url),
+      "list-where-a-download-is",
+    );
     yield* downloader.transfer("lost", fixture.lostPartway);
     yield* check((yield* spaceUsed) === 2 * bytes, "finish-after-lost-connection");
     yield* check(
@@ -191,11 +204,19 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
     const missing = yield* failureReason(downloader.transfer("missing", fixture.missing));
     yield* check(missing === "missing", "report-missing-file");
     yield* check((yield* spaceUsed) === 2 * bytes, "keep-nothing-of-a-missing-file");
+    const refused = yield* failureReason(downloader.transfer("document", fixture.errorDocument));
+    yield* check(refused === "unavailable", "report-error-document");
+    yield* check((yield* spaceUsed) === 2 * bytes, "keep-no-error-document");
+    yield* check((yield* downloader.files).length === 2, "list-no-error-document");
+    const empty = yield* failureReason(downloader.transfer("empty", fixture.empty));
+    yield* check(empty === "unavailable", "report-empty-file");
+    yield* check((yield* downloader.files).length === 2, "list-no-empty-file");
 
     yield* downloader.remove("lost");
     yield* check((yield* spaceUsed) === bytes, "remove-only-one-download");
     yield* downloader.remove("fixture");
     yield* check((yield* spaceUsed) === 0, "release-downloaded-bytes");
+    yield* check((yield* downloader.files).length === 0, "list-no-removed-download");
   }).pipe(Effect.ensuring(Effect.ignore(downloader.keepRunning(undefined))), Effect.scoped);
 }
 

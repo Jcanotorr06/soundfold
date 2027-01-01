@@ -8,12 +8,14 @@ import { startBooksAndShows } from "./books-and-shows-library.ts";
 import { startCore } from "./core.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makeDiagnostics } from "./diagnostics.ts";
+import { startDownloads } from "./downloads.ts";
 import { currentItem } from "./listening.ts";
 import { startMusicLibrary } from "./music-library.ts";
 import { MusicOnDevice } from "./music-queue.ts";
 import { makeNotices } from "./notices.ts";
 import { logOperation } from "./observability.ts";
 import { Player } from "./player.ts";
+import { makePretendDownloader } from "./pretend-downloader.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendServerWith } from "./pretend-server.ts";
 import { makePretendSecureStorage, makePretendStorage } from "./pretend-storage.ts";
@@ -63,6 +65,7 @@ const areas: ReadonlyArray<StorageArea> = [
   "library",
   "places",
   "pending-edits",
+  "downloads",
   "settings",
   "diagnostics",
 ];
@@ -176,6 +179,10 @@ const openApp = Effect.fnUntraced(function* (
     settings,
   });
   const pretend = yield* makePretendPlayer;
+  const { downloader } = yield* makePretendDownloader(100, 1000);
+  const downloads = yield* startDownloads(musicSource, downloader, [], music.state, {
+    storage: music.storage,
+  });
   const core = yield* startCore.pipe(
     Effect.provideService(Player, pretend.player),
     Effect.provideService(MusicSource, musicSource),
@@ -207,6 +214,8 @@ const openApp = Effect.fnUntraced(function* (
     musicLibrary,
     booksAndShows,
     core,
+    downloads,
+    files: Effect.map(downloader.files, (files) => files.map(({ key }) => key)),
     notices,
     removedCovers,
     covers,
@@ -257,6 +266,7 @@ const useBoth = Effect.fnUntraced(function* (app: App) {
     at: "last",
   });
   yield* app.musicLibrary.favourites?.set({ kind: "track", id: "song-1" }, true) ?? Effect.void;
+  yield* app.downloads.add("song-1");
   for (const source of ["music", "books-and-shows"] as const)
     yield* app.note(
       Effect.annotateLogs(
@@ -283,10 +293,19 @@ for (const [kind, other] of [
     Effect.gen(function* () {
       const { app, storage, secure } = yield* open;
       yield* useBoth(app);
+      expect(yield* app.files).toEqual(["track-song-1"]);
       const before = yield* contents(storage);
       const mine = Array.from(before.keys()).filter((key) => isAbout[kind].test(key));
       expect(mine.length).toBeGreaterThan(5);
 
+      for (const operation of [
+        "command.downloads.add",
+        "download.remove",
+        "notice.download-unsaved",
+      ])
+        yield* app.note(
+          logOperation(operation, Effect.fail(new StorageFailure({ reason: "unavailable" }))),
+        );
       yield* kind === "music" ? app.music.disconnect : app.spoken.disconnect;
       // Whatever was still going on ends, and time passes.
       yield* TestClock.adjust("10 minutes");
@@ -297,7 +316,11 @@ for (const [kind, other] of [
       }
       expect(yield* secure.read(kind)).toBeUndefined();
       expect(app.removedCovers).toEqual([kind]);
+      expect(yield* app.files).toEqual(kind === "music" ? [] : ["track-song-1"]);
       expect(app.entries().some(({ source }) => source === kind)).toBe(false);
+      expect(app.entries().filter(({ operation }) => /download/u.test(operation))).toHaveLength(
+        kind === "music" ? 0 : 3,
+      );
 
       const kept = Array.from(before.keys()).filter((key) => isAbout[other].test(key));
       expect(kept.length).toBeGreaterThan(5);

@@ -6,6 +6,7 @@ import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
+import type { RunningDownloads } from "./downloads.ts";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { Notice, NoticeCause } from "./notices.ts";
 import type { PlaybackStart, Repeat } from "./player.ts";
@@ -36,6 +37,8 @@ export interface MusicOnDeviceService {
   readonly plays?: NonNullable<RunningMusicLibrary["plays"]>;
   /** Tracks that the server no longer has. */
   readonly removedTracks?: RunningMusicLibrary["removedTracks"];
+  /** What can be played from this device. */
+  readonly downloads?: Pick<RunningDownloads, "find">;
   /** What the listener calls this device, such as "Pixel 9". */
   readonly deviceName: () => string;
 }

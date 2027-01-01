@@ -1,0 +1,68 @@
+appId: io.github.jcanotorr06.soundfold
+name: Downloads a Track, plays it after a restart, and removes it
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+    # Android would ask whether it may show the notification, over the screen.
+    permissions:
+      all: allow
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 10, Les Étincelles
+    timeout: 15000
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: 1, .*, . seconds
+    centerElement: true
+- tapOn: More for The Départ 2
+- scrollUntilVisible:
+    element: ^Download$
+- takeScreenshot: download-menu
+- tapOn: ^Download$
+- extendedWaitUntil:
+    visible: 1, .*, . seconds, Downloaded
+    timeout: 20000
+- takeScreenshot: downloaded
+- stopApp
+- launchApp
+- tapOn: Library
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: 1, .*, . seconds, Downloaded
+    centerElement: true
+- tapOn: 1, .*, . seconds, Downloaded
+- assertVisible:
+    text: 1, .*, . seconds, Downloaded
+    selected: true
+- tapOn: More for The Départ 2
+- scrollUntilVisible:
+    element: ^Remove Download$
+- takeScreenshot: remove-download-menu
+- tapOn: ^Remove Download$
+- assertVisible: 1, .*, . seconds
+- assertNotVisible: 1, .*, . seconds, Downloaded
+# The player's menu has it too. The last Track stays there once it has ended.
+- extendedWaitUntil:
+    visible: The Départ 10, Les Étincelles
+    timeout: 15000
+- tapOn: The Départ 10, Les Étincelles
+- tapOn:
+    text: More for The Départ 10
+    childOf:
+      id: player
+- scrollUntilVisible:
+    element: ^Download$
+- tapOn: ^Download$
+- tapOn: Close the player
+- scrollUntilVisible:
+    element: 2, .*, . seconds, Downloaded
+    timeout: 20000

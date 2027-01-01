@@ -8,10 +8,13 @@ import { makeAndroidDownloader } from "./android-downloader.ts";
 const BYTES = 1_000_000;
 /** tools/download-server.ts */
 const SERVER = "http://localhost:14380";
+/** From the Source fixtures. */
+const NAVIDROME = "http://localhost:14533";
+const APP = "v=1.16.1&c=Soundfold&f=json";
 
 const removeAll = Effect.scoped(
   Effect.flatMap(makeAndroidDownloader, (downloader) =>
-    Effect.forEach(["fixture", "lost", "missing"], downloader.remove),
+    Effect.forEach(["fixture", "lost", "missing", "document", "empty"], downloader.remove),
   ),
 );
 
@@ -26,6 +29,12 @@ export const checkAndroidDownloader = Effect.gen(function* () {
     file: file("file/fixture"),
     lostPartway: file(`lost-partway/${run}`),
     missing: file("missing"),
+    // What Navidrome itself answers when it rejects the sign-in.
+    errorDocument: {
+      url: Redacted.make(`${NAVIDROME}/rest/stream?id=any&format=raw&apiKey=wrong&${APP}`),
+      durationSeconds: 30,
+    },
+    empty: file("empty"),
     bytes: BYTES,
     beginnings: Effect.promise(async () => {
       const reply = await deviceFetch(`${SERVER}/beginnings/${run}`, {});

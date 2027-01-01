@@ -4,6 +4,8 @@ import { clockText, spokenClock } from "@soundfold/text";
 import { Pressable, View } from "react-native";
 import { WithMenu } from "../components/menu.tsx";
 import { Name, Text } from "../components/text.tsx";
+import { DownloadMark } from "../downloads/download-mark.tsx";
+import { useDownloadMenu, useDownloadWords } from "../downloads/use-downloads.ts";
 import { useListening } from "../playback/use-player.ts";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
@@ -16,11 +18,13 @@ export function useTrackMenu() {
   const addToPlaylist = useAddToPlaylist();
   const goToAlbum = useGoToAlbum();
   const goToArtist = useGoToArtist();
+  const download = useDownloadMenu();
   return (track: Track, isOnAlbum = false) => [
     ...addToQueue(() => [track]),
     ...addToPlaylist(() => [track]),
     ...(isOnAlbum ? [] : [goToAlbum(track.albumId)]),
     ...goToArtist(track.artistIds),
+    ...download(track),
   ];
 }
 
@@ -41,7 +45,10 @@ export function TrackRow({
   const { id, title, durationSeconds } = track;
   const trackNumber = showNumber ? track.trackNumber : undefined;
   const artist = track.artist === albumArtist ? "" : track.artist;
-  const spoken = [trackNumber, title, artist, spokenClock(durationSeconds)].filter(Boolean);
+  const download = useDownloadWords(id);
+  const spoken = [trackNumber, title, artist, spokenClock(durationSeconds), download].filter(
+    Boolean,
+  );
   return (
     <WithMenu
       name={title}
@@ -71,6 +78,7 @@ export function TrackRow({
                 <Name className="text-caption text-muted-foreground">{artist}</Name>
               )}
             </View>
+            <DownloadMark trackId={id} />
             <Text className="text-body text-muted-foreground tabular-nums">
               {clockText(durationSeconds)}
             </Text>

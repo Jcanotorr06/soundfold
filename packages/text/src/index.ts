@@ -344,6 +344,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       };
     case "completion-unsaved":
       return { message: t`Soundfold couldn't save whether the Book or Episode is finished.` };
+    case "download-unsaved":
+      return { message: t`The Download change could not be saved on this device.` };
     case "bookmark-refused":
       return { message: t`Your server refused the bookmark change.` };
     case "bookmark-unsaved":
@@ -737,6 +739,7 @@ const problemNotices: Readonly<Record<ProblemNotice["type"], ProblemNotice>> = {
   "places-damaged": { type: "places-damaged" },
   "saved-data-damaged": { type: "saved-data-damaged" },
   "completion-unsaved": { type: "completion-unsaved" },
+  "download-unsaved": { type: "download-unsaved" },
   "bookmark-refused": { type: "bookmark-refused" },
   "bookmark-unsaved": { type: "bookmark-unsaved" },
   "bookmarks-damaged": { type: "bookmarks-damaged" },

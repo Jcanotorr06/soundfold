@@ -99,7 +99,7 @@ const mediumOf = new Map<string, Medium>(Object.entries(mediumOfKind));
 /** What is only ever done with one Source, for entries that don't name it. */
 const operationsOf: Readonly<Record<SourceKind, RegExp>> = {
   music:
-    /^(?:command\.(?:favourites|playlists|plays|queue)\.|command\.player\.(?:play-album|play-tracks|play-shuffled|resume-queue|add|move|remove|play-at|toggle-shuffle|step-repeat)$|command\.library\.read-music|notice\.(?:favourite|playlist|play-|plays-|recent-queues)|play\.|queue\.)/u,
+    /^(?:command\.(?:downloads|favourites|playlists|plays|queue)\.|command\.player\.(?:play-album|play-tracks|play-shuffled|resume-queue|add|move|remove|play-at|toggle-shuffle|step-repeat)$|command\.library\.read-music|notice\.(?:download|favourite|playlist|play-|plays-|recent-queues)|downloads?\.|play\.|queue\.)/u,
   "books-and-shows":
     /^(?:command\.(?:bookmarks|up-next|spoken-progress|books-and-shows)\.|command\.player\.(?:mark-finished|resume-from-device|set-show-speed|set-auto-play|go-to-|skip-chapter|bookmark-)|command\.library\.read-(?:books|shows|notes|progress)|notice\.(?:bookmark|up-next|places-|completion-)|spoken-|show-)/u,
 };

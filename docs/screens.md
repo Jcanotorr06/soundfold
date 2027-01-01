@@ -77,7 +77,7 @@ Below its buttons, a Book or an Episode can offer to [**Resume from this device*
 
 A Book's page names its authors, who reads it, its year and its length. A button for each series says which Book of it this is, and opens the series. Each Chapter shows how long it is. One without a name is called by its number.
 
-Download and automatic Downloads are on Android phone only. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
+Download and automatic Downloads are on Android phone only. Once something has a Download, **Remove Download** takes its place in the menu. A Track's row shows a clock while its Download waits, an arrow in a circle while it is under way, and the same filled in once it is Downloaded. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
 
 ### Menus
 

@@ -34,6 +34,7 @@ export type Notice =
         | "recent-queues-unreadable"
         | "places-damaged"
         | "completion-unsaved"
+        | "download-unsaved"
         | "bookmark-refused"
         | "bookmark-unsaved"
         | "bookmarks-damaged"

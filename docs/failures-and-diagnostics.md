@@ -70,7 +70,7 @@ The Source works, but this file is missing or can't be played.
 
 **Ask the Source before calling a Track broken.** Navidrome answers a failed stream with [HTTP 200 and an error document](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/api.go), so a rejected key looks like audio that can't be played. Downloads need the same check, or the error document is saved as audio.
 
-The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. After that, another notice offers **Resume**. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
+The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. After that, another notice offers **Resume**. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. A Downloaded Track has nothing to do with the Source, so nobody asks it, and the file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
 
 Something that only failed to load while it was paused gives no notice, and nothing is skipped until the listener plays it. If the phone slept during the check, playback stops instead of going on with the next Track much later.
 

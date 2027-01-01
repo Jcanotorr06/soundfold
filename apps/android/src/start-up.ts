@@ -26,6 +26,7 @@ import {
   type SourceKind,
   startBooksAndShows,
   startCore,
+  startDownloads,
   startMusicLibrary,
   startPretendCore,
   startSourceConnection,
@@ -39,6 +40,7 @@ import * as Scope from "effect/Scope";
 import { AppState, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 
+import { askToShowDownloads, makeAndroidDownloader } from "./downloads/android-downloader.ts";
 import { openDeviceCovers, removeDeviceCovers } from "./library/device-covers.ts";
 import {
   isDeviceOnline,
@@ -146,6 +148,22 @@ export const appOpened = Effect.runPromise(
     yield* musicLibrary.setForeground(AppState.currentState === "active");
     yield* booksAndShows.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
+    // The measurements move files of their own, and only one can say what Android keeps the app running for.
+    const downloads =
+      process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1"
+        ? undefined
+        : yield* startDownloads(
+            navidrome,
+            yield* makeAndroidDownloader,
+            player.capabilities,
+            music.state,
+            {
+              storage: music.storage,
+              tell: notices.show,
+              clearNotice: notices.clear,
+              askPermission: askToShowDownloads,
+            },
+          );
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, navidrome),
@@ -159,6 +177,7 @@ export const appOpened = Effect.runPromise(
         deviceName: () => deviceNameOf(settings.state.getState(), defaultDeviceName),
         ...(musicLibrary.plays ? { plays: musicLibrary.plays } : {}),
         removedTracks: musicLibrary.removedTracks,
+        ...(downloads && { downloads }),
       }),
       Effect.provideService(SpokenOnDevice, {
         connection: spoken.state,
@@ -197,6 +216,7 @@ export const appOpened = Effect.runPromise(
           // Side by side, so that neither waits for the other.
           void run(diagnostics.setForeground(visible));
           void run(musicLibrary.setForeground(visible));
+          if (downloads) void run(downloads.setForeground(visible));
           void run(booksAndShows.setForeground(visible));
           for (const edits of spokenEdits) void run(edits.setForeground(visible));
           if (!visible) return;
@@ -220,6 +240,7 @@ export const appOpened = Effect.runPromise(
     const connections = { music: music.state, spoken: spoken.state };
     return {
       core,
+      downloads,
       libraries,
       refresh: makeRefresh(musicLibrary, booksAndShows, core),
       home: makeHome(libraries, core.state, connections),

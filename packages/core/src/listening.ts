@@ -256,6 +256,7 @@ const musicNotices = [
   "playlist-refused",
   "playlist-unsaved",
   "playlists-damaged",
+  "download-unsaved",
 ] as const;
 const spokenNotices = [
   "places-damaged",
@@ -468,8 +469,9 @@ export const startListening = Effect.fnUntraced(function* (
   resolve: PlaybackPlan["resolve"],
   upNext?: Pick<Effect.Success<ReturnType<typeof startUpNext>>, "state" | "edit">,
   sharing?: QueueSharing,
-  /** What is wrong with the Source of a Medium, if anything is. */
-  askSource: (medium: Medium) => Effect.Effect<PlayerFailure | undefined> = () => Effect.undefined,
+  /** What is wrong with where an item comes from, if anything is. */
+  askSource: (item: PlaybackItem) => Effect.Effect<PlayerFailure | undefined> = () =>
+    Effect.undefined,
 ) {
   const scope = yield* Effect.scope;
   const player = yield* Player;
@@ -2753,9 +2755,7 @@ export const startListening = Effect.fnUntraced(function* (
   ) {
     const { player: failed, sleepTimer } = store.getState();
     const askedAt = yield* Clock.currentTimeMillis;
-    const found = yield* checking(askSource(item.medium)).pipe(
-      Effect.onInterrupt(() => log(error)),
-    );
+    const found = yield* checking(askSource(item)).pipe(Effect.onInterrupt(() => log(error)));
     // The account works, so only this file was refused.
     const ownReason = error.reason === "sign-in-required" ? "unavailable" : error.reason;
     const reason = found?.reason ?? ownReason;
