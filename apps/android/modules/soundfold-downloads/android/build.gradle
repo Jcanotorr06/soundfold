@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'soundfold.downloads'
+version = '0.0.0'
+
+android {
+  namespace 'soundfold.downloads'
+}
+
+kotlin {
+  compilerOptions {
+    allWarningsAsErrors.set(true)
+  }
+}
+
+dependencies {
+  // Brings OkHttp, which the whole app uses.
+  implementation 'com.facebook.react:react-android'
+}

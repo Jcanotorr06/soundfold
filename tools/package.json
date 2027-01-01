@@ -6,6 +6,7 @@
   "scripts": {
     "emulator:start": "node android-emulator.ts start",
     "emulator:remove": "node android-emulator.ts remove",
+    "downloads:serve": "node download-server.ts serve",
     "measure:android": "node measure-android-player.ts",
     "measure:android-frames": "node measure-android-frames.ts",
     "test": "vp test run"

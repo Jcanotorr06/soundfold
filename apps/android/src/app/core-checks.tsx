@@ -8,6 +8,7 @@ import * as Result from "effect/Result";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
+import { checkAndroidDownloader } from "../downloads/downloader-checks.ts";
 import { checkAndroidBook, checkAndroidPlayer } from "../playback/player-checks.ts";
 import { deviceChecks } from "../storage/device-checks.ts";
 import { useCommand } from "../use-command.ts";
@@ -20,6 +21,7 @@ export default function CoreChecksRoute() {
 const checks: typeof pretendChecks = {
   ...pretendChecks,
   ...deviceChecks,
+  "device downloader": checkAndroidDownloader,
   "device player": checkAndroidPlayer,
   "device player with a Book": checkAndroidBook,
 };

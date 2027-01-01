@@ -53,6 +53,31 @@ Unlock the phone before each one, because `joins` and `skips` lock it. A headset
 
 It records what the app plays, before the phone's volume. The FLAC and Opus albums should change by 0 dB with the album's gain, and by 9 dB with each Track's own. The whole recording should last just under 50 seconds. If it is longer, something disturbed the phone, so measure again.
 
+## Downloads in the background
+
+This tries what Android allows, with made-up files and without a Source. Build the app with `EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT=1`. On the computer, run `pnpm --filter @soundfold/tools downloads:serve`, which prints each request and what the app reports. It also says whether each file arrived undamaged. Then open this link, where `10.0.2.2` is the computer as an emulator sees it:
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -d 'soundfold://downloads-development?server=http://10.0.2.2:14380&files=2&bytes=78000000&seconds=3900&run=1'"
+```
+
+| Part of the link | What it does |
+| --- | --- |
+| `files`, `bytes` | How many files, and how long each one is |
+| `seconds` | How long the server takes over each file |
+| `check` | Checks at least this many minutes apart while the app is closed. Each one adds a file. Without it there are none |
+| `run` | Something new each time |
+
+Give the phone the computer's own address, not one through `adb reverse`, which also works without a network. Then lock the screen and put the phone to sleep:
+
+```sh
+adb shell input keyevent SLEEP
+adb shell dumpsys battery unplug
+adb shell dumpsys deviceidle force-idle
+```
+
+Turning Wi-Fi off and on with `adb shell svc wifi disable` and `enable` loses the connection. An emulator only finds its Wi-Fi again once the screen is on. `adb shell am crash` with the app's package kills the app, and `am force-stop` does what **Force stop** does. Afterwards, run `adb shell dumpsys battery reset` and `adb shell dumpsys deviceidle unforce`.
+
 ## Android library
 
 Start the [large library](testing.md#sources), and build with `EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1`. Connect Navidrome, and wait for the progress line to go. Then open `soundfold://library-measurements` and select **measure**. To see how long a view waits when it first opens, do so right after starting the app. The results appear on the screen and in Android's log. To compare long lists, open it with `?list=flat-albums`, `legend-tracks` or `flat-tracks`, or open the library itself, and measure frames while scrolling.
