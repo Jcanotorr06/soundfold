@@ -54,6 +54,7 @@ const PACKAGE_IMPORT_PATTERNS = [
 const RESTRICTED_IMPORTS = [
   { name: "effect", message: 'Import one module, as in import * as Effect from "effect/Effect".' },
   { name: "zustand", message: "Use zustand/vanilla, which has no React in it." },
+  { name: "expo/fetch", message: "Use deviceFetch, which keeps no reply on the device." },
 ];
 
 /** Finds the single lowercase words on a screen that lingui/no-unlocalized-strings lets through. */
@@ -220,6 +221,7 @@ export default defineConfig({
           "react-native-a11y/no-nested-touchables": "error",
           "soundfold/no-hermes-unsupported-apis": "error",
           "soundfold/no-left-right": "error",
+          "soundfold/no-unknown-android-color": "error",
           // Asks for toSorted, which Hermes lacks.
           "unicorn/no-array-sort": "off",
         },
@@ -243,9 +245,10 @@ export default defineConfig({
               // One lowercase word is a value in code, such as "music" or "/".
               ignore: ["^(?![A-Z])\\S+$"],
               // Uniwind adds others, such as contentContainerClassName.
-              ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }],
-              // cva holds lists of classes.
-              ignoreFunctions: ["Error", "cva"],
+              // The browser reads aria-keyshortcuts, and nobody sees it.
+              ignoreNames: [{ regex: { pattern: "className$", flags: "i" } }, "aria-keyshortcuts"],
+              // cva holds lists of classes, and the last three take SQL.
+              ignoreFunctions: ["Error", "cva", "*.execAsync", "*.getFirstAsync", "*.runAsync"],
             },
           ],
         },

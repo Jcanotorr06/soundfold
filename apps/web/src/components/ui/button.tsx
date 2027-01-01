@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 const variants = cva(
-  "group/button inline-flex items-center justify-center rounded-full border border-transparent bg-clip-padding text-center transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "group/button inline-flex items-center justify-center rounded-full border border-transparent bg-clip-padding text-center transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 aria-invalid:border-destructive motion-reduce:transition-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
@@ -11,8 +11,9 @@ const variants = cva(
         outline: "border-border bg-background hover:bg-muted aria-expanded:bg-muted",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
         ghost: "hover:bg-muted aria-expanded:bg-muted",
-        destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20",
-        link: "text-primary underline underline-offset-4 hover:text-primary-hover",
+        toggle: "hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary",
+        destructive: "bg-card text-destructive hover:bg-secondary",
+        link: "text-link underline underline-offset-4 hover:text-foreground",
       },
       size: {
         default:

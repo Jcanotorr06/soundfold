@@ -6,31 +6,47 @@
   "imports": {
     "#*": "./src/*"
   },
+  "exports": {
+    "./long-books": "./measurements/long-books.ts",
+    "./made-up-audio": "./journeys/made-up-audio.ts",
+    "./recorded-sound": "./journeys/recorded-sound.ts",
+    "./rising-tone": "./measurements/rising-tone.ts"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "build:journeys": "vp build && vp build --mode component-sheet",
+    "build:journeys": "vp build && vp build --mode development-pages",
+    "test": "vp test run",
     "journeys": "pnpm build:journeys && playwright test --project=chromium",
     "journeys:ci": "playwright install --with-deps --only-shell chromium && pnpm journeys",
-    "journeys:every-browser": "pnpm build:journeys && playwright test"
+    "journeys:every-browser": "pnpm build:journeys && playwright test",
+    "measure": "pnpm build:journeys && playwright test --config measurements"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
+    "@fontsource-variable/commissioner": "5.3.1",
     "@fontsource-variable/mona-sans": "5.3.1",
     "@lingui/core": "catalog:",
     "@lingui/react": "catalog:",
+    "@soundfold/core": "workspace:*",
+    "@soundfold/design": "workspace:*",
+    "@soundfold/sources": "workspace:*",
     "@soundfold/text": "workspace:*",
     "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-virtual": "3.15.4",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
+    "effect": "catalog:",
+    "hls.js": "1.7.5",
     "react": "catalog:",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zustand": "catalog:"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@babel/core": "8.1.9",
     "@lingui/vite-plugin": "catalog:",
-    "@playwright/test": "1.66.1",
+    "@playwright/test": "catalog:",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",

@@ -1,20 +1,22 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 
 import { buttonVariants } from "#components/ui/button.tsx";
 
+import { Page } from "./page.tsx";
+
 export function NotFoundPage() {
+  const { t } = useLingui();
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-5xl text-balance">
-        <Trans>There is no page here</Trans>
-      </h1>
-      <p className="mt-4 mb-10 text-lg text-muted-foreground">
-        <Trans>The address may be mistyped, or the page may have moved.</Trans>
+    <Page
+      name={t`There is no page here`}
+      intro={t`The address may be mistyped, or the page may have moved.`}
+    >
+      <p className="mt-section">
+        <Link to="/" className={buttonVariants()}>
+          <Trans>Go to Home</Trans>
+        </Link>
       </p>
-      <Link to="/" className={buttonVariants()}>
-        <Trans>Go to Home</Trans>
-      </Link>
-    </main>
+    </Page>
   );
 }

@@ -66,6 +66,9 @@ function makeAlbums(root: string) {
     for (const track of albumTracks) {
       const title = track === 1 ? "The Départ 2" : "The Départ 10";
       const trim = track === 1 ? `end_sample=${albumSplit}` : `start_sample=${albumSplit}`;
+      const date = album.year === undefined ? {} : { date: album.year };
+      // Navidrome takes this apart into several genres.
+      const genre = album.genres === undefined ? {} : { genre: album.genres.join("; ") };
       const gain = album.replayGain
         ? {
             REPLAYGAIN_TRACK_GAIN: track === 1 ? "-6.00 dB" : "+3.00 dB",
@@ -78,7 +81,15 @@ function makeAlbums(root: string) {
         join(directory, `${track} - ${title}.${album.format}`),
         albumSignal,
         album.codec,
-        { title, artist: "Les Étincelles", album: album.title, track: String(track), ...gain },
+        {
+          title,
+          artist: "Les Étincelles",
+          album: album.title,
+          track: String(track),
+          ...date,
+          ...genre,
+          ...gain,
+        },
         ["-af", `atrim=${trim},asetpts=PTS-STARTPTS`],
       );
     }
@@ -193,21 +204,80 @@ function makeBooks(root: string) {
   makeEbook(ebook);
 }
 
-function makeShow(root: string) {
-  const directory = join(root, "podcasts", "The Signal 2");
-  mkdirSync(directory, { recursive: true });
-  cover(directory, "320x320", "navy");
-  for (const episode of [2, 10]) {
-    const title = `Épisode ${episode}`;
+/** A second library, with an author who is also in the first one, a series, and two kinds of M4A. */
+function makeMoreBooks(root: string) {
+  for (const { author, folder, title, narrator } of [
+    { author: "Ana Núñez", folder: "The Voyages/Vol 2 - First Light", title: "First Light" },
+    { author: "Ana Núñez", folder: "The Voyages/Vol 10 - Night Tide", title: "Night Tide" },
+    { author: "Ben Ode", folder: "A Quiet Room", title: "A Quiet Room", narrator: "Cleo Wren" },
+  ]) {
+    const directory = join(root, "more-books", author, folder);
+    mkdirSync(directory, { recursive: true });
+    // One has no cover.
+    if (title !== "Night Tide") cover(directory, "320x320", "orange");
+    audio(join(directory, `${title}.mp3`), "sine=frequency=330:duration=20", "libmp3lame", {
+      title,
+      album: title,
+      artist: author,
+      date: "2011",
+      ...(narrator === undefined ? {} : { composer: narrator }),
+    });
+  }
+}
+
+/**
+ * Audiobookshelf gives both the same type, though most browsers play only the AAC. The sweep goes on
+ * through all files and tells the place, also once the server has made one stream of them.
+ */
+function makeM4aBooks(root: string) {
+  for (const { title, extension, codec, seconds, files } of [
+    { title: "Brass Key", extension: "m4b", codec: "aac", seconds: 60, files: 1 },
+    { title: "Copper Bell", extension: "m4a", codec: "alac", seconds: 150, files: 2 },
+  ]) {
+    const directory = join(root, "more-books", "Ben Ode", title);
+    mkdirSync(directory, { recursive: true });
+    cover(directory, "320x320", "gray");
+    for (let file = 0; file < files; file++) {
+      const at = `(t+${file * seconds})`;
+      audio(
+        join(directory, `${title}${files > 1 ? ` ${file + 1}` : ""}.${extension}`),
+        `aevalsrc=0.12*sin(2*PI*(220*${at}+0.4*${at}*${at})):s=22050:d=${seconds}`,
+        codec,
+        { title, album: title, artist: "Ben Ode", track: String(file + 1) },
+      );
+    }
+  }
+}
+
+/** Shows in two libraries. The date of the other Episode is set each time, so that it stays new. */
+function makeShows(root: string) {
+  for (const { folder, author, title, episode, date } of [
+    { folder: "podcasts", author: "Ana Núñez", title: "The Signal 2", episode: "Épisode 10" },
+    {
+      folder: "podcasts",
+      author: "Ana Núñez",
+      title: "The Signal 2",
+      episode: "Épisode 2",
+      date: "2019-03-12",
+    },
+    {
+      folder: "more-podcasts",
+      author: "Ben Ode",
+      title: "Low Tide",
+      episode: "Slack Water",
+      date: "2020-06-01",
+    },
+  ]) {
+    const directory = join(root, folder, title);
+    if (!existsSync(directory)) {
+      mkdirSync(directory, { recursive: true });
+      cover(directory, "320x320", folder === "podcasts" ? "navy" : "olive");
+    }
     audio(
-      join(directory, `${title}.mp3`),
-      `sine=frequency=${400 + episode}:duration=20`,
+      join(directory, `${episode}.mp3`),
+      `sine=frequency=${400 + episode.length}:duration=20`,
       "libmp3lame",
-      {
-        title,
-        album: "The Signal 2",
-        artist: "Ana Núñez",
-      },
+      { title: episode, album: title, artist: author, ...(date === undefined ? {} : { date }) },
     );
   }
 }
@@ -223,7 +293,9 @@ const staging = mkdtempSync(join(dirname(output), ".source-fixtures-"));
 try {
   makeAlbums(staging);
   makeBooks(staging);
-  makeShow(staging);
+  makeMoreBooks(staging);
+  makeM4aBooks(staging);
+  makeShows(staging);
   if (size === "large") makeLargeMusic(staging);
   renameSync(staging, output);
 } finally {

@@ -1,0 +1,53 @@
+appId: io.github.jcanotorr06.soundfold
+name: Finds what is new after pulling down, and hides one of a server's libraries
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Playlists
+- assertNotVisible: Just made.*
+# Only now, so that nothing but pulling down can find it.
+- evalScript: ${output.made = json(http.get("http://localhost:14533/rest/createPlaylist?name=Just%20made&f=json&v=1.16.1&c=journeys&apiKey=nds_0123456789ABCDabcdefgh").body)["subsonic-response"].playlist.id}
+- swipe:
+    start: 50%, 25%
+    end: 50%, 75%
+- extendedWaitUntil:
+    visible: Just made.*
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: pulled-down
+- evalScript: ${http.get("http://localhost:14533/rest/deletePlaylist?f=json&v=1.16.1&c=journeys&apiKey=nds_0123456789ABCDabcdefgh&id=" + output.made)}
+- swipe:
+    start: 50%, 25%
+    end: 50%, 75%
+- extendedWaitUntil:
+    notVisible: Just made.*
+    timeout: 15000
+
+- openLink: soundfold://settings
+- runFlow: flows/connect-audiobookshelf.yaml
+- openLink: soundfold://settings
+- scrollUntilVisible:
+    element: Fixture More Books
+    centerElement: true
+- assertVisible:
+    text: Fixture More Books
+    checked: true
+- tapOn: Fixture More Books
+- assertVisible:
+    text: Fixture More Books
+    checked: false
+# The last one can't be hidden.
+- assertVisible:
+    text: Fixture Books
+    checked: true
+    enabled: false
+- takeScreenshot: hidden-library

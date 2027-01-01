@@ -18,7 +18,12 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 
 - Show one at a time, and one per cause. A dead server that fails ten requests gives one notice.
 - Don't repeat a notice until its problem has cleared and come back.
-- A new failure waits until an **Undo** that is counting down has finished.
+- The newest shows first, but anything else waits until an **Undo** that is counting down has finished. A newer **Undo** replaces it at once. A notice that another one covered comes back after it.
+- A notice that has focus or the pointer isn't swapped for another, so that a press never lands on the wrong one.
+- With a screen reader on, an **Undo** doesn't count down, so nothing waits for it.
+- A failure has no time limit. It stays until it is dismissed or its problem clears.
+- When adding stops at [the limit of the Queue](listening.md#what-goes-in-the-queue), the notice says how many Tracks were left out. It stays until it is dismissed or another Queue starts.
+- When the server no longer has what was current or Parked, the notice says so by its title. That isn't a failure, so the diagnostics record leaves it out.
 - A notice never takes focus. Whatever it offers can also be done from the item or from Settings.
 - Time limits and screen readers follow the [accessibility rules](accessibility-and-text.md#design-rules).
 - TV has no bottom bar. There, the strip sits just above the progress line in the player, and along the bottom of other screens.
@@ -28,10 +33,12 @@ Failures never open a dialog. Only playback and Downloads use Android's own noti
 The [library copy](library-data.md#the-copy-on-each-device) keeps working, so this is a status.
 
 - **On Home and in that Source's Libraries:** after about 10 seconds of failed attempts, one quiet line, such as "Can't reach Audiobookshelf. Showing your saved library."
-- **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**.
-- **Retrying:** continue while the app is open, less and less often, and at once when the network returns. The line clears by itself.
+- **In Settings,** for each Source: its state, when it was last reached, how many edits and positions are waiting to be sent, and **Try again**. The last successful check is saved on the device. Waiting favourites, playlist changes, bookmarks, Up Next changes and Dismissals count as edits. Each Book or Episode with a position still to send counts once.
+- **Retrying:** continue while the app is open, less and less often up to five minutes apart, and at once when the network returns. **Try again** checks that Source immediately. When it answers with a working sign-in, the line clears and that Source's waiting work can continue.
 
 The wording separates what Soundfold can tell apart: this device is offline, the server isn't answering, the server has an error, its certificate isn't trusted, or its version is too old. A rejected sign-in is a different problem, with [its own recovery](connecting-sources.md#recovering-or-removing-a-source).
+
+The server error status also covers a server that answers a connection check while its Library requests keep failing. It clears once the Library check succeeds.
 
 A browser hides the reason for a failed request. There, Settings lists the likely causes, including [Audiobookshelf's `allowedOrigins`](connecting-sources.md#server-access-from-the-browser-app).
 
@@ -42,18 +49,32 @@ A browser hides the reason for a failed request. There, Settings lists the likel
 1. Show "Reconnecting…" and carry on by itself if the connection returns in time. The limit is 12 seconds if the item never started, or 2 minutes of silence if it had been playing.
 2. After that, pause, keep the Place and offer **Try again**. Playback never starts by itself later, even if the server comes back.
 
-The lock screen and the car show the same words. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
+“Reconnecting…”, and after the limit “Try again”, stand in place of the artist, the author or the Show. That is so in the player, the bottom bar, the current item on Home, the lock screen, the browser's media controls and the car. A notice also says why it stopped and offers **Try again**, and the play button does the same. On the phone, an item that isn't Downloaded while the Source is unreachable follows the [offline rules](downloads.md) instead.
 
-On Android, `react-native-audio-browser` does this with [those limits](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), but its retry is off until turned on in `setupPlayer`. It retries nothing in a browser, so the web playback engine has its own version.
+A Book or an Episode can take longer to start, because the player may first [read a long MP3 up to the Place](playback-engines.md#android-playback). While that arrives, the 12 seconds don't run.
+
+Both players also show "Reconnecting…" after 3 seconds of silence, even if no request has failed yet.
+
+On Android, `react-native-audio-browser` [tries again by itself](https://github.com/radio-garden/react-native-audio-browser/blob/main/website/guide/errors.md#automatic-retry), and our player keeps the limits. The library's own 12 seconds start only at the first failure, so a server that never answers got about 22. They don't count while the phone is offline, and it waits 2 minutes for the next Track after the current one has ended, which here counts as never started. The library retries nothing in a browser, so the web playback engine has its own version.
+
+On the Pixel 9 with the screen locked, music that couldn't start offered “Try again” after 12 to 13 seconds, also with a server that never answered. After a cut of 25 seconds, it carried on by itself about 4 seconds after the connection returned. During a cut of 126 seconds, it paused after about 2 minutes. It stayed paused when the connection returned, and Play carried on in 2 seconds. The lock screen and Google's Desktop Head Unit showed “Reconnecting…” and then “Try again”. The [measuring tool](measuring.md#android-player) repeats this.
+
+In Chromium and Firefox, a cut of 100 seconds during playback carried on from the same place about a second after the connection returned. After a cut of 130 seconds, the player had stopped at 122 seconds and stayed stopped. Pressing Play carried on from the same place. The [journeys](journeys.md#web-app) repeat this with a controlled clock, for both limits.
 
 ### One item is broken
 
 The Source works, but this file is missing or can't be played.
 
-- **Track:** skip it with a notice, such as "Skipped 'Title': the file can't be played". After three in a row, stop, because something bigger is wrong.
+- **Track:** skip it with a notice, such as "Skipped 'Title': the file can't be played". After three in a row, stop, because something bigger is wrong. One notice then replaces the others. A Track that breaks partway counts too. A broken last Track ends the Queue. A [sleep timer](listening.md#sleep-timer) that would have ended by then, or with that Track, still stops the music.
 - **Book or Episode:** stop, keep the Place and say why. Never skip part of a story.
 
 **Ask the Source before calling a Track broken.** Navidrome answers a failed stream with [HTTP 200 and an error document](https://github.com/navidrome/navidrome/blob/v0.66.0/server/subsonic/api.go), so a rejected key looks like audio that can't be played. Downloads need the same check, or the error document is saved as audio.
+
+The check is a request with the account, and waits up to 10 seconds. If the Source rejects the sign-in, the notice says so, without **Try again**, because signing in comes first. After that, another notice offers **Resume**. If the Source doesn't answer properly, playback stops as for a lost connection. If the account works but the server refuses one file, that file counts as broken. The same check is made for a Book or an Episode, so that a problem with the Source isn't blamed on the file.
+
+Something that only failed to load while it was paused gives no notice, and nothing is skipped until the listener plays it. If the phone slept during the check, playback stops instead of going on with the next Track much later.
+
+While the Source is asked, usually for less than a second, the lock screen, the browser's media controls and the car already show “Try again”. The app waits for the answer.
 
 ## A Download stalls
 
@@ -72,6 +93,7 @@ A Download the listener started gives one notice if it fails or runs out of spac
 This happens when [the order of listening is unclear, or the saved position doesn't read back as sent](listening.md#syncing-listening-after-reconnecting). It can happen on any client that lost its connection while playing, not only after offline listening on the phone.
 
 - Offer **Resume from this device** on the Book's or Episode's page, and in the player when it is opened. Show both positions: "This device: 3:12:40. Server: 2:58:05."
+- Leave it out while that item plays on this device.
 - Give no notice, because the listener can't act on it until they return to that item.
 - Drop the offer once they play on from either position or mark the item finished.
 - Progress that is only waiting for a connection isn't a problem. It just counts towards what is waiting in Settings.
@@ -80,9 +102,13 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 
 ## Soundfold itself breaks
 
-- **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**. Playback carries on where it can.
+- **A screen crashes:** show "Something went wrong" with **Reload** and **Export diagnostics**, and note it in the record. The player and the bars around the screen stay, and playback carries on where it can. Reload draws the screen again and leaves the rest of the app alone, since a reloaded page would stop playback and forget the sign-in.
 - **The whole app closed unexpectedly:** note it in the record at the next start, and show nothing.
-- **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those.
+- **Settings can't be saved:** they still take effect, and Settings says that they last until Soundfold closes. The message goes once a later change is saved, and that change takes the unsaved ones with it.
+- **A Recent Queue can't be read:** one notice says so. If it was damaged, it also leaves the list.
+- **The saved library is damaged:** rebuild it from the servers without asking. If Places or unsent edits were lost with it, show one notice, because the servers can't replace those. When several things were damaged at once, one notice speaks for all of them.
+  - On Android, a damaged database file is begun again with everything that can still be read except the library. That happens at most once per start, so a device whose storage is failing isn't worn out.
+  - A browser replaces a damaged database itself and says nothing. A mark in `localStorage` says that there were Places or unsent edits, so that Soundfold can tell. Clearing the site's data removes the mark too, and gives no notice.
 
 ## The diagnostics record
 
@@ -90,7 +116,10 @@ A Queue has no such offer, because the one that loses becomes a Recent Queue.
 
 - It is always on, with no "detailed" switch, because a problem may not happen twice.
 - It stays on the device, survives a crash or restart, and holds the last 7 days or 5 MB, whichever is less.
-- **Clear** empties it. **Disconnect** removes that Source's entries.
+- The same problem within 10 minutes becomes one entry, with its first and last time and how often it happened. A server that is away for a day would otherwise fill the record.
+- The recent problems leave out what the listener can't use, such as a command that failed because of a request that is listed too. The technical entries hold everything.
+- An app that is closed while it is on screen or playing, without a chance to say so, counts as closed unexpectedly. On Android, that includes a forced stop. Closing or reloading a page doesn't count, and neither does taking the app over in another tab.
+- **Clear** empties it. **Disconnect** removes that Source's entries. An entry is a Source's if it was written while asking that server, is about an item from it, or comes from an operation that only its Mediums have. Until that Source is connected again, a request that was still under way adds none.
 
 ### What may be written to it
 
@@ -98,12 +127,12 @@ Keep private details out when writing, not only when exporting. One missed field
 
 - An entry is made of fixed, named fields. The only free text is a library's own error message.
 - It never holds credentials, titles, people's names, search words, playlist names or Episode notes.
-- Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "Skipped 'Title'" while the record holds only the ID.
-- Strip addresses, account names and file paths from those error messages first. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
+- Items are stored by their server ID. The list of recent problems looks up the title in the library copy, so the listener reads "“Title” couldn't be played" while the record holds only the ID.
+- Strip addresses, account names and file paths from those error messages first. Take out too much rather than too little: whatever follows the start of an address or a path goes too, and so does anything in quotes. Navidrome's stream and cover addresses contain the sign-in details, and playback errors often quote them.
 
 ### What an export holds
 
-**Export diagnostics** shows the exact contents, then makes one readable text file: a short summary, then the technical entries.
+**Export diagnostics** shows the exact contents, then makes one readable text file: a short summary, then the technical entries. It is in English on every device, because it is for whoever looks into the problem. What a server sends, such as its version or a file's type, is only kept if it looks like one.
 
 | Removed or replaced | Kept |
 | --- | --- |
@@ -123,10 +152,8 @@ There is no switch to include private details. A listener can type a title in th
 
 ### Reporting a problem
 
-**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The listener attaches the export themselves, and once the repo is public the form reminds them that issues are too.
+**Report a problem** opens Soundfold's issue form on GitHub, with only the Soundfold version and the app filled in. TV shows the link as a QR code. The form is `.github/ISSUE_TEMPLATE/problem.yml`, and GitHub reads it from the default branch, so a change to it works once it is on `main`. The listener attaches the export themselves, and the form reminds them that everyone can read it once the repo is public.
 
 ## Still to prove
 
-- **First Android playback ticket:** the retry limits on the Pixel 9, with the connection cut for less and for more than 2 minutes, and the words on the lock screen and in the car.
-- **First web playback ticket:** the same limits in the web playback engine.
 - **TV stage:** a phone camera reading the summary's QR code from a normal distance.

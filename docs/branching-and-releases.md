@@ -15,9 +15,7 @@ How a change gets from an idea to an installed release.
 
 `<type>` is a Conventional Commits type. Branch names that T3 creates (`t3/...`) are fine as they are.
 
-### Until 0.1.0
-
-`main` holds no app code yet. Agents that start from the default branch read its copy of `AGENTS.md`, so when `AGENTS.md` or this file changes on `develop`, open a PR from `develop` into `main` as well. From 0.1.0, `main` changes only through release and hotfix PRs. Delete this section then.
+Only release and hotfix branches merge into `main`, never `develop`. GitHub reads issue forms, and offers the button to run a workflow, only from the default branch. Changes to those take effect with the next release.
 
 ## Where tickets come from
 
@@ -34,9 +32,23 @@ The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) has one issue 
 
 Every change goes through a PR, docs included, and always as a merge commit. `git log --first-parent develop` shows one line per PR.
 
+## Pictures in a PR
+
+After the PR has a number, run this from the repo root with the [before and after images](testing.md#what-earns-a-test):
+
+```sh
+pnpm --silent pr:evidence 123 ./library-before.png ./library-after.png
+```
+
+Pass relative or absolute paths and give the files in each upload distinct names. Set `origin` to push to the GitHub repository that holds the PR. The command pushes an image commit outside the branches under `evidence/pr-<number>`. It leaves the checkout and index untouched. Paste the printed Markdown into the PR's Evidence section and describe what each picture shows in its alt text.
+
+Run the same command with more images to add another batch. Previous links use their own commit IDs and keep working. If another upload moves the tag while your upload is running, run the command again.
+
 ## Versions
 
 All the apps share one version number, so a version means the same code everywhere.
+
+Set it in the root `package.json`. Vite uses it for the browser app, and Expo uses it for the Android app and its package.
 
 - `0.1.0` is the first release. The middle number goes up for new features, and the last for a release with only fixes.
 - Each release stage brings at least one new middle number: Android phone and browser, then Android Auto, then Windows, then Android TV. The [v1 spec](https://github.com/Jcanotorr06/soundfold/issues/62) says what each release contains and when a stage is done.
@@ -44,12 +56,12 @@ All the apps share one version number, so a version means the same code everywhe
 
 ## Releasing
 
-The owner decides when; there is no schedule.
+The owner decides when; there is no schedule. `.github/workflows/release.yml` does the building and publishing.
 
-1. Create `release/<version>` from `develop`. Set the version and add its entry to `CHANGELOG.md`: a few lines for listeners, saying what they will notice.
+1. Create `release/<version>` from `develop`. Set the version and add its entry to `CHANGELOG.md`: a few lines for listeners, saying what they will notice. Put them under a heading with just the version, such as `## 0.1.0`, and keep each paragraph on one line, because GitHub shows line breaks. Push the branch only once it has both: without them, its run stops.
 2. Open the PR into `main`. The branch now takes only fixes, while features continue on `develop`.
-3. Release candidates are built from the branch as `<version>-rc.1`, `-rc.2` and so on. They are published as pre-releases, and a released app never offers them as updates. Each one goes through the [release checks](testing.md#before-a-release), and the owner tries one before approving.
-4. The owner merges the PR. **That merge is the approval to publish.** Automation then tags the merge commit `v<version>`, builds every app that has reached its release stage, and publishes them together with the changelog entry as the GitHub Release. If any build fails, nothing is published.
+3. Release candidates are built from the branch as `<version>-rc.1`, `-rc.2` and so on. Every push to the branch makes one, and so does running the workflow on it by hand, so push fixes together. Pushes made while one is being built share the next. They are published as pre-releases, and a released app never offers them as updates. Each one goes through the [release checks](testing.md#before-a-release), and the owner tries one before approving.
+4. The owner merges the PR. **That merge is the approval to publish.** Automation then builds every app that has reached its release stage, tags the merge commit `v<version>`, and publishes them together with the changelog entry as the GitHub Release. If any build fails, nothing is tagged or published. If the failure was not in the code, run the failed jobs again within 3 days, or all of them later. Otherwise fix it on the release branch and merge that into `main` again.
 5. Open a PR from `main` into `develop`, so that fixes made on the release branch aren't lost. If it conflicts, resolve it on a branch from `develop` with `main` merged into it, and open the PR from there.
 
 ### Urgent fixes
@@ -60,14 +72,10 @@ Only the newest version gets fixes. Someone on an older one updates.
 
 ### Builds from `develop`
 
-Made only when the owner asks. They install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one. PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
+Made only when the owner asks: run the **Release** workflow on `develop`, with `gh workflow run release.yml --ref develop`. GitHub allows that once `0.1.0` has brought the workflow to `main`. The run's page then has the APK for 3 days, as the artifact named `signed`. These builds install as a separate app, "Soundfold Dev", [with its own signing key](installing-and-updating.md#signing), so they can't disturb the released one, and with [their own icon](visual-design.md#app-icon). PRs run checks but don't build every app, because a private repo has a limited monthly allowance of build time.
 
 ## Protection
 
 GitHub can't protect branches in a private repo on the free plan. Until the repo is public, a hook blocks pushes to `develop` and `main`. `pnpm install` turns it on for the clone. It then covers every worktree whose branch contains `.githooks`.
 
 When the repo goes public, replace the hook with GitHub's branch protection: PRs and passing checks required on `develop` and `main`. Leave "Automatically delete head branches" off until then, because a merged PR from `main` into `develop` could delete `main`.
-
-## Not built yet
-
-Release candidates, publishing and "Soundfold Dev" builds come with the app itself.

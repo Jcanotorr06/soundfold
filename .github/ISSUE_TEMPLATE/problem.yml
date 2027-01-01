@@ -1,0 +1,34 @@
+name: Report a problem
+description: Something in Soundfold doesn't work as it should.
+labels: [needs-triage]
+body:
+  # Soundfold fills in the first two by their IDs: reportAddress in packages/core/src/diagnostics-export.ts.
+  - type: input
+    id: version
+    attributes:
+      label: Soundfold version
+      description: It is under Settings → About.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App
+      placeholder: Android phone or Browser
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Soundfold did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        In Soundfold, open Settings → Diagnostics and choose **Export diagnostics**. Then drag the text file here.
+
+        The file leaves out addresses, names and titles. Once this repo is public, everyone can read your report and the file, so look through both before you send them.

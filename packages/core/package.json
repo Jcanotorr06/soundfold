@@ -7,9 +7,13 @@
   "scripts": {
     "test": "vp test run"
   },
+  "dependencies": {
+    "effect": "catalog:",
+    "htmlparser2": "12.0.0",
+    "zustand": "catalog:"
+  },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "effect": "catalog:",
     "vite-plus": "catalog:"
   }
 }

@@ -1,0 +1,10 @@
+appId: io.github.jcanotorr06.soundfold
+---
+- extendedWaitUntil:
+    visible: Connect a Source
+    timeout: 15000
+- runFlow: connect-audiobookshelf.yaml
+# Home has what was played last on another device.
+- extendedWaitUntil:
+    visible: Resume .*
+    timeout: 20000

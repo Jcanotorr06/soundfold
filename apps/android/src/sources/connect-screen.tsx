@@ -1,0 +1,231 @@
+import { useLingui } from "@lingui/react/macro";
+import type {
+  RunningSourceConnection,
+  SourceDetails,
+  SourceFailure,
+  SourceKind,
+} from "@soundfold/core";
+import { sourceRemoval, sourceSignInError } from "@soundfold/text";
+import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
+import { useState } from "react";
+import { AccessibilityInfo, Pressable, TextInput, View } from "react-native";
+
+import { CheckBox } from "../components/check-box.tsx";
+import { Text } from "../components/text.tsx";
+import { Screen } from "../shell/screen.tsx";
+import { useCommand } from "../use-command.ts";
+import { RemovalDialog } from "./removal-dialog.tsx";
+import { useSource } from "./use-source.ts";
+
+const inputClassName =
+  "mt-2 min-h-12 rounded-xl border border-input bg-background px-3 py-2 text-body text-foreground";
+
+type ConnectProps = {
+  readonly kind: SourceKind;
+  readonly connection: RunningSourceConnection;
+  readonly remembered: SourceDetails | undefined;
+  readonly onConnected: () => void;
+};
+
+export function ConnectScreen({
+  kind,
+  connection,
+  remembered,
+  onConnected,
+  chooseOther,
+}: ConnectProps & {
+  readonly chooseOther: () => void;
+}) {
+  const { t } = useLingui();
+  const [pending, setPending] = useState(false);
+  const other = kind === "music" ? t`Connect Audiobookshelf` : t`Connect Navidrome`;
+  return (
+    <Screen
+      heading={remembered ? t`Sign in again` : t`Connect a Source`}
+      intro={
+        kind === "music"
+          ? t`Connect to your Navidrome server.`
+          : t`Connect to your Audiobookshelf server.`
+      }
+    >
+      <ConnectForm
+        kind={kind}
+        connection={connection}
+        remembered={remembered}
+        onConnected={onConnected}
+        pending={pending}
+        setPending={setPending}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={other}
+        className="mt-5 min-h-12 justify-center self-start rounded-full bg-secondary px-6 py-2 active:opacity-80"
+        onPress={chooseOther}
+        disabled={pending}
+        accessibilityState={{ disabled: pending }}
+      >
+        <Text className="text-lg text-foreground">{other}</Text>
+      </Pressable>
+    </Screen>
+  );
+}
+
+export function ConnectForm({
+  kind,
+  connection,
+  remembered,
+  onConnected,
+  pending,
+  setPending,
+}: ConnectProps & {
+  readonly pending: boolean;
+  readonly setPending: (pending: boolean) => void;
+}) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const { state } = useSource(kind);
+  const [address, setAddress] = useState(remembered?.address ?? "");
+  const [username, setUsername] = useState(remembered?.username ?? "");
+  const [usePassword, setUsePassword] = useState(false);
+  const passwordMode = kind === "books-and-shows" || usePassword;
+  const [secret, setSecret] = useState("");
+  const [failure, setFailure] = useState<SourceFailure["reason"]>();
+  const [confirmedAddress, setConfirmedAddress] = useState<string>();
+
+  const addressLabel = t`Server address`;
+  const usernameLabel = t`Username`;
+  const secretLabel = passwordMode ? t`Password` : t`API key (recommended)`;
+  const modeLabel = t`Use a password`;
+  const consentLabel = t`I confirm that ${address} is my local server and want to connect without HTTPS.`;
+  const connectLabel = pending ? t`Connecting…` : t`Connect`;
+  const message = failure && sourceSignInError(failure, kind);
+  const needsConsent = failure === "http-confirmation-required";
+  const canConnect =
+    Boolean(address.trim() && secret && (!passwordMode || username.trim())) &&
+    !pending &&
+    (!needsConsent || confirmedAddress === address);
+
+  /** `replaces` is the account whose data the listener agreed to remove. */
+  async function connect(replaces?: SourceDetails) {
+    if (!canConnect) return;
+    setFailure(undefined);
+    setPending(true);
+    const result = await run(
+      connection.signIn(
+        address,
+        passwordMode
+          ? { kind: "password", username, password: Redacted.make(secret) }
+          : { kind: "api-key", key: Redacted.make(secret) },
+        confirmedAddress,
+        replaces,
+      ),
+    );
+    if (Result.isFailure(result)) {
+      const reason = result.failure.reason;
+      setFailure(reason);
+      setPending(false);
+      // TalkBack reads a dialog by itself.
+      if (reason !== "replacement-confirmation-required")
+        AccessibilityInfo.announceForAccessibility(sourceSignInError(reason, kind) ?? consentLabel);
+    } else {
+      setSecret("");
+      onConnected();
+    }
+  }
+
+  return (
+    <View className="mt-section gap-5">
+      <View>
+        <Text className="text-body text-foreground">{addressLabel}</Text>
+        <TextInput
+          className={`${inputClassName} font-sans`}
+          testID="server-address"
+          accessibilityLabel={addressLabel}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          editable={!pending}
+          value={address}
+          onChangeText={(value) => {
+            setAddress(value);
+            setConfirmedAddress(undefined);
+            setFailure(undefined);
+          }}
+        />
+      </View>
+      {kind === "music" && (
+        <CheckBox
+          label={modeLabel}
+          checked={passwordMode}
+          disabled={pending}
+          onPress={() => {
+            setUsePassword(!usePassword);
+            setSecret("");
+            setFailure(undefined);
+          }}
+        />
+      )}
+      {passwordMode && (
+        <View>
+          <Text className="text-body text-foreground">{usernameLabel}</Text>
+          <TextInput
+            className={`${inputClassName} font-sans`}
+            accessibilityLabel={usernameLabel}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!pending}
+            value={username}
+            onChangeText={setUsername}
+          />
+        </View>
+      )}
+      <View>
+        <Text className="text-body text-foreground">{secretLabel}</Text>
+        <TextInput
+          // The device's font, whose narrower dots let a long key fit at large text (#142).
+          className={inputClassName}
+          testID="source-secret"
+          accessibilityLabel={secretLabel}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          editable={!pending}
+          value={secret}
+          onChangeText={setSecret}
+        />
+      </View>
+      {!passwordMode && (
+        <Text className="text-body text-muted-foreground">
+          {t`Create a key for Soundfold in Navidrome under Players & API keys.`}
+        </Text>
+      )}
+      {needsConsent && (
+        <CheckBox
+          label={consentLabel}
+          checked={confirmedAddress === address}
+          disabled={pending}
+          onPress={() => setConfirmedAddress(confirmedAddress === address ? undefined : address)}
+        />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={connectLabel}
+        accessibilityState={{ disabled: !canConnect }}
+        disabled={!canConnect}
+        className="min-h-12 justify-center self-start rounded-full bg-primary px-6 py-2 active:opacity-80 disabled:opacity-50"
+        onPress={() => void connect()}
+      >
+        <Text className="text-lg text-primary-foreground">{connectLabel}</Text>
+      </Pressable>
+      {message && <Text className="text-body text-destructive">{message}</Text>}
+      {failure === "replacement-confirmation-required" && state && (
+        <RemovalDialog
+          words={sourceRemoval(kind, state, true)}
+          confirm={() => void connect(remembered)}
+          close={() => setFailure(undefined)}
+        />
+      )}
+    </View>
+  );
+}

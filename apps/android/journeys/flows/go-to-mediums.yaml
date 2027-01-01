@@ -1,0 +1,13 @@
+appId: io.github.jcanotorr06.soundfold
+---
+# Back to the top of the library, which can be far up with large text.
+- scrollUntilVisible:
+    element:
+      id: mediums
+    direction: UP
+    timeout: 60000
+- waitForAnimationToEnd
+# They can still be behind the status bar.
+- swipe:
+    start: 97%, 40%
+    end: 97%, 80%

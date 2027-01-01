@@ -1,0 +1,47 @@
+appId: io.github.jcanotorr06.soundfold
+name: Draws a crashed screen again while a Book plays on
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: ../journeys/flows/start-with-audiobookshelf.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: The Atlas 2, Ana Núñez, 30 seconds left
+    timeout: 15000
+- scrollUntilVisible:
+    element: The Atlas 2, Ana Núñez, 30 seconds left
+    centerElement: true
+- tapOn: The Atlas 2, Ana Núñez, 30 seconds left
+- scrollUntilVisible:
+    element: ^Resume$
+    centerElement: true
+# It plays for a minute from here.
+- tapOn:
+    text: ^Resume$
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ^Pause$
+    timeout: 15000
+- openLink: soundfold://notices
+- tapOn:
+    text: crash
+    waitToSettleTimeoutMs: 500
+- assertVisible: Something went wrong
+# The bars around the screen stay, and the Book plays on.
+- assertVisible: ^Pause$
+- assertVisible: ^Library$
+- takeScreenshot: crashed
+- tapOn: Export diagnostics
+- scrollUntilVisible:
+    element: (?s).*screen.crashed · TypeError.*
+- takeScreenshot: crash-export
+- assertNotVisible: (?s).*private\.test.*
+- scrollUntilVisible:
+    element: Reload
+    direction: UP
+- tapOn: Reload
+- assertVisible: notices
+- assertVisible: replace
+- assertNotVisible: Something went wrong

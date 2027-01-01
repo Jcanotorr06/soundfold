@@ -7,6 +7,7 @@ packages:
 # the linter versions it supports, and each Vite+ version pins one, so a Vite+ update waits for it.
 catalog:
   "@effect/vitest": 4.2.1
+  "@playwright/test": 1.66.1
   "@types/node": 24.19.5
   "@lingui/babel-plugin-lingui-macro": 6.13.0
   "@lingui/cli": 6.13.0
@@ -17,12 +18,14 @@ catalog:
   "@lingui/vite-plugin": 6.13.0
   "@types/react": 19.3.4
   effect: 4.2.1
+  fast-png: 8.0.0
   # React Native works only with the exact React version it was built with.
   react: 19.3.0
   tailwindcss: 4.3.5
   # The core that the pinned vite-plus depends on.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
+  zustand: 5.1.1
 
 overrides:
   # Without this, @effect/vitest loads a second copy of the test runner and every test file fails.
@@ -49,3 +52,5 @@ strictPeerDependencies: true
 
 # pnpm add writes exact versions.
 savePrefix: ""
+patchedDependencies:
+  react-native-audio-browser@1.1.0: patches/react-native-audio-browser@1.1.0.patch

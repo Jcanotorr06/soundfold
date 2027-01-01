@@ -1,0 +1,263 @@
+appId: io.github.jcanotorr06.soundfold
+name: Resumes and Dismisses Parked Mediums on Home, in the collapsed player and in the open one
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- openLink: soundfold://settings
+- runFlow: flows/connect-audiobookshelf.yaml
+- scrollUntilVisible:
+    element: "Audiobookshelf · fixture"
+    centerElement: true
+
+# The Book lasts for 12 minutes.
+- tapOn: Library
+- tapOn: ^Books$
+- scrollUntilVisible:
+    element: A Long Séjour, Ana Núñez
+    centerElement: true
+- tapOn: A Long Séjour, Ana Núñez
+- scrollUntilVisible:
+    element: .*12 minutes
+    centerElement: true
+# The first from the top. The collapsed player has a button of the same name.
+- tapOn:
+    text: ^Play$
+    index: 0
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: A Long Séjour, Ana Núñez
+    timeout: 15000
+
+# The Episode lasts for 20 seconds, so it goes slowly until it is Parked.
+# The library is still scrolled down, far with large text.
+- openLink: soundfold://library
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Shows
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn:
+    text: The Signal 2, Ana Núñez
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: Speed, 1×
+    centerElement: true
+- tapOn:
+    text: Speed, 1×
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: 0.5×
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: Play Épisode 2
+    centerElement: true
+- tapOn:
+    text: Play Épisode 2
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Épisode 2, The Signal 2
+    timeout: 15000
+- tapOn:
+    text: Resume A Long Séjour
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Resume Épisode 2
+    timeout: 5000
+
+- openLink: soundfold://library
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Music
+- scrollUntilVisible:
+    element: La Brújula 2, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 2, Les Étincelles
+- scrollUntilVisible:
+    element: ^Play$
+    centerElement: true
+- tapOn:
+    text: ^Play$
+    waitToSettleTimeoutMs: 500
+# Until the end of its last Track, next gives way to the two Parked Mediums.
+- extendedWaitUntil:
+    visible: The Départ .*, Les Étincelles
+    timeout: 15000
+- assertNotVisible: ^Next$
+
+# Then they are offered instead of it, the latest first, and neither starts by itself.
+- extendedWaitUntil:
+    visible: The Queue has ended.*
+    timeout: 30000
+- assertVisible: Resume A Long Séjour
+- assertVisible: Resume Épisode 2
+- waitForAnimationToEnd
+- takeScreenshot: offers-in-the-collapsed-player
+- tapOn: Open the player.*
+- assertVisible: Close the player
+- assertVisible:
+    text: The Queue has ended
+    childOf:
+      id: player
+- assertVisible:
+    text: Carry on with
+    childOf:
+      id: player
+- waitForAnimationToEnd
+- takeScreenshot: offers-in-the-open-player
+- tapOn: Close the player
+- tapOn:
+    text: Home
+    index: 0
+- assertVisible: The Queue has ended
+- assertNotVisible: Dismiss .*
+- waitForAnimationToEnd
+- takeScreenshot: offers-on-home
+- tapOn:
+    text: Resume A Long Séjour.*
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ^Pause$
+    timeout: 5000
+# What was offered and not chosen is Parked as before, and so is the Queue, at its start.
+- assertNotVisible: The Queue has ended
+- tapOn: ^Pause$
+- scrollUntilVisible:
+    element: Dismiss Épisode 2
+    centerElement: true
+- scrollUntilVisible:
+    element: Resume The Départ 2.*
+    centerElement: true
+- waitForAnimationToEnd
+- takeScreenshot: three-lines
+- openLink: soundfold://library
+- assertVisible: Resume Épisode 2
+- assertVisible: Resume The Départ 2
+- waitForAnimationToEnd
+- takeScreenshot: parked-in-the-collapsed-player
+- tapOn:
+    text: Resume The Départ 2
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: The Queue has ended.*
+    timeout: 30000
+- tapOn:
+    text: Home
+    index: 0
+# Home can still be scrolled down, with the first offer half behind the status bar.
+- scrollUntilVisible:
+    element: ^The Queue has ended$
+    direction: UP
+# On Home their names go on with who made them and the Place.
+- tapOn:
+    text: Resume A Long Séjour.*
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Resume The Départ .*
+    timeout: 5000
+- tapOn: ^Pause$
+- assertVisible: ^Resume A Long Séjour$
+- scrollUntilVisible:
+    element: Dismiss Épisode 2
+    centerElement: true
+- tapOn: Dismiss Épisode 2
+- assertNotVisible: Resume Épisode 2.*
+- assertVisible: Resume The Départ .*
+- takeScreenshot: two-lines
+
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Resume The Départ .*
+    timeout: 15000
+- assertNotVisible: Resume Épisode 2.*
+- scrollUntilVisible:
+    element: Open the player
+    direction: UP
+    centerElement: true
+- tapOn: Open the player
+- assertVisible: Close the player
+- waitForAnimationToEnd
+- takeScreenshot: parked-in-the-open-player
+- tapOn:
+    text: Resume The Départ .*
+    childOf:
+      id: player
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      text: Resume A Long Séjour.*
+      childOf:
+        id: player
+    timeout: 5000
+- tapOn: Close the player
+
+# Music is Dismissed on this device alone, and its Queue can be brought back.
+- scrollUntilVisible:
+    element: Resume A Long Séjour.*
+    centerElement: true
+- tapOn:
+    text: Resume A Long Séjour.*
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: Dismiss The Départ .*
+    centerElement: true
+- tapOn:
+    text: Dismiss The Départ .*
+    waitToSettleTimeoutMs: 500
+- assertNotVisible: Dismiss The Départ .*
+# Its Queue is the latest to pick up again.
+- scrollUntilVisible:
+    element: Resume The Départ .*, Queue · Les Étincelles, Track . of 2
+    centerElement: true
+- openLink: soundfold://library
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Music
+- extendedWaitUntil:
+    visible: The Départ .*, Les Étincelles, Track . of 2
+    timeout: 5000
+
+# Other journeys need the Episode as new as it was.
+- runFlow: flows/go-to-mediums.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Shows
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn:
+    text: The Signal 2, Ana Núñez
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: More for Épisode 2
+    centerElement: true
+- tapOn:
+    text: More for Épisode 2
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Mark as finished$
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: More for Épisode 2
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Mark as unfinished$
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: Épisode 2, .*, 20 seconds
+    timeout: 5000

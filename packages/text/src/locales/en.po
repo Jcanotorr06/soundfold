@@ -7,39 +7,2313 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: notice.title
+#: packages/text/src/index.ts
+msgid "“{0}” is no longer on your server."
+msgstr "“{0}” is no longer on your server."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played: the file is broken or not supported here."
+msgstr "“{title}” couldn't be played: the file is broken or not supported here."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played: the server doesn't have the file."
+msgstr "“{title}” couldn't be played: the server doesn't have the file."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played: the server rejected the sign-in."
+msgstr "“{title}” couldn't be played: the server rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't be played."
+msgstr "“{title}” couldn't be played."
+
+#: packages/text/src/index.ts
+msgid "“{title}” couldn't go on, because the connection was lost."
+msgstr "“{title}” couldn't go on, because the connection was lost."
+
+#. placeholder {0}: albums.length
+#. placeholder {0}: result.item.albums.length
+#: apps/android/src/library/group-grid.tsx
+#: apps/android/src/library/group-screens.tsx
+#: apps/web/src/library/group-grid.tsx
+#: apps/web/src/library/group-pages.tsx
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# album} other {# albums}}"
+msgstr "{0, plural, one {# album} other {# albums}}"
+
+#. placeholder {0}: books.length
+#. placeholder {0}: result.item.books.length
+#: apps/android/src/library/book-group-grid.tsx
+#: apps/web/src/library/book-group-grid.tsx
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# Book} other {# Books}}"
+msgstr "{0, plural, one {# Book} other {# Books}}"
+
+#. placeholder {0}: chapters.length
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "{0, plural, one {# Chapter} other {# Chapters}}"
+msgstr "{0, plural, one {# Chapter} other {# Chapters}}"
+
+#. placeholder {0}: pendingEdits ?? 0
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
+msgstr "{0, plural, one {# edit waiting to be sent} other {# edits waiting to be sent}}"
+
+#. placeholder {0}: episodes.length
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "{0, plural, one {# Episode} other {# Episodes}}"
+msgstr "{0, plural, one {# Episode} other {# Episodes}}"
+
+#. placeholder {0}: pendingPositions ?? 0
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
+msgstr "{0, plural, one {# position waiting to be sent} other {# positions waiting to be sent}}"
+
+#. placeholder {0}: tracks.length
+#: apps/web/src/library/track-table.tsx
+msgid "{0, plural, one {# Track selected} other {# Tracks selected}}"
+msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
+
+#. placeholder {0}: isMusicWhole ? tracks.length : trackCount
+#. placeholder {0}: isWhole ? tracks.length : trackCount
+#. placeholder {0}: tracks.length
+#: apps/android/src/library/album-screen.tsx
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
+#: apps/web/src/player/queue-list.tsx
+#: packages/text/src/index.ts
+msgid "{0, plural, one {# Track} other {# Tracks}}"
+msgstr "{0, plural, one {# Track} other {# Tracks}}"
+
+#. placeholder {0}: notice.leftOut
+#: packages/text/src/index.ts
+msgid "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
+msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
+
+#. placeholder {0}: spokenClock(seconds)
+#: packages/text/src/index.ts
+msgid "{0} left"
+msgstr "{0} left"
+
+#: apps/web/src/library/track-table.tsx
+msgid "{count} Tracks"
+msgstr "{count} Tracks"
+
+#: packages/text/src/index.ts
+msgid "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
+msgstr "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
+
+#: packages/text/src/index.ts
+msgid "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
+msgstr "{hours, plural, =0 {} one {# hour} other {# hours}} {minutes, plural, =0 {} one {# minute} other {# minutes}} {rest, plural, =0 {} one {# second} other {# seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: packages/text/src/index.ts
+msgid "{hours} h {rest} min"
+msgstr "{hours} h {rest} min"
+
+#: packages/text/src/index.ts
+msgid "{lastDate} at {firstClock} to {lastClock}"
+msgstr "{lastDate} at {firstClock} to {lastClock}"
+
+#: packages/text/src/index.ts
+msgid "{lastDate} at {lastClock}"
+msgstr "{lastDate} at {lastClock}"
+
+#: packages/text/src/index.ts
+msgid "{length, plural, one {# result} other {# results}}"
+msgstr "{length, plural, one {# result} other {# results}}"
+
+#: apps/android/src/library/use-episode-length.ts
+#: apps/web/src/library/how-far.tsx
+msgid "{length} left"
+msgstr "{length} left"
+
+#: apps/android/src/shell/notice-strip.tsx
+msgid "{message}. {action}"
+msgstr "{message}. {action}"
+
+#: packages/text/src/index.ts
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
+
+#: packages/text/src/index.ts
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#. placeholder {0}: account.username
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "{name} · {0}"
+msgstr "{name} · {0}"
+
+#: packages/text/src/index.ts
+msgid "{name} · {more}"
+msgstr "{name} · {more}"
+
+#: packages/text/src/index.ts
+msgid "{name} · {time}"
+msgstr "{name} · {time}"
+
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/page.tsx
+msgid "{name} · Soundfold"
+msgstr "{name} · Soundfold"
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't answer the check. Showing your saved library."
+msgstr "{name} couldn't answer the check. Showing your saved library."
+
+#: packages/text/src/index.ts
+msgid "{name} couldn't be reached."
+msgstr "{name} couldn't be reached."
+
+#: packages/text/src/index.ts
+msgid "{name} didn't give the expected reply. Check the server address and configuration."
+msgstr "{name} didn't give the expected reply. Check the server address and configuration."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "{name} failed. {reason}"
+msgstr "{name} failed. {reason}"
+
+#: packages/text/src/index.ts
+msgid "{name} isn't answering. Check that the server is running and you can reach it from this network."
+msgstr "{name} isn't answering. Check that the server is running and you can reach it from this network."
+
+#: packages/text/src/index.ts
+msgid "{name} needs an update. Showing your saved library."
+msgstr "{name} needs an update. Showing your saved library."
+
+#: packages/text/src/index.ts
+msgid "{name} no longer had something that Soundfold asked for."
+msgstr "{name} no longer had something that Soundfold asked for."
+
+#: packages/text/src/index.ts
+msgid "{name} refused something that Soundfold asked for."
+msgstr "{name} refused something that Soundfold asked for."
+
+#: packages/text/src/index.ts
+msgid "{name} refused the connection. Check the server's access settings."
+msgstr "{name} refused the connection. Check the server's access settings."
+
+#: packages/text/src/index.ts
+msgid "{name} rejected the sign-in."
+msgstr "{name} rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "{name} rejected the sign-in. Sign in again in Settings."
+msgstr "{name} rejected the sign-in. Sign in again in Settings."
+
+#: packages/text/src/index.ts
+msgid "{name} rejected the sign-in. Sign in again to reconnect."
+msgstr "{name} rejected the sign-in. Sign in again to reconnect."
+
+#: packages/text/src/index.ts
+msgid "{name} reported a server error."
+msgstr "{name} reported a server error."
+
+#: packages/text/src/index.ts
+msgid "{name} reported a server error. Showing your saved library."
+msgstr "{name} reported a server error. Showing your saved library."
+
+#: packages/text/src/index.ts
+msgid "{name} sent an answer that Soundfold couldn't read."
+msgstr "{name} sent an answer that Soundfold couldn't read."
+
+#: packages/text/src/index.ts
+msgid "{name} was too old for Soundfold."
+msgstr "{name} was too old for Soundfold."
+
+#: apps/android/src/playback/sleep-timer.tsx
+msgid "{name}, {remaining}"
+msgstr "{name}, {remaining}"
+
+#: packages/text/src/index.ts
+msgid "{number}×"
+msgstr "{number}×"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "{passed} of {total} interface checks passed."
+msgstr "{passed} of {total} interface checks passed."
+
+#: packages/text/src/index.ts
+msgid "{pendingEdits, plural, one {# edit hasn't been sent to your server and will be lost.} other {# edits haven't been sent to your server and will be lost.}}"
+msgstr "{pendingEdits, plural, one {# edit hasn't been sent to your server and will be lost.} other {# edits haven't been sent to your server and will be lost.}}"
+
+#: packages/text/src/index.ts
+msgid "{pendingPositions, plural, one {# position hasn't been sent to your server and will be lost.} other {# positions haven't been sent to your server and will be lost.}}"
+msgstr "{pendingPositions, plural, one {# position hasn't been sent to your server and will be lost.} other {# positions haven't been sent to your server and will be lost.}}"
+
+#: apps/web/src/player/volume.tsx
+msgid "{percent}%"
+msgstr "{percent}%"
+
+#: packages/text/src/index.ts
+msgid "{position} of {whole}"
+msgstr "{position} of {whole}"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "{recentCount, plural, one {# Queue} other {# Queues}}"
+msgstr "{recentCount, plural, one {# Queue} other {# Queues}}"
+
+#: packages/text/src/index.ts
+msgid "{rest, plural, one {# second} other {# seconds}}"
+msgstr "{rest, plural, one {# second} other {# seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{seconds, plural, one {Back # second} other {Back # seconds}}"
+msgstr "{seconds, plural, one {Back # second} other {Back # seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
+msgstr "{seconds, plural, one {Forward # second} other {Forward # seconds}}"
+
+#: packages/text/src/index.ts
+msgid "{server} returned a server error. Try again when the server is ready."
+msgstr "{server} returned a server error. Try again when the server is ready."
+
+#: apps/android/src/library/use-episode-length.ts
+#: apps/web/src/library/how-far.tsx
+msgid "{spoken} left"
+msgstr "{spoken} left"
+
+#: packages/text/src/index.ts
+msgid "{title} has ended"
+msgstr "{title} has ended"
+
+#: packages/text/src/index.ts
+msgid "{total} s"
+msgstr "{total} s"
+
+#: packages/text/src/index.ts
+msgid "A screen stopped working."
+msgstr "A screen stopped working."
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "About"
+msgstr "About"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add {title} to Up Next"
+msgstr "Add {title} to Up Next"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/android/src/playback/extra-buttons.ts
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Add bookmark"
+msgstr "Add bookmark"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add first in Up Next"
+msgstr "Add first in Up Next"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add last in Up Next"
+msgstr "Add last in Up Next"
+
+#: apps/android/src/library/use-add-to-playlist.ts
+#: apps/web/src/library/add-to-playlist-items.tsx
+#: apps/web/src/library/track-table.tsx
+msgid "Add to playlist"
+msgstr "Add to playlist"
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+#: apps/web/src/library/track-table.tsx
+msgid "Add to Queue"
+msgstr "Add to Queue"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Add to Up Next"
+msgstr "Add to Up Next"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Added"
+msgstr "Added"
+
+#: apps/android/src/library/add-to-up-next.tsx
+#: apps/web/src/library/add-to-up-next.tsx
+msgid "Added {title} to Up Next"
+msgstr "Added {title} to Up Next"
+
+#: apps/android/src/library/use-add-to-playlist.ts
+#: apps/web/src/library/add-to-playlist-items.tsx
+msgid "Added to {title}"
+msgstr "Added to {title}"
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+msgid "Added to the Queue"
+msgstr "Added to the Queue"
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+#: apps/web/src/library/sort-select.tsx
+#: apps/web/src/library/track-table.tsx
+#: packages/text/src/index.ts
+msgid "Album"
+msgstr "Album"
+
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Albums"
+msgstr "Albums"
+
+#: apps/android/src/library/books.tsx
+#: apps/android/src/search/search-screen.tsx
+#: apps/web/src/library/books-view.tsx
+#: apps/web/src/search/search-page.tsx
+msgid "All"
+msgstr "All"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always by album"
+msgstr "Always by album"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always by Track"
+msgstr "Always by Track"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Always on"
+msgstr "Always on"
+
+#: apps/android/src/settings/about-screen.tsx
+msgid "Android libraries"
+msgstr "Android libraries"
+
+#: packages/text/src/index.ts
+msgid "Android library licences couldn't be read."
+msgstr "Android library licences couldn't be read."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "API key (recommended)"
+msgstr "API key (recommended)"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Appearance"
+msgstr "Appearance"
+
+#: apps/android/src/library/group-screens.tsx
+#: apps/web/src/library/group-pages.tsx
+#: apps/web/src/library/sort-select.tsx
+#: apps/web/src/library/track-table.tsx
+#: packages/text/src/index.ts
+msgid "Artist"
+msgstr "Artist"
+
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Artists"
+msgstr "Artists"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Assertion {step} failed."
+msgstr "Assertion {step} failed."
+
 #: packages/text/src/index.ts
 msgid "Audiobooks"
 msgstr "Audiobooks"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
+msgid "Audiobookshelf"
+msgstr "Audiobookshelf"
+
+#: packages/text/src/index.ts
+msgid "Audiobookshelf rejected the sign-in, so the notes couldn't be loaded."
+msgstr "Audiobookshelf rejected the sign-in, so the notes couldn't be loaded."
+
+#: packages/text/src/index.ts
+msgid "Audiobookshelf rejected the sign-in. Check your username and password."
+msgstr "Audiobookshelf rejected the sign-in. Check your username and password."
+
+#: packages/text/src/index.ts
+msgid "Audiobookshelf returned an error instead of the notes."
+msgstr "Audiobookshelf returned an error instead of the notes."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+#: packages/text/src/index.ts
+msgid "Author"
+msgstr "Author"
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "Authors"
+msgstr "Authors"
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Auto-play the next Episode"
+msgstr "Auto-play the next Episode"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Automatic: by album when one plays in order"
+msgstr "Automatic: by album when one plays in order"
+
+#: apps/web/src/settings/about-page.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Back to Settings"
+msgstr "Back to Settings"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+#: packages/text/src/index.ts
+msgid "Book"
+msgstr "Book"
+
+#: packages/text/src/index.ts
+msgid "Book {sequence} of {title}"
+msgstr "Book {sequence} of {title}"
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Book libraries"
+msgstr "Book libraries"
+
+#: packages/text/src/index.ts
+msgid "Bookmark at {time}"
+msgstr "Bookmark at {time}"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Bookmark title"
+msgstr "Bookmark title"
+
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/chapters-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Bookmarks"
+msgstr "Bookmarks"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+#: packages/text/src/index.ts
+msgid "Books"
+msgstr "Books"
+
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/library/playlist-page.tsx
+#: packages/text/src/index.ts
+msgid "By {owner}"
+msgstr "By {owner}"
+
+#: packages/text/src/index.ts
+msgid "Can't reach {name}. Showing your saved library."
+msgstr "Can't reach {name}. Showing your saved library."
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/android/src/sources/removal-dialog.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+#: apps/web/src/sources/removal-dialog.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Cancel {name} sign-in"
+msgstr "Cancel {name} sign-in"
+
+#: apps/android/src/playback/offers.tsx
+#: apps/web/src/player/offers.tsx
+msgid "Carry on with"
+msgstr "Carry on with"
+
+#: packages/text/src/index.ts
+msgid "Chapter {number}"
+msgstr "Chapter {number}"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/library/book-page.tsx
+#: apps/web/src/player/chapters-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Chapters"
+msgstr "Chapters"
+
+#: packages/text/src/index.ts
+msgid "Check the address and make sure the server runs Audiobookshelf v3 or later."
+msgstr "Check the address and make sure the server runs Audiobookshelf v3 or later."
+
+#: packages/text/src/index.ts
+msgid "Check the address and make sure the server runs Navidrome 0.65.0 or later."
+msgstr "Check the address and make sure the server runs Navidrome 0.65.0 or later."
+
+#: packages/text/src/index.ts
+msgid "Checking the connection…"
+msgstr "Checking the connection…"
+
+#: apps/android/src/search/search-screen.tsx
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Clear"
+msgstr "Clear"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Clear the selection"
+msgstr "Clear the selection"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Cleared"
+msgstr "Cleared"
+
+#: apps/web/src/player/chapters-list.tsx
+msgid "Close the Bookmarks"
+msgstr "Close the Bookmarks"
+
+#: apps/web/src/player/chapters-list.tsx
+msgid "Close the Chapters"
+msgstr "Close the Chapters"
+
+#: apps/android/src/components/menu.tsx
+#: apps/android/src/playback/sleep-timer.tsx
+msgid "Close the menu"
+msgstr "Close the menu"
+
+#: apps/web/src/player/notes-panel.tsx
+msgid "Close the notes"
+msgstr "Close the notes"
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Close the player"
+msgstr "Close the player"
+
+#: apps/web/src/player/queue-panel.tsx
+msgid "Close the Queue"
+msgstr "Close the Queue"
+
+#: apps/web/src/shell/app-frame.tsx
+msgid "Close Up Next"
+msgstr "Close Up Next"
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+#: packages/text/src/index.ts
+msgid "Collection"
+msgstr "Collection"
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "Collections"
+msgstr "Collections"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect"
+msgstr "Connect"
+
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Connect {name}"
+msgstr "Connect {name}"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect a Source"
+msgstr "Connect a Source"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect Audiobookshelf"
+msgstr "Connect Audiobookshelf"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect Navidrome"
+msgstr "Connect Navidrome"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect to your Audiobookshelf server."
+msgstr "Connect to your Audiobookshelf server."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connect to your Navidrome server."
+msgstr "Connect to your Navidrome server."
+
+#: packages/text/src/index.ts
+msgid "Connected."
+msgstr "Connected."
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Connecting…"
+msgstr "Connecting…"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Continue exactly where you stopped"
+msgstr "Continue exactly where you stopped"
+
+#. placeholder {0}: notice.device
+#: packages/text/src/index.ts
+msgid "Continued from {0}"
+msgstr "Continued from {0}"
+
+#: packages/text/src/index.ts
+msgid "Continued from another device"
+msgstr "Continued from another device"
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Copy text"
+msgstr "Copy text"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Core development"
+msgstr "Core development"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Core interface checks"
+msgstr "Core interface checks"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Create a key for Soundfold in Navidrome under Players & API keys."
+msgstr "Create a key for Soundfold in Navidrome under Players & API keys."
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Custom time in minutes"
+msgstr "Custom time in minutes"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Dark"
+msgstr "Dark"
+
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "Delete bookmark"
+msgstr "Delete bookmark"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Device name"
+msgstr "Device name"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "Disc {disc}"
+msgstr "Disc {disc}"
+
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Disconnect"
+msgstr "Disconnect"
+
+#: packages/text/src/index.ts
+msgid "Disconnect {name}"
+msgstr "Disconnect {name}"
+
+#: packages/text/src/index.ts
+msgid "Disconnect {name}?"
+msgstr "Disconnect {name}?"
+
+#: packages/text/src/index.ts
+msgid "Disconnected {name}"
+msgstr "Disconnected {name}"
+
+#: apps/android/src/shell/notice-strip.tsx
+#: apps/web/src/shell/notice-strip.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#: packages/text/src/index.ts
+msgid "Dismiss {title}"
+msgstr "Dismiss {title}"
+
+#: packages/text/src/index.ts
+msgid "Dismissed {title}"
+msgstr "Dismissed {title}"
+
+#: packages/text/src/index.ts
+msgid "End of chapter"
+msgstr "End of chapter"
+
+#: packages/text/src/index.ts
+msgid "End of Episode"
+msgstr "End of Episode"
+
+#: packages/text/src/index.ts
+msgid "End of Track"
+msgstr "End of Track"
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Enter a positive whole number of minutes."
+msgstr "Enter a positive whole number of minutes."
+
+#: packages/text/src/index.ts
+msgid "Enter a server address that starts with https:// or http://."
+msgstr "Enter a server address that starts with https:// or http://."
+
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+#: packages/text/src/index.ts
+msgid "Episode"
+msgstr "Episode"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "Episode unavailable"
+msgstr "Episode unavailable"
+
+#: apps/web/src/library/show-page.tsx
+msgid "Episodes"
+msgstr "Episodes"
+
+#: apps/android/src/settings/export-diagnostics.tsx
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Export diagnostics"
+msgstr "Export diagnostics"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Export the record first, and attach it to your report."
+msgstr "Export the record first, and attach it to your report."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Favourite"
+msgstr "Favourite"
+
+#: apps/android/src/library/favourite-button.tsx
+#: apps/web/src/library/favourite-button.tsx
+msgid "Favourite: {title}"
+msgstr "Favourite: {title}"
+
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Favourites"
+msgstr "Favourites"
+
+#: apps/android/src/library/use-episode-length.ts
+#: apps/web/src/library/episode-list.tsx
+msgid "Finished"
+msgstr "Finished"
+
+#: apps/web/src/sources/refresh-button.tsx
+msgid "Finished looking for changes"
+msgstr "Finished looking for changes"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Follow the device"
+msgstr "Follow the device"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "For each Book that you haven't given a speed of its own."
+msgstr "For each Book that you haven't given a speed of its own."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "For each Show that you haven't given a speed of its own."
+msgstr "For each Show that you haven't given a speed of its own."
+
+#: apps/android/src/library/group-screens.tsx
+#: apps/web/src/library/group-pages.tsx
+#: packages/text/src/index.ts
+msgid "Genre"
+msgstr "Genre"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Genres"
+msgstr "Genres"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Get help"
+msgstr "Get help"
+
+#: packages/text/src/index.ts
+msgid "Go back"
+msgstr "Go back"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Go back a little"
+msgstr "Go back a little"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-artist-items.tsx
+#: apps/web/src/library/go-to-author-items.tsx
+msgid "Go to {title}"
+msgstr "Go to {title}"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/track-menu-items.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Go to album"
+msgstr "Go to album"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-artist-items.tsx
+msgid "Go to artist"
+msgstr "Go to artist"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-author-items.tsx
+msgid "Go to author"
+msgstr "Go to author"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-book-item.tsx
+msgid "Go to Book"
+msgstr "Go to Book"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "Go to Home"
 msgstr "Go to Home"
 
+#: apps/android/src/library/missing-screen.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/library/missing-page.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Go to Library"
+msgstr "Go to Library"
+
+#: apps/android/src/library/use-go-to.ts
+#: apps/web/src/library/go-to-show-item.tsx
+msgid "Go to Show"
+msgstr "Go to Show"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
+msgstr "Going back a little helps you pick up the story: 10 seconds after a minute away, and 30 after an hour."
+
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "Home"
+msgstr "Home"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "I confirm that {address} is my local server and want to connect without HTTPS."
+msgstr "I confirm that {address} is my local server and want to connect without HTTPS."
+
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "It can run in only one tab at a time."
+msgstr "It can run in only one tab at a time."
+
+#: apps/android/src/playback/progress-line.tsx
+#: apps/web/src/player/progress-line.tsx
+msgid "Jumps are limited here, and may not land exactly."
+msgstr "Jumps are limited here, and may not land exactly."
+
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Just added"
+msgstr "Just added"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Last passed: {lastPassed}"
+msgstr "Last passed: {lastPassed}"
+
+#: packages/text/src/index.ts
+msgid "Last reached {date} at {time}"
+msgstr "Last reached {date} at {time}"
+
+#: apps/web/src/library/sort-select.tsx
+msgid "Length"
+msgstr "Length"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/web/src/library/library-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Library"
+msgstr "Library"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Light"
+msgstr "Light"
+
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "Loading the notes…"
+msgstr "Loading the notes…"
+
+#: apps/android/src/library/loading-line.tsx
+#: apps/web/src/library/loading-line.tsx
+msgid "Loading your library"
+msgstr "Loading your library"
+
+#: apps/web/src/shell/app-frame.tsx
+msgid "Main"
+msgstr "Main"
+
+#: packages/text/src/index.ts
+msgid "Mark as finished"
+msgstr "Mark as finished"
+
+#: packages/text/src/index.ts
+msgid "Mark as unfinished"
+msgstr "Mark as unfinished"
+
+#: packages/text/src/index.ts
+msgid "Marked as finished"
+msgstr "Marked as finished"
+
+#: packages/text/src/index.ts
+msgid "Marked as unfinished"
+msgstr "Marked as unfinished"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/search/search-screen.tsx
+#: apps/web/src/library/library-page.tsx
+#: apps/web/src/search/search-page.tsx
+msgid "Medium"
+msgstr "Medium"
+
+#: apps/web/src/library/track-table.tsx
+msgid "More"
+msgstr "More"
+
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+msgid "More Episodes"
+msgstr "More Episodes"
+
+#: apps/android/src/components/menu.tsx
+#: apps/web/src/components/with-menu.tsx
+msgid "More for {name}"
+msgstr "More for {name}"
+
+#: apps/web/src/library/track-table.tsx
+msgid "More for {title}"
+msgstr "More for {title}"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Move down"
+msgstr "Move down"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Move up"
+msgstr "Move up"
+
+#. placeholder {0}: index + 1
+#. placeholder {0}: moved.success + 1
+#. placeholder {1}: order.length
+#. placeholder {1}: tracks.length
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Moved to {0} of {1}"
+msgstr "Moved to {0} of {1}"
+
 #: packages/text/src/index.ts
 msgid "Music"
 msgstr "Music"
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Music libraries"
+msgstr "Music libraries"
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Name"
+msgstr "Name"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
+msgid "Navidrome"
+msgstr "Navidrome"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Navidrome and your other devices show who played last by this name. Give each device its own."
+msgstr "Navidrome and your other devices show who played last by this name. Give each device its own."
+
+#: packages/text/src/index.ts
+msgid "Navidrome rejected the sign-in. Check your API key or username and password."
+msgstr "Navidrome rejected the sign-in. Check your API key or username and password."
+
+#: apps/android/src/library/shows.tsx
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/library/shows-view.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "New Episodes"
+msgstr "New Episodes"
+
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/player/player-controls.tsx
+msgid "Next"
+msgstr "Next"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Next Chapter"
+msgstr "Next Chapter"
+
+#: packages/text/src/index.ts
+msgid "Next Episode"
+msgstr "Next Episode"
+
+#. placeholder {0}: series.title
+#: packages/text/src/index.ts
+msgid "Next in {0}"
+msgstr "Next in {0}"
+
+#: packages/text/src/index.ts
+msgid "No app on this device could open the link."
+msgstr "No app on this device could open the link."
+
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "No bookmarks yet."
+msgstr "No bookmarks yet."
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "No Episodes in Up Next."
+msgstr "No Episodes in Up Next."
+
+#: apps/android/src/library/favourites.tsx
+#: apps/web/src/library/favourites-view.tsx
+msgid "No favourite albums yet."
+msgstr "No favourite albums yet."
+
+#: apps/android/src/library/favourites.tsx
+#: apps/web/src/library/favourites-view.tsx
+msgid "No favourite artists yet."
+msgstr "No favourite artists yet."
+
+#: apps/android/src/library/favourites.tsx
+#: apps/web/src/library/favourites-view.tsx
+msgid "No favourite Tracks yet."
+msgstr "No favourite Tracks yet."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "No interface check passed before this."
+msgstr "No interface check passed before this."
+
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
+msgid "No new Episodes in the last 30 days."
+msgstr "No new Episodes in the last 30 days."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "No problems in the last 7 days."
+msgstr "No problems in the last 7 days."
+
+#: packages/text/src/index.ts
+msgid "No successful connection recorded yet."
+msgstr "No successful connection recorded yet."
+
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-page.tsx
+msgid "None of its Tracks are in your library."
+msgstr "None of its Tracks are in your library."
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "None of your albums has a genre."
+msgstr "None of your albums has a genre."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "None of your Books is in a series."
+msgstr "None of your Books is in a series."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "None of your Books names its author."
+msgstr "None of your Books names its author."
+
+#: apps/android/src/library/episode-notes.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/library/episode-notes.tsx
+#: apps/web/src/player/notes-panel.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Notes"
+msgstr "Notes"
+
+#: packages/text/src/index.ts
+msgid "Nothing found"
+msgstr "Nothing found"
+
+#: packages/text/src/index.ts
+msgid "Nothing found yet"
+msgstr "Nothing found yet"
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Nothing has been played yet."
+msgstr "Nothing has been played yet."
+
+#: apps/web/src/player/queue-list.tsx
+msgid "Nothing is in the Queue."
+msgstr "Nothing is in the Queue."
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/player/sleep-timer.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Off"
+msgstr "Off"
 
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "One place to listen to everything on your own servers."
 msgstr "One place to listen to everything on your own servers."
 
+#: apps/android/src/playback/offers.tsx
+#: apps/android/src/playback/player-bar.tsx
+#: apps/android/src/shell/listening-lines.tsx
+#: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/player/offers.tsx
+#: apps/web/src/shell/listening-lines.tsx
+msgid "Open the player"
+msgstr "Open the player"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Password"
+msgstr "Password"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/android/src/playback/player-controls.tsx
+#: apps/android/src/shell/listening-lines.tsx
+#: apps/web/src/player/core-development-page.tsx
+#: apps/web/src/player/player-controls.tsx
+#: apps/web/src/shell/listening-lines.tsx
+msgid "Pause"
+msgstr "Pause"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Paused"
+msgstr "Paused"
+
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Pick up again"
+msgstr "Pick up again"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/android/src/library/book-screen.tsx
+#: apps/android/src/library/episode-screen.tsx
+#: apps/android/src/library/play-buttons.tsx
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/library/play-buttons.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/player/core-development-page.tsx
+#: apps/web/src/player/player-controls.tsx
+msgid "Play"
+msgstr "Play"
+
+#: apps/android/src/library/episode-list.tsx
+#: apps/web/src/library/episode-list.tsx
+#: packages/text/src/index.ts
+msgid "Play {title}"
+msgstr "Play {title}"
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/add-to-queue-items.tsx
+#: apps/web/src/library/track-table.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Play next"
+msgstr "Play next"
+
+#: packages/text/src/index.ts
+msgid "Playback stopped, because several Tracks in a row can't be played."
+msgstr "Playback stopped, because several Tracks in a row can't be played."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Played"
+msgstr "Played"
+
+#: apps/web/src/player/bottom-bar.tsx
+#: apps/web/src/player/offers.tsx
+#: apps/web/src/player/player-page.tsx
+msgid "Player"
+msgstr "Player"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Playing"
+msgstr "Playing"
+
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-page.tsx
+#: packages/text/src/index.ts
+msgid "Playlist"
+msgstr "Playlist"
+
+#: apps/web/src/library/sort-select.tsx
+msgid "Playlist order"
+msgstr "Playlist order"
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/android/src/shell/home-sections.tsx
+#: apps/web/src/library/library-page.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Playlists"
+msgstr "Playlists"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Plays music at an even loudness. A change applies from the next Track."
+msgstr "Plays music at an even loudness. A change applies from the next Track."
+
+#: apps/android/src/library/use-add-to-queue.ts
+#: apps/web/src/library/add-to-queue-items.tsx
+msgid "Plays next"
+msgstr "Plays next"
+
 #: packages/text/src/index.ts
 msgid "Podcasts"
 msgstr "Podcasts"
+
+#: apps/android/src/playback/progress-line.tsx
+#: apps/web/src/player/progress-line.tsx
+msgid "Position"
+msgstr "Position"
+
+#: apps/android/src/playback/player-controls.tsx
+#: apps/web/src/player/player-controls.tsx
+msgid "Previous"
+msgstr "Previous"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Previous Chapter"
+msgstr "Previous Chapter"
+
+#: apps/android/src/playback/player-screen.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/player/queue-list.tsx
+#: apps/web/src/player/queue-panel.tsx
+#: packages/text/src/index.ts
+msgid "Queue"
+msgstr "Queue"
+
+#: packages/text/src/index.ts
+msgid "Queue replaced"
+msgstr "Queue replaced"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "Read by {readers}"
+msgstr "Read by {readers}"
+
+#: apps/android/src/settings/about-screen.tsx
+msgid "Read licence"
+msgstr "Read licence"
+
+#. placeholder {0}: index + 1
+#: apps/android/src/settings/about-screen.tsx
+msgid "Read licence {0}"
+msgstr "Read licence {0}"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Recent problems"
+msgstr "Recent problems"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/android/src/playback/recent-queues.tsx
+#: apps/web/src/player/queue-list.tsx
+#: apps/web/src/player/recent-queues.tsx
+msgid "Recent Queues"
+msgstr "Recent Queues"
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Recently added"
+msgstr "Recently added"
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Recently played"
+msgstr "Recently played"
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Recently published"
+msgstr "Recently published"
+
+#: packages/text/src/index.ts
+msgid "Reconnecting…"
+msgstr "Reconnecting…"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Reduce motion"
+msgstr "Reduce motion"
+
+#: apps/web/src/sources/refresh-button.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
+#: apps/android/src/shell/crashed-screen.tsx
+#: apps/web/src/shell/crashed-page.tsx
+msgid "Reload"
+msgstr "Reload"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Removed from the Queue"
+msgstr "Removed from the Queue"
+
+#: apps/android/src/library/up-next-list.tsx
+#: apps/web/src/library/up-next-list.tsx
+msgid "Removed from Up Next"
+msgstr "Removed from Up Next"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/android/src/playback/chapters-list.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+#: apps/web/src/player/chapters-list.tsx
+msgid "Rename bookmark"
+msgstr "Rename bookmark"
+
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat"
+msgstr "Repeat"
+
+#: apps/android/src/playback/extra-buttons.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat the Queue"
+msgstr "Repeat the Queue"
+
+#: apps/android/src/playback/extra-buttons.ts
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Repeat this Track"
+msgstr "Repeat this Track"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "ReplayGain"
+msgstr "ReplayGain"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Report a problem"
+msgstr "Report a problem"
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/play-buttons.tsx
+#: packages/text/src/index.ts
+msgid "Resume"
+msgstr "Resume"
+
+#: apps/android/src/library/episode-list.tsx
+#: apps/web/src/library/episode-list.tsx
+#: packages/text/src/index.ts
+msgid "Resume {title}"
+msgstr "Resume {title}"
+
+#: apps/android/src/playback/resume-from-device.tsx
+#: apps/web/src/player/resume-from-device.tsx
+msgid "Resume from this device"
+msgstr "Resume from this device"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Resuming Books and Episodes"
+msgstr "Resuming Books and Episodes"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Run interface checks"
+msgstr "Run interface checks"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Running interface checks…"
+msgstr "Running interface checks…"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+msgid "Save"
+msgstr "Save"
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "Save file"
+msgstr "Save file"
+
+#: packages/text/src/index.ts
+msgid "Saved bookmarks were damaged. Some unsent changes may have been lost."
+msgstr "Saved bookmarks were damaged. Some unsent changes may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved favourites were damaged. Some unsent changes may have been lost."
+msgstr "Saved favourites were damaged. Some unsent changes may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved playlists were damaged. Some unsent changes may have been lost."
+msgstr "Saved playlists were damaged. Some unsent changes may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved plays were damaged. Some unsent plays may have been lost."
+msgstr "Saved plays were damaged. Some unsent plays may have been lost."
+
+#: packages/text/src/index.ts
+msgid "Saved Up Next was damaged. Some unsent changes may have been lost."
+msgstr "Saved Up Next was damaged. Some unsent changes may have been lost."
+
+#: apps/android/src/search/search-screen.tsx
+#: apps/android/src/shell/bottom-bar.tsx
+#: apps/web/src/search/search-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Search"
+msgstr "Search"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Select"
+msgstr "Select"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Select {title}"
+msgstr "Select {title}"
+
+#: apps/web/src/library/track-table.tsx
+msgid "Selection"
+msgstr "Selection"
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/book-group-pages.tsx
+#: apps/web/src/library/books-view.tsx
+#: packages/text/src/index.ts
+msgid "Series"
+msgstr "Series"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Server address"
+msgstr "Server address"
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Set timer"
+msgstr "Set timer"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/android/src/shell/home-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+#: apps/web/src/shell/home-page.tsx
+msgid "Settings"
+msgstr "Settings"
+
+#: apps/android/src/settings/export-diagnostics.tsx
+msgid "Share file"
+msgstr "Share file"
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+#: packages/text/src/index.ts
+msgid "Show"
+msgstr "Show"
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Show libraries"
+msgstr "Show libraries"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Show more entries"
+msgstr "Show more entries"
+
+#: apps/android/src/settings/export-diagnostics.tsx
+msgid "Show more lines"
+msgstr "Show more lines"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Show more problems"
+msgstr "Show more problems"
+
+#: apps/android/src/library/shows.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/library/shows-view.tsx
+#: apps/web/src/settings/settings-page.tsx
+#: packages/text/src/index.ts
+msgid "Shows"
+msgstr "Shows"
+
+#: apps/android/src/library/play-buttons.tsx
+#: apps/android/src/library/playlist-grid.tsx
+#: apps/android/src/playback/queue-list.tsx
+#: apps/web/src/library/play-buttons.tsx
+#: apps/web/src/library/playlist-grid.tsx
+#: apps/web/src/player/queue-list.tsx
+msgid "Shuffle"
+msgstr "Shuffle"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Shuffle the Queue"
+msgstr "Shuffle the Queue"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Sign in again"
+msgstr "Sign in again"
+
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Sign in again to {name}"
+msgstr "Sign in again to {name}"
+
+#: packages/text/src/index.ts
+msgid "Sign in required."
+msgstr "Sign in required."
+
+#. placeholder {0}: notice.title
+#: packages/text/src/index.ts
+msgid "Signed in to {name} again. “{0}” can go on."
+msgstr "Signed in to {name} again. “{0}” can go on."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Skip back"
+msgstr "Skip back"
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Skip forward"
+msgstr "Skip forward"
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "Skip Track"
+msgstr "Skip Track"
+
+#. placeholder {0}: notice.title
+#: packages/text/src/index.ts
+msgid "Skipped “{0}”: the file can't be played"
+msgstr "Skipped “{0}”: the file can't be played"
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "Sleep timer"
+msgstr "Sleep timer"
+
+#: packages/text/src/index.ts
+msgid "Some covers couldn't be loaded."
+msgstr "Some covers couldn't be loaded."
+
+#: packages/text/src/index.ts
+msgid "Some Recent Queues could not be read on this device."
+msgstr "Some Recent Queues could not be read on this device."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played: the file is broken or not supported here."
+msgstr "Something couldn't be played: the file is broken or not supported here."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played: the server doesn't have the file."
+msgstr "Something couldn't be played: the server doesn't have the file."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played: the server rejected the sign-in."
+msgstr "Something couldn't be played: the server rejected the sign-in."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't be played."
+msgstr "Something couldn't be played."
+
+#: packages/text/src/index.ts
+msgid "Something couldn't go on, because the connection was lost."
+msgstr "Something couldn't go on, because the connection was lost."
+
+#: packages/text/src/index.ts
+msgid "Something from {name} couldn't be removed from this device."
+msgstr "Something from {name} couldn't be removed from this device."
+
+#: packages/text/src/index.ts
+msgid "Something that Soundfold had saved on this device was damaged."
+msgstr "Something that Soundfold had saved on this device was damaged."
+
+#: apps/android/src/shell/crashed-screen.tsx
+#: apps/web/src/shell/crashed-page.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#: packages/text/src/index.ts
+msgid "Something went wrong in Soundfold."
+msgstr "Something went wrong in Soundfold."
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Sort by"
+msgstr "Sort by"
+
+#: packages/text/src/index.ts
+msgid "Soundfold closed unexpectedly. It noticed when it was opened again."
+msgstr "Soundfold closed unexpectedly. It noticed when it was opened again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't reach {server}. Check the server address and your network connection."
+msgstr "Soundfold couldn't reach {server}. Check the server address and your network connection."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't reach Audiobookshelf to load the notes."
+msgstr "Soundfold couldn't reach Audiobookshelf to load the notes."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't read part of what your server sent."
+msgstr "Soundfold couldn't read part of what your server sent."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't remove everything from {name}. Try again."
+msgstr "Soundfold couldn't remove everything from {name}. Try again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't save the refreshed sign-in. Check device storage and try again."
+msgstr "Soundfold couldn't save the refreshed sign-in. Check device storage and try again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't save whether the Book or Episode is finished."
+msgstr "Soundfold couldn't save whether the Book or Episode is finished."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't save your sign-in. Check device storage and try again."
+msgstr "Soundfold couldn't save your sign-in. Check device storage and try again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't use its storage on this device."
+msgstr "Soundfold couldn't use its storage on this device."
+
+#: packages/text/src/index.ts
+msgid "Soundfold couldn't use this device's secure storage."
+msgstr "Soundfold couldn't use this device's secure storage."
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Soundfold is licensed under GPL-3.0-or-later."
+msgstr "Soundfold is licensed under GPL-3.0-or-later."
+
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "Soundfold is open in another tab"
+msgstr "Soundfold is open in another tab"
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Soundfold licence and exception"
+msgstr "Soundfold licence and exception"
+
+#: packages/text/src/index.ts
+msgid "Soundfold needs Audiobookshelf v3 or later. Update your server and try again."
+msgstr "Soundfold needs Audiobookshelf v3 or later. Update your server and try again."
+
+#: packages/text/src/index.ts
+msgid "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
+msgstr "Soundfold needs Navidrome 0.65.0 or later. Update your server and try again."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+#: apps/web/src/sources/source-settings.tsx
+msgid "Sources"
+msgstr "Sources"
+
+#: apps/android/src/playback/speed-select.tsx
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/player/speed-select.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Speed"
+msgstr "Speed"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Speed, {now}"
+msgstr "Speed, {now}"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "Technical entries"
+msgstr "Technical entries"
 
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "The address may be mistyped, or the page may have moved."
 msgstr "The address may be mistyped, or the page may have moved."
 
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
+msgstr "The App Store exception allows distribution through the Apple App Store if the other GPL terms are met. It excludes files borrowed under a copyleft licence."
+
+#: packages/text/src/index.ts
+msgid "The best {length} results"
+msgstr "The best {length} results"
+
+#: apps/android/src/playback/bookmark-editor.tsx
+#: apps/web/src/player/bookmark-editor.tsx
+#: packages/text/src/index.ts
+msgid "The bookmark change could not be saved on this device."
+msgstr "The bookmark change could not be saved on this device."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
+msgstr "The browser couldn't reach Audiobookshelf. Check the address, the server's certificate and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Audiobookshelf. Check whether the server is running, its address and HTTPS certificate, and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
+msgstr "The browser couldn't reach Audiobookshelf. Check whether the server is running, its address and HTTPS certificate, and local network permission. For a cross-origin connection, ask your administrator to add {browserOrigin} to allowedOrigins."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests."
+msgstr "The browser couldn't reach Navidrome. Check the address, the server's certificate, local network permission, and whether the server allows cross-origin requests."
+
+#: packages/text/src/index.ts
+msgid "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
+msgstr "The browser couldn't reach Navidrome. Check whether the server is running, its address and HTTPS certificate, local network permission, and whether cross-origin requests are allowed."
+
+#: packages/text/src/index.ts
+msgid "The browser didn't allow copying. Save the file instead."
+msgstr "The browser didn't allow copying. Save the file instead."
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "The development core could not start."
+msgstr "The development core could not start."
+
+#: packages/text/src/index.ts
+msgid "The diagnostics file couldn't be shared."
+msgstr "The diagnostics file couldn't be shared."
+
+#: packages/text/src/index.ts
+msgid "The favourite change could not be saved on this device."
+msgstr "The favourite change could not be saved on this device."
+
+#: packages/text/src/index.ts
+msgid "The notes couldn't be loaded."
+msgstr "The notes couldn't be loaded."
+
+#: packages/text/src/index.ts
+msgid "The play could not be saved on this device."
+msgstr "The play could not be saved on this device."
+
+#: apps/android/src/app/core-development.tsx
+#: apps/web/src/player/core-development-page.tsx
+msgid "The playback command failed."
+msgstr "The playback command failed."
+
+#: packages/text/src/index.ts
+msgid "The playlist change could not be saved on this device."
+msgstr "The playlist change could not be saved on this device."
+
+#: packages/text/src/index.ts
+msgid "The Queue has ended"
+msgstr "The Queue has ended"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "The record couldn't be cleared."
+msgstr "The record couldn't be cleared."
+
+#: packages/text/src/index.ts
+msgid "The server refused the connection. Check the address and the server's access settings."
+msgstr "The server refused the connection. Check the address and the server's access settings."
+
+#: packages/text/src/index.ts
+msgid "The sign-in to {name} couldn't be saved on this device."
+msgstr "The sign-in to {name} couldn't be saved on this device."
+
+#: apps/android/src/playback/sleep-timer.tsx
+#: apps/web/src/player/sleep-timer.tsx
+msgid "The sleep timer could not be changed."
+msgstr "The sleep timer could not be changed."
+
+#: packages/text/src/index.ts
+msgid "The Up Next change could not be saved on this device."
+msgstr "The Up Next change could not be saved on this device."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "There are no Books on your server yet."
+msgstr "There are no Books on your server yet."
+
+#: apps/android/src/library/books.tsx
+#: apps/web/src/library/books-view.tsx
+msgid "There are no collections on your server yet."
+msgstr "There are no collections on your server yet."
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "There are no entries."
+msgstr "There are no entries."
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "There are no playlists on your server yet."
+msgstr "There are no playlists on your server yet."
+
+#: apps/android/src/library/shows.tsx
+#: apps/web/src/library/shows-view.tsx
+msgid "There are no Shows on your server yet."
+msgstr "There are no Shows on your server yet."
+
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "There is no music on your server yet."
+msgstr "There is no music on your server yet."
+
 #: apps/android/src/shell/not-found-screen.tsx
 #: apps/web/src/shell/not-found-page.tsx
 msgid "There is no page here"
 msgstr "There is no page here"
 
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-page.tsx
+msgid "There is nothing in this playlist yet."
+msgstr "There is nothing in this playlist yet."
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Third-party licences"
+msgstr "Third-party licences"
+
+#: apps/android/src/library/album-screen.tsx
+#: apps/web/src/library/album-page.tsx
+msgid "This album isn't in your library."
+msgstr "This album isn't in your library."
+
+#: apps/android/src/library/group-screens.tsx
+#: apps/web/src/library/group-pages.tsx
+msgid "This artist isn't in your library."
+msgstr "This artist isn't in your library."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This author isn't in your library."
+msgstr "This author isn't in your library."
+
+#: apps/android/src/library/book-screen.tsx
+#: apps/web/src/library/book-page.tsx
+msgid "This Book isn't in your library."
+msgstr "This Book isn't in your library."
+
+#: apps/web/src/sources/source-settings.tsx
+msgid "This browser couldn't remember the server address and account name."
+msgstr "This browser couldn't remember the server address and account name."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This collection isn't in your library."
+msgstr "This collection isn't in your library."
+
+#: packages/text/src/index.ts
+msgid "This device didn't trust the certificate from {name}."
+msgstr "This device didn't trust the certificate from {name}."
+
+#: packages/text/src/index.ts
+msgid "This device doesn't trust the certificate from {name}. Showing your saved library."
+msgstr "This device doesn't trust the certificate from {name}. Showing your saved library."
+
+#: packages/text/src/index.ts
+msgid "This device doesn't trust the server's certificate, so the notes couldn't be loaded."
+msgstr "This device doesn't trust the server's certificate, so the notes couldn't be loaded."
+
+#: packages/text/src/index.ts
+msgid "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+msgstr "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
+
+#: packages/text/src/index.ts
+msgid "This device had no room left for what Soundfold saves."
+msgstr "This device had no room left for what Soundfold saves."
+
+#: packages/text/src/index.ts
+msgid "This device is offline, so the notes couldn't be loaded."
+msgstr "This device is offline, so the notes couldn't be loaded."
+
+#: packages/text/src/index.ts
+msgid "This device is offline."
+msgstr "This device is offline."
+
+#: packages/text/src/index.ts
+msgid "This device is offline. Connect to a network and try again."
+msgstr "This device is offline. Connect to a network and try again."
+
+#: packages/text/src/index.ts
+msgid "This device is offline. Showing your saved library from {name}."
+msgstr "This device is offline. Showing your saved library from {name}."
+
+#: packages/text/src/index.ts
+msgid "This device was offline, so {name} couldn't be reached."
+msgstr "This device was offline, so {name} couldn't be reached."
+
+#: packages/text/src/index.ts
+msgid "This device: {device}. Server: {server}."
+msgstr "This device: {device}. Server: {server}."
+
+#: packages/text/src/index.ts
+msgid "This device: {device}. Server: finished."
+msgstr "This device: {device}. Server: finished."
+
+#: packages/text/src/index.ts
+msgid "This device: finished. Server: {server}."
+msgstr "This device: finished. Server: {server}."
+
+#: apps/android/src/library/episode-notes.tsx
+#: apps/web/src/library/episode-notes.tsx
+msgid "This Episode has no notes."
+msgstr "This Episode has no notes."
+
+#: apps/android/src/library/episode-screen.tsx
+#: apps/web/src/library/episode-page.tsx
+msgid "This Episode isn't in your library."
+msgstr "This Episode isn't in your library."
+
+#: apps/android/src/library/group-screens.tsx
+#: apps/web/src/library/group-pages.tsx
+msgid "This genre isn't in your library."
+msgstr "This genre isn't in your library."
+
+#: apps/android/src/settings/export-diagnostics.tsx
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "This is all that the file holds. Addresses, names and titles are left out."
+msgstr "This is all that the file holds. Addresses, names and titles are left out."
+
+#: apps/web/src/shell/crashed-page.tsx
+msgid "This page stopped working."
+msgstr "This page stopped working."
+
+#: apps/android/src/library/playlist-screen.tsx
+#: apps/web/src/library/playlist-page.tsx
+msgid "This playlist isn't in your library."
+msgstr "This playlist isn't in your library."
+
+#: packages/text/src/index.ts
+msgid "This removes your Audiobookshelf sign-in and saved library from this device, with your Places and speeds. Nothing on your server changes."
+msgstr "This removes your Audiobookshelf sign-in and saved library from this device, with your Places and speeds. Nothing on your server changes."
+
+#: packages/text/src/index.ts
+msgid "This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes."
+msgstr "This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes."
+
+#: apps/android/src/shell/crashed-screen.tsx
+msgid "This screen stopped working."
+msgstr "This screen stopped working."
+
+#: apps/android/src/library/book-group-screens.tsx
+#: apps/web/src/library/book-group-pages.tsx
+msgid "This series isn't in your library."
+msgstr "This series isn't in your library."
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "This Show isn't in your library."
+msgstr "This Show isn't in your library."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Time"
+msgstr "Time"
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Timed out after {TIME_LIMIT_SECONDS} seconds."
+msgstr "Timed out after {TIME_LIMIT_SECONDS} seconds."
+
+#: apps/android/src/app/core-checks.tsx
+msgid "Timed out during {step}."
+msgstr "Timed out during {step}."
+
+#: apps/web/src/library/track-table.tsx
+msgid "Title"
+msgstr "Title"
+
+#: packages/text/src/index.ts
+msgid "Today"
+msgstr "Today"
+
+#: packages/text/src/index.ts
+msgid "Track"
+msgstr "Track"
+
+#: apps/android/src/playback/recent-queues.tsx
+#: apps/web/src/player/recent-queues.tsx
+#: apps/web/src/shell/home-sections.tsx
+msgid "Track {position} of {trackCount}"
+msgstr "Track {position} of {trackCount}"
+
+#: apps/android/src/library/favourites.tsx
+#: apps/android/src/library/library-screen.tsx
+#: apps/web/src/library/favourites-view.tsx
+#: apps/web/src/library/library-page.tsx
+msgid "Tracks"
+msgstr "Tracks"
+
+#: apps/android/src/library/episode-notes.tsx
+#: apps/android/src/playback/player-controls.tsx
+#: apps/android/src/shell/listening-lines.tsx
+#: apps/android/src/sources/source-settings.tsx
+#: apps/web/src/library/episode-notes.tsx
+#: apps/web/src/player/player-controls.tsx
+#: apps/web/src/shell/listening-lines.tsx
+#: apps/web/src/sources/source-settings.tsx
+#: packages/text/src/index.ts
+msgid "Try again"
+msgstr "Try again"
+
+#: packages/text/src/index.ts
+msgid "Try again with {name}"
+msgstr "Try again with {name}"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Turn repeat off"
+msgstr "Turn repeat off"
+
+#: apps/android/src/playback/extra-buttons.ts
+msgid "Turn shuffle off"
+msgstr "Turn shuffle off"
+
+#: packages/text/src/index.ts
+msgid "Undo"
+msgstr "Undo"
+
+#: apps/android/src/library/unfinished-books.tsx
+#: apps/web/src/library/unfinished-books.tsx
+msgid "Unfinished Books"
+msgstr "Unfinished Books"
+
+#: apps/android/src/library/unfinished-episodes.tsx
+#: apps/web/src/library/unfinished-episodes.tsx
+msgid "Unfinished Episodes"
+msgstr "Unfinished Episodes"
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Unfinished only"
+msgstr "Unfinished only"
+
+#: apps/android/src/library/shows.tsx
+#: apps/android/src/library/up-next-list.tsx
+#: apps/android/src/playback/player-screen.tsx
+#: apps/web/src/library/shows-view.tsx
+#: apps/web/src/library/up-next-list.tsx
+#: apps/web/src/player/player-page.tsx
+#: apps/web/src/shell/app-frame.tsx
+msgid "Up Next"
+msgstr "Up Next"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Use a password"
+msgstr "Use a password"
+
+#: apps/web/src/sources/connect-page.tsx
+msgid "Use an HTTPS server address when Soundfold is hosted over HTTPS."
+msgstr "Use an HTTPS server address when Soundfold is hosted over HTTPS."
+
+#: packages/text/src/index.ts
+msgid "Use another {name} account?"
+msgstr "Use another {name} account?"
+
+#: packages/text/src/index.ts
+msgid "Use another account"
+msgstr "Use another account"
+
+#: apps/web/src/shell/open-elsewhere-page.tsx
+msgid "Use it here"
+msgstr "Use it here"
+
+#: apps/android/src/sources/connect-screen.tsx
+#: apps/web/src/sources/connect-page.tsx
+msgid "Username"
+msgstr "Username"
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "Version {version}"
+msgstr "Version {version}"
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/library-views.tsx
+msgid "View"
+msgstr "View"
+
+#: apps/android/src/settings/about-screen.tsx
+#: apps/web/src/settings/about-page.tsx
+msgid "View source code"
+msgstr "View source code"
+
+#: apps/web/src/player/volume.tsx
+msgid "Volume"
+msgstr "Volume"
+
 #: apps/android/src/shell/home-screen.tsx
 #: apps/web/src/shell/home-page.tsx
 msgid "Welcome to Soundfold"
 msgstr "Welcome to Soundfold"
+
+#: apps/android/src/search/search-screen.tsx
+#: apps/web/src/search/search-page.tsx
+msgid "What do you want to hear?"
+msgstr "What do you want to hear?"
+
+#: apps/android/src/library/library-screen.tsx
+msgid "What is on your servers will appear here."
+msgstr "What is on your servers will appear here."
+
+#: packages/text/src/index.ts
+msgid "What is saved on this device is from a newer version of Soundfold."
+msgstr "What is saved on this device is from a newer version of Soundfold."
+
+#: packages/text/src/index.ts
+msgid "What Soundfold saved on this device was damaged. Some Places or unsent changes may have been lost."
+msgstr "What Soundfold saved on this device was damaged. Some Places or unsent changes may have been lost."
+
+#: apps/web/src/settings/export-diagnostics.tsx
+msgid "What the file holds"
+msgstr "What the file holds"
+
+#: apps/android/src/settings/diagnostics-screen.tsx
+#: apps/web/src/settings/diagnostics-page.tsx
+msgid "What went wrong in the last 7 days. It stays on this device."
+msgstr "What went wrong in the last 7 days. It stays on this device."
+
+#: packages/text/src/index.ts
+msgid "Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost."
+msgstr "Where you were in your Books and Episodes was damaged on this device. Some Places may have been lost."
+
+#: apps/android/src/library/library-views.tsx
+#: apps/web/src/library/sort-select.tsx
+msgid "Year"
+msgstr "Year"
+
+#: packages/text/src/index.ts
+msgid "Yesterday"
+msgstr "Yesterday"
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "You finished every Episode."
+msgstr "You finished every Episode."
+
+#: packages/text/src/index.ts
+msgid "You moved to a bookmark"
+msgstr "You moved to a bookmark"
+
+#: packages/text/src/index.ts
+msgid "You moved to another Chapter"
+msgstr "You moved to another Chapter"
+
+#: packages/text/src/index.ts
+msgid "Your library is still loading. Search covers what has arrived so far."
+msgstr "Your library is still loading. Search covers what has arrived so far."
+
+#: apps/android/src/sources/server-libraries.tsx
+#: apps/web/src/sources/server-libraries.tsx
+msgid "Your library, Search and Home show the checked ones on this device. At least one stays checked."
+msgstr "Your library, Search and Home show the checked ones on this device. At least one stays checked."
+
+#: packages/text/src/index.ts
+msgid "Your server could not record the play."
+msgstr "Your server could not record the play."
+
+#: packages/text/src/index.ts
+msgid "Your server doesn't have this Episode any more."
+msgstr "Your server doesn't have this Episode any more."
+
+#: apps/android/src/library/show-screen.tsx
+#: apps/web/src/library/show-page.tsx
+msgid "Your server has no Episodes of this Show yet."
+msgstr "Your server has no Episodes of this Show yet."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the bookmark change."
+msgstr "Your server refused the bookmark change."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the favourite change."
+msgstr "Your server refused the favourite change."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the playlist change."
+msgstr "Your server refused the playlist change."
+
+#: packages/text/src/index.ts
+msgid "Your server refused the Up Next change."
+msgstr "Your server refused the Up Next change."
+
+#: apps/android/src/settings/settings-screen.tsx
+#: apps/web/src/settings/settings-page.tsx
+msgid "Your settings couldn't be saved. They last until you close Soundfold."
+msgstr "Your settings couldn't be saved. They last until you close Soundfold."

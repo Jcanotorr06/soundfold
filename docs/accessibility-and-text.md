@@ -23,23 +23,24 @@ Other screens should work too, but only these are tested each time. On TV, TalkB
 
 ## Design rules
 
-- **Contrast.** Main text is at least 4.5:1, and icons and focus outlines at least 3:1, on the worst spot of the cover-lit background. When the device asks for more contrast, including a Windows contrast theme, the background becomes plain.
-- **Motion.** Settings has **Reduce motion**: follow the device, which is the default, or always on. It stops the drifting background, the rippling line and color fades.
+- **Contrast.** Main text is at least 4.5:1, and icons and focus outlines at least 3:1, on the worst spot of a cover-lit background or an [item page's color](visual-design.md#item-pages). When the device asks for more contrast, including a Windows contrast theme, the background becomes plain. On Android that means the high-contrast text setting. The separate contrast level in Android 14 and later can't be read without Kotlin of our own, so it has no effect yet.
+- **Motion.** Settings has **Reduce motion**: follow the device, which is the default, or always on. It stops the drifting background, the rippling line, the turning ring and color fades.
 - **Naming the Medium.** Search, Pick up again and Just added say the Medium in words below the title, as in "Book · Jane Austen". Screen readers read the word and skip the small progress shape.
 - **Episodes not yet Fetched.** Dim only the artwork. The text keeps its contrast, and the Fetch button shows the difference.
-- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off.
-- **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows.
-- **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on.
+- **Large text.** Follow the device's text size with no upper limit. The cover shrinks first, then the screen scrolls. Titles wrap instead of being cut off, with two exceptions at the normal text size or a smaller one: the [collapsed player](screens.md#collapsed-player), and [lists, rows and Home on the phone](screens.md#long-names). Screen readers still read them whole, and the item's page, its menu or the open player shows them.
+- **Button size.** At least 48 dp on Android and 24 CSS pixels in the browser and on Windows. A button can be drawn smaller than the area that responds to a tap, as [**Sort by**](screens.md#library) and the pills are on Android.
+- **Notices.** A notice with a time limit stops counting while it has focus or the pointer is over it. On Android it stays until dismissed while a screen reader is on. A browser can't tell whether one is on. React Native doesn't report a mouse on Android, so only focus stops the count there.
 
 ### Screen readers
 
-- Announce only notices, errors and finished actions. Track changes and progress stay silent, so that nothing talks over the music.
+- Announce only notices, errors, finished actions and how much a search found. Track changes and progress stay silent, so that nothing talks over the music.
+- In the browser and on Windows, moving to another page puts focus on its heading, so that a screen reader says where the listener is. Ctrl+K puts it in the search box instead.
 - The progress line is a slider that reads as "12 minutes of 3 hours".
 - Lengths and positions are read in full, such as "1 hour 2 minutes" for "1:02:00".
 
 ### Keyboard
 
-Space plays and pauses, unless a button or text box that uses it has focus. Ctrl+K opens search. There are no single-letter shortcuts, because they clash with typing and with screen readers.
+Space plays and pauses, unless a button or text box that uses it has focus. In [the table of Tracks](screens.md#the-table-of-tracks) it selects, and [while there are offers](screens.md#when-playback-ends) it scrolls the page. Ctrl+K opens search, ready to type. In the browser and on Windows, F6 moves to the notice, so that its button can be reached before its time is up, however long the page is. When a notice goes while it has focus, focus returns to where it was. There are no single-letter shortcuts, because they clash with typing and with screen readers.
 
 ## Text
 
@@ -69,8 +70,8 @@ A language is added only when someone who reads it has checked it. The setting t
 
 - **Dates and clock.** Words are in the app's language, while date order and the 12 or 24-hour clock follow the device's region.
 - **Recent dates** read "Today" and "Yesterday", then "12 Mar". The year appears only when it isn't this one.
-- **Lengths** read "3 h 12 min", and positions "1:02:45".
-- **Sorting names** is covered under [Library data](library-data.md#sorting-names).
+- **Lengths** read "3 h 12 min", and positions "1:02:45". The length of a Track or a Chapter in a list is written like a position, "3:05".
+- **Sorting names** is covered under [Library data](library-data.md#names).
 - **Right-to-left layouts** aren't in v1. Write styles with "start" and "end" instead of "left" and "right", so that one can be added. Uniwind accepts both for margins, padding, position, borders, corners and text, and they swap sides in a right-to-left layout. Titles in Arabic or Hebrew must still display correctly inside the English layout.
 
 ## Checks

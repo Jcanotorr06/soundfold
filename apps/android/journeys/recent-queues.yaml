@@ -1,0 +1,100 @@
+appId: io.github.jcanotorr06.soundfold
+name: Brings back a replaced Queue with Undo, and from Recent Queues after a restart
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- assertNotVisible: Recent Queues
+# A Queue that is paused at its second Track.
+- scrollUntilVisible:
+    element: More for La Brújula 2
+    centerElement: true
+- tapOn: More for La Brújula 2
+- tapOn: Add to Queue
+- tapOn: Open the player
+- tapOn:
+    text: Next
+    childOf:
+      id: player
+- assertVisible:
+    text: The Départ 10
+    childOf:
+      id: player
+- assertVisible: ^Play$
+- scrollUntilVisible:
+    element: ^Queue$
+- tapOn: ^Queue$
+- scrollUntilVisible:
+    element: ^Repeat$
+    centerElement: true
+- assertNotVisible: Recent Queues
+- tapOn: ^Repeat$
+- assertVisible: Repeat the Queue
+- openLink: soundfold://library
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: ^Shuffle$
+    centerElement: true
+# Maestro would wait for the wave to hold still, and Undo is gone after 10 seconds.
+- tapOn:
+    text: ^Shuffle$
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Undo$
+    waitToSettleTimeoutMs: 500
+- assertNotVisible: Queue replaced
+# Paused at its Place, as it was.
+- assertVisible: The Départ 10, Les Étincelles
+- tapOn: Open the player
+- assertVisible: ^Play$
+- scrollUntilVisible:
+    element: ^Queue$
+- tapOn: ^Queue$
+- scrollUntilVisible:
+    element: Repeat the Queue
+    centerElement: true
+# The one that Undo took away is there too.
+- tapOn: Recent Queues
+- assertVisible: 1 Queue
+- assertVisible: The Départ .*, Les Étincelles, Track . of 2
+- takeScreenshot: queue-recent
+- stopApp
+- launchApp
+- tapOn: Library
+- assertVisible: Recent Queues
+- waitForAnimationToEnd
+- takeScreenshot: library-recent
+- tapOn: The Départ .*, Les Étincelles, Track . of 2
+# The other Queue is there now.
+- assertVisible: The Départ 10, Les Étincelles, Track 2 of 2
+- tapOn: Dismiss
+# It plays now. While the wave moves, Maestro takes any change on the screen for its tap having
+# worked, so it must not wait for the wave to hold still.
+- tapOn:
+    text: The Départ 10, Les Étincelles, Track 2 of 2
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: Open the player
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: ^Queue$
+- tapOn:
+    text: ^Queue$
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: Repeat the Queue
+    centerElement: true

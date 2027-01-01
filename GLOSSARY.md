@@ -27,7 +27,7 @@ The ordered **Tracks** that music is playing through. Only music has one.
 _Avoid_: Playlist, now playing, play queue
 
 **Recent Queue**:
-A **Queue** that another one replaced, kept with its **Place** so it can be brought back on the same device.
+A **Queue** that was **Dismissed** or that another one replaced, kept with its **Place** so it can be brought back on the same device.
 _Avoid_: History, previous queue
 
 **Instant mix**:

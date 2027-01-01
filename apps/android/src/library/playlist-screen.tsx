@@ -1,0 +1,108 @@
+import { plural } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { type PlaylistWithTracks, rowKeys } from "@soundfold/core";
+import { lengthText, spokenLength } from "@soundfold/text";
+import { useLocalSearchParams } from "expo-router";
+import { View } from "react-native";
+
+import { WithMenu } from "../components/menu.tsx";
+import { Text } from "../components/text.tsx";
+import { useCore } from "../playback/use-player.ts";
+import { useCommand } from "../use-command.ts";
+import { ItemHeader } from "./item-header.tsx";
+import { LoadingLine } from "./loading-line.tsx";
+import { MissingScreen } from "./missing-screen.tsx";
+import { PlayButtons } from "./play-buttons.tsx";
+import { TrackList } from "./track-list.tsx";
+import { useAddToPlaylist } from "./use-add-to-playlist.ts";
+import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useMusicLibrary } from "./use-music-library.ts";
+
+export function PlaylistScreen() {
+  const { t } = useLingui();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const playlist = useMusicLibrary((library) => library.playlist(id));
+  const isKnown = useMusicLibrary((library) => library.playlists("name") !== undefined);
+  if (playlist) return <ShownPlaylist playlist={playlist} />;
+  return (
+    <MissingScreen
+      heading={t`Playlist`}
+      intro={t`This playlist isn't in your library.`}
+      isKnown={isKnown === true}
+    />
+  );
+}
+
+function ShownPlaylist({
+  playlist: { id, title, owner, coverId, trackCount, tracks, durationSeconds },
+}: {
+  readonly playlist: PlaylistWithTracks;
+}) {
+  const { t } = useLingui();
+  const run = useCommand();
+  const core = useCore();
+  const addToQueue = useAddToQueue();
+  const addToPlaylist = useAddToPlaylist();
+  const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
+  const playFrom = (index: number) =>
+    core && void run(core.commands.player.playTracks(tracks, index));
+  const factsWith = (length: string) => [
+    plural(tracks.length, { one: "# Track", other: "# Tracks" }),
+    length,
+  ];
+  return (
+    <TrackList
+      tracks={tracks}
+      // The same Track can be in it more than once.
+      keys={rowKeys(tracks)}
+      onPlay={playFrom}
+      header={
+        <>
+          <ItemHeader
+            name={title}
+            coverId={coverId}
+            // It is made of the covers of several albums.
+            colorless
+            intro={owner === undefined ? undefined : t`By ${owner}`}
+            about={
+              tracks.length > 0 && (
+                <>
+                  <Text
+                    accessibilityLabel={factsWith(spokenLength(durationSeconds)).join(", ")}
+                    className="mt-2 text-body text-muted-foreground"
+                  >
+                    {factsWith(lengthText(durationSeconds)).join(" · ")}
+                  </Text>
+                  <View className="mt-6 flex-row flex-wrap items-center gap-2">
+                    <PlayButtons
+                      onPlay={() => playFrom(0)}
+                      onShuffle={() => core && void run(core.commands.player.playShuffled(tracks))}
+                    />
+                    <WithMenu
+                      name={title}
+                      items={() => [
+                        ...addToQueue(() => tracks),
+                        ...addToPlaylist(() => tracks, id),
+                      ]}
+                      className=""
+                    />
+                  </View>
+                </>
+              )
+            }
+          />
+          <View className="px-gutter">
+            <LoadingLine />
+            {tracks.length === 0 && isWhole && (
+              <Text className="text-title text-muted-foreground">
+                {trackCount === 0
+                  ? t`There is nothing in this playlist yet.`
+                  : t`None of its Tracks are in your library.`}
+              </Text>
+            )}
+          </View>
+        </>
+      }
+    />
+  );
+}

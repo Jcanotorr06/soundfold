@@ -1,0 +1,28 @@
+appId: io.github.jcanotorr06.soundfold
+name: Shows made-up notices one at a time
+---
+- clearState
+- openLink: soundfold://notices
+- tapOn: skip
+- assertVisible: Skipped “halogen”.*
+- takeScreenshot: failure
+- tapOn: replace
+- assertVisible: Queue replaced
+- assertNotVisible: Skipped “halogen”.*
+- tapOn: Undo
+- assertVisible: undone
+- assertNotVisible: Queue replaced
+
+# The failure that Undo covered comes back, on every screen.
+- tapOn: Library
+- assertVisible: Skipped “halogen”.*
+- tapOn: Dismiss
+- assertNotVisible: Skipped “halogen”.*
+
+# An Undo goes by itself.
+- openLink: soundfold://notices
+- tapOn: replace
+- assertVisible: Queue replaced
+- extendedWaitUntil:
+    notVisible: Queue replaced
+    timeout: 12000

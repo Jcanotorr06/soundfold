@@ -1,0 +1,15 @@
+<!--
+  Soundfold's icon. After changing it, run `pnpm icons`, which draws every form that the apps use.
+  Android's adaptive icon is 108 units wide. A launcher shows at most the middle 72, and always shows a
+  circle of 66, so keep the line inside that.
+  The script reads the ground and exactly three stroked paths, written as below and in this order:
+  what is left, what is played, and the Place.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" fill="#101923" />
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#6699EF" stroke-width="8.3" d="M59.2 38.3C68.8 38.3 69.7 64.4 77.5 64.4" />
+    <path stroke="#83DED0" stroke-width="8.3" d="M30.5 61.8C33.1 51.4 38.3 51.4 41 59.2S47 67.9 49.7 56.6C52.3 45.3 54 38.3 59.2 38.3" />
+    <path stroke="#EDF5F7" stroke-width="16.7" d="M59.2 38.3h0.01" />
+  </g>
+</svg>

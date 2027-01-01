@@ -3,7 +3,10 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
+import { strict as effectRules } from "@effect/tsgo/oxlint-presets";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+import config from "../vite.config.ts";
 
 // An update to a tool can silently turn a rule off. This breaks every rule in a copy of the repo and
 // checks that the real commands notice.
@@ -101,6 +104,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
   ],
 
   // Package boundaries
+  "apps/android/src/shell/imports-playback-library.ts": [
+    `import "react-native-audio-browser";`,
+    "soundfold(package-boundaries)",
+  ],
   "packages/design/src/undeclared.ts": [
     `export { value } from "@soundfold/core";`,
     "typescript(TS2307)",
@@ -301,9 +308,17 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `import { StyleSheet } from "react-native";\nexport const styles = StyleSheet.create({ row: { right: 0, textAlign: "left" } });`,
     ...Array.from({ length: 2 }, () => "soundfold(no-left-right)"),
   ],
+  "apps/android/src/unknown-color.tsx": [
+    `import { Text } from "react-native";\nconst color = "active:bg-red-500/50!";\nexport const Row = () => <Text testID="text-to-speech" className={\`text-body text-secondary-foreground border-bs-secondary border-continuous \${color}\`} />;`,
+    ...Array.from({ length: 2 }, () => "soundfold(no-unknown-android-color)"),
+  ],
   "apps/android/src/hermes.ts": [
     `export const sort = (names: ReadonlyArray<string>) => names.toSorted();\nexport const parts = () => new Intl.Segmenter("en");\nexport const hash = async (bytes: BufferSource) => crypto.subtle.digest("SHA-256", bytes);`,
     ...Array.from({ length: 3 }, () => "soundfold(no-hermes-unsupported-apis)"),
+  ],
+  "apps/android/src/style-word.tsx": [
+    `import { View } from "react-native";\nexport const Row = () => <View style="wide" />;`,
+    "react(style-prop-object)",
   ],
   "apps/android/src/optional-undefined.ts": [
     `export const place: { position?: number } = { position: undefined };`,
@@ -319,6 +334,8 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     `import { useEffect } from "react";\nexport function Row({ show, name }: { show: (name: string) => void; name: string }) { useEffect(() => { show(name); }, [show]); return null; }`,
     "react-hooks(exhaustive-deps)",
   ],
+
+  "tools/side-effect.ts": [`import "yaml";`, "import(no-unassigned-import)"],
 
   // Effect
   "packages/core/src/never-run.ts": [
@@ -362,6 +379,10 @@ const LINT: Record<string, readonly [code: string, ...rules: ReadonlyArray<strin
     "soundfold(no-exceptions)",
   ],
   "packages/core/src/date.ts": [`export const now = () => Date.now();`, "effecttsgo(global-date)"],
+  "packages/core/src/date-in-effect.ts": [
+    `import * as Effect from "effect/Effect";\nexport const now = Effect.gen(function* () { yield* Effect.void; return Date.now(); });`,
+    "effecttsgo(global-date-in-effect)",
+  ],
   "packages/core/src/timer.ts": [
     `export const later = () => setTimeout(() => {}, 1);`,
     "typescript(TS2304)",
@@ -421,6 +442,8 @@ function run(command: string, input = ""): Promise<Result> {
         resolve({ code: error === null ? 0 : 1, output: stdout + stderr });
       },
     );
+    // A quick command can be gone before this writes. What it printed still says how it went.
+    child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   });
 }
@@ -469,8 +492,25 @@ beforeAll(async () => {
   );
   await write("packages/sources/src/index.ts", "export const nobodyUsesThis = 1;\n");
   await write("message.txt", "Added a thing\n");
+  await write(
+    "apps/android/modules/planted/expo-module.config.json",
+    '{ "platforms": ["android"], "android": { "modules": ["planted.Planted"] } }\n',
+  );
+  // Expo overlooks a module without this file.
+  await write("apps/android/modules/planted/android/build.gradle", "\n");
+  await change(
+    "apps/android/src/styles.css",
+    "--color-secondary: var(--secondary);",
+    "--color-secondary: var(--secondary);\n  /*\n  --color-secondary-foreground: var(--foreground);\n  */",
+  );
+  await change("apps/android/src/tokens.css", "#edf5f7", "light-dark(white, black)");
   await change("AGENTS.md", "](docs/downloads.md) |", "](docs/downloads.md) | |");
-  await change("tools/package.json", '"yaml": "2.9.1"', '"yaml": "^2.9.1", "effect": "4.2.1"');
+  await change(
+    "tools/package.json",
+    '"yaml": "2.9.1"',
+    '"yaml": "^2.9.1", "@formatjs/intl-pluralrules": "7.2.2"',
+  );
+  await change("tools/package.json", '"effect": "catalog:"', '"effect": "4.2.1"');
 
   const commands: Record<string, () => Promise<Result>> = {
     format: () => run("pnpm exec effect-tsgo vp fmt --check"),
@@ -479,6 +519,7 @@ beforeAll(async () => {
     docs: () => run("pnpm --silent check:docs"),
     repo: () => run("pnpm --silent check:repo"),
     text: () => run("pnpm --silent check:text"),
+    bundle: () => run("pnpm --filter @soundfold/android bundle"),
     message: () => run("pnpm exec commitlint", "Added a thing"),
     scope: () => run("pnpm exec commitlint", "feat(player): add a thing"),
     fixup: () => run("pnpm exec commitlint", "fixup! feat: add a thing"),
@@ -491,7 +532,8 @@ beforeAll(async () => {
       results[name] = await start();
     }),
   );
-}, 120_000);
+  // About 90 seconds alone, and over two minutes beside an Android build.
+}, 300_000);
 
 // React Native alone is tens of thousands of files.
 afterAll(() => rm(copy, { recursive: true, force: true }), 120_000);
@@ -501,12 +543,16 @@ it("passes before anything is broken", () => {
   expect(results.goodMessage).toMatchObject({ code: 0 });
 });
 
+function lintDiagnostics() {
+  const { diagnostics } = JSON.parse(results.lint?.output ?? "") as {
+    diagnostics: Array<{ filename: string; code?: string; message: string }>;
+  };
+  return diagnostics;
+}
+
 describe("lint and types", () => {
   it.each(Object.entries(LINT))("%s", (file, [, ...rules]) => {
-    const { diagnostics } = JSON.parse(results.lint?.output ?? "") as {
-      diagnostics: Array<{ filename: string; code?: string; message: string }>;
-    };
-    const reported = diagnostics
+    const reported = lintDiagnostics()
       .filter(({ filename }) => filename.replaceAll("\\", "/").endsWith(file))
       .map(({ code, message }) => code ?? message);
     // Each rule as often as it is listed.
@@ -515,12 +561,46 @@ describe("lint and types", () => {
       reported.splice(reported.indexOf(rule), 1);
     }
   });
+
+  it("reports only missing colors in Android class strings", () => {
+    const reported = lintDiagnostics()
+      .filter(({ code }) => code === "soundfold(no-unknown-android-color)")
+      .map(({ message }) => message.split('"')[1]);
+    expect(reported).toHaveLength(2);
+    expect(reported).toEqual(
+      expect.arrayContaining(["active:bg-red-500/50!", "text-secondary-foreground"]),
+    );
+  });
+});
+
+it("has a case for each rule that vite.config.ts turns on", () => {
+  const { rules: everywhere = {}, overrides = [] } = config.lint ?? {};
+  // Effect's checker picks these, so they aren't ours to prove.
+  const preset = new Set(Object.keys(effectRules.rules ?? {}));
+  const chosen = Object.entries(everywhere).filter(([rule]) => !preset.has(rule));
+  const scopes = [
+    { files: ["**"], rules: Object.fromEntries(chosen) },
+    ...overrides.map(({ files, rules = {} }) => ({ files, rules })),
+  ];
+  const missing = scopes.flatMap(({ files, rules }) => {
+    const cases = new Set(
+      Object.entries(LINT)
+        .filter(([file]) => files.some((pattern) => path.matchesGlob(file, pattern)))
+        .flatMap(([, [, ...reported]]) => reported),
+    );
+    return Object.entries(rules)
+      .filter(([, setting]) => (Array.isArray(setting) ? setting[0] : setting) !== "off")
+      .map(([rule]) => rule.replace(/^([^/]+)\/(.+)$/u, "$1($2)"))
+      .filter((rule) => !cases.has(rule))
+      .map((rule) => `${files.join(", ")}: ${rule}`);
+  });
+  expect(missing).toEqual([]);
 });
 
 it.each([
   ["format", "unformatted.ts"],
   ["unused", "packages/design/src/unformatted.ts"],
-  ["unused", "effect  tools/package.json"],
+  ["unused", "@formatjs/intl-pluralrules  tools/package.json"],
   ["unused", "nobodyUsesThis"],
   ["docs", "docs/no-row.md has no row"],
   ["docs", "links to gone.md, which doesn't exist"],
@@ -536,6 +616,10 @@ it.each([
   ["repo", "apps/web/src/color.css: use a theme color"],
   ["repo", "apps/web/src/dark.css: replace dark: classes"],
   ["repo", "apps/web/src/components/ui/not-shown.tsx: show it in"],
+  ["repo", "planted adds native code"],
+  ["repo", "apps/android/src/tokens.css doesn't match"],
+  ["lint", "Only the Android playback folder may import react-native-audio-browser."],
+  ["bundle", "Uniwind couldn't read a style"],
   ["text", "out-of-sync"],
   ["message", "type may not be empty"],
   ["scope", "scope must be one of"],

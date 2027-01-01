@@ -1,0 +1,9 @@
+appId: io.github.jcanotorr06.soundfold
+name: Runs the shared interface checks on the device
+---
+- clearState
+- openLink: soundfold://core-checks
+- tapOn: Run interface checks
+- extendedWaitUntil:
+    visible: 13 of 13 interface checks passed.
+    timeout: 120000

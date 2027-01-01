@@ -4,10 +4,22 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
+    "emulator:start": "node android-emulator.ts start",
+    "emulator:remove": "node android-emulator.ts remove",
+    "measure:android": "node measure-android-player.ts",
+    "measure:android-frames": "node measure-android-frames.ts",
     "test": "vp test run"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@expo/env": "2.6.0",
+    "@playwright/test": "catalog:",
+    "@soundfold/core": "workspace:*",
+    "@soundfold/design": "workspace:*",
+    "@soundfold/sources": "workspace:*",
+    "@soundfold/web": "workspace:*",
     "@types/node": "catalog:",
+    "effect": "catalog:",
     "github-slugger": "2.0.0",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-to-string": "4.0.0",

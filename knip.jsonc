@@ -6,16 +6,21 @@
       "ignoreDependencies": ["@effect/language-service"],
     },
     "apps/web": {
-      // component-sheet/index.html loads it.
-      "entry": ["src/component-sheet.tsx"],
+      // component-sheet/index.html, core-checks/index.html and cover-light/index.html load them.
+      "entry": [
+        "src/component-sheet.tsx",
+        "src/cover-light/page.tsx",
+        "src/storage/checks-page.tsx",
+      ],
       // shadcn adds a component with all its parts, and screens may use only some.
       "ignoreIssues": { "src/components/ui/**": ["exports"] },
     },
     "tools": {
       // Docker Compose runs these entry points inside the fixture containers.
       "entry": ["source-fixtures/generate-library.ts", "source-fixtures/ready.ts"],
-      // The fixture container supplies FFmpeg.
-      "ignoreBinaries": ["ffmpeg"],
+      // The fixture container supplies FFmpeg, the Android SDK has adb, docs/measuring.md says where to get
+      // scrcpy, apps/android has Expo's autolinking tool, and Windows supplies taskkill.
+      "ignoreBinaries": ["adb", "expo-modules-autolinking", "ffmpeg", "scrcpy", "taskkill.exe"],
     },
     "packages/*": { "includeEntryExports": true },
     "packages/text": {

@@ -11,6 +11,8 @@ Read every guide whose row matches the task, before you start it.
 | Create a branch, commit, open or merge a PR, close a ticket, or prepare a release or hotfix | [`docs/branching-and-releases.md`](docs/branching-and-releases.md) |
 | Write or review code, change a check or a Git hook, add or update a dependency, or copy or adapt code from another project | [`docs/code-rules.md`](docs/code-rules.md) |
 | Write or change a test, change what CI runs, or prepare a release | [`docs/testing.md`](docs/testing.md) |
+| Write, change or run a journey, or start an emulator | [`docs/journeys.md`](docs/journeys.md) |
+| Measure playback, loading or scrolling, or connect the phone | [`docs/measuring.md`](docs/measuring.md) |
 | Add or move code between apps and packages, change what the core offers or needs, or fill in the **Surfaces** section of a PR | [`docs/client-architecture.md`](docs/client-architecture.md) |
 | Change what plays next, how a Place, the Queue or Up Next is kept, resuming, the sleep timer, or how listening syncs between devices | [`docs/listening.md`](docs/listening.md) |
 | Read, store, refresh, search, sort or edit library data, playlists or favourites, or report a play | [`docs/library-data.md`](docs/library-data.md) |
@@ -20,6 +22,7 @@ Read every guide whose row matches the task, before you start it.
 | Add a Show, or bring in Episodes the server lacks | [`docs/subscribing-and-fetching.md`](docs/subscribing-and-fetching.md) |
 | Build or change home, the library, search, the player, a notice, or what a tap does | [`docs/screens.md`](docs/screens.md) |
 | Style anything, or change color, covers, progress lines, type or motion | [`docs/visual-design.md`](docs/visual-design.md) |
+| Use an agent to design or style a Soundfold interface | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Build or change a screen, a car or notification label, or any text, date or length a listener sees or hears | [`docs/accessibility-and-text.md`](docs/accessibility-and-text.md) |
 | Build or change a TV screen, or how focus or a remote key behaves | [`docs/tv-interface.md`](docs/tv-interface.md) |
 | Change what the car lists, plays by voice, or shows as a button or message | [`docs/android-auto.md`](docs/android-auto.md) |

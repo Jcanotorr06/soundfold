@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 
+import { navidromeFixtureKey } from "./navidrome-fixture-key.ts";
 import { trackCounts } from "./music-fixtures.ts";
 
 // Docker's service names are the only destinations for fixture setup.
@@ -12,6 +13,7 @@ const size = process.argv[2];
 assert(size === "small" || size === "large", "Expected small or large fixture library");
 const trackCount = trackCounts[size];
 const deadline = AbortSignal.timeout(size === "large" ? 300_000 : 90_000);
+const resetJourneyData = process.env.SOUNDFOLD_RESET_JOURNEY_DATA === "1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -27,7 +29,12 @@ function rows(value: unknown): Record<string, unknown>[] {
   return value.map(record);
 }
 
-function request(url: string, body?: object, headers: Record<string, string> = {}) {
+function request(
+  url: string,
+  body?: object,
+  headers: Record<string, string> = {},
+  method = "POST",
+) {
   const signal = AbortSignal.any([deadline, AbortSignal.timeout(5000)]);
   return fetch(
     url,
@@ -35,7 +42,7 @@ function request(url: string, body?: object, headers: Record<string, string> = {
       ? { headers, signal, redirect: "error" }
       : {
           headers: { ...headers, "Content-Type": "application/json" },
-          method: "POST",
+          method,
           body: JSON.stringify(body),
           signal,
           redirect: "error",
@@ -81,19 +88,114 @@ async function online(url: string) {
   });
 }
 
-async function subsonic(endpoint: string, params: Record<string, string> = {}) {
+async function subsonic(
+  endpoint: string,
+  params: Record<string, string> = {},
+  account = listener,
+  songIds: ReadonlyArray<string> = [],
+) {
   const query = new URLSearchParams({
-    u: listener.username,
-    p: listener.password,
+    u: account.username,
+    p: account.password,
     v: "1.16.1",
     c: "soundfold-fixtures",
     f: "json",
     ...params,
   });
+  for (const id of songIds) query.append("songId", id);
   const response = await json(
     await request(`${navidrome}/rest/${endpoint}.view?${query.toString()}`),
   );
   return record(response["subsonic-response"]);
+}
+
+async function prepareNavidromeKey() {
+  const tokenInfo = await request(
+    `${navidrome}/rest/tokenInfo?f=json&v=1.16.1&c=soundfold-fixtures&apiKey=${navidromeFixtureKey}`,
+  );
+  const response = record((await json(tokenInfo))["subsonic-response"]);
+  if (response.status === "ok") {
+    assert.equal(record(response.tokenInfo).username, listener.username);
+    return;
+  }
+  // The native admin routes are only used to prepare the disposable server, never by Soundfold.
+  const { token } = await json(await request(`${navidrome}/auth/login`, listener));
+  assert(typeof token === "string", "Navidrome fixture login did not return a token");
+  const created = await check(
+    await request(
+      `${navidrome}/api/player`,
+      { name: "Soundfold contract checks", apiKey: navidromeFixtureKey },
+      { "X-ND-Authorization": `Bearer ${token}` },
+    ),
+  );
+  await created.body?.cancel();
+}
+
+/** One playlist of the listener's own, a smart one, and one of somebody else's that is public. */
+async function preparePlaylists() {
+  const { song } = record(
+    (await subsonic("search3", { query: "", artistCount: "0", albumCount: "0", songCount: "3" }))
+      .searchResult3,
+  );
+  const songIds = rows(song).map(({ id }) => String(id));
+  const { playlist = [] } = record((await subsonic("getPlaylists")).playlists);
+  const playlists = rows(playlist);
+  const names = new Set(playlists.map(({ name }) => name));
+  const own = playlists.find(({ name }) => name === "Fixture Own");
+
+  if (own === undefined || resetJourneyData) {
+    const params: Record<string, string> = { name: "Fixture Own" };
+    if (own !== undefined) {
+      assert(typeof own.id === "string", "Fixture Own is missing a playlist ID");
+      params.playlistId = own.id;
+    }
+    const { status } = await subsonic("createPlaylist", params, listener, songIds);
+    assert.equal(status, "ok", "Navidrome did not set up the listener's playlist");
+  }
+  if (!names.has("Fixture Shared")) {
+    const { playlist: created } = await subsonic(
+      "createPlaylist",
+      { name: "Fixture Shared" },
+      admin,
+      songIds,
+    );
+    const playlistId = String(record(created).id);
+    const { status } = await subsonic("updatePlaylist", { playlistId, public: "true" }, admin);
+    assert.equal(status, "ok", "Navidrome did not make a playlist public");
+  }
+  if (!names.has("Fixture Smart")) {
+    const { token } = await json(await request(`${navidrome}/auth/login`, listener));
+    // Navidrome makes smart playlists only through its own app or a file.
+    const created = await check(
+      await request(
+        `${navidrome}/api/playlist`,
+        { name: "Fixture Smart", rules: { all: [{ gt: { duration: 0 } }], sort: "title" } },
+        { "X-ND-Authorization": `Bearer ${String(token)}` },
+      ),
+    );
+    await created.body?.cancel();
+  }
+}
+
+async function clearJourneyFavourites() {
+  const result = await subsonic("getStarred2");
+  assert.equal(result.status, "ok", "Navidrome did not list fixture favourites");
+  const starred = record(result.starred2);
+  await Promise.all(
+    (
+      [
+        ["song", "id"],
+        ["album", "albumId"],
+        ["artist", "artistId"],
+      ] as const
+    ).flatMap(([kind, parameter]) =>
+      rows(starred[kind] ?? []).map(async ({ id }) => {
+        assert(typeof id === "string", "Fixture favourite is missing an ID");
+        const { status } = await subsonic("unstar", { [parameter]: id });
+        assert.equal(status, "ok", "Navidrome did not clear a fixture favourite");
+      }),
+    ),
+  );
 }
 
 async function prepareNavidrome() {
@@ -123,6 +225,7 @@ async function prepareNavidrome() {
     await created.body?.cancel();
   }
   assert.equal((await subsonic("ping")).status, "ok", "Navidrome fixture account cannot sign in");
+  await prepareNavidromeKey();
   await until(`Navidrome to index ${trackCount} Tracks`, async () => {
     const status = await subsonic("getScanStatus");
     assert.equal(status.status, "ok", "Navidrome getScanStatus failed");
@@ -135,6 +238,8 @@ async function prepareNavidrome() {
       .searchResult3,
   );
   assert(rows(search.song).length > 0, "Navidrome fixture account cannot read Tracks");
+  await preparePlaylists();
+  if (resetJourneyData) await clearJourneyFavourites();
   console.log(`Navidrome is ready with ${trackCount} Tracks`);
 }
 
@@ -144,6 +249,9 @@ async function bookshelfLogin(credentials: typeof admin) {
   assert(typeof accessToken === "string", "Audiobookshelf login did not return an access token");
   return { Authorization: `Bearer ${accessToken}` };
 }
+
+const media = (items: ReadonlyArray<Record<string, unknown>>) =>
+  items.map((item) => record(item.media));
 
 async function prepareAudiobookshelf() {
   await online(`${audiobookshelf}/status`);
@@ -190,17 +298,144 @@ async function prepareAudiobookshelf() {
         return result.total === count;
       });
     }
-    return rows(result.results).map((item) => record(item.media));
+    return { id: library.id, items: rows(result.results) };
   }
-  const books = await prepareLibrary("Fixture Books", "book", "books", 3);
+  const first = await prepareLibrary("Fixture Books", "book", "books", 3);
+  const books = media(first.items);
   assert.deepEqual(
     new Set(books.map((book) => book.numAudioFiles)),
     new Set([0, 1, 2]),
     "Audiobookshelf should index an ebook, a single-file Book and a two-file Book",
   );
-  const shows = await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1);
-  assert.equal(shows[0]?.numEpisodes, 2, "Audiobookshelf should index both Episodes");
-  console.log("Audiobookshelf is ready with 2 Books, 1 ebook and 1 Show");
+  const more = await prepareLibrary("Fixture More Books", "book", "more-books", 5);
+  const idOf = (library: typeof more, title: string) => {
+    const found = library.items.find((item) => record(record(item.media).metadata).title === title);
+    assert(typeof found?.id === "string", `Audiobookshelf should have ${title}`);
+    return found.id;
+  };
+
+  // Against the order of their names, so that a collection shows its own.
+  const { results: collections } = await json(
+    await request(`${api}/libraries/${more.id}/collections`, undefined, headers),
+  );
+  if (rows(collections).length === 0) {
+    const collection = {
+      libraryId: more.id,
+      name: "Fixture Collection",
+      books: [idOf(more, "Night Tide"), idOf(more, "A Quiet Room")],
+    };
+    const created = await check(await request(`${api}/collections`, collection, headers));
+    await created.body?.cancel();
+  }
+
+  const signal = await prepareLibrary("Fixture Shows", "podcast", "podcasts", 1);
+  const tide = await prepareLibrary("Fixture More Shows", "podcast", "more-podcasts", 1);
+  const { episodes } = record(
+    (await json(await request(`${api}/items/${idOf(signal, "The Signal 2")}`, undefined, headers)))
+      .media,
+  );
+  const latest = rows(episodes).find(({ title }) => title === "Épisode 10");
+  assert.equal(rows(episodes).length, 2, "Audiobookshelf should index both Episodes");
+  assert(typeof latest?.id === "string", "Audiobookshelf should have Épisode 10");
+  const published = await check(
+    await request(
+      `${api}/podcasts/${idOf(signal, "The Signal 2")}/episode/${latest.id}`,
+      {
+        publishedAt: Date.now() - 24 * 60 * 60 * 1000,
+        description:
+          '<p>Ana meets <b>Ben Ode</b>. See <a href="https://example.com/tides">the tides</a>.</p><ul><li>High water</li><li>Low water</li></ul>',
+      },
+      headers,
+      "PATCH",
+    ),
+  );
+  await published.body?.cancel();
+
+  if (resetJourneyData) {
+    const { playlists } = await json(await request(`${api}/playlists`, undefined, listenerHeaders));
+    await Promise.all(
+      rows(playlists)
+        .filter(({ description }) => description === "Managed by Soundfold")
+        .map(async ({ id }) => {
+          assert(typeof id === "string");
+          const removed = await check(
+            await request(
+              `${api}/playlists/${encodeURIComponent(id)}`,
+              {},
+              listenerHeaders,
+              "DELETE",
+            ),
+          );
+          await removed.body?.cancel();
+        }),
+    );
+  }
+  const { mediaProgress } = await json(await request(`${api}/me`, undefined, listenerHeaders));
+  // Journeys play these. The next round and the tests need them as new as they were.
+  const played = new Set([
+    idOf(first, "A Long Séjour"),
+    idOf(more, "First Light"),
+    idOf(more, "Night Tide"),
+    ...rows(episodes).map(({ id }) => id),
+  ]);
+  for (const { id, libraryItemId, episodeId } of rows(mediaProgress)) {
+    if (!played.has(episodeId ?? libraryItemId)) continue;
+    // Without a body it would be a GET.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- There are five at most.
+    const removed = await request(
+      `${api}/me/progress/${String(id)}`,
+      {},
+      listenerHeaders,
+      "DELETE",
+    );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await (await check(removed)).body?.cancel();
+  }
+  const low = idOf(tide, "Low Tide");
+  const { media: lowTide } = await json(await request(`${api}/items/${low}`, undefined, headers));
+  const slackWater = rows(record(lowTide).episodes)[0]?.id;
+  assert(typeof slackWater === "string", "Audiobookshelf should have an Episode of Low Tide");
+  for (const { itemId, path, currentTime, duration } of [
+    { itemId: idOf(first, "The Atlas 2"), path: "", currentTime: 60, duration: 90 },
+    { itemId: low, path: `/${slackWater}`, currentTime: 5, duration: 20 },
+  ]) {
+    const kept = rows(mediaProgress).find(({ libraryItemId }) => libraryItemId === itemId);
+    if (kept && !resetJourneyData) continue;
+    const progressUrl = `${api}/me/progress/${itemId}${path}`;
+    if (kept?.isFinished === true) {
+      // Audiobookshelf resets currentTime when unfinishing, even if the PATCH supplies a position.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Reset this item's flag before seeding its Place.
+      const unfinished = await request(
+        progressUrl,
+        { isFinished: false },
+        listenerHeaders,
+        "PATCH",
+      ).then(check);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Release the response before the next write.
+      await unfinished.body?.cancel();
+    } else if (kept) {
+      // Audiobookshelf leaves out a save that changes nothing, and this has to count as played now.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
+      const moved = await request(
+        progressUrl,
+        { currentTime: currentTime - 1 },
+        listenerHeaders,
+        "PATCH",
+      ).then(check);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+      await moved.body?.cancel();
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The order decides which was played last.
+    const saved = await request(
+      progressUrl,
+      { currentTime, duration, progress: currentTime / duration, hideFromContinueListening: false },
+      listenerHeaders,
+      "PATCH",
+    );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- As above.
+    await (await check(saved)).body?.cancel();
+  }
+  console.log("Audiobookshelf is ready with 7 Books, 1 ebook and 2 Shows");
 }
 
 await Promise.all([prepareNavidrome(), prepareAudiobookshelf()]);

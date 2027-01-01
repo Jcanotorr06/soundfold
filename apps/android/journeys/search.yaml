@@ -1,0 +1,78 @@
+appId: io.github.jcanotorr06.soundfold
+name: Finds an artist, a Book and a Track with one search, and plays the Track with the rest of its album
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- openLink: soundfold://settings
+- runFlow: flows/connect-audiobookshelf.yaml
+- scrollUntilVisible:
+    element: "Audiobookshelf · fixture"
+    centerElement: true
+
+# Maestro types no accents, and none are needed.
+- openLink: soundfold://search
+- tapOn:
+    id: search-box
+- inputText: etincelles
+- hideKeyboard
+- scrollUntilVisible:
+    element: Les Étincelles, Artist · 5 albums
+- waitForAnimationToEnd
+- takeScreenshot: results
+- scrollUntilVisible:
+    element: La Brújula 10, Album · Les Étincelles
+- scrollUntilVisible:
+    element:
+      id: mediums
+    direction: UP
+    centerElement: true
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: mediums
+      TAB: Books
+- scrollUntilVisible:
+    element: Nothing found
+- tapOn: ^All$
+
+# Two letters changed places.
+- scrollUntilVisible:
+    element: Clear
+    direction: UP
+    centerElement: true
+- tapOn: Clear
+- inputText: atlsa 2
+- hideKeyboard
+- scrollUntilVisible:
+    element: The Atlas 2, Book · Ana Núñez
+    centerElement: true
+- tapOn: The Atlas 2, Book · Ana Núñez
+- scrollUntilVisible:
+    element: 2 minutes
+- back
+# The words and what they found are still there.
+- assertVisible: The Atlas 2, Book · Ana Núñez
+
+- scrollUntilVisible:
+    element: Clear
+    direction: UP
+    centerElement: true
+- tapOn: Clear
+- inputText: depart 2
+- hideKeyboard
+- scrollUntilVisible:
+    element: The Départ 2, Track · Les Étincelles
+    centerElement: true
+# Maestro would wait for the wave to hold still, and these Tracks are over by then.
+- tapOn:
+    text: The Départ 2, Track · Les Étincelles
+    index: 0
+    waitToSettleTimeoutMs: 500
+# The next Track of its album follows by itself.
+- extendedWaitUntil:
+    visible: The Départ 10, Les Étincelles
+    timeout: 15000
+- takeScreenshot: playing

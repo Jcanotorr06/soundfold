@@ -1,0 +1,19 @@
+appId: io.github.jcanotorr06.soundfold
+---
+# Taps TAB in the row whose ID is ROW, which scrolls sideways, so that the tab can be past its end.
+- repeat:
+    times: 5
+    while:
+      notVisible: ^${TAB}$
+    commands:
+      - swipe:
+          from:
+            id: ${ROW}
+          direction: LEFT
+# What plays can keep the screen moving.
+- tapOn:
+    text: ^${TAB}$
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    text: ^${TAB}$
+    selected: true

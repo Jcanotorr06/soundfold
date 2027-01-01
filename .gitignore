@@ -6,3 +6,4 @@ playwright-report
 test-results
 .expo
 apps/android/android
+apps/android/modules/*/android/build

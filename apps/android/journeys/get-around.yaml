@@ -1,0 +1,40 @@
+appId: io.github.jcanotorr06.soundfold
+name: Gets around with the bottom bar, links and the back button
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- assertVisible:
+    text: Library
+    selected: true
+- tapOn: Search
+- assertVisible: What do you want to hear?
+- back
+- assertVisible: Welcome to Soundfold
+
+- scrollUntilVisible:
+    element: Settings
+    centerElement: true
+- tapOn: Settings
+- assertVisible: Appearance
+- back
+# Home is where it was left, at its end.
+- assertVisible: Settings
+
+- openLink: soundfold://library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- openLink: soundfold://settings
+- assertVisible: Appearance
+# The topmost one, because Android can have a Home button of its own below it.
+- tapOn:
+    text: Home
+    index: 0
+- scrollUntilVisible:
+    element: Welcome to Soundfold
+    direction: UP

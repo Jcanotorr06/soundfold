@@ -3,5 +3,14 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "fast-png": "catalog:"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  }
 }

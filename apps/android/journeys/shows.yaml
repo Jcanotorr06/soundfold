@@ -1,0 +1,69 @@
+appId: io.github.jcanotorr06.soundfold
+name: Browses Shows and Episodes, reads an Episode's notes, and finds them there after a restart
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/start-with-audiobookshelf.yaml
+- tapOn: Library
+- tapOn: ^Shows$
+- extendedWaitUntil:
+    visible: Slack Water, Low Tide, 15 seconds left
+    timeout: 15000
+- takeScreenshot: shows
+- scrollUntilVisible:
+    element: Low Tide, Ben Ode
+    centerElement: true
+# By name without its article, and from the other of the server's libraries.
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: 2 Episodes
+- takeScreenshot: show
+- scrollUntilVisible:
+    element: Unfinished only
+    centerElement: true
+- tapOn: Unfinished only
+- assertVisible:
+    text: Unfinished only
+    checked: true
+- scrollUntilVisible:
+    element: Épisode 2, .*2019, 20 seconds
+    centerElement: true
+- back
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: New Episodes
+- scrollUntilVisible:
+    element: Sort by, Recently published
+- scrollUntilVisible:
+    element: Épisode 10, The Signal 2, Yesterday, 20 seconds
+    centerElement: true
+- takeScreenshot: new-episodes
+- assertNotVisible: Épisode 2, .*
+- tapOn: More for Épisode 10
+- assertVisible: Go to Show
+- back
+- tapOn: Épisode 10, The Signal 2, Yesterday, 20 seconds
+- scrollUntilVisible:
+    element: Ana meets Ben Ode. See the tides.
+- takeScreenshot: episode
+- scrollUntilVisible:
+    element: Low water
+# The Show's other Episode is below, and has no notes.
+- scrollUntilVisible:
+    element: Épisode 2, .*2019, 20 seconds
+    centerElement: true
+- tapOn: Épisode 2, .*2019, 20 seconds
+- scrollUntilVisible:
+    element: This Episode has no notes.
+- stopApp
+- launchApp
+- tapOn: Library
+- extendedWaitUntil:
+    visible: Slack Water, Low Tide, 15 seconds left
+    timeout: 5000

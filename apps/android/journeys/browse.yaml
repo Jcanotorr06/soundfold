@@ -1,0 +1,122 @@
+appId: io.github.jcanotorr06.soundfold
+name: Browses artists, genres and Tracks, and makes an artist a favourite
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: views
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Artists
+- scrollUntilVisible:
+    element: Sort by, Name
+    centerElement: true
+- tapOn: Sort by, Name
+- tapOn: Recently played
+- scrollUntilVisible:
+    element: Sort by, Recently played
+- scrollUntilVisible:
+    element: Les Étincelles, 5 albums
+    centerElement: true
+- takeScreenshot: artists
+- tapOn: Les Étincelles, 5 albums
+- scrollUntilVisible:
+    element: "Favourite: Les Étincelles"
+    centerElement: true
+- tapOn: "Favourite: Les Étincelles"
+- assertVisible:
+    text: "Favourite: Les Étincelles"
+    checked: true
+- takeScreenshot: artist
+- scrollUntilVisible:
+    element: More for La Brújula 2
+    centerElement: true
+- tapOn: More for La Brújula 2
+- assertVisible: Add to Queue
+# This is that artist's own page.
+- assertNotVisible: Go to artist
+- back
+- tapOn: La Brújula 2, Les Étincelles
+- assertVisible: 2011 · .*
+- back
+- back
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Genres
+- scrollUntilVisible:
+    element: Folk, 2 albums
+    centerElement: true
+- takeScreenshot: genres
+- scrollUntilVisible:
+    element: R&B, 1 album
+    centerElement: true
+- tapOn: R&B, 1 album
+- scrollUntilVisible:
+    element: The Échoes 2, Les Étincelles
+- takeScreenshot: genre
+- back
+# Tapping a Track queues the whole view.
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Tracks
+- scrollUntilVisible:
+    element: The Départ 2, Les Étincelles, 5 seconds
+    centerElement: true
+- takeScreenshot: tracks
+- tapOn: The Départ 2, Les Étincelles, 5 seconds
+# The Tracks are short, and the screen changes with each one.
+- tapOn:
+    text: Open the player
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: ^Pause$
+    childOf:
+      id: player
+    waitToSettleTimeoutMs: 500
+- scrollUntilVisible:
+    element: ^Queue$
+- tapOn: ^Queue$
+- scrollUntilVisible:
+    element: 10 Tracks
+    centerElement: true
+- back
+- tapOn: More for The Départ 2
+- takeScreenshot: track-menu
+- tapOn: Go to artist
+- scrollUntilVisible:
+    element: "Favourite: Les Étincelles"
+- back
+- runFlow: flows/go-to-views.yaml
+- runFlow:
+    file: flows/choose-tab.yaml
+    env:
+      ROW: views
+      TAB: Favourites
+- scrollUntilVisible:
+    element: No favourite Tracks yet.
+- takeScreenshot: favourites
+# The second one is the list of favourite artists.
+- tapOn:
+    text: Artists
+    index: 1
+- scrollUntilVisible:
+    element: Les Étincelles, 5 albums
+    centerElement: true
+- tapOn: "Favourite: Les Étincelles"
+- scrollUntilVisible:
+    element: No favourite artists yet.
+    direction: UP

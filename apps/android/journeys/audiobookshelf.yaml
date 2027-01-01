@@ -1,0 +1,56 @@
+﻿appId: io.github.jcanotorr06.soundfold
+name: Adds Audiobookshelf in Settings and keeps both Sources after a restart
+
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- assertVisible: Music
+- assertNotVisible: Audiobooks
+- assertNotVisible: Podcasts
+- assertNotVisible: Connect Audiobookshelf
+- openLink: soundfold://settings
+- runFlow: flows/connect-audiobookshelf.yaml
+- scrollUntilVisible:
+    element: "Audiobookshelf · fixture"
+    centerElement: true
+- assertVisible: http://localhost:14378
+- takeScreenshot: audiobookshelf-in-settings
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Library
+    timeout: 15000
+# The topmost one, because Android can have a Home button of its own below it.
+- tapOn:
+    text: Home
+    index: 0
+# What was played last on another device, and what the music server has.
+- extendedWaitUntil:
+    visible: Resume .*
+    timeout: 15000
+- scrollUntilVisible:
+    element: ^Just added$
+- takeScreenshot: both-sources
+- openLink: soundfold://settings
+- scrollUntilVisible:
+    element: "Navidrome · fixture"
+    centerElement: true
+- scrollUntilVisible:
+    element: "Audiobookshelf · fixture"
+    centerElement: true
+# The library reopens on the Medium last browsed.
+- tapOn: Library
+- assertVisible:
+    text: Music
+    selected: true
+- tapOn: Books
+- assertVisible:
+    text: Books
+    selected: true
+- stopApp
+- launchApp
+- tapOn: Library
+- assertVisible:
+    text: Books
+    selected: true

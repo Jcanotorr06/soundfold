@@ -3,7 +3,27 @@ import type { VariantProps } from "class-variance-authority";
 import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { Icon } from "#components/icon.tsx";
 import { Button, buttonVariants } from "#components/ui/button.tsx";
+import { Checkbox } from "#components/ui/checkbox.tsx";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "#components/ui/context-menu.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "#components/ui/dropdown-menu.tsx";
+import { NativeSelect, NativeSelectOption } from "#components/ui/native-select.tsx";
+import { RadioGroup, RadioGroupItem } from "#components/ui/radio-group.tsx";
+import { Slider } from "#components/ui/slider.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs.tsx";
 
 // Every component in every look, at /component-sheet/ in development. The journeys check it, and
 // it isn't part of the app. The records fail to compile when a variant or size is missing.
@@ -11,11 +31,7 @@ import { Button, buttonVariants } from "#components/ui/button.tsx";
 type Variant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 type Size = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
-const icon = (
-  <svg viewBox="0 0 24 24" fill="currentColor" data-icon="inline-start" aria-hidden>
-    <path d="M6 4l14 8-14 8z" />
-  </svg>
-);
+const icon = <Icon name="playFill" data-icon="inline-start" />;
 
 function ButtonsInEverySize({ variant }: { variant: Variant }) {
   const text = (size: Size) => (
@@ -58,15 +74,123 @@ const buttons: Record<Variant, ReactNode> = {
   outline: <ButtonsInEverySize key="outline" variant="outline" />,
   secondary: <ButtonsInEverySize key="secondary" variant="secondary" />,
   ghost: <ButtonsInEverySize key="ghost" variant="ghost" />,
+  toggle: <ButtonsInEverySize key="toggle" variant="toggle" />,
   destructive: <ButtonsInEverySize key="destructive" variant="destructive" />,
   link: <ButtonsInEverySize key="link" variant="link" />,
 };
+
+const radioStates = {
+  chosen: {},
+  other: {},
+  invalid: { "aria-invalid": true },
+  off: { disabled: true },
+};
+const radios = (
+  <RadioGroup aria-label={Object.keys(radioStates).join(" ")} defaultValue="chosen">
+    {Object.entries(radioStates).map(([name, state]) => (
+      <RadioGroupItem key={name} value={name} aria-label={name} {...state} />
+    ))}
+  </RadioGroup>
+);
+
+const checkboxStates = {
+  on: { defaultChecked: true },
+  empty: {},
+  offAndOn: { defaultChecked: true, disabled: true },
+  off: { disabled: true },
+};
+const checkboxes = (
+  <div className="flex gap-6">
+    {Object.entries(checkboxStates).map(([name, state]) => (
+      <Checkbox key={name} aria-label={name} {...state} />
+    ))}
+  </div>
+);
+
+const tabNames = ["active", "waiting"];
+const tabs = (["default", "underline"] as const).map((variant) => (
+  <Tabs key={variant} defaultValue="active">
+    <TabsList aria-label={variant} variant={variant}>
+      {tabNames.map((name) => (
+        <TabsTrigger key={name} value={name} variant={variant}>
+          {variant === "default" && <Icon name="musicNotes" className="size-5 shrink-0" />}
+          {name}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+    {tabNames.map((name) => (
+      <TabsContent key={name} value={name}>
+        {name}
+      </TabsContent>
+    ))}
+  </Tabs>
+));
+
+const selects = (["default", "sort"] as const).flatMap((variant) =>
+  [false, true].map((disabled) => {
+    const name = `${variant} ${disabled}`;
+    return (
+      <NativeSelect key={name} variant={variant} aria-label={name} disabled={disabled}>
+        <NativeSelectOption>{name}</NativeSelectOption>
+      </NativeSelect>
+    );
+  }),
+);
+
+const sliders = [false, true].map((disabled) => (
+  <Slider
+    key={String(disabled)}
+    aria-label={String(disabled)}
+    defaultValue={40}
+    disabled={disabled}
+    valueText={String}
+  />
+));
+
+const plainItems = ["one", "two"].map((name) => (
+  <DropdownMenuItem key={name}>{name}</DropdownMenuItem>
+));
+const menuItems = (
+  <>
+    {plainItems}
+    <DropdownMenuItem variant="destructive">{"delete"}</DropdownMenuItem>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>{"more"}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>{plainItems}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  </>
+);
+const menus = (
+  <>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={String(true)} />}>
+        {icon}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>{menuItems}</DropdownMenuContent>
+    </DropdownMenu>
+    <ContextMenu>
+      <ContextMenuTrigger>{icon}</ContextMenuTrigger>
+      <ContextMenuContent>{menuItems}</ContextMenuContent>
+    </ContextMenu>
+  </>
+);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("component-sheet/index.html has no #root.");
 
 createRoot(root).render(
   <StrictMode>
-    <div className="flex flex-col gap-4 p-6">{Object.values(buttons)}</div>
+    <div className="flex flex-col gap-4 p-6">
+      {Object.values(buttons)}
+      <Button variant="toggle" size="icon" aria-pressed aria-label={String(true)}>
+        {icon}
+      </Button>
+      {radios}
+      {checkboxes}
+      {tabs}
+      {selects}
+      {sliders}
+      {menus}
+    </div>
   </StrictMode>,
 );

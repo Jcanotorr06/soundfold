@@ -1,0 +1,79 @@
+appId: io.github.jcanotorr06.soundfold
+name: Plays an album to its end, and still has the Queue after a restart
+tags:
+  - real-player
+---
+- launchApp:
+    clearState: true
+- runFlow: flows/connect-navidrome.yaml
+- tapOn: Library
+- extendedWaitUntil:
+    visible: La Brújula 2, Les Étincelles
+    timeout: 15000
+- assertNotVisible: Open the player
+- scrollUntilVisible:
+    element: La Brújula 2, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 2, Les Étincelles
+- scrollUntilVisible:
+    element: ^Play$
+    centerElement: true
+# Maestro would wait for the wave to hold still, and these Tracks are over by then.
+- tapOn:
+    text: ^Play$
+    waitToSettleTimeoutMs: 500
+# It goes on to the last Track by itself, and stops at its end.
+- extendedWaitUntil:
+    visible: The Départ 10, Les Étincelles
+    timeout: 15000
+- takeScreenshot: album-playing
+# These two are only in the open player.
+- assertNotVisible: Previous
+- assertNotVisible: Position
+- tapOn: The Départ 10, Les Étincelles
+- assertVisible: Close the player
+- extendedWaitUntil:
+    visible: ^Play$
+    timeout: 15000
+- takeScreenshot: player
+# The Tracks are too short to pause in time. From the end, this is paused at the start of the first one.
+- tapOn: Previous
+- assertVisible:
+    text: The Départ 2
+    childOf:
+      id: player
+- assertVisible: ^Play$
+- stopApp
+- launchApp
+- assertVisible: ^The Départ 2$
+- tapOn: Open the player
+- assertVisible:
+    text: The Départ 2
+    childOf:
+      id: player
+- tapOn:
+    text: ^Play$
+    childOf:
+      id: player
+- extendedWaitUntil:
+    visible:
+      text: The Départ 10
+      childOf:
+        id: player
+    timeout: 15000
+- tapOn: Close the player
+- assertVisible: ^The Départ 10$
+# From one Track.
+- openLink: soundfold://library
+- scrollUntilVisible:
+    element: La Brújula 10, Les Étincelles
+    centerElement: true
+- tapOn: La Brújula 10, Les Étincelles
+- scrollUntilVisible:
+    element: 2, .*, . seconds
+    # Clear of the card, which floats over the list.
+    centerElement: true
+- tapOn: 2, .*, . seconds
+- assertVisible:
+    text: 2, .*, . seconds
+    selected: true

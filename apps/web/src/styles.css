@@ -1,31 +1,77 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource-variable/commissioner/wght.css";
 @import "@fontsource-variable/mona-sans/wdth.css";
+@import "./tokens.css";
 
-/* The neutral screen, as text on background. Values are OKLCH lightness, chroma and hue. */
-/* The names are shadcn's, which the components it adds expect. */
-:root {
-  color-scheme: light dark;
-  --background: light-dark(oklch(0.98 0 0), oklch(0.16 0 0));
-  --foreground: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.21 0 0));
+/* The colors are in tokens.css. These names are shadcn's, which the components it adds expect. A part of
+   the page with colors of its own needs them again, because they would keep the page's. */
+:root,
+[data-colors] {
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
-  --primary-hover: light-dark(oklch(0.34 0 0), oklch(0.84 0 0));
-  --primary-foreground: light-dark(oklch(0.98 0 0), oklch(0.16 0 0));
-  --secondary: light-dark(oklch(0.92 0 0), oklch(0.27 0 0));
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
-  --muted-foreground: light-dark(oklch(0.42 0 0), oklch(0.78 0 0));
   --accent: var(--secondary);
   --accent-foreground: var(--foreground);
-  --destructive: light-dark(oklch(0.48 0.19 27), oklch(0.78 0.13 22));
-  --border: light-dark(oklch(0.84 0 0), oklch(0.36 0 0));
-  --input: light-dark(oklch(0.62 0 0), oklch(0.54 0 0));
-  --ring: light-dark(oklch(0.2 0 0), oklch(0.96 0 0));
+  --ring: var(--link);
+}
+/* These melt when the cover changes. */
+[data-colors] {
+  transition: all 1s;
+}
+:root {
+  color-scheme: light dark;
+}
+/* Here and not on the element, because the build rewrites light-dark() for older browsers, and what it
+   writes follows only this file. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-colors] {
+    transition: none;
+  }
+}
+[data-reduce-motion] [data-colors] {
+  transition: none;
+}
+
+/* The color at the top of an item's page. It melts only if the browser knows that it is a color. */
+@property --fade {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+/* Tailwind's own follows only the device. Settings can ask for less motion too. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  :where([data-reduce-motion] *)& {
+    @slot;
+  }
+}
+
+@theme {
+  --animate-drift: drift 26s ease-in-out infinite alternate;
+  @keyframes drift {
+    to {
+      transform: scale(1.18) translate(5%, -4%) rotate(5deg);
+    }
+  }
+  --animate-ripple: ripple 3s linear infinite;
+  @keyframes ripple {
+    to {
+      transform: translateX(40px);
+    }
+  }
 }
 
 @theme inline {
@@ -46,20 +92,36 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: "Mona Sans Variable", system-ui, sans-serif;
-  --font-heading: var(--font-sans);
+  --color-cover-edge: var(--cover-edge);
+  --font-sans: "Commissioner Variable", system-ui, sans-serif;
+  --font-heading: "Mona Sans Variable", system-ui, sans-serif;
+}
+
+/* These add the typeface to the two sizes that headings use. Everything smaller keeps --font-sans. */
+@utility text-display {
+  font-family: var(--font-heading);
+  font-stretch: var(--font-width);
+}
+@utility text-heading {
+  font-family: var(--font-heading);
+  font-stretch: var(--font-width);
 }
 
 @layer base {
+  /* What gets focus scrolls clear of the navigation, and of a notice above the bottom bar. */
+  main * {
+    scroll-margin-block: calc(var(--covered-top, 0px) + 1rem)
+      calc(var(--covered-bottom, 0px) + 1rem);
+  }
   * {
     @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
-    font-stretch: 125%;
   }
 }
