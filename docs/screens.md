@@ -215,7 +215,7 @@ Settings is one short list that says how each server is doing and what is set no
 
 ### The Downloads page
 
-On Android phone only. It lists every unfinished Download, those of music first and then the oldest first, with its cover, title, kind and [state](failures-and-diagnostics.md#a-download-stalls), in the same words as the item's own page. A tap opens that page, and for a Track its album. Each has **Remove**, and one that has failed also has **Try again**. Something that has left the library is still listed, without its title, so that it can be removed.
+On Android phone only. It lists every unfinished Download, those of music first and then the oldest first, with its cover, title, kind and [state](failures-and-diagnostics.md#a-download-stalls), in the same words as the item's own page. A tap opens that page, and for a Track its album. The back button returns to the list. Each has **Remove**, and one that has failed also has **Try again**. Something that has left the library is still listed, without its title, so that it can be removed.
 
 ### The page of a server
 

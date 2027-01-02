@@ -55,6 +55,7 @@ name: Finds unfinished Downloads in Settings, removes one, and lets the other fi
     element: ^Remove Download$
     centerElement: true
 - back
+- assertVisible: La Brújula 10, Album · Les Étincelles, Waiting to Download
 - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: Nothing is unfinished\. .*
