@@ -2,6 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { type DownloadItem, mediumOfKind } from "@soundfold/core";
 import { kindText, namesText } from "@soundfold/text";
+import * as Result from "effect/Result";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
@@ -78,7 +79,7 @@ export function DownloadsScreen() {
   );
 }
 
-interface Found {
+interface LibraryDetails {
   readonly title: string;
   readonly coverId: string | undefined;
   /** Who made it, or its Show. */
@@ -87,7 +88,7 @@ interface Found {
 }
 
 /** What the library says of it. Nothing if it is no longer there, which can be why it failed. */
-function useFound({ kind, id }: DownloadItem): Found | undefined {
+function useLibraryDetails({ kind, id }: DownloadItem): LibraryDetails | undefined {
   const idOf = (wanted: DownloadItem["kind"]) => (kind === wanted ? id : "");
   const track = useLibrary("music", (library) => library.track(idOf("track")));
   const album = useLibrary("music", (library) => library.album(idOf("album"))?.album);
@@ -138,14 +139,16 @@ function DownloadRow({ item }: { readonly item: DownloadItem }) {
   const run = useCommand();
   const router = useRouter();
   const downloads = useDownloads();
-  const found = useFound(item);
+  const found = useLibraryDetails(item);
   const progress = useDownloadProgress(item);
   const words = useProgressWords(item);
   // It has just finished, and the list is about to leave it out.
   if (!downloads || !progress || words === undefined) return null;
   const title = found?.title ?? t`No longer in your library`;
   const remove = async () => {
-    await run(downloads.remove(item));
+    const result = await run(downloads.remove(item));
+    // Otherwise a notice says that it couldn't be saved.
+    if (!Result.isSuccess(result) || !result.success) return;
     // The row goes, and TalkBack's focus with it.
     AccessibilityInfo.announceForAccessibility(t`Removed the Download of ${title}`);
   };
@@ -181,36 +184,20 @@ function DownloadRow({ item }: { readonly item: DownloadItem }) {
       </Pressable>
       <View className="mt-2 flex-row flex-wrap gap-2">
         {isFailed && (
-          <RowButton
+          <Button
+            look="secondary"
             text={t`Try again`}
             spoken={t`Try again: ${title}`}
             onPress={() => void run(downloads.tryAgain(item))}
           />
         )}
-        <RowButton text={t`Remove`} spoken={t`Remove: ${title}`} onPress={() => void remove()} />
+        <Button
+          look="secondary"
+          text={t`Remove`}
+          spoken={t`Remove: ${title}`}
+          onPress={() => void remove()}
+        />
       </View>
     </View>
-  );
-}
-
-function RowButton({
-  text,
-  spoken,
-  onPress,
-}: {
-  readonly text: string;
-  /** Several rows have the same buttons. */
-  readonly spoken: string;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      className="min-h-12 justify-center rounded-full bg-secondary px-5 py-2 active:opacity-80"
-      onPress={onPress}
-    >
-      <Text className="text-body text-foreground">{text}</Text>
-    </Pressable>
   );
 }

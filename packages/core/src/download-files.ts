@@ -41,6 +41,17 @@ export type FileToKeep =
   | SpokenFile;
 
 export const nameOf = ({ kind, id }: DownloadItem) => `${kind}/${id}`;
+/** Gives the list from before for as long as it has the same items, so that a screen isn't drawn again. */
+export function keepingList() {
+  let kept: ReadonlyArray<DownloadItem> = [];
+  return (now: ReadonlyArray<DownloadItem>) => {
+    const isSame =
+      now.length === kept.length &&
+      now.every((item, at) => nameOf(item) === nameOf(kept[at] ?? item));
+    if (!isSame) kept = now.map(({ kind, id }) => ({ kind, id }));
+    return kept;
+  };
+}
 export const isSpokenFile = (file: FileToKeep): file is SpokenFile => file.item.kind !== "track";
 export const isSpokenDownload = (item: DownloadItem): item is SpokenItem =>
   item.kind === "book" || item.kind === "episode";

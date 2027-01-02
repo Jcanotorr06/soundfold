@@ -292,12 +292,11 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
   return { ...app, kill: Scope.close(scope, Exit.void) };
 });
 
-const noNetwork = () => Effect.fail(new DownloadFailure({ reason: "no-allowed-network" }));
-/** As for a reply of "200 OK" with an error document. */
-const noAudio = () => Effect.fail(new DownloadFailure({ reason: "unavailable" }));
-
 const fails = (reason: DownloadFailure["reason"]) => () =>
   Effect.fail(new DownloadFailure({ reason }));
+const noNetwork = fails("no-allowed-network");
+/** As for a reply of "200 OK" with an error document. */
+const noAudio = fails("unavailable");
 
 const open = Effect.gen(function* () {
   const device = yield* makeDevice;
@@ -1072,7 +1071,6 @@ it.effect("shows a rejected sign-in as that, and goes on after signing in again"
   Effect.gen(function* () {
     const { device, app } = yield* open;
     // Navidrome answers a rejected sign-in with a document, as it does for a broken file.
-    device.sourceProblem = undefined;
     device.attempts.push(
       ...Array.from(
         { length: 20 },
@@ -1128,7 +1126,7 @@ it.effect("gives one notice for an album whose Tracks are gone, and tries again 
   }),
 );
 
-it.effect("still knows after a restart what failed, and doesn't tell it again", () =>
+it.effect("still knows after a restart what failed, and tells it until that is dismissed", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     device.attempts.push(fails("missing"));
@@ -1137,6 +1135,13 @@ it.effect("still knows after a restart what failed, and doesn't tell it again", 
     expect(app.state("one")).toBe("failed");
     yield* app.kill;
     device.transfers.length = 0;
+    // The listener may not have seen it before Android ended the app.
+    const before = yield* openApp(device);
+    const { notice } = before.notices.state.getState();
+    expect(notice).toMatchObject({ type: "download-failed" });
+    yield* before.notices.dismiss(notice?.id ?? 0);
+    yield* before.kill;
+
     const later = yield* openApp(device);
     yield* settle;
     expect(later.downloads.progress(one)).toMatchObject({ state: "failed", isGone: true });
@@ -1175,6 +1180,56 @@ it.effect("takes the notice away with the Download", () =>
     expect(app.notices.state.getState().notice).toBeDefined();
     yield* app.remove("one");
     expect(app.notices.state.getState().notice).toBeUndefined();
+  }),
+);
+
+it.effect("gives one notice for a file that two Downloads need, until both are gone", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const notice = () => app.notices.state.getState().notice;
+    device.attempts.push(
+      (move) => Effect.andThen(Effect.sleep("1 second"), move),
+      fails("missing"),
+    );
+    yield* app.add("two");
+    yield* app.add("one");
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* TestClock.adjust("2 seconds");
+    expect(notice()).toMatchObject({ title: "The track one" });
+    yield* app.remove("one");
+    expect(notice()).toMatchObject({ title: "The album album" });
+    yield* app.notices.dismiss(notice()?.id ?? 0);
+    expect(notice()).toBeUndefined();
+    expect(app.downloads.progress(album)).toMatchObject({ state: "failed" });
+  }),
+);
+
+it.effect("fails one item that its Source can't look up, and goes on with the others", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const { resolveOriginals } = device.spoken;
+    Object.assign(device.spoken, {
+      resolveOriginals: (item: Parameters<typeof resolveOriginals>[0]) =>
+        item.kind === "book"
+          ? Effect.fail(new SourceFailure({ reason: "server-error" }))
+          : resolveOriginals(item),
+    });
+    const app = yield* openApp(device);
+    yield* app.downloads.addSpoken(tides);
+    yield* app.downloads.addSpoken(waves);
+    yield* TestClock.adjust("5 minutes");
+    expect(app.downloads.progress(episode)).toMatchObject({ state: "downloaded" });
+    expect(app.downloads.progress(book)).toMatchObject({ state: "failed" });
+  }),
+);
+
+it.effect("says that an album is retrying while only some of its Tracks were tried", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(fails("connection"), () => Effect.never);
+    yield* app.downloads.add(album, ["one", "two", "three"]);
+    yield* TestClock.adjust("5 seconds");
+    expect(app.downloads.progress(album)).toMatchObject({ state: "retrying" });
   }),
 );
 

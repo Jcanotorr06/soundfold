@@ -9,6 +9,7 @@ import {
   type FileToKeep,
   isSpokenDownload,
   isSpokenFile,
+  keepingList,
   trackKey,
 } from "./download-files.ts";
 import { type AudioCapabilities, canPlay } from "./player.ts";
@@ -108,13 +109,8 @@ export const startDownloads = Effect.fnUntraced(function* (
     from.spoken.connection,
     { ...device, storage: from.spoken.storage },
   );
-  let listed: ReadonlyArray<DownloadItem> = [];
-  const unfinished = () => {
-    const now = [...music.unfinished(), ...spoken.unfinished()];
-    if (now.length !== listed.length || now.some((item, index) => item !== listed[index]))
-      listed = now;
-    return listed;
-  };
+  const keepList = keepingList();
+  const unfinished = () => keepList([...music.unfinished(), ...spoken.unfinished()]);
   const sourceOf = (item: DownloadItem) => (isSpokenDownload(item) ? spoken : music);
 
   return {

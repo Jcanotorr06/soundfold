@@ -91,7 +91,7 @@ A **Downloads** page, opened from Settings and from the **Downloaded** filter, g
 - **An album, a playlist or a Book** has failed once nothing of it is left that could still arrive. What did arrive is kept, and **Try again** is only about the rest.
 - **What has failed stays so,** also after a restart, until the listener chooses **Try again** or Downloads something else that needs the same file. Opening the app doesn't try it again.
 
-A Download the listener started gives one notice if it fails or runs out of space. The one for a failure offers **Try again**. An album gives one for all its Tracks, and a file that several Downloads need gives one for all of them. An automatic one only shows its state.
+A Download the listener started gives one notice if it fails or runs out of space. The one for a failure offers **Try again**. An album gives one for all its Tracks, and a file that several Downloads need gives one for all of them. It comes back after a restart until it is dismissed, because a Download can fail while the app is closed. An automatic one only shows its state.
 
 ## Progress can't be verified
 
