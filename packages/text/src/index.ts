@@ -685,6 +685,8 @@ export function sourceRemoval(
   kind: SourceKind,
   { pendingEdits = 0, pendingPositions = 0 }: SourceStatus,
   isReplaced = false,
+  /** How many this device has, unfinished ones included. */
+  downloads = 0,
 ) {
   const name = sourceName(kind);
   return {
@@ -695,6 +697,13 @@ export function sourceRemoval(
       kind === "music"
         ? t`This removes your Navidrome sign-in and saved library from this device, with your Queue, its Place and your Recent Queues. Nothing on your server changes.`
         : t`This removes your Audiobookshelf sign-in and saved library from this device, with your Places and speeds. Nothing on your server changes.`,
+    downloads:
+      downloads > 0
+        ? plural(downloads, {
+            one: `Your Download from ${name} will be removed too.`,
+            other: `Your # Downloads from ${name} will be removed too.`,
+          })
+        : undefined,
     unsent: [
       ...(pendingEdits > 0
         ? [

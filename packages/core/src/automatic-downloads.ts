@@ -25,7 +25,7 @@ const isRecoverable = ({ recoverable }: ListeningState, id: string) =>
  * docs/downloads.md
  */
 export const startAutomaticDownloads = Effect.fnUntraced(function* (
-  { automatic, canKeep, subscribe }: RunningDownloads,
+  { automatic, canKeep, kept, subscribe }: RunningDownloads,
   {
     books,
     shows,
@@ -54,7 +54,7 @@ export const startAutomaticDownloads = Effect.fnUntraced(function* (
 
   /** Gives whether all of it could be saved. */
   const look = Effect.gen(function* () {
-    const owner = automatic.owner();
+    const owner = kept["books-and-shows"].owner();
     // Another account can have heard the same Episodes.
     if (!owner || !isOpenFor(owner)) return true;
     // Until then, the Places on this device aren't known.

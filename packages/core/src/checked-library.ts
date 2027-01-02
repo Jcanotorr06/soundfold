@@ -124,6 +124,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
         (id) => mainIds?.has(id) === true || unreadable.has(id),
       );
       emptied = found.emptied;
+      copy.compare(startedAt, unreadable);
       for (const [kind, ids] of seen) {
         const removed = kind.keepOnly(
           (id, item) => ids.has(id) || unreadable.has(id) || found.stays(item),
@@ -152,6 +153,12 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       listed[0].size() > 0 &&
       !unreadable.has(undefined) &&
       !unreadable.has(id),
+    /**
+     * The same for what was put on the device then. This also holds after a restart, and only says what
+     * the server itself has confirmed. Gives nothing while that isn't known.
+     */
+    isGoneFrom: (owner: SourceDetails, hasEmptyLibrary: () => boolean) =>
+      copy.isGoneFrom(owner, hasEmptyLibrary),
     /** Whether all that is stored for this account was loaded. */
     isOpenFor: (owner: SourceDetails) => openedFor !== undefined && isSameAccount(openedFor, owner),
     /** Says that something in it changed. Its lists can have been worked out again already. */

@@ -198,8 +198,25 @@ export const startPlaylists = Effect.fnUntraced(function* (
         ),
     );
 
+  /**
+   * Whether the server no longer has one that it doesn't list. A list can lack one that couldn't be read,
+   * so this asks for the playlist itself. Gives nothing if that isn't known.
+   */
+  const isGone = (playlistId: string) =>
+    Effect.gen(function* () {
+      const { source: owner } = connection.getState();
+      const { all } = state.getState();
+      if (!owner || !all) return undefined;
+      if (withId(all, playlistId)) return false;
+      const result = yield* Effect.result(source.readPlaylist(playlistId));
+      if (connection.getState().source !== owner) return undefined;
+      if (Result.isSuccess(result)) return false;
+      return result.failure.reason === "missing" ? true : undefined;
+    }).pipe(Effect.annotateLogs({ source: "music" }));
+
   return {
     add,
+    isGone,
     state: { getState: state.getState, subscribe: state.subscribe },
     setForeground: (visible: boolean) => {
       if (visible) isReturning = true;

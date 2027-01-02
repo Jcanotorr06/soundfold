@@ -8,6 +8,7 @@ import { DownloadFailure, type DownloaderService } from "./downloader.ts";
 import {
   type DownloadItem,
   type FileToKeep,
+  isOfSource,
   isSpokenDownload,
   isSpokenFile,
   keepingList,
@@ -32,7 +33,13 @@ import {
   SourceFailure,
   type SpokenItem,
 } from "./sources.ts";
-import { noStorage, type SourceKind, Storage, type StorageService } from "./storage.ts";
+import {
+  noStorage,
+  type SourceKind,
+  Storage,
+  StorageFailure,
+  type StorageService,
+} from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
 
 export type { DownloadItem } from "./download-files.ts";
@@ -163,6 +170,25 @@ const shareDownloader = Effect.fnUntraced(function* (
   };
 });
 
+/**
+ * Removes every file of a Source, whole or not, for when its data leaves the device. What a transfer under
+ * way still leaves goes once the account has gone.
+ */
+export const removeDownloadedFiles = (
+  { files, remove }: Pick<DownloaderService, "files" | "remove">,
+  kind: SourceKind,
+) =>
+  files.pipe(
+    Effect.flatMap((all) =>
+      Effect.forEach(
+        all.filter(({ key }) => isOfSource[kind](key)),
+        ({ key }) => remove(key),
+        { discard: true },
+      ),
+    ),
+    Effect.mapError(() => new StorageFailure({ reason: "unavailable" })),
+  );
+
 /** Keeps Tracks, Books and Episodes on the device. docs/downloads.md */
 export const startDownloads = Effect.fnUntraced(function* (
   from: {
@@ -207,6 +233,8 @@ export const startDownloads = Effect.fnUntraced(function* (
     from.spoken.connection,
     { ...device, storage: from.spoken.storage },
   );
+  const pick = ({ owner, all, keepOnly }: typeof music) => ({ owner, all, keepOnly });
+  const kept = { music: pick(music), "books-and-shows": pick(spoken) };
   const keepList = keepingList();
   const unfinished = () => keepList([...music.unfinished(), ...spoken.unfinished()]);
   const sourceOf = (item: DownloadItem) => (isSpokenDownload(item) ? spoken : music);
@@ -257,6 +285,10 @@ export const startDownloads = Effect.fnUntraced(function* (
     isAutomatic: (showId: string) => spoken.automatic.isOn(showId),
     /** Turned off, what is there by itself stays until it was heard. */
     setAutomatic: (showId: string, on: boolean) => spoken.automatic.set(showId, on),
+    /** How many Downloads a Source has, unfinished ones included. */
+    countOf: (kind: SourceKind) => kept[kind].all().length,
+    /** For `followGoneDownloads` and `startAutomaticDownloads`. */
+    kept,
     /** For `startAutomaticDownloads`. */
     automatic: spoken.automatic,
     addSpoken: (item: Book | Episode) =>

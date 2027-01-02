@@ -8,6 +8,13 @@ Downloads are on Android phone only in v1.
 - **A Book that has changed.** Its Download is kept with the number of files that it had. If the library's Book has other files by now, in number or by more than a second in length, it streams, because its Chapters and its Place would be wrong in the old ones.
 - **Playing one.** Whatever is Downloaded plays from its file, and the server isn't asked first. That also holds while the Source can't be reached or has rejected the sign-in.
 - **When the app is killed.** A Download is saved before its file is asked for, and forgotten before its file is removed. Only a file that has arrived whole counts as Downloaded. So at the next start, what is missing is moved again, half a file is carried on, and a file that no Download asks for is removed. Nothing is removed while the saved Downloads can't be read. If they are damaged or lost, the whole files say what was Downloaded, each as a Track, a Book or an Episode of its own, and as the listener's.
+- **Gone from the server.** Once the server [has confirmed](library-data.md#keeping-the-copy-up-to-date) that it no longer has something, its Download goes without a notice, after any playback of it ends.
+  - **An album or a playlist** loses only the Tracks that are gone.
+  - **An album that is gone while its Tracks are still there,** as after its tags changed, leaves each of them as a Download of its own. The server still has the audio.
+  - **A playlist that is gone** takes its Download with it, apart from Tracks that another one needs.
+  - **While the library copy is new,** as after a damaged one was rebuilt, it can't tell a Download that it never listed from one in a library whose disk is missing. Older Downloads that it lacks then stay for as long as one of the server's libraries is empty.
+  - **Hiding a library** removes nothing.
+- **A file that has disappeared** from the phone no longer counts as Downloaded, so it streams, and it is moved again. Soundfold notices when it is played, and when the app is opened or returned to.
 - **One after the other.** Files are moved one at a time, those of both Sources together. The notification counts them all.
 - **Files of an unknown size.** A server doesn't say how large a conversion gets. Its Download begins if there is any space left, and stops about a second after it goes over the limit. What arrived of it is then removed, and it waits until at least that much fits.
 - **Network.** Downloads [continue in the background](#in-the-background). Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.

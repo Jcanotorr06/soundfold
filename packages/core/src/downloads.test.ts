@@ -1145,6 +1145,90 @@ it.effect("keeps what is there when the whole database was lost", () =>
   }).pipe(Effect.scoped),
 );
 
+it.effect("leaves no file unseen when its record is damaged", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    yield* app.kill;
+    yield* device.arrive("track-three", 50);
+    for (const key of yield* device.storage.keys("downloads"))
+      yield* device.storage.write([{ area: "downloads", key, value: "{" }]);
+    const later = yield* openApp(device);
+    // What had arrived is there on its own, and the listener can remove it. Half a file is of no use.
+    const kept = ["book-0-2-tides", "book-1-2-tides", "track-one", "track-two"];
+    expect(yield* device.files).toEqual(kept);
+    for (const item of [
+      { kind: "track", id: "one" },
+      { kind: "track", id: "two" },
+      book,
+    ] as const) {
+      expect(later.downloads.progress(item)?.state).toBe("downloaded");
+      yield* later.downloads.remove(item);
+    }
+    expect(yield* device.files).toEqual([]);
+  }),
+);
+
+it.effect("streams what has disappeared from the phone, and moves it again", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.add("one");
+    yield* app.add("two");
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    device.network = undefined;
+
+    // Found when it is played.
+    yield* device.downloader.remove("track-one");
+    yield* app.core.commands.player.playTracks(tracks, 0);
+    yield* settle;
+    expect(app.played[0]).toBe("https://music.test/one");
+    expect([app.state("one"), app.state("two")]).toEqual(["waiting", "downloaded"]);
+    expect(app.downloads.downloadedIds("track")).toEqual(new Set(["two"]));
+
+    // Found when the app is opened again.
+    yield* device.downloader.remove("book-1-2-tides");
+    yield* app.downloads.setForeground(true);
+    yield* settle;
+    expect(app.downloads.progress(book)).toMatchObject({ finished: 1, total: 2, state: "waiting" });
+    expect(app.downloads.downloadedIds("book").size).toBe(0);
+
+    device.network = "wifi";
+    yield* device.tellRunning;
+    yield* settle;
+    expect(app.state("one")).toBe("downloaded");
+    expect(app.downloads.progress(book)?.state).toBe("downloaded");
+  }),
+);
+
+it.effect("keeps showing what is Downloaded while the phone can't say what it has", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.add("one");
+    yield* settle;
+    yield* app.kill;
+    const { downloader } = device;
+    let isBroken = false;
+    const orFail = <A>(work: Effect.Effect<A, DownloadFailure>) =>
+      Effect.suspend(() =>
+        isBroken ? Effect.fail(new DownloadFailure({ reason: "unavailable" })) : work,
+      );
+    device.downloader = {
+      ...downloader,
+      files: orFail(downloader.files),
+      bytesOf: (key) => orFail(downloader.bytesOf(key)),
+    };
+    const later = yield* openApp(device);
+    isBroken = true;
+    yield* later.downloads.setForeground(true);
+    yield* later.core.commands.player.playTracks(tracks, 0);
+    expect(later.state("one")).toBe("downloaded");
+    expect(later.played).toEqual(["file://track-one"]);
+  }),
+);
+
 it.effect("removes what another account left, without a record of its own", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;

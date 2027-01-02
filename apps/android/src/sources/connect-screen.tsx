@@ -17,6 +17,7 @@ import { CheckBox } from "../components/check-box.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { Text } from "../components/text.tsx";
+import { useDownloadCount } from "../downloads/use-downloads.ts";
 import { Screen } from "../shell/screen.tsx";
 import { useCommand } from "../use-command.ts";
 import { RemovalDialog } from "./removal-dialog.tsx";
@@ -101,6 +102,7 @@ function ConnectForm({
   const { t } = useLingui();
   const run = useCommand();
   const { state } = useSource(kind);
+  const downloads = useDownloadCount(kind);
   const [address, setAddress] = useState(remembered?.address ?? "");
   const [username, setUsername] = useState(remembered?.username ?? "");
   const [usePassword, setUsePassword] = useState(false);
@@ -255,7 +257,7 @@ function ConnectForm({
       </Pressable>
       {failure === "replacement-confirmation-required" && state && (
         <RemovalDialog
-          words={sourceRemoval(kind, state, true)}
+          words={sourceRemoval(kind, state, true, downloads)}
           confirm={() => void connect(remembered)}
           close={() => setFailure(undefined)}
         />

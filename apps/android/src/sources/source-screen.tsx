@@ -9,6 +9,7 @@ import { AccessibilityInfo, Pressable, View } from "react-native";
 import { CappedHeading } from "../components/capped-heading.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
+import { useDownloadCount } from "../downloads/use-downloads.ts";
 import {
   GroupHeading,
   Ruled,
@@ -40,6 +41,7 @@ export function SourceScreen({ kind }: { readonly kind: SourceKind }) {
   const { connection, state } = useSource(kind);
   const hasRoom = useHasRoomForIcons();
   const [removal, setRemoval] = useState<Removal>();
+  const downloads = useDownloadCount(kind);
   const account = accountOf(state);
   useLeave(state !== undefined && !account);
   if (!connection || !state || !account) return null;
@@ -47,7 +49,7 @@ export function SourceScreen({ kind }: { readonly kind: SourceKind }) {
   const name = sourceName(kind);
   const failure = state.reachability?.failure;
   const { message, reachedAt, waiting } = sourceSettingsStatus(kind, state);
-  const words = sourceRemoval(kind, state);
+  const words = sourceRemoval(kind, state, false, downloads);
   const disconnect = async () => {
     setRemoval("removing");
     const result = await run(connection.disconnect);
