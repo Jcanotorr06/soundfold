@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Random from "effect/Random";
 import * as TestClock from "effect/testing/TestClock";
 
 import { episodeOf, media, openDevice, pass, settle, shown } from "./pretend-devices.ts";
@@ -148,7 +149,7 @@ it.effect("the jump follows a shuffled Queue, also as it was changed since", () 
     yield* phone.move(4, 2);
     yield* phone.actOnNotice;
     expect(shown(phone)).toBe(`${order[4]} playing @0`);
-  }),
+  }).pipe(Random.withSeed("shuffled")),
 );
 
 it.effect("a phone that only believes it is offline goes on streaming", () =>
