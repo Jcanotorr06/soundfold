@@ -1,4 +1,5 @@
 import * as Cause from "effect/Cause";
+import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -61,6 +62,8 @@ type FileHere = Pick<PlaybackFile, "url" | "contentType" | "codec"> & {
   readonly durationSeconds?: number;
 };
 
+const FailureReason = Schema.Literals(["missing", "unavailable"]);
+
 /** A file that at least one Download needs. Whether it is on the device, only the files say. */
 interface Entry {
   readonly file: FileToKeep;
@@ -72,10 +75,16 @@ interface Entry {
   attempts: number;
   /** It isn't tried until the app or the Source comes back. */
   isSetAside: boolean;
+  /** Why it isn't tried until the listener asks for it. This is also saved, and outlasts the app. */
+  failure: typeof FailureReason.Type | undefined;
 }
 
-/** @public */
-export type DownloadState = "waiting" | "under-way" | "downloaded";
+/**
+ * docs/failures-and-diagnostics.md#a-download-stalls
+ *
+ * @public
+ */
+export type DownloadState = "waiting" | "under-way" | "retrying" | "failed" | "downloaded";
 
 interface DownloadsState {
   /** Every file that a Download needs, by its key. */
@@ -88,8 +97,12 @@ export interface DownloadProgress {
   readonly total: number;
   /** Of a Book or an Episode, because its files are few and large. */
   readonly percent?: number;
-  /** Of the same. Nothing has arrived yet, as far as this run of the app knows, and nothing is arriving. */
-  readonly isWaiting?: boolean;
+  /** The one of the whole Download. It has failed once nothing is left that could still arrive. */
+  readonly state: DownloadState;
+  /** What it waits for, if that isn't only its turn. */
+  readonly waitsFor?: "source" | "sign-in";
+  /** It has failed because the server no longer has the files. */
+  readonly isGone?: boolean;
 }
 
 const ASKED = { area: "settings", key: "downloads/asked" } as const;
@@ -104,21 +117,25 @@ const newEntry = (file: FileToKeep): Entry => ({
   percent: 0,
   attempts: 0,
   isSetAside: false,
+  failure: undefined,
 });
 
-/** Whether the Source is the problem, and not this file. */
-function isSourceAway(failure: SourceFailure | DownloadFailure | StorageFailure) {
-  return (
-    failure instanceof SourceFailure &&
-    !["missing", "refused", "invalid-reply"].includes(failure.reason)
-  );
-}
+/** The Source is the problem, and not a file. What is wrong with it has an entry in the record already. */
+class SourceAway extends Data.TaggedError("SourceAway")<{
+  readonly waitsFor: "source" | "sign-in";
+}> {}
+const awayFor = ({ reason }: SourceFailure) =>
+  new SourceAway({ waitsFor: reason === "sign-in-required" ? "sign-in" : "source" });
+const isAboutFile = ({ reason }: SourceFailure) =>
+  ["missing", "refused", "invalid-reply"].includes(reason);
 
 export type WorkOfSource = Pick<DownloadWork, "finished" | "total">;
 
 export interface DownloadsDevice {
   readonly tell?: (notice: Notice) => Effect.Effect<void>;
   readonly clearNotice?: (cause: NoticeCause) => Effect.Effect<void>;
+  /** What the library calls it, for a notice. */
+  readonly titleOf?: (item: DownloadItem) => string | undefined;
   /** Runs once, at the first Download on this device. The Download doesn't wait for it. */
   readonly askPermission?: Effect.Effect<void>;
 }
@@ -140,6 +157,8 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   kind: SourceKind,
   /** Looks up where the server has a file, just before it is moved. */
   resolve: (file: FileToKeep) => Effect.Effect<PlaybackFile, SourceFailure>,
+  /** What is wrong with the Source, if anything is. */
+  ask: Effect.Effect<SourceFailure | undefined>,
   downloader: Omit<DownloaderService, "keepRunning"> & {
     /** With as many finished as there are, this Source has nothing left. */
     readonly keepRunning: (kind: SourceKind, work: WorkOfSource) => Effect.Effect<void>;
@@ -165,6 +184,11 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       area: "downloads",
       key: JSON.stringify([records[kind], address, username, "file", key]),
     }) as const;
+  /** Which files have failed. Each is on its own for the same reason. */
+  const failuresOf = ({ address, username }: SourceDetails) =>
+    `${JSON.stringify([records[kind], address, username, "failed"]).slice(0, -1)},`;
+  const failureKeyFor = (owner: SourceDetails, key: string) =>
+    ({ area: "downloads", key: `${failuresOf(owner)}${JSON.stringify(key)}]` }) as const;
   const storage = yield* openStoredData().pipe(
     Effect.provideService(Storage, device.storage),
     Effect.orElseSucceed(() => noStorage),
@@ -176,7 +200,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const wakeUp = Effect.asVoid(Queue.offer(wake, undefined));
   const moving =
     yield* FiberHandle.make<
-      Result.Result<void, SourceFailure | DownloadFailure | StorageFailure>
+      Result.Result<void, SourceAway | SourceFailure | DownloadFailure | StorageFailure>
     >();
   /** Done once what was saved for the first account is known, or that there is none. */
   const opened = yield* Deferred.make<void>();
@@ -194,9 +218,18 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   let finished = 0;
   /** How long to leave a Source that is away. */
   let sourceWait = 1000;
+  /** What kept the last attempt from telling anything about its file. */
+  let stall: SourceAway["waitsFor"] | "network" | undefined;
+  /** The Downloads whose failure the listener was told about, by their names. */
+  const told = new Set<string>();
 
-  const stateOf = ({ url, file: { key } }: Entry): DownloadState =>
-    url ? "downloaded" : key === movingKey && hasArrived ? "under-way" : "waiting";
+  const waitsFor = () => (connection.getState().source ? stall : "sign-in");
+  const stateOf = ({ url, file: { key }, failure, attempts, isSetAside }: Entry): DownloadState => {
+    if (url) return "downloaded";
+    if (key === movingKey && hasArrived) return "under-way";
+    if (failure) return "failed";
+    return attempts > 0 && !isSetAside && !waitsFor() ? "retrying" : "waiting";
+  };
   /** What `progress` counted since the last change. */
   const counted = new Map<string, DownloadProgress>();
   const publish = () => {
@@ -205,6 +238,43 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       files: new Map(Array.from(open?.entries ?? [], ([key, entry]) => [key, stateOf(entry)])),
     });
   };
+
+  const entriesOf = (download: Download) =>
+    filesOf(download).flatMap(({ key }) => open?.entries.get(key) ?? []);
+  /** Where a Download stands as a whole. */
+  const wholeState = (
+    entries: ReadonlyArray<Entry>,
+  ): Pick<DownloadProgress, "state" | "waitsFor" | "isGone"> => {
+    const unfinished = entries.filter(({ url }) => !url);
+    const states = unfinished.map(stateOf);
+    if (states.length === 0) return { state: "downloaded" };
+    if (states.includes("under-way")) return { state: "under-way" };
+    if (states.every((state) => state === "failed"))
+      return { state: "failed", isGone: unfinished.every(({ failure }) => failure === "missing") };
+    if (states.every((state) => state === "failed" || state === "retrying"))
+      return { state: "retrying" };
+    const cause = waitsFor();
+    const isStalled = unfinished.some(({ failure, isSetAside }) => !failure && !isSetAside);
+    return {
+      state: "waiting",
+      ...(isStalled && cause !== undefined && cause !== "network" && { waitsFor: cause }),
+    };
+  };
+
+  /** Takes the notices away whose Download is gone or no longer a failure. */
+  const clearNotices = Effect.suspend(() =>
+    Effect.forEach(
+      Array.from(told).filter((name) => {
+        const download = open?.downloads.get(name);
+        return !download || wholeState(entriesOf(download)).state !== "failed";
+      }),
+      (name) => {
+        told.delete(name);
+        return device.clearNotice?.(`download:${name}`) ?? Effect.void;
+      },
+      { discard: true },
+    ),
+  );
 
   const save = (owner: SourceDetails, downloads: ReadonlyMap<string, Download>) =>
     storage.write([
@@ -226,7 +296,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const forget = (owner: SourceDetails, key: string) =>
     Effect.andThen(
       storage
-        .write([{ ...formatKeyFor(owner, key), value: undefined }])
+        .write([
+          { ...formatKeyFor(owner, key), value: undefined },
+          { ...failureKeyFor(owner, key), value: undefined },
+        ])
         .pipe(Effect.catch((error) => logProblem("download.remove", { error }))),
       removeFile(key),
     );
@@ -273,6 +346,21 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       const url = files.get(file.key);
       entries.set(file.key, { ...newEntry(file), ...(url && { url }) });
     }
+    const keptFailures = new Set(
+      (yield* storage.keys("downloads")).filter((key) => key.startsWith(failuresOf(owner))),
+    );
+    for (const [key, entry] of entries) {
+      const place = failureKeyFor(owner, key);
+      if (!keptFailures.delete(place.key) || entry.url) continue;
+      entry.failure = Option.getOrUndefined(
+        Schema.decodeUnknownOption(FailureReason)(yield* storage.read(place)),
+      );
+    }
+    // What is left of these belongs to no Download either.
+    if (keptFailures.size > 0)
+      yield* storage.write(
+        Array.from(keptFailures, (key) => ({ area: "downloads", key, value: undefined })),
+      );
     const leftOver = Array.from(files.keys()).filter((key) => !entries.has(key));
     return { now: { owner, downloads, entries }, leftOver };
   });
@@ -292,7 +380,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     return downloader.keepRunning(kind, done);
   });
   const pending = () =>
-    Array.from(open?.entries.values() ?? []).filter((entry) => !entry.url && !entry.isSetAside);
+    Array.from(open?.entries.values() ?? []).filter(
+      ({ url, isSetAside, failure }) => !url && !isSetAside && !failure,
+    );
   const keepRunning = Effect.suspend(() => {
     isKeptRunning = true;
     return downloader.keepRunning(kind, { finished, total: finished + pending().length });
@@ -300,12 +390,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   /** One attempt at one file. */
   const move = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
-    const { key, item } = entry.file;
+    const { key } = entry.file;
     const found = yield* resolve(entry.file).pipe(
-      Effect.tapError((error) =>
-        // Whatever else goes wrong with a Source has its own entry.
-        isSourceAway(error) ? Effect.void : logProblem("download.resolve", { error, item }),
-      ),
+      Effect.mapError((error) => (isAboutFile(error) ? error : awayFor(error))),
     );
     const { contentType, codec, durationSeconds } = found;
     yield* editing.withPermit(
@@ -327,15 +414,55 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       }),
     );
     entry.url = yield* downloader.transfer(key, found).pipe(
-      Effect.tapError((error) =>
-        // That is no problem, but how the listener wants it.
-        error.reason === "no-allowed-network"
-          ? Effect.void
-          : logProblem("download.transfer", { error, item }),
+      Effect.catchIf(
+        // The Source has nothing to do with the others.
+        ({ reason }) => reason !== "no-allowed-network" && reason !== "space",
+        (error) =>
+          Effect.flatMap(ask, (problem) => Effect.fail(problem ? awayFor(problem) : error)),
       ),
     );
     finished += 1;
   });
+
+  /** Tells the listener once of a Download that has failed, when this file was the last that it waited for. */
+  const tellOfFailure = (key: string) =>
+    Effect.suspend(() => {
+      if (!open?.entries.values().some(({ failure }) => failure)) return Effect.void;
+      const failed = Array.from(open?.downloads ?? []).flatMap(([name, download]) => {
+        if (told.has(name) || !filesOf(download).some((file) => file.key === key)) return [];
+        const { state, isGone = false } = wholeState(entriesOf(download));
+        return state === "failed" ? [{ name, download, isGone }] : [];
+      });
+      for (const { name } of failed) told.add(name);
+      // One file that several of them need is one cause.
+      const [first] = failed;
+      if (!first) return Effect.void;
+      return (
+        device.tell?.({
+          type: "download-failed",
+          cause: `download:${first.name}`,
+          title: device.titleOf?.(first.download),
+          isGone: first.isGone,
+          action: tryAgain(first.download),
+        }) ?? Effect.void
+      );
+    });
+
+  /** Leaves a file until the listener asks for it again. */
+  const giveUp = (owner: SourceDetails, entry: Entry, reason: NonNullable<Entry["failure"]>) =>
+    editing.withPermit(
+      Effect.suspend(() => {
+        const { key } = entry.file;
+        // It was removed meanwhile.
+        if (open?.entries.get(key) !== entry) return Effect.void;
+        entry.failure = reason;
+        publish();
+        return storage.write([{ ...failureKeyFor(owner, key), value: reason }]).pipe(
+          Effect.catch((error) => logProblem("download.save-failure", { error })),
+          Effect.andThen(tellOfFailure(key)),
+        );
+      }),
+    );
 
   /** Tries the next file, and gives how long to wait after that. */
   const moveNext = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
@@ -354,33 +481,60 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         }),
       ),
     );
-    publish();
     if (Exit.isFailure(exit)) {
+      publish();
       // It was removed meanwhile.
       if (Cause.hasInterruptsOnly(exit.cause)) return 0;
       return yield* Effect.failCause(exit.cause);
     }
-    if (Result.isSuccess(exit.value)) {
-      sourceWait = 1000;
-      return 0;
+    if (Result.isFailure(exit.value)) {
+      const wait = yield* afterFailure(owner, entry, exit.value.failure);
+      publish();
+      return wait;
     }
-    const { failure } = exit.value;
-    // A "running" event ends the wait.
-    if (failure.reason === "no-allowed-network") return Infinity;
-    if (isSourceAway(failure)) {
+    stall = undefined;
+    sourceWait = 1000;
+    publish();
+    // The others of its Download can have failed before.
+    yield* tellOfFailure(entry.file.key);
+    return 0;
+  });
+
+  /** Gives how long to wait after an attempt that failed. */
+  const afterFailure = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    entry: Entry,
+    error: SourceAway | SourceFailure | DownloadFailure | StorageFailure,
+  ) {
+    if (error instanceof SourceAway) {
+      stall = error.waitsFor;
       const wait = sourceWait;
       sourceWait = Math.min(wait * 2, LONGEST_WAIT);
       return wait;
     }
+    if (error.reason === "no-allowed-network") {
+      // That is no problem, but how the listener wants it. A "running" event ends the wait.
+      stall = "network";
+      return Infinity;
+    }
+    stall = undefined;
     sourceWait = 1000;
-    if (failure.reason === "space") {
+    const { item } = entry.file;
+    if (error.reason === "space") {
+      yield* logProblem("download.transfer", { error, item });
       // The others don't fit either.
       for (const other of pending()) other.isSetAside = true;
       return 0;
     }
     entry.attempts += 1;
-    entry.isSetAside = entry.attempts >= MOST_ATTEMPTS || failure.reason === "missing";
-    return entry.isSetAside ? 0 : 1000 * 2 ** (entry.attempts - 1);
+    const isGone = error.reason === "missing";
+    if (isGone || entry.attempts >= MOST_ATTEMPTS) {
+      yield* logProblem("download.failed", { error, item });
+      yield* giveUp(owner, entry, isGone ? "missing" : "unavailable");
+      return 0;
+    }
+    yield* logProblem("download.retry", { error, item });
+    return 1000 * 2 ** (entry.attempts - 1);
   });
 
   /** Goes on for as long as the account is there. */
@@ -406,7 +560,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   const follow = Effect.fnUntraced(function* (owner: SourceDetails | undefined) {
     open = undefined;
+    stall = undefined;
     publish();
+    yield* clearNotices;
     const opening = yield* editing
       .withPermit(owner ? read(owner) : Effect.as(tidy, undefined))
       .pipe(
@@ -418,6 +574,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         ),
       );
     open = opening?.now;
+    // An earlier run of the app told of these.
+    for (const [name, download] of open?.downloads ?? [])
+      if (wholeState(entriesOf(download)).state === "failed") told.add(name);
     publish();
     yield* Deferred.succeed(opened, undefined);
     if (!owner || !opening) return yield* stopRunning;
@@ -441,12 +600,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     Effect.forkScoped,
   );
 
-  /** Tries everything again that isn't here yet. */
-  function tryAll() {
-    for (const entry of open?.entries.values() ?? []) {
-      entry.attempts = 0;
-      entry.isSetAside = false;
-    }
+  /** Tries again what was only set aside. What has failed waits for the listener. */
+  function wakeAll() {
+    for (const entry of open?.entries.values() ?? []) entry.isSetAside = false;
     Queue.offerUnsafe(wake, undefined);
   }
   yield* Effect.acquireRelease(
@@ -454,7 +610,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       connection.subscribe(({ source: now, reachability }, before) => {
         const isBack =
           (now && !before.source) || (before.reachability?.failure && !reachability?.failure);
-        if (isBack) tryAll();
+        if (isBack) {
+          stall = undefined;
+          sourceWait = 1000;
+          for (const entry of open?.entries.values() ?? []) entry.attempts = 0;
+          wakeAll();
+        }
+        // Without an account, they wait for the sign-in.
+        if (isBack || now !== before.source) publish();
       }),
     ),
     (unsubscribe) => Effect.sync(unsubscribe),
@@ -472,6 +635,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           : entry.percent;
       if (hasArrived && percent === entry.percent) return Effect.void;
       hasArrived = true;
+      stall = undefined;
       entry.percent = percent;
       publish();
       return Effect.void;
@@ -499,35 +663,79 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           ),
         ),
       ).pipe(
+        Effect.tap(() => clearNotices),
         Effect.tap(() => device.clearNotice?.("download-unsaved") ?? Effect.void),
         Effect.catch(() => device.tell?.({ type: "download-unsaved" }) ?? Effect.void),
         Effect.uninterruptible,
       ),
     ).pipe(Effect.annotateLogs({ source: kind }));
 
+  /** Forgets that these files failed. */
+  const revive = Effect.fnUntraced(function* (owner: SourceDetails, entries: ReadonlyArray<Entry>) {
+    const failed = entries.filter(({ failure }) => failure);
+    if (failed.length === 0) return;
+    yield* storage.write(
+      failed.map(({ file }) => ({ ...failureKeyFor(owner, file.key), value: undefined })),
+    );
+    for (const entry of failed) {
+      entry.failure = undefined;
+      entry.attempts = 0;
+    }
+  });
+
+  /** Tries again what failed of it. */
+  const tryAgain = (item: DownloadItem) =>
+    change(
+      "try-again",
+      Effect.fnUntraced(function* ({ owner, downloads }) {
+        const download = downloads.get(nameOf(item));
+        if (!download) return;
+        yield* revive(owner, entriesOf(download));
+        publish();
+        yield* wakeUp;
+      }),
+    );
+
+  let listed: ReadonlyArray<DownloadItem> = [];
+
+  const progressOf = (item: DownloadItem): DownloadProgress | undefined => {
+    const name = nameOf(item);
+    const known = counted.get(name);
+    if (known) return known;
+    const download = open?.downloads.get(name);
+    if (!download) return undefined;
+    const entries = entriesOf(download);
+    const total = entries.length;
+    const hundredths = entries.reduce((sum, { url, percent }) => sum + (url ? 100 : percent), 0);
+    const progress = {
+      finished: entries.filter(({ url }) => url).length,
+      total,
+      ...(isSpokenDownload(item) && { percent: Math.floor(hundredths / total) }),
+      ...wholeState(entries),
+    };
+    counted.set(name, progress);
+    return progress;
+  };
+
+  /** Those that aren't all on the device, the oldest first. It is the same list until that changes. */
+  const unfinished = () => {
+    const now = Array.from(open?.downloads.values() ?? []).filter(
+      (download) => progressOf(download)?.state !== "downloaded",
+    );
+    const isSame =
+      now.length === listed.length &&
+      now.every((download, index) => nameOf(download) === nameOf(listed[index] ?? download));
+    if (!isSame) listed = now.map(({ kind: what, id }) => ({ kind: what, id }));
+    return listed;
+  };
+
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     /** How much of it is on the device. It is the same object until something changes. */
-    progress: (item: DownloadItem): DownloadProgress | undefined => {
-      const name = nameOf(item);
-      const known = counted.get(name);
-      if (known) return known;
-      const download = open?.downloads.get(name);
-      if (!download) return undefined;
-      const entries = filesOf(download).flatMap(({ key }) => open?.entries.get(key) ?? []);
-      const total = entries.length;
-      const hundredths = entries.reduce((sum, { url, percent }) => sum + (url ? 100 : percent), 0);
-      const progress = {
-        finished: entries.filter(({ url }) => url).length,
-        total,
-        ...(isSpokenDownload(item) && {
-          percent: Math.floor(hundredths / total),
-          isWaiting: entries.every((one) => stateOf(one) === "waiting" && one.percent === 0),
-        }),
-      };
-      counted.set(name, progress);
-      return progress;
-    },
+    progress: progressOf,
+    unfinished,
+    count: () => open?.downloads.size ?? 0,
+    tryAgain,
     /** The files that are asked for, or those of a Download, once all of them are on the device. */
     find: Effect.fnUntraced(function* (wanted: DownloadItem | { readonly key: string }) {
       yield* Deferred.await(opened);
@@ -557,6 +765,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           if (now.downloads.has(name) || files.length === 0) return;
           const downloads = new Map(now.downloads).set(name, download);
           yield* save(owner, downloads);
+          yield* revive(
+            owner,
+            files.flatMap(({ key }) => entries.get(key) ?? []),
+          );
           for (const file of files)
             if (!entries.has(file.key)) entries.set(file.key, newEntry(file));
           open = { owner, downloads, entries };
@@ -602,7 +814,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     setForeground: (visible: boolean) =>
       visible
         ? Effect.andThen(
-            Effect.sync(tryAll),
+            Effect.sync(wakeAll),
             Effect.suspend(() => (movingKey === undefined ? Effect.void : keepRunning)),
           )
         : Effect.void,

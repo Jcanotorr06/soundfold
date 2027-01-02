@@ -166,6 +166,20 @@ export const appOpened = Effect.runPromise(
             {
               tell: notices.show,
               clearNotice: notices.clear,
+              titleOf: ({ kind, id }) => {
+                switch (kind) {
+                  case "track":
+                    return musicLibrary.track(id)?.title;
+                  case "album":
+                    return musicLibrary.album(id)?.album.title;
+                  case "playlist":
+                    return musicLibrary.playlist(id)?.title;
+                  case "book":
+                    return booksAndShows.books.book(id)?.title;
+                  case "episode":
+                    return booksAndShows.shows.episode(id)?.title;
+                }
+              },
               askPermission: askToShowDownloads,
             },
           );

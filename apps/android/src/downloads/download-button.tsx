@@ -9,6 +9,7 @@ import {
   type TracksItem,
   useDownloadProgress,
   useOnlyStreams,
+  useProgressWords,
   useSpokenDownloads,
   useTrackDownloads,
 } from "./use-downloads.ts";
@@ -25,13 +26,18 @@ function AddOrRemove({
   const progress = useDownloadProgress(item);
   if (!actions) return null;
   if (progress) {
-    const isHere = progress.finished === progress.total;
+    const isHere = progress.state === "downloaded";
     return (
-      <QuietButton
-        name={t`Remove Download`}
-        icon={isHere ? "arrowCircleDownFill" : "arrowCircleDown"}
-        onPress={actions.remove}
-      />
+      <>
+        {progress.state === "failed" && (
+          <QuietButton name={t`Try again`} icon="arrowsClockwise" onPress={actions.tryAgain} />
+        )}
+        <QuietButton
+          name={t`Remove Download`}
+          icon={isHere ? "arrowCircleDownFill" : "arrowCircleDown"}
+          onPress={actions.remove}
+        />
+      </>
     );
   }
   if (!actions.add) return null;
@@ -48,7 +54,8 @@ export function DownloadButton({
 }) {
   const actions = useTrackDownloads()(item, () => tracks);
   // An empty playlist has only an earlier Download to remove.
-  const shown = actions && tracks.length === 0 ? { remove: actions.remove } : actions;
+  const { tryAgain, remove } = actions ?? {};
+  const shown = tryAgain && remove && tracks.length === 0 ? { tryAgain, remove } : actions;
   return <AddOrRemove item={item} actions={shown} />;
 }
 
@@ -57,23 +64,10 @@ export function SpokenDownloadButton({ spoken }: { readonly spoken: Book | Episo
   return <AddOrRemove item={itemOf(spoken)} actions={useSpokenDownloads()(spoken)} />;
 }
 
-/** How far a Download is. Below the buttons, so that they stay where they are. */
+/** How far a Download is, or what keeps it. Below the buttons, so that they stay where they are. */
 export function DownloadProgress({ item }: { readonly item: DownloadItem }) {
-  const { t, i18n } = useLingui();
-  const progress = useDownloadProgress(item);
-  if (!progress) return null;
-  const { finished, total, percent, isWaiting } = progress;
-  const words = () => {
-    if (finished === total) return t`Downloaded`;
-    if (isWaiting) return t`Waiting to Download`;
-    if (percent !== undefined) {
-      const share = i18n.number(percent / 100, { style: "percent" });
-      return t`Downloaded ${share}`;
-    }
-    const [some, all] = [i18n.number(finished), i18n.number(total)];
-    return t`Downloaded ${some} of ${all}`;
-  };
-  return <Text className="mt-4 text-body text-muted-foreground">{words()}</Text>;
+  const words = useProgressWords(item);
+  return words && <Text className="mt-4 text-body text-muted-foreground">{words}</Text>;
 }
 
 /** How far the Download of a Book or an Episode is, or why it can't have one. */

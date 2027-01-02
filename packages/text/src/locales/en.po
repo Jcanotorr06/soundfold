@@ -141,6 +141,10 @@ msgstr "{lastDate} at {lastClock}"
 msgid "{length, plural, one {# result} other {# results}}"
 msgstr "{length, plural, one {# result} other {# results}}"
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "{length, plural, one {# unfinished} other {# unfinished}}"
+msgstr "{length, plural, one {# unfinished} other {# unfinished}}"
+
 #: apps/android/src/library/use-episode-length.ts
 #: apps/web/src/library/how-far.tsx
 msgid "{length} left"
@@ -335,6 +339,14 @@ msgstr "10 s after a minute away, 30 s after an hour"
 #: apps/android/src/settings/settings-screen.tsx
 msgid "10 seconds after a minute away, 30 seconds after an hour"
 msgstr "10 seconds after a minute away, 30 seconds after an hour"
+
+#: packages/text/src/index.ts
+msgid "A Download failed after several attempts."
+msgstr "A Download failed after several attempts."
+
+#: packages/text/src/index.ts
+msgid "A Download failed: your server doesn't have the files."
+msgstr "A Download failed: your server doesn't have the files."
 
 #: packages/text/src/index.ts
 msgid "A screen stopped working."
@@ -853,16 +865,19 @@ msgstr "Dismissed {title}"
 msgid "Download"
 msgstr "Download"
 
-#: apps/android/src/downloads/download-button.tsx
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Download failed"
+msgstr "Download failed"
+
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded"
 msgstr "Downloaded"
 
-#: apps/android/src/downloads/download-button.tsx
+#: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded {share}"
 msgstr "Downloaded {share}"
 
-#: apps/android/src/downloads/download-button.tsx
+#: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded {some} of {all}"
 msgstr "Downloaded {some} of {all}"
 
@@ -875,6 +890,7 @@ msgid "Downloading {current} of {total}"
 msgstr "Downloading {current} of {total}"
 
 #: apps/android/src/downloads/android-downloader.ts
+#: apps/android/src/downloads/downloads-screen.tsx
 msgid "Downloads"
 msgstr "Downloads"
 
@@ -928,6 +944,14 @@ msgstr "Export diagnostics"
 #: apps/web/src/settings/diagnostics-page.tsx
 msgid "Export the record first, and attach it to your report."
 msgstr "Export the record first, and attach it to your report."
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Failed after several attempts"
+msgstr "Failed after several attempts"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Failed: your server doesn't have the files"
+msgstr "Failed: your server doesn't have the files"
 
 #: apps/web/src/library/track-table.tsx
 msgid "Favourite"
@@ -1273,6 +1297,10 @@ msgstr "No favourite Tracks yet."
 msgid "No interface check passed before this."
 msgstr "No interface check passed before this."
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "No longer in your library"
+msgstr "No longer in your library"
+
 #: apps/android/src/library/shows.tsx
 #: apps/web/src/library/shows-view.tsx
 msgid "No new Episodes in the last 30 days."
@@ -1307,6 +1335,10 @@ msgstr "None of your Books is in a series."
 msgid "None of your Books names its author."
 msgstr "None of your Books names its author."
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "None unfinished"
+msgstr "None unfinished"
+
 #: packages/text/src/index.ts
 msgid "Not connected"
 msgstr "Not connected"
@@ -1340,6 +1372,10 @@ msgstr "Nothing has been played yet."
 #: apps/web/src/player/queue-list.tsx
 msgid "Nothing is in the Queue."
 msgstr "Nothing is in the Queue."
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Nothing is unfinished. What you Downloaded is in your library."
+msgstr "Nothing is unfinished. What you Downloaded is in your library."
 
 #: apps/android/src/playback/sleep-timer.tsx
 #: apps/android/src/settings/playback-screens.tsx
@@ -1574,6 +1610,7 @@ msgstr "Refresh"
 msgid "Reload"
 msgstr "Reload"
 
+#: apps/android/src/downloads/downloads-screen.tsx
 #: apps/android/src/library/up-next-list.tsx
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/library/up-next-list.tsx
@@ -1586,6 +1623,10 @@ msgstr "Remove"
 msgid "Remove Download"
 msgstr "Remove Download"
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Remove: {title}"
+msgstr "Remove: {title}"
+
 #: apps/android/src/playback/queue-list.tsx
 #: apps/web/src/player/queue-list.tsx
 msgid "Removed from the Queue"
@@ -1595,6 +1636,10 @@ msgstr "Removed from the Queue"
 #: apps/web/src/library/up-next-list.tsx
 msgid "Removed from Up Next"
 msgstr "Removed from Up Next"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Removed the Download of {title}"
+msgstr "Removed the Download of {title}"
 
 #: apps/android/src/playback/bookmark-editor.tsx
 #: apps/android/src/playback/chapters-list.tsx
@@ -1651,6 +1696,14 @@ msgstr "Resume {title}"
 #: apps/web/src/player/resume-from-device.tsx
 msgid "Resume from this device"
 msgstr "Resume from this device"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Retrying the Download"
+msgstr "Retrying the Download"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Retrying…"
+msgstr "Retrying…"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Run interface checks"
@@ -1752,6 +1805,10 @@ msgstr "Show"
 #: apps/web/src/sources/server-libraries.tsx
 msgid "Show libraries"
 msgstr "Show libraries"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Show more Downloads"
+msgstr "Show more Downloads"
 
 #: apps/android/src/settings/diagnostics-screen.tsx
 #: apps/web/src/settings/diagnostics-page.tsx
@@ -2052,6 +2109,14 @@ msgid "The Download change could not be saved on this device."
 msgstr "The Download change could not be saved on this device."
 
 #: packages/text/src/index.ts
+msgid "The Download of “{title}” failed after several attempts."
+msgstr "The Download of “{title}” failed after several attempts."
+
+#: packages/text/src/index.ts
+msgid "The Download of “{title}” failed: your server doesn't have the files."
+msgstr "The Download of “{title}” failed: your server doesn't have the files."
+
+#: packages/text/src/index.ts
 msgid "The favourite change could not be saved on this device."
 msgstr "The favourite change could not be saved on this device."
 
@@ -2203,6 +2268,10 @@ msgid "This device doesn't trust the server's certificate. Check the server's HT
 msgstr "This device doesn't trust the server's certificate. Check the server's HTTPS setup."
 
 #: packages/text/src/index.ts
+msgid "This device had no room left for a Download."
+msgstr "This device had no room left for a Download."
+
+#: packages/text/src/index.ts
 msgid "This device had no room left for what Soundfold saves."
 msgstr "This device had no room left for what Soundfold saves."
 
@@ -2326,6 +2395,8 @@ msgstr "Track {position} of {trackCount}"
 msgid "Tracks"
 msgstr "Tracks"
 
+#: apps/android/src/downloads/download-button.tsx
+#: apps/android/src/downloads/downloads-screen.tsx
 #: apps/android/src/library/episode-notes.tsx
 #: apps/android/src/playback/player-controls.tsx
 #: apps/android/src/shell/listening-lines.tsx
@@ -2337,6 +2408,14 @@ msgstr "Tracks"
 #: packages/text/src/index.ts
 msgid "Try again"
 msgstr "Try again"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Try again: {title}"
+msgstr "Try again: {title}"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Try Download again"
+msgstr "Try Download again"
 
 #: apps/android/src/playback/extra-buttons.ts
 msgid "Turn repeat off"
@@ -2417,10 +2496,17 @@ msgstr "View source code"
 msgid "Volume"
 msgstr "Volume"
 
-#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting to Download"
 msgstr "Waiting to Download"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting: can't reach {server}"
+msgstr "Waiting: can't reach {server}"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting: sign in to {server} again"
+msgstr "Waiting: sign in to {server} again"
 
 #: apps/android/src/sources/welcome-screen.tsx
 #: apps/web/src/sources/connect-page.tsx

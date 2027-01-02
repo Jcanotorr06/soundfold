@@ -7,6 +7,7 @@ import {
   type RunningDiagnostics,
   timeOf,
 } from "./diagnostics.ts";
+import type { RunningDownloads } from "./downloads.ts";
 import { currentItem, type ListeningState, parkedItem } from "./listening.ts";
 import { kindOfMedium } from "./medium-of-kind.ts";
 import { logOperation } from "./observability.ts";
@@ -40,6 +41,8 @@ export interface ExportFacts {
         }
       >
     >;
+    /** Missing where nothing can be Downloaded. */
+    readonly downloads?: Pick<RunningDownloads, "summary"> | undefined;
     readonly libraries: Readonly<Record<"music" | "books" | "shows", Sizes>>;
   };
 }
@@ -166,6 +169,15 @@ function describeSource(name: string, status: SourceStatus, version: string | un
   ].join(", ");
 }
 
+function describeDownloads({
+  count,
+  unfinished,
+  bytes,
+}: Effect.Success<RunningDownloads["summary"]>) {
+  const size = bytes === undefined ? "unknown size" : `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return `Downloads: ${count}, ${unfinished} of them unfinished, ${size}`;
+}
+
 /** Each is named here, so that a new setting stays out until someone has decided that it isn't private. */
 function describeSettings(settings: ExportFacts["settings"]) {
   const names = [
@@ -198,7 +210,9 @@ export const writeExport = (
 ): Effect.Effect<string> =>
   logOperation(
     "command.diagnostics.export",
-    Effect.map(Clock.currentTimeMillis, (now) => {
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const downloads = yield* running?.downloads?.summary ?? Effect.undefined;
       const { entries } = diagnostics.state.getState();
       const { nameOf, replaceIn } = makeStandIns();
       // First of all, so that a message can also name an item of a later entry.
@@ -222,6 +236,7 @@ export const writeExport = (
                 return describeSource(name, state.getState(), serverVersion());
               }),
               `Library: ${sizes?.join(", ")}`,
+              ...(downloads ? [describeDownloads(downloads)] : []),
               ...describeListening(
                 running.core.state.getState(),
                 running.core.audioFormat(),

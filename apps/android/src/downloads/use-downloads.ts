@@ -1,12 +1,15 @@
 import { useLingui } from "@lingui/react/macro";
-import type {
-  Book,
-  DownloadItem,
-  DownloadState,
-  EpisodeInShow,
-  RunningDownloads,
-  Track,
+import {
+  type Book,
+  type DownloadItem,
+  type DownloadState,
+  type EpisodeInShow,
+  mediumOfKind,
+  type RunningDownloads,
+  sourceKindOf,
+  type Track,
 } from "@soundfold/core";
+import { sourceName } from "@soundfold/text";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
@@ -16,6 +19,9 @@ import { useCommand } from "../use-command.ts";
 export const DownloadsContext = createContext<RunningDownloads | undefined>(undefined);
 
 const emptySubscribe = () => () => {};
+const noDownloads: ReadonlyArray<DownloadItem> = [];
+
+export const useDownloads = () => useContext(DownloadsContext);
 
 /** Something with Tracks, or one of them. */
 export type TracksItem = Parameters<RunningDownloads["add"]>[0];
@@ -40,6 +46,10 @@ export function useDownloadWords(trackId: string) {
       return t`Waiting to Download`;
     case "under-way":
       return t`Downloading`;
+    case "retrying":
+      return t`Retrying the Download`;
+    case "failed":
+      return t`Download failed`;
     case "downloaded":
       return t`Downloaded`;
     case undefined:
@@ -55,9 +65,44 @@ export function useDownloadProgress(item: DownloadItem) {
   );
 }
 
+/** What isn't all on the phone yet, and may never be. */
+export function useUnfinishedDownloads(): ReadonlyArray<DownloadItem> {
+  const downloads = useContext(DownloadsContext);
+  return useSyncExternalStore(
+    downloads?.subscribe ?? emptySubscribe,
+    () => downloads?.unfinished() ?? noDownloads,
+  );
+}
+
+/** The state of something's Download in words, the same on its page and on the Downloads page. */
+export function useProgressWords(item: DownloadItem): string | undefined {
+  const { t, i18n } = useLingui();
+  const progress = useDownloadProgress(item);
+  if (!progress) return undefined;
+  const { finished, total, percent, state, waitsFor, isGone } = progress;
+  if (state === "downloaded") return t`Downloaded`;
+  if (state === "retrying") return t`Retrying…`;
+  if (state === "failed")
+    return isGone
+      ? t`Failed: your server doesn't have the files`
+      : t`Failed after several attempts`;
+  const server = sourceName(sourceKindOf(mediumOfKind[item.kind]));
+  if (waitsFor === "sign-in") return t`Waiting: sign in to ${server} again`;
+  if (waitsFor === "source") return t`Waiting: can't reach ${server}`;
+  if (state === "waiting" && finished === 0 && !percent) return t`Waiting to Download`;
+  if (percent !== undefined) {
+    const share = i18n.number(percent / 100, { style: "percent" });
+    return t`Downloaded ${share}`;
+  }
+  const [some, all] = [i18n.number(finished), i18n.number(total)];
+  return t`Downloaded ${some} of ${all}`;
+}
+
 /** What can be done with the Download of something. `add` is missing while it can't be Downloaded. */
 export interface DownloadActions {
   readonly add?: () => void;
+  /** For once it has failed. */
+  readonly tryAgain: () => void;
   readonly remove: () => void;
 }
 
@@ -77,6 +122,7 @@ export function useTrackDownloads() {
           void run(downloads.add(item, ids));
         },
       }),
+      tryAgain: () => void run(downloads.tryAgain(item)),
       remove: () => void run(downloads.remove(item)),
     };
 }
@@ -90,6 +136,7 @@ export function useSpokenDownloads() {
       ...(downloads.canKeep(spoken) === true && {
         add: () => void run(downloads.addSpoken(spoken)),
       }),
+      tryAgain: () => void run(downloads.tryAgain(itemOf(spoken))),
       remove: () => void run(downloads.remove(itemOf(spoken))),
     };
 }
@@ -103,7 +150,14 @@ function useMenuItem() {
   const downloads = useContext(DownloadsContext);
   return (item: DownloadItem, actions: DownloadActions | undefined): ReadonlyArray<MenuItem> => {
     if (!actions) return [];
-    if (downloads?.progress(item)) return [{ name: t`Remove Download`, onPress: actions.remove }];
+    const progress = downloads?.progress(item);
+    if (progress)
+      return [
+        ...(progress.state === "failed"
+          ? [{ name: t`Try Download again`, onPress: actions.tryAgain }]
+          : []),
+        { name: t`Remove Download`, onPress: actions.remove },
+      ];
     return actions.add ? [{ name: t`Download`, onPress: actions.add }] : [];
   };
 }

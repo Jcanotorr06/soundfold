@@ -86,7 +86,12 @@ A **Downloads** page, opened from Settings and from the **Downloaded** filter, g
 | Retrying | No data for a minute | Continues from where it stopped, if the server allows it |
 | Failed | Five attempts failed with the Source reachable, or the file is gone | Offers **Try again** and **Remove** |
 
-A Download the listener started gives one notice if it fails or runs out of space. An automatic one only shows its state.
+- **Whether the Source is reachable** is asked with the account after each attempt that failed. If it isn't, the attempt doesn't count, and everything from that Source waits.
+- **A rejected sign-in** shows as waiting for the listener to sign in again. Downloads then continue by themselves.
+- **An album, a playlist or a Book** has failed once nothing of it is left that could still arrive. What did arrive is kept, and **Try again** is only about the rest.
+- **What has failed stays so,** also after a restart, until the listener chooses **Try again** or Downloads something else that needs the same file. Opening the app doesn't try it again.
+
+A Download the listener started gives one notice if it fails or runs out of space. The one for a failure offers **Try again**. An album gives one for all its Tracks, and a file that several Downloads need gives one for all of them. An automatic one only shows its state.
 
 ## Progress can't be verified
 
@@ -140,6 +145,7 @@ Keep private details out when writing, not only when exporting. One missed field
 | Account names and device names | Soundfold version, app, device model, and system or browser version |
 | Item IDs, shown as "Track 1" or "Book 2", the same throughout one export | Medium, audio format, positions and lengths |
 | What a Queue, playlist or Library contains | Its size, such as "Queue of 214 Tracks" |
+| What was Downloaded | How many Downloads there are, how many are unfinished, and how large they are together |
 | | Server versions, error names, status codes, times and the settings that matter |
 
 There is no switch to include private details. A listener can type a title in their report if it matters.
