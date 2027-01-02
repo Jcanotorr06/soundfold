@@ -170,7 +170,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
     | { readonly device: SecureStorageService; readonly localStatus?: StorageService }
   ) & {
     /**
-     * Removes what others keep of the Source: its covers and its entries in the diagnostics record.
+     * Removes what others keep of the Source: its covers, the files of its Downloads and its entries in
+     * the diagnostics record.
      * `isRemoved` stays true until an account is connected again.
      */
     readonly removeRest?: (

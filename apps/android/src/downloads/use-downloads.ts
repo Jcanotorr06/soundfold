@@ -6,6 +6,7 @@ import {
   type EpisodeInShow,
   mediumOfKind,
   type RunningDownloads,
+  type SourceKind,
   sourceKindOf,
   type Track,
 } from "@soundfold/core";
@@ -99,6 +100,15 @@ export function useUnfinishedDownloads(): ReadonlyArray<DownloadItem> {
   return useSyncExternalStore(
     downloads?.subscribe ?? emptySubscribe,
     () => downloads?.unfinished() ?? noDownloads,
+  );
+}
+
+/** How many Downloads there are from a Source, unfinished ones included. */
+export function useDownloadCount(kind: SourceKind): number {
+  const downloads = useContext(DownloadsContext);
+  return useSyncExternalStore(
+    downloads?.subscribe ?? emptySubscribe,
+    () => downloads?.countOf(kind) ?? 0,
   );
 }
 

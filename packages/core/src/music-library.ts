@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -8,7 +9,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { makeCovers, type OpenCovers } from "./covers.ts";
 import { startFavourites } from "./favourites.ts";
 import type { Notice } from "./notices.ts";
-import { findEmptied, makeKeptItems } from "./kept-items.ts";
+import { findEmptied, hasEmptyLibrary, makeKeptItems } from "./kept-items.ts";
 import { type LibraryState, makeLibraryCopy, readForHome } from "./library-copy.ts";
 import { makeLibraryViews } from "./library-views.ts";
 import { startMusicPlays } from "./music-plays.ts";
@@ -191,6 +192,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     if (before.finishedAt === undefined && (readOnce || scannedAt !== undefined))
       return yield* new ServerBusy();
 
+    const startedAt = yield* Clock.currentTimeMillis;
     const seen = {
       libraries: new Set<string>(),
       albums: new Set<string>(),
@@ -221,7 +223,9 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
       gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id)).length > 0;
-      const { stays } = findEmptied(tracks.all(), seen.libraries, (id) => present(seen.tracks, id));
+      const { emptied, stays } = findEmptied(tracks.all(), seen.libraries, (id) =>
+        present(seen.tracks, id),
+      );
       const keepOnly = <Item extends LibraryName>(
         kind: Pick<ReturnType<typeof makeKeptItems<Item>>, "keepOnly">,
         ids: ReadonlySet<string>,
@@ -234,6 +238,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       // Before the copy is saved, because another run wouldn't find them again.
       if (owner && gone.tracks)
         yield* Queue.offer(removedTracks, { owner, trackIds: new Set(trackIds) });
+      copy.compare(startedAt, unreadable, emptied.size > 0);
     }
     copy.complete(before.finishedAt);
     yield* Effect.ignore(copy.save);
@@ -348,6 +353,18 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     }),
     /** Whatever leaves the library because the server no longer has it. Only one can follow this. */
     removedTracks: Stream.fromQueue(removedTracks),
+    /** What the server no longer has, as far as this account's copy can tell. */
+    goneFrom: (owner: SourceDetails) => {
+      const isGone = copy.isGoneFrom(owner, () => hasEmptyLibrary(libraries.all(), tracks.all()));
+      return (
+        isGone && {
+          track: (id: string, since: number) => !tracks.get(id) && isGone(id, since),
+          album: (id: string, since: number) => !albums.get(id) && isGone(id, since),
+        }
+      );
+    },
+    /** Asks the server about a playlist that it no longer lists. Missing where the Source has none. */
+    isPlaylistGone: playlists?.isGone,
     /** How much of each kind the copy has. */
     sizes: () => ({
       Tracks: tracks.size(),

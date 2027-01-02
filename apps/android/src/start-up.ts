@@ -9,6 +9,7 @@ import {
   BooksAndShowsSource,
   deviceNameOf,
   SpokenOnDevice,
+  followGoneDownloads,
   followSourceRetries,
   LastListening,
   makeDiagnostics,
@@ -22,6 +23,7 @@ import {
   MusicSource,
   noStorage,
   Player,
+  removeDownloadedFiles,
   type RunningMusicLibrary,
   type SourceKind,
   startAutomaticDownloads,
@@ -105,11 +107,23 @@ export const appOpened = Effect.runPromise(
     yield* settings.open.pipe(Effect.provideService(Storage, storage));
     const navidrome = yield* makeNavidrome(deviceNetwork);
     const audiobookshelf = yield* makeAudiobookshelf(deviceNetwork);
+    // The measurements move files of their own, and only one can say what Android keeps the app running for.
+    const downloader =
+      process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1"
+        ? undefined
+        : yield* makeAndroidDownloader;
     const persistence = {
       device: makeDeviceCredentials("source"),
       localStatus: storage,
       removeRest: (kind: SourceKind, isRemoved: () => boolean) =>
-        Effect.andThen(removeDeviceCovers(kind), diagnostics.forgetSource(kind, isRemoved)),
+        Effect.all(
+          [
+            removeDeviceCovers(kind),
+            downloader ? removeDownloadedFiles(downloader, kind) : Effect.void,
+            diagnostics.forgetSource(kind, isRemoved),
+          ],
+          { discard: true },
+        ),
     };
     const music = yield* startSourceConnection(
       "music",
@@ -149,43 +163,41 @@ export const appOpened = Effect.runPromise(
     yield* musicLibrary.setForeground(AppState.currentState === "active");
     yield* booksAndShows.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
-    // The measurements move files of their own, and only one can say what Android keeps the app running for.
-    const downloads =
-      process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1"
-        ? undefined
-        : yield* startDownloads(
-            {
-              storage,
-              music: { source: navidrome, connection: music.state, storage: music.storage },
-              spoken: {
-                source: audiobookshelf,
-                connection: spoken.state,
-                storage: spoken.storage,
-              },
+    const downloads = !downloader
+      ? undefined
+      : yield* startDownloads(
+          {
+            storage,
+            music: { source: navidrome, connection: music.state, storage: music.storage },
+            spoken: {
+              source: audiobookshelf,
+              connection: spoken.state,
+              storage: spoken.storage,
             },
-            yield* makeAndroidDownloader,
-            player.capabilities,
-            settings.state,
-            {
-              tell: notices.show,
-              clearNotice: notices.clear,
-              titleOf: ({ kind, id }) => {
-                switch (kind) {
-                  case "track":
-                    return musicLibrary.track(id)?.title;
-                  case "album":
-                    return musicLibrary.album(id)?.album.title;
-                  case "playlist":
-                    return musicLibrary.playlist(id)?.title;
-                  case "book":
-                    return booksAndShows.books.book(id)?.title;
-                  case "episode":
-                    return booksAndShows.shows.episode(id)?.title;
-                }
-              },
-              askPermission: askToShowDownloads,
+          },
+          downloader,
+          player.capabilities,
+          settings.state,
+          {
+            tell: notices.show,
+            clearNotice: notices.clear,
+            titleOf: ({ kind, id }) => {
+              switch (kind) {
+                case "track":
+                  return musicLibrary.track(id)?.title;
+                case "album":
+                  return musicLibrary.album(id)?.album.title;
+                case "playlist":
+                  return musicLibrary.playlist(id)?.title;
+                case "book":
+                  return booksAndShows.books.book(id)?.title;
+                case "episode":
+                  return booksAndShows.shows.episode(id)?.title;
+              }
             },
-          );
+            askPermission: askToShowDownloads,
+          },
+        );
     const downloaded = downloads && {
       music: yield* musicLibrary.onlyDownloaded(downloads),
       books: yield* booksAndShows.books.onlyDownloaded(downloads),
@@ -222,7 +234,10 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
-    if (downloads) yield* startAutomaticDownloads(downloads, booksAndShows, core.state);
+    if (downloads) {
+      yield* startAutomaticDownloads(downloads, booksAndShows, core.state);
+      yield* followGoneDownloads(downloads, { music: musicLibrary, ...booksAndShows }, core.state);
+    }
     yield* diagnostics.followPlaying(core.state);
     const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
     const sources = { music, "books-and-shows": spoken };

@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -22,12 +23,28 @@ export type LibraryState = {
   readonly share: number;
 };
 
+/** The last time that what the server no longer listed was taken out. */
+const Compared = Schema.Struct({
+  /** When that reading began, by the device's clock. */
+  at: Schema.Finite,
+  /** What the server listed but couldn't be read. */
+  unreadable: Schema.Array(Schema.String),
+  /** Whether one of the server's libraries was suddenly empty, so that what this copy had of it stayed. */
+  hasEmptied: Schema.Boolean,
+});
+
+/** Whether the server has said that it no longer has something, which was put on the device then. */
+export type IsGone = (id: string, since: number) => boolean;
+
 const Head = Schema.fromJsonString(
   Schema.Struct({
     address: Schema.String,
     username: Schema.String,
     /** Missing until the copy holds everything. */
     scannedAt: Schema.optionalKey(Schema.Finite),
+    /** When this copy was begun, by the device's clock. One that was damaged is begun again. */
+    beganAt: Schema.optionalKey(Schema.Finite),
+    compared: Schema.optionalKey(Compared),
   }),
 );
 const Counts = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
@@ -70,6 +87,8 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
   /** Whose library it is. */
   let account: SourceDetails | undefined;
   let scannedAt: number | undefined;
+  let beganAt: number | undefined;
+  let compared: typeof Compared.Type | undefined;
   /** What another account left in storage. */
   let leftovers: ReadonlyArray<StorageChange> = [];
 
@@ -78,6 +97,35 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
     scannedAt: () => scannedAt,
     complete(at: number | undefined) {
       scannedAt = at;
+    },
+    /** Call this once what the server no longer lists was taken out. */
+    compare(at: number, unreadable: Iterable<string | undefined>, hasEmptied: boolean) {
+      compared = {
+        at,
+        unreadable: Array.from(unreadable).filter((id) => id !== undefined),
+        hasEmptied,
+      };
+    },
+
+    /**
+     * Tells what is gone from this account's server among what this copy lacks. Gives nothing until the
+     * copy was compared with a whole list.
+     *
+     * What was put on the device after the copy was begun was in it, or was looked for since. A copy that
+     * was begun later, because the one before was damaged, may never have had it. Then it can also be in
+     * a library whose disk may be missing: one that is empty, or of which only a part was still here.
+     */
+    isGoneFrom(owner: SourceDetails, hasEmptyLibrary: () => boolean): IsGone | undefined {
+      if (!account || !isSameAccount(account, owner) || scannedAt === undefined || !compared)
+        return undefined;
+      const { at, unreadable, hasEmptied } = compared;
+      const unread = new Set(unreadable);
+      const began = beganAt ?? Number.POSITIVE_INFINITY;
+      let isAnyEmpty: boolean | undefined;
+      return (id, since) =>
+        since < at &&
+        !unread.has(id) &&
+        (since > began || !(isAnyEmpty ??= hasEmptied || hasEmptyLibrary()));
     },
 
     /** Without storage, the copy lasts until the app closes. */
@@ -91,6 +139,8 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
             Object.entries(kinds).map(([kind, items]) => [kind, items.recordCount()]),
           ),
           ...(scannedAt === undefined ? {} : { scannedAt }),
+          ...(beganAt === undefined ? {} : { beganAt }),
+          ...(compared && { compared }),
         };
         return storage
           .write([
@@ -114,6 +164,8 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
       for (const items of Object.values(kinds)) items.clear();
       account = undefined;
       scannedAt = undefined;
+      beganAt = undefined;
+      compared = undefined;
       leftovers = [];
     },
 
@@ -122,6 +174,8 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
       for (const items of Object.values(kinds)) items.clear();
       account = owner;
       scannedAt = undefined;
+      beganAt = yield* Clock.currentTimeMillis;
+      compared = undefined;
       leftovers = [];
       loaded();
 
@@ -143,7 +197,11 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
         loaded();
       }
       // A damaged copy is read from the server again.
-      if (inOrder) scannedAt = head.scannedAt;
+      if (!inOrder) return;
+      scannedAt = head.scannedAt;
+      // One from before this was kept is older than every Download.
+      beganAt = head.beganAt ?? 0;
+      compared = head.compared;
     }),
   };
 });

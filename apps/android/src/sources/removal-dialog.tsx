@@ -30,6 +30,9 @@ export function RemovalDialog({
       }}
     >
       <Text className="mt-4 text-body text-foreground">{words.removes}</Text>
+      {words.downloads !== undefined && (
+        <Text className="mt-2 text-body text-foreground">{words.downloads}</Text>
+      )}
       {words.unsent.map((line) => (
         <Text key={line} className="mt-2 text-body text-foreground">
           {line}

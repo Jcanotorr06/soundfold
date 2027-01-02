@@ -479,6 +479,23 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       },
     );
 
+  /** These are no longer on the device, so they are moved again. */
+  const lose = (entries: ReadonlyArray<Entry>) =>
+    Effect.suspend(() => {
+      const lost = entries.filter(
+        (entry) => entry.url && open?.entries.get(entry.file.key) === entry,
+      );
+      if (lost.length === 0) return Effect.void;
+      for (const entry of lost) {
+        delete entry.url;
+        entry.percent = 0;
+        entry.keptBytes = 0;
+      }
+      isHereKnown = false;
+      publish();
+      return Effect.andThen(room.measure, wakeUp);
+    });
+
   const removeFile = (key: string) =>
     downloader.remove(key).pipe(Effect.catch((error) => logProblem("download.remove", { error })));
 
@@ -574,6 +591,18 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     const leftOver = Array.from(files.keys()).filter((key) => !entries.has(key));
     return { now: { owner, downloads, entries, automatic }, leftOver };
   });
+
+  /** Something else can remove a file while the app runs. If the device can't say, nothing is lost. */
+  const findLost = Effect.gen(function* () {
+    // Only those from before, because one can arrive while the device lists its files.
+    const whole = Array.from(open?.entries.values() ?? []).filter(({ url }) => url);
+    if (whole.length === 0) return;
+    const files = yield* findFiles;
+    yield* lose(whole.filter(({ file }) => !files.get(file.key)));
+  }).pipe(
+    Effect.catch((error) => logProblem("downloads.read", { error })),
+    Effect.annotateLogs({ source: kind }),
+  );
 
   /** Removes all files of this Source, unless one of its accounts still has Downloads. */
   const tidy = Effect.gen(function* () {
@@ -1062,7 +1091,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     );
 
   const add = (
-    download: Download,
+    asked: Download,
     /** Given for what Soundfold adds by itself. It looks once more, because this can have waited. */
     onlyIf?: (now: Kept) => boolean,
   ) =>
@@ -1070,6 +1099,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       "add",
       Effect.fnUntraced(function* (now) {
         const { owner, entries } = now;
+        const download = { ...asked, addedAt: yield* Clock.currentTimeMillis };
         const name = nameOf(download);
         const files = filesOf(download);
         const known = now.downloads.get(name);
@@ -1091,10 +1121,16 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       !onlyIf,
     );
 
-  const remove = (
-    item: DownloadItem,
-    /** Given for what Soundfold removes by itself. */
-    onlyIf?: (download: Download) => boolean,
+  /** Leaves out Downloads, and then the files that none of the others needs. */
+  const leaveOut = (
+    /** What stays, and what has to be saved with it. Nothing if all of it does. */
+    restOf: (now: Kept) =>
+      | (Pick<Kept, "downloads"> & {
+          readonly automatic?: Kept["automatic"];
+          readonly changes?: ReadonlyArray<StorageChange>;
+        })
+      | undefined,
+    isAsked: boolean,
   ) =>
     Effect.suspend(() => {
       let leftOver: { readonly owner: SourceDetails; readonly keys: string[] } | undefined;
@@ -1102,23 +1138,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         "remove",
         Effect.fnUntraced(function* (now) {
           const { owner, entries } = now;
-          const downloads = new Map(now.downloads);
-          const removed = downloads.get(nameOf(item));
-          if (!removed || onlyIf?.(removed) === false) return;
-          downloads.delete(nameOf(item));
-          const automatic = new Map(now.automatic);
-          const showId = removed.kind === "episode" ? removed.showId : undefined;
-          const show = showId === undefined ? undefined : automatic.get(showId);
-          if (showId === undefined || !show) yield* save(owner, downloads);
-          else {
-            // In the same write, so that it can't come back after the app was killed.
-            const next = { ...show, removed: [...show.removed, removed.id] };
-            automatic.set(showId, next);
-            yield* save(owner, downloads, {
-              ...partKeyFor(owner, "automatic", showId),
-              value: JSON.stringify(next),
-            });
-          }
+          const rest = restOf(now);
+          if (!rest) return;
+          const { downloads, automatic = now.automatic, changes = [] } = rest;
+          yield* save(owner, downloads, ...changes);
           const needed = new Set(
             Array.from(downloads.values()).flatMap((other) => filesOf(other).map(({ key }) => key)),
           );
@@ -1133,7 +1156,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           // Otherwise the phone is kept running until the wait for these is over.
           if (pending().length === 0) yield* wakeUp;
         }),
-        !onlyIf,
+        isAsked,
       ).pipe(
         Effect.tap(() =>
           Effect.suspend(() => (leftOver ? clean(leftOver.owner, leftOver.keys) : Effect.void)),
@@ -1142,6 +1165,53 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         Effect.annotateLogs({ source: kind }),
       );
     });
+
+  const remove = (
+    item: DownloadItem,
+    /** Given for what Soundfold removes by itself. */
+    onlyIf?: (download: Download) => boolean,
+  ) =>
+    leaveOut((now) => {
+      const downloads = new Map(now.downloads);
+      const removed = downloads.get(nameOf(item));
+      if (!removed || onlyIf?.(removed) === false) return undefined;
+      downloads.delete(nameOf(item));
+      const showId = removed.kind === "episode" ? removed.showId : undefined;
+      const show = showId === undefined ? undefined : now.automatic.get(showId);
+      if (showId === undefined || !show) return { downloads };
+      // In the same write, so that it can't come back after the app was killed.
+      const next = { ...show, removed: [...show.removed, removed.id] };
+      return {
+        downloads,
+        automatic: new Map(now.automatic).set(showId, next),
+        changes: [{ ...partKeyFor(now.owner, "automatic", showId), value: JSON.stringify(next) }],
+      };
+    }, !onlyIf);
+
+  /**
+   * Replaces each Download with what stays of it. Gives the same one for all of it. The listener didn't
+   * ask for this, so only the result says if it can't be saved.
+   */
+  const keepOnly = (
+    owner: SourceDetails,
+    /** Asked for again once it is its turn, because the library can have changed since. */
+    findStays: () => (download: Download) => ReadonlyArray<Download>,
+  ) => {
+    const restOf = ({ owner: whose, downloads: before }: Kept) => {
+      if (!isSameAccount(whose, owner)) return undefined;
+      const downloads = new Map<string, Download>();
+      for (const one of Array.from(before.values()).flatMap(findStays()))
+        if (!downloads.has(nameOf(one))) downloads.set(nameOf(one), one);
+      const isSame =
+        downloads.size === before.size &&
+        Array.from(downloads).every(([name, one]) => before.get(name) === one);
+      return isSame ? undefined : { downloads };
+    };
+    return Effect.suspend(() =>
+      // Mostly all of it stays, and then there is nothing to wait for.
+      open && restOf(open) ? leaveOut(restOf, false) : Effect.succeed(true),
+    );
+  };
 
   const keepList = keepingList();
 
@@ -1191,8 +1261,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         "key" in wanted ? [wanted.key] : download ? filesOf(download).map(({ key }) => key) : [];
       const files: Array<FileHere> = [];
       for (const key of keys) {
-        const url = entries.get(key)?.url;
-        if (!url) return undefined;
+        const entry = entries.get(key);
+        if (!entry?.url) return undefined;
+        const { url } = entry;
+        // Then it streams. If the device can't say, the file is tried.
+        if ((yield* Effect.orElseSucceed(downloader.bytesOf(key), () => undefined)) === 0) {
+          yield* lose([entry]);
+          return undefined;
+        }
         // Most files play without it too.
         const format = yield* Effect.orElseSucceed(readFormat(owner, key), () => ({}));
         files.push({ ...format, url });
@@ -1204,10 +1280,12 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     add: (download: Download) => add(download),
     /** A file that another Download needs stays. Gives whether the Download is gone. */
     remove: (item: DownloadItem) => remove(item),
+    /** Whose they are. Missing until they were read. */
+    owner: () => open?.owner,
+    all: () => Array.from(open?.downloads.values() ?? []),
+    keepOnly,
     /** The Episodes that are Downloaded by themselves, and the Shows that they are from. */
     automatic: {
-      /** Whose they are. Missing until they were read. */
-      owner: () => open?.owner,
       isOn: (showId: string) => open?.automatic.has(showId) === true,
       set: setAutomatic,
       showIds: () => Array.from(open?.automatic.keys() ?? []),
@@ -1231,7 +1309,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     setForeground: (visible: boolean) =>
       visible
         ? Effect.andThen(
-            Effect.andThen(room.measure, wakeUp),
+            Effect.andThen(findLost, Effect.andThen(room.measure, wakeUp)),
             Effect.suspend(() => (movingKey === undefined ? Effect.void : keepRunning)),
           )
         : Effect.void,

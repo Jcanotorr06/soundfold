@@ -1,6 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
+import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore } from "zustand/vanilla";
 
@@ -8,7 +10,8 @@ import { startBooksAndShows } from "./books-and-shows-library.ts";
 import { startCore } from "./core.ts";
 import { makePretendCovers } from "./covers.ts";
 import { makeDiagnostics } from "./diagnostics.ts";
-import { startDownloads } from "./downloads.ts";
+import { DownloadFailure, type DownloaderService } from "./downloader.ts";
+import { removeDownloadedFiles, startDownloads } from "./downloads.ts";
 import { currentItem } from "./listening.ts";
 import { startMusicLibrary } from "./music-library.ts";
 import { MusicOnDevice } from "./music-queue.ts";
@@ -93,6 +96,8 @@ const openApp = Effect.fnUntraced(function* (
   storage: StorageService,
   secure: SecureStorageService,
   signsIn = true,
+  /** Outlasts the app if it is given. */
+  phone?: DownloaderService,
 ) {
   const names: Record<SourceKind, string> = { music: "ann", "books-and-shows": "ben" };
   const problems = new Map<SourceKind, SourceFailure["reason"]>();
@@ -116,6 +121,7 @@ const openApp = Effect.fnUntraced(function* (
     accountName: () => names["books-and-shows"],
     checkReachability: checkOf("books-and-shows"),
   };
+  const downloader = phone ?? (yield* makePretendDownloader(100, 1000)).downloader;
   const diagnostics = yield* makeDiagnostics;
   const removedCovers: Array<SourceKind> = [];
   const covers = { areStuck: false };
@@ -130,7 +136,10 @@ const openApp = Effect.fnUntraced(function* (
           removedCovers.push(removed);
           return Effect.void;
         }),
-        diagnostics.forgetSource(removed, isRemoved),
+        Effect.andThen(
+          removeDownloadedFiles(downloader, removed),
+          diagnostics.forgetSource(removed, isRemoved),
+        ),
       ),
   };
   const music = yield* startSourceConnection("music", musicSource, readAddress, persistence);
@@ -179,7 +188,6 @@ const openApp = Effect.fnUntraced(function* (
     settings,
   });
   const pretend = yield* makePretendPlayer;
-  const { downloader } = yield* makePretendDownloader(100, 1000);
   const downloads = yield* startDownloads(
     {
       storage,
@@ -314,6 +322,7 @@ for (const [kind, other] of [
         ...files["books-and-shows"],
         ...files.music,
       ]);
+      expect(app.downloads.countOf(kind)).toBe(kind === "music" ? 1 : 2);
       const before = yield* contents(storage);
       const mine = Array.from(before.keys()).filter((key) => isAbout[kind].test(key));
       expect(mine.length).toBeGreaterThan(5);
@@ -330,6 +339,8 @@ for (const [kind, other] of [
           ),
         );
       yield* kind === "music" ? app.music.disconnect : app.spoken.disconnect;
+      // By the time that the listener hears that it is done.
+      expect(yield* app.files).toEqual(files[other]);
       // Whatever was still going on ends, and time passes.
       yield* TestClock.adjust("10 minutes");
       const after = yield* contents(storage);
@@ -489,6 +500,8 @@ it.effect("another account asks first, and then takes the place of the old one",
       expect(value, key).not.toMatch(/\bann\b/u);
     }
     expect(app.removedCovers).toEqual(["music"]);
+    expect(app.downloads.countOf("music")).toBe(0);
+    expect(yield* app.files).toEqual(["book-0-2-book", "book-1-2-book", "episode-show~episode"]);
     expect(yield* secure.read("music")).toBeDefined();
     expect(app.music.state.getState().source?.username).toBe("cleo");
     expect(app.core.state.getState().parked).toMatchObject([{ medium: "podcast" }]);
@@ -508,12 +521,16 @@ it.effect("the same account keeps everything, and what the rejection stopped can
     expect(app.now()).toBe("song-2 failed");
     expect(app.music.state.getState().reachability?.failure).toBe("sign-in-required");
     const before = Array.from((yield* contents(storage)).keys());
+    const files = yield* app.files;
+    expect(files).toContain("track-song-1");
 
     app.problems.clear();
     yield* app.signIn("music");
     yield* settle;
     expect(app.removedCovers).toEqual([]);
     expect(Array.from((yield* contents(storage)).keys())).toEqual(expect.arrayContaining(before));
+    expect(yield* app.files).toEqual(files);
+    expect(app.downloads.trackState("song-1")).toBe("downloaded");
     // It doesn't start by itself.
     expect(app.now()).toBe("song-2 failed");
     const notice = app.notice();
@@ -593,3 +610,119 @@ it.effect("an account whose sign-in can't be read is still remembered", () =>
     expect(app.music.state.getState().remembered).toEqual(accounts.music);
   }).pipe(Effect.scoped),
 );
+
+/** A phone whose files outlast the app. */
+const openWithPhone = Effect.fnUntraced(function* (
+  change: (downloader: DownloaderService) => Partial<DownloaderService>,
+) {
+  const server = yield* makePretendServerWith([...album, ...otherAlbum]);
+  const storage = yield* makePretendStorage;
+  const secure = yield* makePretendSecureStorage;
+  const { downloader } = yield* makePretendDownloader(100, 1000);
+  const phone = { ...downloader, ...change(downloader) };
+  const app = yield* openApp(server, storage, secure, true, phone);
+  return { server, storage, secure, downloader, app };
+});
+
+it.effect("a file that was under way when its Source was disconnected leaves nothing behind", () =>
+  Effect.gen(function* () {
+    const { app } = yield* openWithPhone((downloader) => ({
+      transfer: (key, file) =>
+        key.startsWith("track-")
+          ? // What is still on its way is written after the files were removed.
+            Effect.andThen(Effect.ignore(downloader.transfer(key, file)), Effect.never).pipe(
+              Effect.onInterrupt(() => Effect.ignore(downloader.transfer(key, file))),
+            )
+          : downloader.transfer(key, file),
+    }));
+    yield* app.downloads.add({ kind: "album", id: "album" }, ["song-1", "song-2"]);
+    yield* settle;
+    expect(yield* app.files).toEqual(["track-song-1"]);
+    yield* app.music.disconnect;
+    yield* settle;
+    expect(yield* app.files).toEqual([]);
+    expect(app.downloads.countOf("music")).toBe(0);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("says when Downloads can't be removed, and removes them at the next try", () =>
+  Effect.gen(function* () {
+    let isStuck = true;
+    const { app } = yield* openWithPhone(({ remove }) => ({
+      remove: (key) =>
+        Effect.suspend(() =>
+          isStuck ? Effect.fail(new DownloadFailure({ reason: "unavailable" })) : remove(key),
+        ),
+    }));
+    yield* useBoth(app);
+    expect(yield* Effect.flip(app.music.disconnect)).toMatchObject({ reason: "removal-failed" });
+    expect(app.music.state.getState().remembered).toEqual(accounts.music);
+    isStuck = false;
+    yield* app.music.disconnect;
+    yield* settle;
+    expect(yield* app.files).not.toContain("track-song-1");
+    expect(app.music.state.getState().remembered).toBeUndefined();
+  }).pipe(Effect.scoped),
+);
+
+for (const [name, prepare, leave] of [
+  ["Disconnect", () => Effect.void, (app: App) => app.music.disconnect],
+  [
+    "replacing the account",
+    Effect.fnUntraced(function* (app: App) {
+      app.problems.set("music", "sign-in-required");
+      yield* TestClock.adjust("2 minutes");
+      app.problems.clear();
+      app.names.music = "cleo";
+    }),
+    (app: App) => app.signIn("music", accounts.music),
+  ],
+] as const) {
+  it.effect(`leaves no file without its Download when it is killed at any step of ${name}`, () =>
+    Effect.gen(function* () {
+      let kills = 0;
+      for (let steps = 0; ; steps += 1) {
+        const server = yield* makePretendServerWith([...album, ...otherAlbum]);
+        const storage = yield* makePretendStorage;
+        const secure = yield* makePretendSecureStorage;
+        const { downloader } = yield* makePretendDownloader(100, 1000);
+        let left = Infinity;
+        /** Once the app is killed, nothing reaches the device. */
+        const step = <A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+          Effect.suspend(() => {
+            if (left <= 0) return Effect.never;
+            left -= 1;
+            return work;
+          });
+        const scope = yield* Scope.make();
+        const app = yield* openApp(
+          server,
+          { ...storage, write: (changes) => step(storage.write(changes)) },
+          { ...secure, write: (kind, value) => step(secure.write(kind, value)) },
+          true,
+          { ...downloader, remove: (key) => step(downloader.remove(key)) },
+        ).pipe(Scope.provide(scope));
+        yield* app.downloads.add({ kind: "album", id: "album" }, ["song-1", "song-2"]);
+        yield* app.downloads.add({ kind: "track", id: "song-3" }, ["song-3"]);
+        yield* settle;
+        expect(yield* app.files).toHaveLength(3);
+        yield* prepare(app);
+        left = steps;
+        const disconnecting = yield* Effect.forkDetach(leave(app));
+        for (let turn = 0; turn < 5; turn += 1) yield* settle;
+        const isDone = disconnecting.pollUnsafe() !== undefined;
+        yield* Effect.forkDetach(Scope.close(scope, Exit.void));
+
+        const later = yield* openApp(server, storage, secure, false, downloader);
+        yield* settle;
+        // All of it is still there, or none of it.
+        const count = later.downloads.countOf("music");
+        expect([0, 2]).toContain(count);
+        expect(yield* later.files, `after ${steps} steps`).toHaveLength(count === 0 ? 0 : 3);
+        if (isDone) break;
+        kills += 1;
+      }
+      expect(kills).toBeGreaterThanOrEqual(5);
+    }).pipe(Effect.scoped),
+  );
+}

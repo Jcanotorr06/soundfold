@@ -134,6 +134,15 @@ export function findEmptied(
   };
 }
 
+/** Whether the server lists a library that nothing is known to be in. */
+export function hasEmptyLibrary(
+  libraries: ReadonlyArray<Pick<InLibrary, "id">>,
+  held: ReadonlyArray<Pick<InLibrary, "libraryId">>,
+) {
+  const filled = new Set(held.map(({ libraryId }) => libraryId));
+  return libraries.some(({ id }) => !filled.has(id));
+}
+
 /** What a library copy needs of each kind, whatever its items are. */
 export type StoredKind = Pick<
   ReturnType<typeof makeKeptItems>,

@@ -2,20 +2,26 @@ import * as Schema from "effect/Schema";
 import type { SpokenItem, SpokenMedia } from "./sources.ts";
 import type { SourceKind } from "./storage.ts";
 
+/** When the listener or Soundfold asked for it. Missing after the record of it was lost. */
+const addedAt = Schema.optionalKey(Schema.Finite);
+
 /** One thing that was Downloaded, with what it takes to find its files again. */
 export const Download = Schema.Union([
   Schema.Struct({
+    addedAt,
     kind: Schema.Literals(["track", "album", "playlist"]),
     id: Schema.NonEmptyString,
     /** Those that it had then. */
     trackIds: Schema.Array(Schema.NonEmptyString),
   }),
   Schema.Struct({
+    addedAt,
     kind: Schema.Literal("book"),
     id: Schema.NonEmptyString,
     fileCount: Schema.Int.check(Schema.isGreaterThan(0)),
   }),
   Schema.Struct({
+    addedAt,
     kind: Schema.Literal("episode"),
     id: Schema.NonEmptyString,
     /** The server keeps an Episode with its Show. */

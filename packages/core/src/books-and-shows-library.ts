@@ -10,7 +10,8 @@ import type { StoreApi } from "zustand/vanilla";
 import { type KeptProgress, makeBookViews, progressId } from "./book-views.ts";
 import { makeCheckedLibrary } from "./checked-library.ts";
 import { makeCovers, type OpenCovers } from "./covers.ts";
-import { makeKeptItems } from "./kept-items.ts";
+import { hasEmptyLibrary, makeKeptItems } from "./kept-items.ts";
+import type { IsGone } from "./library-copy.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
 import {
@@ -336,6 +337,13 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       /** Whether this account's server no longer has it. */
       isGone: (id: string, owner: SourceDetails) =>
         bookViews.book(id) === undefined && books.isMissing(id, owner),
+      /** What the server no longer has, as far as this account's copy can tell. */
+      goneFrom: (owner: SourceDetails): IsGone | undefined => {
+        const isGone = books.isGoneFrom(owner, () =>
+          hasEmptyLibrary(bookKinds.libraries.all(), bookKinds.books.all()),
+        );
+        return isGone && ((id, since) => !bookKinds.books.get(id) && isGone(id, since));
+      },
       /** How much of each kind the copy has. */
       sizes: () => ({ Books: bookKinds.books.size(), collections: bookKinds.collections.size() }),
       /** Those that the server divides its Books into, by name, and whether this device lists them. */
@@ -380,6 +388,22 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       /** Whether this account's server no longer has the Episode. */
       isGone: ({ id, showId }: Pick<Episode, "id" | "showId">, owner: SourceDetails) =>
         showViews.episode(id) === undefined && showsLibrary.isMissing(showId, owner),
+      /** The same of Episodes, as far as this account's copy can tell. */
+      goneFrom: (owner: SourceDetails) => {
+        const isGone = showsLibrary.isGoneFrom(owner, () =>
+          hasEmptyLibrary(libraries.all(), shows.all()),
+        );
+        return (
+          isGone &&
+          (({ id, showId }: Pick<Episode, "id" | "showId">, since: number) => {
+            const show = shows.get(showId);
+            if (!show) return isGone(showId, since);
+            // With fewer than the server counts, one of them couldn't be read.
+            const isAll = show.episodes.length >= show.episodeCount;
+            return isAll && !show.episodes.some((one) => one.id === id) && isGone(id, since);
+          })
+        );
+      },
       sizes: () => ({
         Shows: shows.size(),
         Episodes: shows.all().reduce((sum, { episodes }) => sum + episodes.length, 0),

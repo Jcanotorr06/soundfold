@@ -128,6 +128,10 @@ msgid "{date} at {time}"
 msgstr "{date} at {time}"
 
 #: packages/text/src/index.ts
+msgid "{downloads, plural, one {Your Download from {name} will be removed too.} other {Your # Downloads from {name} will be removed too.}}"
+msgstr "{downloads, plural, one {Your Download from {name} will be removed too.} other {Your # Downloads from {name} will be removed too.}}"
+
+#: packages/text/src/index.ts
 msgid "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
 msgstr "{firstDate} at {firstClock} to {lastDate} at {lastClock}"
 

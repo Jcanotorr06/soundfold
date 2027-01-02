@@ -25,6 +25,7 @@ export * from "./recent-problems.ts";
 export { startAutomaticDownloads } from "./automatic-downloads.ts";
 export * from "./downloader.ts";
 export * from "./downloads.ts";
+export { followGoneDownloads } from "./gone-downloads.ts";
 export {
   type JustAddedItem,
   makeHome,

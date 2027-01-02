@@ -51,7 +51,7 @@ Add and update items as each part of the list arrives. What the listener looks a
 
 Never treat a failed or unexpectedly empty reply as "everything was deleted". That also goes for a single one of a server's libraries: if it had something and is suddenly empty, its disk is probably missing, so everything in it stays until the library has something again or is itself removed. Navidrome's search hides its own errors, so at the end of each list ask for the last item again and the one after it. Its order of artist roles changes between reads, so sort those before comparing.
 
-When something is gone from the server, it quietly leaves lists, [Queues](listening.md#what-the-server-no-longer-has) and home. If it was current or Parked, a short notice says so. Confirmed removals also remove the Download after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
+When something is gone from the server, it quietly leaves lists, [Queues](listening.md#what-the-server-no-longer-has) and home. If it was current or Parked, a short notice says so. Confirmed removals also [remove the Download](downloads.md) after any ongoing playback finishes. Don't match it to a similar item: [Tracks keep their IDs](https://github.com/Jcanotorr06/soundfold/issues/29#issuecomment-8051537493) through renames, title and Track number edits, and moves.
 
 ## Search
 
