@@ -14,6 +14,8 @@ import { logOperation, logProblem } from "./observability.ts";
 import type { PlaybackItem } from "./player.ts";
 import {
   accountChangesOf,
+  accountOf,
+  isAccountOf,
   isSameAccount,
   type SourceDetails,
   type SourceStatus,
@@ -26,11 +28,15 @@ const AlbumPlay = Schema.Struct({ albumId: Schema.String, playedAt: Schema.Finit
 const TrackPlay = Schema.Struct({ trackId: Schema.String, playedAt: Schema.Finite });
 /** The server has the older ones, and a long list would make each save slower. */
 const MOST_TRACK_PLAYS = 2000;
+/** After this many submissions that the server didn't save, a play no longer holds up the others. */
+const MOST_SUBMISSIONS = 5;
 const Play = Schema.Struct({
   trackId: Schema.String,
   albumId: Schema.optionalKey(Schema.String),
   playedAt: Schema.Finite,
   passId: Schema.optionalKey(Schema.String),
+  /** How many submissions got lost on their way. */
+  lostSubmissions: Schema.optionalKey(Schema.Finite),
   attempt: Schema.optional(
     Schema.Struct({
       previous: Schema.optionalKey(Schema.Finite),
@@ -80,6 +86,8 @@ export const startMusicPlays = Effect.fnUntraced(function* (
   const refresh = Effect.asVoid(Queue.offer(wake, undefined));
   const lock = yield* Semaphore.make(1);
   const current = (owner: SourceDetails) => connection.getState().source === owner;
+  /** Also while the account has to sign in again, because what is Downloaded still plays. */
+  const isOurs = (owner: SourceDetails) => isAccountOf(connection.getState(), owner);
   const open = (owner: SourceDetails) =>
     openEditJournal(
       storage,
@@ -99,10 +107,10 @@ export const startMusicPlays = Effect.fnUntraced(function* (
   const journalFor = (owner: SourceDetails) =>
     lock.withPermit(
       Effect.gen(function* () {
-        if (!current(owner)) return undefined;
+        if (!isOurs(owner)) return undefined;
         if (loaded && isSameAccount(loaded.owner, owner)) return loaded.journal;
         const journal = yield* open(owner);
-        if (!current(owner)) return undefined;
+        if (!isOurs(owner)) return undefined;
         loaded = { owner, journal };
         changed();
         return journal;
@@ -129,6 +137,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       );
   };
 
+  /** Says whether the play was lost on its way, and has to be sent again. */
   const send = Effect.fnUntraced(function* (owner: SourceDetails, journal: Journal, play: Play) {
     const { trackId, playedAt } = play;
     let attempt = play.attempt;
@@ -146,6 +155,8 @@ export const startMusicPlays = Effect.fnUntraced(function* (
         return yield* before.failure;
       }
       const previous = before.success;
+      // The submission that seemed lost arrived after all.
+      if (play.lostSubmissions && previous === playedAt) return yield* finish(journal, play, false);
       const sending = { acknowledged: false, ...(previous === undefined ? {} : { previous }) };
       attempt = sending;
       yield* journal.updateFirst((first) => ({
@@ -178,12 +189,18 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       }
       return yield* after.failure;
     }
-    // A newer time can hide an earlier offline play. An unchanged older time after "ok"
-    // shows a refused write. After a lost reply an inconclusive read ends the attempt.
-    const rejected =
-      attempt.acknowledged &&
+    // A newer time can hide an earlier offline play, and then an inconclusive read ends the attempt. An
+    // unchanged older time shows that nothing was saved: refused after "ok", and otherwise lost on its way.
+    const isUnsaved =
       after.success === attempt.previous &&
       (after.success === undefined || after.success < playedAt);
+    const lostSubmissions = (play.lostSubmissions ?? 0) + 1;
+    if (isUnsaved && !attempt.acknowledged && lostSubmissions < MOST_SUBMISSIONS) {
+      yield* journal.updateFirst((first) => ({ ...first, attempt: undefined, lostSubmissions }));
+      yield* logProblem("play.lost");
+      return true;
+    }
+    const rejected = isUnsaved && attempt.acknowledged;
     if (after.success !== playedAt && !rejected) yield* logProblem("play.unverified");
     yield* finish(journal, play, rejected);
     if (after.success === playedAt) yield* clearNotice("play-refused");
@@ -212,14 +229,13 @@ export const startMusicPlays = Effect.fnUntraced(function* (
             const sent = yield* Effect.result(
               logOperation("command.plays.send", send(owner, journal, next)),
             );
-            if (Result.isSuccess(sent)) {
+            if (Result.isSuccess(sent) && !sent.success) {
               delay = 1000;
               continue;
             }
-            yield* Queue.take(wake).pipe(
-              Effect.timeoutOrElse({ duration: delay, orElse: () => Effect.void }),
-            );
-            delay = Math.min(delay * 2, 300_000);
+            const isWoken = yield* Effect.timeoutOption(Queue.take(wake), delay);
+            // The server may only just be back, so a problem right after that isn't an old one.
+            delay = Option.isSome(isWoken) ? 1000 : Math.min(delay * 2, 300_000);
           }
         }),
       ),
@@ -240,7 +256,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
         "command.plays.record",
         Effect.gen(function* () {
           const journal = yield* journalFor(owner);
-          if (!journal || !current(owner)) return;
+          if (!journal || !isOurs(owner)) return;
           const { id: trackId, albumId } = item;
           yield* journal
             .enqueue(({ pending, confirmed }) => {
@@ -266,7 +282,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       ),
     /** When this account last played each album and Track here. */
     times: () => {
-      const owner = connection.getState().source;
+      const owner = accountOf(connection.getState());
       const saved = owner && loaded && isSameAccount(loaded.owner, owner) && loaded.journal.read();
       const albums = new Map<string, number>();
       const tracks = new Map<string, number>();

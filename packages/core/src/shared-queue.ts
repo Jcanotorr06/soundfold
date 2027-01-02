@@ -115,6 +115,11 @@ export const startSharedQueue = Effect.fnUntraced(function* (
     sharing.setUnsent(true);
     signal();
   }
+  /** The server couldn't be told what was done here up to this stop. */
+  function noteLate(stop: Stop | undefined) {
+    if (role === "claiming") claimed = { ...claimed, isLate: true };
+    if (stop && stopped === stop) stopped = { ...stop, isLate: true };
+  }
   function fallSilent() {
     role = "silent";
     sharing.setUnsent(false);
@@ -275,8 +280,9 @@ export const startSharedQueue = Effect.fnUntraced(function* (
   const share = Effect.suspend(() => {
     const queue = stopped?.queue ?? own;
     if (!queue || !isSignedIn(queue)) {
-      // Signed out, it waits. Another account has nothing to do with it.
+      // Signed out, it waits, and others can play meanwhile. Another account has nothing to do with it.
       if (connection.getState().source) stopped = undefined;
+      else noteLate(stopped);
       return Effect.void;
     }
     if (stopped) return shareStop(stopped);
@@ -308,8 +314,7 @@ export const startSharedQueue = Effect.fnUntraced(function* (
       if (Result.isSuccess(result)) failures = 0;
       else {
         failures += 1;
-        if (role === "claiming") claimed = { ...claimed, isLate: true };
-        if (stop && stopped === stop) stopped = { ...stop, isLate: true };
+        noteLate(stop);
       }
     }),
   ).pipe(Effect.forkScoped);

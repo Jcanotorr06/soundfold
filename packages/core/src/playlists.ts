@@ -133,9 +133,9 @@ export const startPlaylists = Effect.fnUntraced(function* (
     saved: Saved,
     empty: { confirmed: null, pending: [] },
     tellDamaged: tell({ type: "playlists-damaged" }),
-    publish: (snapshot) => {
-      if (!snapshot) isReturning = true;
-      state.setState({ all: snapshot && withPending(snapshot) });
+    publish: (snapshot) => state.setState({ all: snapshot && withPending(snapshot) }),
+    signedIn: () => {
+      isReturning = true;
     },
     synchronise: Effect.fnUntraced(function* (journal, isCurrent) {
       const { confirmed: known, pending } = journal.read();

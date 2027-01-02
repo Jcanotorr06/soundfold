@@ -69,13 +69,13 @@ Behavior that [testing the servers](https://github.com/Jcanotorr06/soundfold/iss
 
 Two sign-ins to Navidrome also share a Queue under two device names, and tell each other's playing apart.
 
-The Navidrome fixture tests also check that a key that is rejected during playback shows as a sign-in problem, and that a Track the server doesn't have is skipped. They read play counts after dropping a submission reply and after an "ok" for a missing Track. They check that the next play still goes through and that Soundfold sends each submission only once.
+The Navidrome fixture tests also check that a key that is rejected during playback shows as a sign-in problem, and that a Track the server doesn't have is skipped. They read play counts after dropping a submission, after dropping only its reply, and after an "ok" for a missing Track. They check that the next play still goes through, and that Soundfold sends again only the submission that never arrived.
 
 Navidrome's fixtures have a playlist of the listener's own, a smart one, and a public one by `fixture-admin`. Before each Android journey round, the fixtures clear the test account's favourites and restore its own playlist to the original Tracks. The tests make other playlists and delete them again. They add 12,000 Tracks in parts, losing one of the replies, and check that a request over Navidrome's limit changes nothing.
 
-Audiobookshelf's fixtures run outside UTC, where it misreads the times that other apps hand in after listening offline. The tests check that Soundfold neither misses nor overwrites such a Place. The fixtures have two libraries of Books and two of Shows. The tests expect to find each two as one. They also have a collection, a series, and a Book and an Episode that `fixture` has begun. Each run of `ready` forgets how far it got in the Books and the Show's Episodes that the Android journeys play. It also sets the date of one Episode to the day before, so that it is new, and gives it notes.
+Audiobookshelf's fixtures run outside UTC, where it misreads the times that other apps hand in after listening offline. The tests check that Soundfold neither misses nor overwrites such a Place, also when the app was opened without a connection. The fixtures have two libraries of Books and two of Shows. The tests expect to find each two as one. They also have a collection, a series, and a Book and an Episode that `fixture` has begun. Each run of `ready` forgets how far it got in the Books and the Show's Episodes that the Android journeys play. It also sets the date of one Episode to the day before, so that it is new, and gives it notes.
 
-The Up Next checks on Audiobookshelf cover emptying and recreating a playlist, adding the same Episode twice, merging marked playlists while leaving a personal playlist alone, and applying an edit after changes in another library.
+The Up Next checks on Audiobookshelf cover emptying and recreating a playlist, adding the same Episode twice, merging marked playlists while leaving a personal playlist alone, and applying an edit after changes in another library. They also cover edits made offline joining another device's, with the connection lost again after each of the first requests.
 
 ### Accessibility
 

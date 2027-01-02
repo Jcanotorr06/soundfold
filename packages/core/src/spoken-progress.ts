@@ -16,6 +16,7 @@ import {
   type SpokenOnDeviceService,
   type openSpokenPlaces,
 } from "./spoken-places.ts";
+import { progressId } from "./book-views.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import { accountsOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
 import {
@@ -42,6 +43,8 @@ interface Claim {
   hasReached?: true;
   /** Another device started later, so this one plays on without saving. */
   isSilent?: true;
+  /** It was silent until now, so it hasn't heard from the server for a while, even with a connection. */
+  isTakingOver?: boolean;
 }
 
 /** Whether the server still has what this device knew, or what it sent. Then the Place here is newer. */
@@ -66,12 +69,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   const signal = Effect.asVoid(Queue.offer(wake, undefined));
 
   let claim: Claim | undefined;
-  /** When the server last said what it has, and that was compared with the Place here. */
-  let heardFrom: { readonly item: SpokenItem; readonly at: number } | undefined;
+  /** When the server last said what it has of each, and that was compared with the Place here. */
+  const heardFrom = new Map<string, number>();
   const noteContact = (item: SpokenItem) =>
-    Effect.map(Clock.currentTimeMillis, (at) => {
-      heardFrom = { item, at };
-    });
+    Effect.map(Clock.currentTimeMillis, (at) => void heardFrom.set(progressId(item), at));
   const claimOf = (item: SpokenItem) => (claim && isSameItem(claim.item, item) ? claim : undefined);
 
   /**
@@ -83,10 +84,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     const own = claimOf(item);
     if (!own) return "unclear";
     const now = yield* Clock.currentTimeMillis;
-    if (now - own.at < SETTLING_MILLIS) return "here";
     // What another device saved is from after the last contact, which can be long before the claim.
-    const lastContact = heardFrom && isSameItem(heardFrom.item, item) ? heardFrom.at : -Infinity;
+    const lastContact = heardFrom.get(progressId(item)) ?? -Infinity;
     if (now - lastContact > IN_TOUCH_MILLIS) return "unclear";
+    if (now - own.at < SETTLING_MILLIS) return "here";
     return own.hasReached ? "elsewhere" : "here";
   });
 
@@ -284,9 +285,21 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     if (isUnsentDismissal(place)) yield* sendDismissal(owner, place, remote);
   });
 
+  /** Asks once, at the moment that the listener uses it again. Without an answer, the order is unclear. */
+  const checkContact = (owner: SourceDetails) =>
+    Effect.suspend(() => {
+      if (!claim?.isTakingOver) return Effect.void;
+      claim.isTakingOver = false;
+      const { item } = places.get(owner, claim.item) ?? {};
+      return item
+        ? Effect.ignore(Effect.andThen(readProgress(item), noteContact(item)))
+        : Effect.void;
+    });
+
   const work = Effect.fnUntraced(function* (owner: SourceDetails) {
     let delay = 1000;
     while (true) {
+      yield* checkContact(owner);
       let failed = false;
       for (const place of places.unsent(owner)) {
         const result = yield* Effect.result(
@@ -307,14 +320,13 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
   return {
     signal,
     read: (item: SpokenMedia) =>
-      compared(
-        readProgress(item),
-        (owner) => {
-          const place = places.get(owner, item);
-          return place ? [place] : [];
-        },
-        Option.some,
-      ),
+      Effect.suspend(() => {
+        const { source: owner } = device.connection.getState();
+        const place = owner && places.get(owner, item);
+        const reading = compared(readProgress(item), () => (place ? [place] : []), Option.some);
+        // Without a Place here, there is nothing to compare.
+        return place ? reading : Effect.tap(reading, noteContact(item));
+      }),
     readAll:
       source.readAllProgress &&
       compared(source.readAllProgress, places.ofAccount, ({ items, unreadable }, item) => {
@@ -325,13 +337,15 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     clockAhead: source.clockAhead ?? Effect.undefined,
     /** The listener plays it here, or did something with it, so this device is the latest. */
     claim: (item: SpokenItem) =>
-      Effect.map(Clock.currentTimeMillis, (at) => {
-        claim = { item, at };
+      Effect.flatMap(Clock.currentTimeMillis, (at) => {
+        const isTakingOver = claimOf(item)?.isSilent === true;
+        claim = { item, at, isTakingOver };
+        return isTakingOver ? signal : Effect.void;
       }),
     /** Nothing that was played here counts any more, because the account was removed from this device. */
     forget: () => {
       claim = undefined;
-      heardFrom = undefined;
+      heardFrom.clear();
     },
     /** Whether another device that started later saves instead. */
     isSilent: (item: SpokenItem) => claimOf(item)?.isSilent === true,

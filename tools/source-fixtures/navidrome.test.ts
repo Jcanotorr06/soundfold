@@ -295,7 +295,7 @@ fixture("reports the original time and can read it back from Navidrome", () =>
   }),
 );
 
-for (const failure of ["lost reply", "inconclusive reply", "ok without a saved play"] as const) {
+for (const failure of ["lost reply", "lost submission", "ok without a saved play"] as const) {
   fixture(`reconciles a Navidrome submission after ${failure}`, () =>
     Effect.gen(function* () {
       const storage = yield* makePretendStorage;
@@ -314,7 +314,8 @@ for (const failure of ["lost reply", "inconclusive reply", "ok without a saved p
             const submitting = url.pathname === "/rest/scrobble";
             if (submitting && id) targets.push(id);
             const original = id === firstId;
-            if (submitting && original && failure === "inconclusive reply")
+            const isFirst = targets.length === 1;
+            if (submitting && original && isFirst && failure === "lost submission")
               return yield* new NetworkFailure({ reason: "unreachable" });
             const rewritten = submitting && original && failure === "ok without a saved play";
             if (rewritten) params.set("id", "not-a-track");
@@ -361,10 +362,19 @@ for (const failure of ["lost reply", "inconclusive reply", "ok without a saved p
       for (const track of [first, second]) {
         yield* plays.record(owner, track, playedAt);
       }
+      if (failure === "lost submission") {
+        yield* settled(() => counts.length >= 2);
+        yield* plays.refresh;
+      }
       yield* Deferred.await(readBack);
-      expect(targets).toEqual([first.id, second.id]);
-      const [before] = counts;
-      expect(counts).toEqual([before, (before ?? 0) + (failure === "lost reply" ? 1 : 0)]);
+      const [before = 0] = counts;
+      if (failure === "lost submission") {
+        expect(targets).toEqual([first.id, first.id, second.id]);
+        expect(counts).toEqual([before, before, before, before + 1]);
+      } else {
+        expect(targets).toEqual([first.id, second.id]);
+        expect(counts).toEqual([before, before + (failure === "lost reply" ? 1 : 0)]);
+      }
       expect(yield* Deferred.isDone(rejected)).toBe(failure === "ok without a saved play");
     }),
   );
