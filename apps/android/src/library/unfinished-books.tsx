@@ -6,15 +6,15 @@ import { useListening } from "../playback/use-player.ts";
 import { BookLink } from "./book-grid.tsx";
 import { CoverRow } from "./cover-row.tsx";
 import { HeardLine } from "./heard-line.tsx";
-import { useBooksLibrary } from "./use-books-library.ts";
 import { useTimeLeft } from "./use-episode-length.ts";
+import { useShownLibrary } from "./use-library.ts";
 
 const nothing: ReadonlyArray<UnfinishedBook> = [];
 
 export function UnfinishedBooksRow() {
   const { t } = useLingui();
   const places = useListening(({ bookPlaces }) => bookPlaces);
-  const unfinished = useBooksLibrary((library) => library.unfinished(places)) ?? nothing;
+  const unfinished = useShownLibrary("books", (library) => library.unfinished(places)) ?? nothing;
   return (
     <CoverRow name={t`Unfinished Books`} items={unfinished} idOf={({ book }) => book.id}>
       {(one) => <Unfinished {...one} />}

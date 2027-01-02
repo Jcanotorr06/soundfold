@@ -27,6 +27,7 @@ import { PlayButton } from "./play-buttons.tsx";
 import { useBookCompletion } from "./use-completion.ts";
 import { useBooksLibrary } from "./use-books-library.ts";
 import { useGoToAuthor } from "./use-go-to.ts";
+import { useFilterParam } from "./use-library.ts";
 
 export function BookScreen() {
   const { t } = useLingui();
@@ -60,6 +61,7 @@ function ShownBook({ book }: { readonly book: Book }) {
   const series = useBooksLibrary((library) => library.seriesOf(book)) ?? [];
   const completion = useBookCompletion(book);
   const goToAuthor = useGoToAuthor();
+  const filter = useFilterParam();
   const download = useSpokenDownloadMenu();
   const chapters = chaptersOf(book);
   const readers = namesText(narrators);
@@ -87,7 +89,7 @@ function ShownBook({ book }: { readonly book: Book }) {
             {series.map(({ id, title: name, sequence }) => (
               <ButtonLink
                 key={id}
-                href={{ pathname: "/library/series/[id]", params: { id } }}
+                href={{ pathname: "/library/series/[id]", params: { id, ...filter } }}
                 text={seriesText(name, sequence)}
                 look="secondary"
               />

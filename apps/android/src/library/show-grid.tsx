@@ -6,6 +6,7 @@ import { Pressable } from "react-native";
 import { Name } from "../components/text.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
+import { useFilterParam } from "./use-library.ts";
 
 export function ShowGrid({
   shows,
@@ -15,6 +16,7 @@ export function ShowGrid({
   readonly header: ReactElement;
 }) {
   const router = useRouter();
+  const filter = useFilterParam();
   return (
     <CoverGrid items={shows} header={header}>
       {({ id, title, author, coverId }) => (
@@ -22,7 +24,9 @@ export function ShowGrid({
           accessibilityRole="link"
           accessibilityLabel={author === undefined ? title : `${title}, ${author}`}
           className="active:opacity-80"
-          onPress={() => router.push({ pathname: "/library/shows/[id]", params: { id } })}
+          onPress={() =>
+            router.push({ pathname: "/library/shows/[id]", params: { id, ...filter } })
+          }
         >
           <LibraryCover coverId={coverId} library="shows" />
           <Name className="mt-3 text-body text-foreground">{title}</Name>

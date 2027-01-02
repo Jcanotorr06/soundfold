@@ -16,6 +16,8 @@ import {
 import { Icon } from "../components/icon.tsx";
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Name, Text } from "../components/text.tsx";
+import { DownloadMark } from "../downloads/download-mark.tsx";
+import { useDownloadWords } from "../downloads/use-downloads.ts";
 import { useGoToAlbum } from "../library/use-go-to.ts";
 import { useCommand } from "../use-command.ts";
 import { RecentQueuesList, useRecentQueues } from "./recent-queues.tsx";
@@ -243,7 +245,7 @@ function Rows({
 }
 
 function QueuedTrack({
-  track: { title, artist, durationSeconds },
+  track: { id, title, artist, durationSeconds },
   isCurrent,
   onPress,
   onLongPress,
@@ -253,7 +255,9 @@ function QueuedTrack({
   readonly onPress: () => void;
   readonly onLongPress: () => void;
 }) {
-  const spoken = [title, artist, spokenClock(durationSeconds)].filter(Boolean);
+  const item = { kind: "track", id } as const;
+  const download = useDownloadWords(item);
+  const spoken = [title, artist, spokenClock(durationSeconds), download].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
@@ -267,6 +271,7 @@ function QueuedTrack({
         <Name className={`text-body text-foreground ${isCurrent ? "font-bold" : ""}`}>{title}</Name>
         {artist !== "" && <Name className="text-caption text-muted-foreground">{artist}</Name>}
       </View>
+      <DownloadMark item={item} />
       <Text className="text-caption text-muted-foreground tabular-nums">
         {clockText(durationSeconds)}
       </Text>

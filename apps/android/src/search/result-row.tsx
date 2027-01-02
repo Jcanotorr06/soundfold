@@ -113,7 +113,7 @@ function TrackRow({ result }: { readonly result: Result<"track"> }) {
   const music = useMusicLibrary((library) => library);
   const menu = useTrackMenu();
   const { id, title, coverId } = result.item;
-  const download = useDownloadWords(id);
+  const download = useDownloadWords({ kind: "track", id });
   return (
     <Row
       result={result}
@@ -125,7 +125,7 @@ function TrackRow({ result }: { readonly result: Result<"track"> }) {
       }}
       menu={() => menu(result.item)}
     >
-      <DownloadMark trackId={id} />
+      <DownloadMark item={{ kind: "track", id }} />
       <FavouriteButton kind="track" id={id} title={title} />
     </Row>
   );
@@ -147,13 +147,17 @@ function PlaylistRow({ result }: { readonly result: Result<"playlist"> }) {
 function BookRow({ result }: { readonly result: Result<"book"> }) {
   const menu = useBookMenu(result.item);
   const { id, coverId } = result.item;
+  const download = useDownloadWords({ kind: "book", id });
   return (
     <Row
       result={result}
       coverId={coverId}
       opens={{ pathname: "/library/books/[id]", params: { id } }}
+      spokenState={download}
       menu={menu}
-    />
+    >
+      <DownloadMark item={{ kind: "book", id }} />
+    </Row>
   );
 }
 
@@ -162,13 +166,17 @@ function EpisodeRow({ result }: { readonly result: Result<"episode"> }) {
   const found: EpisodeOfShow = result.item;
   // It may have been heard since it was found.
   const episode = useShowsLibrary((library) => library.episode(found.id)) ?? found;
+  const item = { kind: "episode", id: found.id } as const;
+  const download = useDownloadWords(item);
   return (
     <Row
       result={result}
       coverId={episode.show.coverId}
       opens={{ pathname: "/library/episodes/[id]", params: { id: episode.id } }}
+      spokenState={download}
       menu={() => menu(episode)}
     >
+      <DownloadMark item={item} />
       <PlayEpisode episode={episode} />
       <AddToUpNextButton episode={episode} />
     </Row>

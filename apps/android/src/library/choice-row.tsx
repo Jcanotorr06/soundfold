@@ -41,6 +41,8 @@ const looks = {
     },
   },
 } as const;
+/** For another button that looks like one of these. */
+export const pillLooks = looks.filled;
 
 interface Option<Value> {
   readonly value: Value;

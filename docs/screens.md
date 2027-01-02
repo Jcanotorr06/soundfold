@@ -78,7 +78,7 @@ Below its buttons, a Book or an Episode can offer to [**Resume from this device*
 
 A Book's page names its authors, who reads it, its year and its length. A button for each series says which Book of it this is, and opens the series. Each Chapter shows how long it is. One without a name is called by its number.
 
-Download and automatic Downloads are on Android phone only. Once something has a Download, **Remove Download** takes its place, in the menu and on the page, also while it is still under way. One that has failed also has **Try again**, which menus call **Try Download again**. Below the buttons, the page of an album or a playlist says how far it is, such as "Downloaded 3 of 12", and then "Downloaded". The page of a Book or an Episode gives the share, such as "Downloaded 40%", because its files are few and large. Both say "Waiting to Download" before anything arrives, and [what it waits for, that it is retrying, or that it has failed](failures-and-diagnostics.md#a-download-stalls) when it stalls. One that [only streams](downloads.md) has no Download button, and says why there instead. Its menus leave Download out. A Track's row shows a clock while its Download waits, an arrow in a circle while it is under way, two turning arrows while it is retrying, an exclamation mark once it has failed, and a filled circle with an arrow once it is Downloaded. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
+Download and automatic Downloads are on Android phone only. Once something has a Download, **Remove Download** takes its place, in the menu and on the page, also while it is still under way. One that has failed also has **Try again**, which menus call **Try Download again**. Below the buttons, the page of an album or a playlist says how far it is, such as "Downloaded 3 of 12", and then "Downloaded". The page of a Book or an Episode gives the share, such as "Downloaded 40%", because its files are few and large. Both say "Waiting to Download" before anything arrives, and [what it waits for, that it is retrying, or that it has failed](failures-and-diagnostics.md#a-download-stalls) when it stalls. One that [only streams](downloads.md) has no Download button, and says why there instead. Its menus leave Download out. A Track's row shows a clock while its Download waits, an arrow in a circle while it is under way, two turning arrows while it is retrying, an exclamation mark once it has failed, and a filled circle with an arrow once it is Downloaded. A Book and an Episode have the same mark, in rows, in search and in the corner of their covers, and so do the covers of Pick up again and the rows of the Queue. A screen reader says it in words. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
 
 ### Menus
 
@@ -122,7 +122,7 @@ An Episode in a list shows when it was published, then how long it is, how much 
 
 Views sort by name, recently added or recently played, in [the same order everywhere](library-data.md#sorting). Albums also sort by year. New Episodes start with the latest published, and also sort by name or recently added. Up Next keeps its own order.
 
-One button, **Sort by**, chooses the order. It is an outlined pill with ⇅ and the current order, such as "⇅ Name", which keeps it apart from the filled pills that switch what is shown. On the phone, a screen reader says "Sort by, Name". It is at the end of its own line, below the views. In Favourites it shares the line with Tracks, Albums and Artists when there is room, and otherwise drops below them. On the phone it opens a sheet like an item's menu, with the current order checked, and in the browser and on Windows the browser's own list.
+One button, **Sort by**, chooses the order. It is an outlined pill with ⇅ and the current order, such as "⇅ Name", which keeps it apart from the filled pills that switch what is shown. On the phone, a screen reader says "Sort by, Name". It is at the end of its own line, below the views. On Android phone, the [**Downloaded** filter](#only-what-is-downloaded) is at the start of that line. In Favourites it shares the line with Tracks, Albums and Artists when there is room, and otherwise drops below them. On Android phone it is always below them. On the phone it opens a sheet like an item's menu, with the current order checked, and in the browser and on Windows the browser's own list.
 
 In the browser and on Windows, the address holds the Medium, the view and its order, so that going back finds all three. With only one Medium, it leaves that out. On a Show's page, it holds **Unfinished only**.
 
@@ -138,7 +138,18 @@ A playlist starts in its own order, which only **Sort by** brings back. Play and
 - While something is selected, a bar offers Play next, Add to Queue and Add to playlist for all of it. So does the menu of any selected Track. The menu of another Track is for that one, and lets the selection go.
 - Dragging a selected Track takes all that is selected to the Queue's panel or its button, which adds them at the end. Without a Queue, nothing can be dragged. Everything that dragging does is in the menu too.
 
-On Android phone, a **Downloaded** filter works in all three.
+### Only what is Downloaded
+
+On Android phone, each library has a **Downloaded** filter: a filled pill below the views, which a screen reader calls "Downloaded only". It is one switch for Music, Books and Shows, and stays as it is until the app closes.
+
+- **In every view and order,** it leaves what is Downloaded, and each album, playlist, artist, genre, author, series, collection or Show with something Downloaded in it. How it was Downloaded doesn't matter: an album with one Track that is there for a playlist is shown. A Book counts once all its files are there.
+- **Inside,** only what is Downloaded is listed and counted. Play, Shuffle, Play next, Add to Queue and Add to playlist take only that. **Download** is still for the whole album or playlist.
+- **Orders are those of the whole library.** An artist or a Show that was played last is first, also when what was played isn't Downloaded.
+- **The pages that open from there** have the same filter on, and the pill to take it off for that page, which says "Downloaded only" there. A page that was opened from Home, Search or the player has neither, and shows everything. A Book's page has no pill either, because there is nothing to leave out.
+- **The rows at the top** follow it too. Recent Queues are those that go on with a Downloaded Track, and resuming one brings back all of it. Up Next lists its Downloaded Episodes, in its own order.
+- **What plays after an Episode** doesn't follow the filter.
+- **With nothing Downloaded,** the screen says "Nothing here is Downloaded."
+- **The [Downloads page](#the-downloads-page)** is one tap away below the filter while it is on, with how much space Downloads use and how many are unfinished. The back button returns to the library.
 
 ### Refreshing
 

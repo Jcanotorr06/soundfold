@@ -11,12 +11,13 @@ import { SearchMeasurementsScreen } from "../search/search-measurements.tsx";
 import { appOpened, startedAt } from "../start-up.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumLink } from "./album-grid.tsx";
+import { DownloadedMeasurementsScreen } from "./downloaded-measurements.tsx";
 import { useRunningLibrary } from "./use-library.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 // Measures the library copy on a real device, at soundfold://library-measurements in builds made with
 // EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1. It isn't part of the app. Add ?list= and one of the lists below
-// to scroll through it while measuring frames, or ?list=search to measure search.
+// to scroll through it while measuring frames, or ?list=search or downloaded to measure those.
 
 let albumsAfter: number | undefined;
 let readyAfter: number | undefined;
@@ -75,6 +76,7 @@ export function LibraryMeasurementsScreen() {
   const [results, setResults] = useState("");
   const allTracks = () => albums.flatMap(({ id }) => library?.album(id)?.tracks ?? []);
   if (list === "search") return <SearchMeasurementsScreen />;
+  if (list === "downloaded") return <DownloadedMeasurementsScreen />;
   if (list?.endsWith("tracks")) return <TrackList list={list} tracks={allTracks()} />;
   if (list === "flat-albums") {
     return (

@@ -14,6 +14,7 @@ import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
+import { useDownloadedOnly, useFilterParam, useRunningLibrary } from "./use-library.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 export function PlaylistGrid({
@@ -38,6 +39,7 @@ export function usePlaylistMenu() {
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
   const download = useDownloadMenu();
+  const library = useRunningLibrary("music");
   return ({ id, tracks }: PlaylistWithTracks): ReadonlyArray<MenuItem> => [
     {
       name: t`Play`,
@@ -49,7 +51,8 @@ export function usePlaylistMenu() {
     },
     ...addToQueue(() => tracks),
     ...addToPlaylist(() => tracks, id),
-    ...download({ kind: "playlist", id }, () => tracks),
+    // All of it, also where only a part is shown.
+    ...download({ kind: "playlist", id }, () => library?.playlist(id)?.tracks ?? tracks),
   ];
 }
 
@@ -57,11 +60,16 @@ export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTrac
   const { id, title, owner, coverId, trackCount, tracks } = playlist;
   const { t } = useLingui();
   const router = useRouter();
+  const filter = useFilterParam();
   const menu = usePlaylistMenu();
   const isWhole = useMusicLibrary(({ state }) => state.getState().status === "whole");
+  const downloadedOnly = useDownloadedOnly();
   const facts = [
     // Its Tracks may still arrive with the library.
-    plural(isWhole ? tracks.length : trackCount, { one: "# Track", other: "# Tracks" }),
+    plural(isWhole || downloadedOnly ? tracks.length : trackCount, {
+      one: "# Track",
+      other: "# Tracks",
+    }),
     ...(owner === undefined ? [] : [t`By ${owner}`]),
   ];
   const link = (openMenu?: () => void) => (
@@ -69,7 +77,9 @@ export function PlaylistTile({ playlist }: { readonly playlist: PlaylistWithTrac
       accessibilityRole="link"
       accessibilityLabel={[title, ...facts].join(", ")}
       className="active:opacity-80"
-      onPress={() => router.push({ pathname: "/library/playlists/[id]", params: { id } })}
+      onPress={() =>
+        router.push({ pathname: "/library/playlists/[id]", params: { id, ...filter } })
+      }
       onLongPress={openMenu}
     >
       <LibraryCover coverId={coverId} />

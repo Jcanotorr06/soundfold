@@ -8,10 +8,11 @@ import {
 import { type ReactNode, useRef, useState } from "react";
 
 import { EpisodeList } from "./episode-list.tsx";
+import { FilterRow } from "./downloaded-filter.tsx";
 import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { ShowGrid } from "./show-grid.tsx";
 import { UnfinishedEpisodesRow } from "./unfinished-episodes.tsx";
-import { useShowsLibrary } from "./use-shows-library.ts";
+import { useShownLibrary } from "./use-library.ts";
 import { UpNextList } from "./up-next-list.tsx";
 
 /** The library of Shows, below what `children` draws. */
@@ -41,7 +42,17 @@ export function Shows({ children }: { readonly children: ReactNode }) {
       }}
     />
   );
-  if (view === "up-next") return <UpNextList header={top} />;
+  if (view === "up-next")
+    return (
+      <UpNextList
+        header={
+          <>
+            {top}
+            <FilterRow />
+          </>
+        }
+      />
+    );
   // Another order starts at its top.
   return view === "shows" ? (
     <AllShows
@@ -70,7 +81,7 @@ export function Shows({ children }: { readonly children: ReactNode }) {
 
 function AllShows({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const shows = useShowsLibrary((library) => library.shows(order)) ?? [];
+  const shows = useShownLibrary("shows", (library) => library.shows(order)) ?? [];
   return (
     <ShowGrid
       shows={shows}
@@ -88,7 +99,7 @@ function AllShows({ order, header }: ViewProps) {
 
 function NewEpisodes({ order, header }: ViewProps<EpisodeOrder>) {
   const { t } = useLingui();
-  const episodes = useShowsLibrary((library) => library.newEpisodes(order)) ?? [];
+  const episodes = useShownLibrary("shows", (library) => library.newEpisodes(order)) ?? [];
   return (
     <EpisodeList
       episodes={episodes}

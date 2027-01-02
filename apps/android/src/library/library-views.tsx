@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { Select } from "../components/select.tsx";
 import { Text } from "../components/text.tsx";
 import { ChoiceRow } from "./choice-row.tsx";
+import { FilterRow, useHasNoneDownloaded, useNothingDownloaded } from "./downloaded-filter.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { type LibraryKind, useLibrary } from "./use-library.ts";
 
@@ -62,7 +63,7 @@ interface SortProps<Order> {
 }
 
 /** Chooses the order of a view. */
-export function SortSelect<Order extends AlbumOrder | EpisodeOrder>({
+function SortSelect<Order extends AlbumOrder | EpisodeOrder>({
   orders,
   order,
   onChange,
@@ -86,12 +87,12 @@ export function SortSelect<Order extends AlbumOrder | EpisodeOrder>({
   );
 }
 
-/** The order of a view on a line of its own, below the views. */
+/** The **Downloaded** filter and the order of a view on a line of their own, below the views. */
 export function SortRow<Order extends AlbumOrder | EpisodeOrder>(props: SortProps<Order>) {
   return (
-    <View className="items-end px-gutter pb-4">
+    <FilterRow>
       <SortSelect {...props} />
-    </View>
+    </FilterRow>
   );
 }
 
@@ -108,11 +109,15 @@ export function ViewHeader({
   readonly empty: string;
 }) {
   const isWhole = useLibrary(library, ({ state }) => state.getState().status === "whole");
+  const nothingDownloaded = useNothingDownloaded();
+  const hasNoneDownloaded = useHasNoneDownloaded(library);
   return (
     <>
       {above}
-      {isEmpty && isWhole && (
-        <Text className="px-gutter text-title text-muted-foreground">{empty}</Text>
+      {((isEmpty && isWhole) || hasNoneDownloaded) && (
+        <Text className="px-gutter text-title text-muted-foreground">
+          {nothingDownloaded ?? empty}
+        </Text>
       )}
     </>
   );

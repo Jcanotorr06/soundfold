@@ -8,7 +8,7 @@ import { Name, Text } from "../components/text.tsx";
 import { CoverCorner, CoverGrid } from "./cover-grid.tsx";
 import { FavouriteButton } from "./favourite-button.tsx";
 import { LibraryCover } from "./library-cover.tsx";
-import type { LibraryKind } from "./use-library.ts";
+import { type LibraryKind, useFilterParam } from "./use-library.ts";
 
 export function ArtistGrid({
   artists,
@@ -18,6 +18,7 @@ export function ArtistGrid({
   readonly header: ReactElement;
 }) {
   const router = useRouter();
+  const filter = useFilterParam();
   return (
     <CoverGrid items={artists} header={header}>
       {(artist) => (
@@ -26,7 +27,10 @@ export function ArtistGrid({
             group={artist}
             count={albumCount(artist)}
             onPress={() =>
-              router.push({ pathname: "/library/artists/[id]", params: { id: artist.id } })
+              router.push({
+                pathname: "/library/artists/[id]",
+                params: { id: artist.id, ...filter },
+              })
             }
           />
           <CoverCorner>
@@ -46,6 +50,7 @@ export function GenreGrid({
   readonly header: ReactElement;
 }) {
   const router = useRouter();
+  const filter = useFilterParam();
   return (
     <CoverGrid items={genres} header={header}>
       {(genre) => (
@@ -53,7 +58,7 @@ export function GenreGrid({
           group={genre}
           count={albumCount(genre)}
           onPress={() =>
-            router.push({ pathname: "/library/genres/[id]", params: { id: genre.id } })
+            router.push({ pathname: "/library/genres/[id]", params: { id: genre.id, ...filter } })
           }
         />
       )}

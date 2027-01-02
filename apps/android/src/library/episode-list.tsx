@@ -7,7 +7,8 @@ import { Pressable, View } from "react-native";
 import { Icon } from "../components/icon.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Name, Text } from "../components/text.tsx";
-import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
+import { DownloadMark } from "../downloads/download-mark.tsx";
+import { useDownloadWords, useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
@@ -18,6 +19,7 @@ import { RowList } from "./row-list.tsx";
 import { useEpisodeCompletion } from "./use-completion.ts";
 import { useGoToShow } from "./use-go-to.ts";
 import { useEpisodeDetails } from "./use-episode-length.ts";
+import { useFilterParam } from "./use-library.ts";
 
 /** The line and the space above it, in dp. */
 const LINE = 12;
@@ -79,14 +81,19 @@ export function EpisodeLink({
   readonly onHold: () => void;
 }) {
   const router = useRouter();
+  const filter = useFilterParam();
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const { id, title, show, heard } = episode;
+  const item = { kind: "episode", id } as const;
+  const download = useDownloadWords(item);
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={[title, ...(withShow ? [show.title] : []), spoken].join(", ")}
+      accessibilityLabel={[title, ...(withShow ? [show.title] : []), spoken, download]
+        .filter(Boolean)
+        .join(", ")}
       className="min-h-14 min-w-0 flex-1 flex-row items-center gap-4 py-3 active:bg-secondary"
-      onPress={() => router.push({ pathname: "/library/episodes/[id]", params: { id } })}
+      onPress={() => router.push({ pathname: "/library/episodes/[id]", params: { id, ...filter } })}
       onLongPress={onHold}
     >
       {withShow && (
@@ -100,6 +107,7 @@ export function EpisodeLink({
         <Text className="text-caption text-muted-foreground">{shown}</Text>
         {heard && !heard.finished && <HeardLine share={heard.share} className="mt-2 max-w-48" />}
       </View>
+      <DownloadMark item={item} />
     </Pressable>
   );
 }

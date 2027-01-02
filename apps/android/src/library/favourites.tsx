@@ -8,8 +8,10 @@ import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { AlbumGrid } from "./album-grid.tsx";
 import { ChoiceRow } from "./choice-row.tsx";
+import { useHasNoneDownloaded, useNothingDownloaded } from "./downloaded-filter.tsx";
 import { ArtistGrid } from "./group-grid.tsx";
 import { TrackList } from "./track-list.tsx";
+import { useShownLibrary } from "./use-library.ts";
 import { useMusicLibrary } from "./use-music-library.ts";
 
 /** What the listener marked with a heart: the Tracks, the albums and the artists, in a list each. */
@@ -21,7 +23,7 @@ export function Favourites({
   readonly order: LibraryOrder;
   /** What is above the choice of a list. */
   readonly top: ReactElement;
-  /** The button for the order, which goes beside that choice when there is room. */
+  /** The line with the order, which goes below that choice. */
   readonly sort: ReactElement;
 }) {
   const { t } = useLingui();
@@ -29,7 +31,9 @@ export function Favourites({
   const core = useCore();
   const [list, show] = useState<"tracks" | "albums" | "artists">("tracks");
   const scrolledRef = useRef(0);
-  const lists = useMusicLibrary((library) => library.favouriteLists(order));
+  const nothingDownloaded = useNothingDownloaded();
+  const hasNoneDownloaded = useHasNoneDownloaded("music");
+  const lists = useShownLibrary("music", (library) => library.favouriteLists(order));
   const isKnown = useMusicLibrary(
     (library) =>
       library.state.getState().status === "whole" &&
@@ -43,7 +47,7 @@ export function Favourites({
   const header = (
     <>
       {top}
-      <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2 px-gutter pb-4">
+      <View className="px-gutter pb-2">
         <ChoiceRow
           name={t`Favourites`}
           testID="favourites"
@@ -56,10 +60,12 @@ export function Favourites({
           scrolledRef={scrolledRef}
           onChange={show}
         />
-        <View className="ms-auto">{sort}</View>
       </View>
-      {isKnown && !lists?.[list].length && (
-        <Text className="px-gutter text-body text-muted-foreground">{empty[list]}</Text>
+      {sort}
+      {(isKnown || hasNoneDownloaded) && !lists?.[list].length && (
+        <Text className="px-gutter text-body text-muted-foreground">
+          {nothingDownloaded ?? empty[list]}
+        </Text>
       )}
     </>
   );
