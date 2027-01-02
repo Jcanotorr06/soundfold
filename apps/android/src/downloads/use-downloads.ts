@@ -18,7 +18,7 @@ export const DownloadsContext = createContext<RunningDownloads | undefined>(unde
 const emptySubscribe = () => () => {};
 
 /** Something with Tracks, or one of them. */
-type TracksItem = Parameters<RunningDownloads["add"]>[0];
+export type TracksItem = Parameters<RunningDownloads["add"]>[0];
 type Spoken = Book | EpisodeInShow;
 export const itemOf = (spoken: Spoken) =>
   ({ kind: "showId" in spoken ? "episode" : "book", id: spoken.id }) as const;
@@ -56,7 +56,7 @@ export function useDownloadProgress(item: DownloadItem) {
 }
 
 /** What can be done with the Download of something. `add` is missing while it can't be Downloaded. */
-interface DownloadActions {
+export interface DownloadActions {
   readonly add?: () => void;
   readonly remove: () => void;
 }

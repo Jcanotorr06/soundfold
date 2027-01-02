@@ -20,6 +20,7 @@ import {
   type DownloadItem,
   type FileToKeep,
   filesOf,
+  isOfSource,
   isSpokenDownload,
   isSpokenFile,
   nameOf,
@@ -79,7 +80,6 @@ export type DownloadState = "waiting" | "under-way" | "downloaded";
 interface DownloadsState {
   /** Every file that a Download needs, by its key. */
   readonly files: ReadonlyMap<string, DownloadState>;
-  readonly downloads: ReadonlyMap<string, Download>;
 }
 
 /** @public */
@@ -88,15 +88,13 @@ export interface DownloadProgress {
   readonly total: number;
   /** Of a Book or an Episode, because its files are few and large. */
   readonly percent?: number;
+  /** Of the same. Nothing has arrived yet, as far as this run of the app knows, and nothing is arriving. */
+  readonly isWaiting?: boolean;
 }
 
 const ASKED = { area: "settings", key: "downloads/asked" } as const;
 /** How the keys of each Source's records begin. */
 const records = { music: "downloads", "books-and-shows": "spoken-downloads" } as const;
-const isOfSource: Record<SourceKind, (key: string) => boolean> = {
-  music: (key) => key.startsWith("track-"),
-  "books-and-shows": (key) => /^(?:book|episode)-/u.test(key),
-};
 
 const MOST_ATTEMPTS = 5;
 const LONGEST_WAIT = 300_000;
@@ -171,7 +169,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     Effect.provideService(Storage, device.storage),
     Effect.orElseSucceed(() => noStorage),
   );
-  const store = createStore<DownloadsState>(() => ({ files: new Map(), downloads: new Map() }));
+  const store = createStore<DownloadsState>(() => ({ files: new Map() }));
   /** Held while what is saved and the files have to stay in step. */
   const editing = yield* Semaphore.make(1);
   const wake = yield* Queue.sliding<void>(1);
@@ -205,7 +203,6 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     counted.clear();
     store.setState({
       files: new Map(Array.from(open?.entries ?? [], ([key, entry]) => [key, stateOf(entry)])),
-      downloads: open?.downloads ?? new Map(),
     });
   };
 
@@ -304,7 +301,12 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   /** One attempt at one file. */
   const move = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
     const { key, item } = entry.file;
-    const found = yield* resolve(entry.file);
+    const found = yield* resolve(entry.file).pipe(
+      Effect.tapError((error) =>
+        // Whatever else goes wrong with a Source has its own entry.
+        isSourceAway(error) ? Effect.void : logProblem("download.resolve", { error, item }),
+      ),
+    );
     const { contentType, codec, durationSeconds } = found;
     yield* editing.withPermit(
       Effect.gen(function* () {
@@ -518,7 +520,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       const progress = {
         finished: entries.filter(({ url }) => url).length,
         total,
-        ...(isSpokenDownload(item) && { percent: Math.floor(hundredths / total) }),
+        ...(isSpokenDownload(item) && {
+          percent: Math.floor(hundredths / total),
+          isWaiting: entries.every((one) => stateOf(one) === "waiting" && one.percent === 0),
+        }),
       };
       counted.set(name, progress);
       return progress;

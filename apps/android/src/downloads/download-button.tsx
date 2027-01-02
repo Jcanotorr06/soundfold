@@ -4,7 +4,9 @@ import type { Book, DownloadItem, EpisodeInShow, Track } from "@soundfold/core";
 import { Text } from "../components/text.tsx";
 import { QuietButton } from "../library/play-buttons.tsx";
 import {
+  type DownloadActions,
   itemOf,
+  type TracksItem,
   useDownloadProgress,
   useOnlyStreams,
   useSpokenDownloads,
@@ -17,7 +19,7 @@ function AddOrRemove({
   actions,
 }: {
   readonly item: DownloadItem;
-  readonly actions: ReturnType<ReturnType<typeof useSpokenDownloads>>;
+  readonly actions: DownloadActions | undefined;
 }) {
   const { t } = useLingui();
   const progress = useDownloadProgress(item);
@@ -41,7 +43,7 @@ export function DownloadButton({
   item,
   tracks,
 }: {
-  readonly item: Parameters<ReturnType<typeof useTrackDownloads>>[0];
+  readonly item: TracksItem;
   readonly tracks: ReadonlyArray<Track>;
 }) {
   const actions = useTrackDownloads()(item, () => tracks);
@@ -60,10 +62,10 @@ export function DownloadProgress({ item }: { readonly item: DownloadItem }) {
   const { t, i18n } = useLingui();
   const progress = useDownloadProgress(item);
   if (!progress) return null;
-  const { finished, total, percent } = progress;
+  const { finished, total, percent, isWaiting } = progress;
   const words = () => {
     if (finished === total) return t`Downloaded`;
-    if (percent === 0) return t`Waiting to Download`;
+    if (isWaiting) return t`Waiting to Download`;
     if (percent !== undefined) {
       const share = i18n.number(percent / 100, { style: "percent" });
       return t`Downloaded ${share}`;

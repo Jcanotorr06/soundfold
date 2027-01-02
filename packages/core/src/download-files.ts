@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import type { SpokenItem, SpokenMedia } from "./sources.ts";
+import type { SourceKind } from "./storage.ts";
 
 /** One thing that the listener Downloaded, with what it takes to find its files again. */
 export const Download = Schema.Union([
@@ -61,6 +62,12 @@ const episodeFile = (id: string, showId: string): SpokenFile => ({
   index: 0,
   count: 1,
 });
+
+/** Whether a file of the device belongs to a Source, by its key. */
+export const isOfSource: Readonly<Record<SourceKind, (key: string) => boolean>> = {
+  music: (key) => key.startsWith("track-"),
+  "books-and-shows": (key) => /^(?:book|episode)-/u.test(key),
+};
 
 export const trackKey = (id: string) => trackFile(id).key;
 

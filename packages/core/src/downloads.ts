@@ -80,7 +80,7 @@ export const startDownloads = Effect.fnUntraced(function* (
 
   const resolveTrack = ({ item }: FileToKeep) =>
     Effect.map(from.music.source.resolveTrack(item.id, capabilities), ({ files: [file] }) => file);
-  const resolveSpoken = Effect.fnUntraced(function* (file: FileToKeep) {
+  const resolveOriginal = Effect.fnUntraced(function* (file: FileToKeep) {
     if (!isSpokenFile(file)) return yield* Effect.die("A Track came from the wrong Source.");
     const { files } = yield* from.spoken.source.resolveOriginals(file.item);
     const original = files[file.index];
@@ -98,7 +98,7 @@ export const startDownloads = Effect.fnUntraced(function* (
   );
   const spoken = yield* startSourceDownloads(
     "books-and-shows",
-    resolveSpoken,
+    resolveOriginal,
     downloader,
     from.spoken.connection,
     { ...device, storage: from.spoken.storage },
@@ -137,8 +137,11 @@ export const startDownloads = Effect.fnUntraced(function* (
      * Whether the device plays a Book or an Episode as it is. Any other only streams. Nothing until the
      * library knows what its files are.
      */
-    canKeep: ({ formats }: Book | Episode) =>
-      formats && formats.every((format) => canPlay(capabilities, format)),
+    canKeep: ({ formats }: Book | Episode) => {
+      const known = formats?.filter(({ contentType }) => contentType !== undefined);
+      if (!known?.every((format) => canPlay(capabilities, format))) return known && false;
+      return known.length === formats?.length ? true : undefined;
+    },
     remove: (item: DownloadItem) => sourceOf(item).remove(item),
     /** The system allows more while the app is open. */
     setForeground: (visible: boolean) =>

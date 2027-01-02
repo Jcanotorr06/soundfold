@@ -400,7 +400,9 @@ async function prepareAudiobookshelf() {
     { itemId: low, path: `/${slackWater}`, currentTime: 5, duration: 20 },
   ]) {
     const kept = rows(mediaProgress).find(({ libraryItemId }) => libraryItemId === itemId);
-    if (kept && !resetJourneyData) continue;
+    // A journey can leave one Dismissed or back at its beginning, and the tests need both begun.
+    const isBegun = kept?.hideFromContinueListening === false && Number(kept.currentTime) > 0;
+    if (isBegun && !resetJourneyData) continue;
     const progressUrl = `${api}/me/progress/${itemId}${path}`;
     if (kept?.isFinished === true) {
       // Audiobookshelf resets currentTime when unfinishing, even if the PATCH supplies a position.

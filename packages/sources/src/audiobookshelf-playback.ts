@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { type Ask, decode, list, text } from "./audiobookshelf-lists.ts";
+import { type Ask, AudioFormat, decode, list, toFormat } from "./audiobookshelf-lists.ts";
 
 const CONVERTED = 2;
 
@@ -20,8 +20,7 @@ const File = Schema.Struct({
   /** What the server finds the file by. */
   ino: Schema.NonEmptyString,
   duration: Schema.Finite,
-  mimeType: text,
-  codec: text,
+  ...AudioFormat.fields,
 });
 const BookFiles = Schema.Struct({
   media: Schema.Struct({ tracks: Schema.NonEmptyArray(File) }),
@@ -29,8 +28,8 @@ const BookFiles = Schema.Struct({
 const ShowFiles = Schema.Struct({
   media: Schema.Struct({ episodes: list }),
 });
-const EpisodeFile = Schema.Struct({ id: Schema.NonEmptyString, audioFile: File });
-const isEpisodeFile = Schema.is(EpisodeFile);
+const EpisodeFile = Schema.Struct({ audioFile: File });
+const hasId = Schema.is(Schema.Struct({ id: Schema.String }));
 
 const Session = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -88,13 +87,11 @@ export function resolveSpoken(
     const toFile = ({
       index,
       duration,
-      mimeType,
-      codec,
+      ...file
     }: (typeof session.audioTracks)[number]): PlaybackFile => ({
       url: Redacted.make(`${address}/public/session/${session.id}/track/${index ?? 1}`),
       durationSeconds: duration,
-      ...(mimeType ? { contentType: mimeType } : {}),
-      ...(codec ? { codec } : {}),
+      ...toFormat(file),
     });
     const [first, ...others] = session.audioTracks;
     const media: PlaybackMedia = {
@@ -130,12 +127,11 @@ export const resolveOriginals = (
     const reply = yield* ask("api.items.read", `${path}?expanded=1`);
     // This comes after the request, which renews a session that has ended.
     const { address, headers } = yield* device;
-    const toFile = ({ ino, duration, mimeType, codec }: typeof File.Type): PlaybackFile => ({
+    const toFile = ({ ino, duration, ...file }: typeof File.Type): PlaybackFile => ({
       url: Redacted.make(`${address}${path}/file/${encodeURIComponent(ino)}/download`),
       headers: Redacted.make(headers),
       durationSeconds: duration,
-      ...(mimeType ? { contentType: mimeType } : {}),
-      ...(codec ? { codec } : {}),
+      ...toFormat(file),
     });
     if (item.kind === "book") {
       const { media } = yield* decode(BookFiles)(reply);
@@ -143,7 +139,8 @@ export const resolveOriginals = (
       return { files: [toFile(first), ...others.map(toFile)] } satisfies PlaybackMedia;
     }
     const { media } = yield* decode(ShowFiles)(reply);
-    const episode = media.episodes.filter(isEpisodeFile).find(({ id }) => id === item.id);
+    const episode = media.episodes.filter(hasId).find(({ id }) => id === item.id);
     if (!episode) return yield* new SourceFailure({ reason: "missing" });
-    return { files: [toFile(episode.audioFile)] } satisfies PlaybackMedia;
+    const { audioFile } = yield* decode(EpisodeFile)(episode);
+    return { files: [toFile(audioFile)] } satisfies PlaybackMedia;
   });

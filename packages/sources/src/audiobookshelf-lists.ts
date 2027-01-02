@@ -19,12 +19,13 @@ export const list = Schema.Array(Schema.Unknown);
 
 /** What the server says about one file, as far as it tells whether a device can play it. */
 export const AudioFormat = Schema.Struct({ mimeType: text, codec: text });
+export const toFormat = ({ mimeType, codec }: typeof AudioFormat.Type) => ({
+  ...(mimeType ? { contentType: mimeType } : {}),
+  ...(codec ? { codec } : {}),
+});
 /** Each kind of audio once, because a Book can have hundreds of files. */
 export function formatsOf(files: ReadonlyArray<typeof AudioFormat.Type>): Book["formats"] & object {
-  const formats = files.map(({ mimeType, codec }) => ({
-    ...(mimeType ? { contentType: mimeType } : {}),
-    ...(codec ? { codec } : {}),
-  }));
+  const formats = files.map(toFormat);
   return Array.from(new Map(formats.map((format) => [JSON.stringify(format), format])).values());
 }
 

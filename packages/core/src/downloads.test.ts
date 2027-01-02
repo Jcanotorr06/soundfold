@@ -900,13 +900,31 @@ it.effect("says how far a Book is, and streams it until all its files are there"
     expect(app.downloads.progress(book)).toBeUndefined();
     yield* app.downloads.addSpoken(tides);
     yield* settle;
-    expect(app.downloads.progress(book)).toEqual({ finished: 0, total: 2, percent: 25 });
+    expect(app.downloads.progress(book)).toMatchObject({
+      finished: 0,
+      percent: 25,
+      isWaiting: false,
+    });
     yield* app.kill;
 
     const later = yield* openApp(device);
-    expect(later.downloads.progress(book)).toEqual({ finished: 1, total: 2, percent: 50 });
+    expect(later.downloads.progress(book)).toMatchObject({
+      finished: 1,
+      percent: 50,
+      isWaiting: false,
+    });
     yield* later.core.commands.player.playBook("tides");
     expect(later.played).toEqual(["https://books.test/session/tides"]);
+  }),
+);
+
+it.effect("says that a Book waits only until something of it arrives", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(noNetwork, noNetwork);
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    expect(app.downloads.progress(book)).toMatchObject({ percent: 0, isWaiting: true });
   }),
 );
 
@@ -925,7 +943,7 @@ it.effect("goes on with the next file of a Book after it was killed between two"
     const later = yield* openApp(device);
     yield* settle;
     expect(device.transfers).toEqual(["book-1-2-tides"]);
-    expect(later.downloads.progress(book)).toEqual({ finished: 2, total: 2, percent: 100 });
+    expect(later.downloads.progress(book)).toMatchObject({ finished: 2, total: 2, percent: 100 });
   }),
 );
 
@@ -962,6 +980,8 @@ it.effect("only streams a Book that the phone can't play as it is", () =>
     expect(app.downloads.canKeep(converted)).toBe(false);
     const { formats: _, ...unknown } = tides;
     expect(app.downloads.canKeep(unknown)).toBeUndefined();
+    // The server can leave out the type of a file.
+    expect(app.downloads.canKeep({ ...tides, formats: [playable, {}] })).toBeUndefined();
 
     // The server got other files before the library heard of it.
     device.book = { ...tides, formats: [{ contentType: "audio/mp4", codec: "alac" }] };

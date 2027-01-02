@@ -167,15 +167,14 @@ export const startCore = Effect.gen(function* () {
     const files = yield* downloads?.find({ kind: kindOfMedium[medium], id }) ?? Effect.undefined;
     if (!files) return undefined;
     const lengths = parts ?? [durationSeconds];
-    const isSameBook =
-      files.length === lengths.length &&
-      files.every(
-        (file, index) =>
-          Math.abs((file.durationSeconds ?? 0) - (lengths[index] ?? 0)) < SAME_LENGTH_SECONDS ||
-          file.durationSeconds === undefined,
-      );
+    const isSameLength = (saved: number | undefined, index: number) =>
+      saved === undefined || Math.abs(saved - (lengths[index] ?? 0)) < SAME_LENGTH_SECONDS;
+    const isChanged =
+      medium === "audiobook" &&
+      (files.length !== lengths.length ||
+        !files.every(({ durationSeconds: saved }, index) => isSameLength(saved, index)));
     // The server has other files for the Book by now, where its Chapters and Places are elsewhere.
-    if (medium === "audiobook" && !isSameBook) return undefined;
+    if (isChanged) return undefined;
     const withLength = (file: (typeof files)[number], index: number) => ({
       ...file,
       durationSeconds: lengths[index] ?? durationSeconds,

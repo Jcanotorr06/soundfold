@@ -1079,6 +1079,8 @@ export function checkBooksAndShowsSource(input: {
       yield* checkSpokenProgress(source, item, book.durationSeconds);
       const { id, showId } = episode;
       const heard = { kind: "episode", id, showId } as const;
+      const original = yield* source.resolveOriginals(heard);
+      yield* check(original.files.length === 1, "resolve-original-of-episode");
       yield* check((yield* source.readProgress(heard)) === undefined, "keep-progress-per-item");
       yield* checkSpokenProgress(source, heard, episode.durationSeconds);
       yield* checkBookBookmarks(source, book.id);
