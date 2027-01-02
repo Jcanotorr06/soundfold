@@ -193,12 +193,18 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
     // Waits until what was saved has been read.
     yield* downloads.find({ kind: "book", id: "" });
     const foundAtStart = downloads.automatic.episodeIds();
-    yield* startAutomaticDownloads(downloads, library, core.state);
+    /** What the core says, except that a test decides which Places can be recovered. */
+    const listening = createStore(core.state.getState);
+    core.state.subscribe((now) =>
+      listening.setState({ ...now, recoverable: listening.getState().recoverable }),
+    );
+    yield* startAutomaticDownloads(downloads, library, listening);
     yield* settle;
     return {
       connection,
       library,
       downloads,
+      listening,
       /** What was there by itself before anything else was looked at. */
       foundAtStart,
       player: core.commands.player,
@@ -442,6 +448,74 @@ it.effect("asks for the permission with the switch, and not when something arriv
   }),
 );
 
+it.effect("tries again by itself what couldn't be saved", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const { storage } = device;
+    let isFull = false;
+    device.storage = {
+      ...storage,
+      write: (changes) =>
+        Effect.suspend(() =>
+          isFull
+            ? Effect.fail(new StorageFailure({ reason: "unavailable" }))
+            : storage.write(changes),
+        ),
+    };
+    yield* TestClock.adjust(TURNED_ON - 1000);
+    const app = yield* openApp(device);
+    yield* app.switchTo(true);
+    isFull = true;
+    yield* publish(device, app, waves);
+    expect(app.shown()).toEqual([]);
+    isFull = false;
+    yield* TestClock.adjust("2 minutes");
+    expect(app.shown()).toEqual(["waves downloaded"]);
+  }),
+);
+
+it.effect("keeps what is there as the listener's when its record is damaged", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* publish(device, app, waves);
+    yield* app.kill;
+    for (const key of yield* device.storage.keys("downloads"))
+      if (key.endsWith('"ann"]'))
+        yield* device.storage.write([{ area: "downloads", key, value: "{" }]);
+    yield* device.finishElsewhere("waves");
+    const later = yield* openApp(device);
+    yield* later.library.refresh;
+    yield* settle;
+    expect(later.shown()).toEqual(["waves downloaded"]);
+    expect(later.downloads.isAutomatic("sea")).toBe(true);
+  }),
+);
+
+it.effect("keeps one for as long as the phone offers its own Place in it", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* publish(device, app, waves);
+    app.listening.setState({
+      recoverable: new Map([
+        [
+          "episode/waves",
+          {
+            device: { positionSeconds: 20, finished: false },
+            server: { positionSeconds: 60, finished: true },
+          },
+        ],
+      ]),
+    });
+    yield* device.finishElsewhere("waves");
+    yield* app.library.refresh;
+    yield* settle;
+    expect(app.shown()).toEqual(["waves downloaded"]);
+    app.listening.setState({ recoverable: new Map() });
+    yield* settle;
+    expect(app.shown()).toEqual([]);
+  }),
+);
+
 it.effect("belongs to the account", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
@@ -485,6 +559,7 @@ it.effect("ends up right when the app is killed after any save", () =>
       );
       if (!heard || !dropped || !kept) return yield* Effect.die("There are three.");
       let removed = false;
+      let turnedOff = false;
       yield* Effect.forkDetach(
         Effect.gen(function* () {
           yield* app.downloads.setAutomatic("sea", true);
@@ -495,9 +570,12 @@ it.effect("ends up right when the app is killed after any save", () =>
           yield* app.downloads.addSpoken(kept);
           yield* app.downloads.remove({ kind: "episode", id: "dropped" });
           removed = true;
-          yield* device.finishElsewhere("heard");
+          yield* app.player.markFinished({ kind: "episode", id: "heard" }, true);
           yield* device.finishElsewhere("kept");
           yield* app.library.refresh;
+          while (progressOf(app, "heard")) yield* alive(Effect.sleep("1 second"));
+          yield* app.downloads.setAutomatic("sea", false);
+          turnedOff = true;
         }),
       );
       yield* TestClock.adjust("10 seconds");
@@ -519,12 +597,12 @@ it.effect("ends up right when the app is killed after any save", () =>
       if (hadDropped && !later.foundAtStart.includes("dropped"))
         expect(here).not.toContain("dropped downloaded");
       if (removed) {
-        expect(isOn).toBe(true);
+        if (turnedOff) expect(isOn).toBe(false);
         expect(here).toEqual(["kept downloaded"]);
       }
       yield* later.kill;
       if (!wasKilled) {
-        expect(removed).toBe(true);
+        expect(turnedOff).toBe(true);
         break;
       }
       kills += 1;

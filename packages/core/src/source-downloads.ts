@@ -33,6 +33,7 @@ import {
 import type { Notice, NoticeCause } from "./notices.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import type { PlaybackFile } from "./player.ts";
+import { isPublishedSince } from "./published-since.ts";
 import {
   accountChangesOf,
   accountOf,
@@ -73,8 +74,6 @@ const AutomaticShow = Schema.Struct({
 });
 type AutomaticShow = typeof AutomaticShow.Type;
 const SavedAutomaticShow = Schema.fromJsonString(AutomaticShow);
-/** A feed can have a date that is years away. */
-const PUBLISHED_AHEAD = 3_600_000;
 
 /** A file that is on the device. */
 type FileHere = Pick<PlaybackFile, "url" | "contentType" | "codec"> & {
@@ -99,6 +98,17 @@ interface Entry {
   /** Why it isn't tried until the listener asks for it. This is also saved, and outlasts the app. */
   failure: typeof FailureReason.Type | undefined;
 }
+
+/** What is kept for one account. */
+interface Kept {
+  readonly owner: SourceDetails;
+  readonly downloads: ReadonlyMap<string, Download>;
+  readonly entries: Map<string, Entry>;
+  /** By the ID of the Show. Those that aren't in it are off. */
+  readonly automatic: ReadonlyMap<string, AutomaticShow>;
+}
+
+type AnEpisode = Pick<Episode, "id" | "showId" | "publishedAt">;
 
 /**
  * docs/failures-and-diagnostics.md#a-download-stalls
@@ -161,6 +171,10 @@ const newEntry = (file: FileToKeep): Entry => ({
   keptBytes: 0,
   failure: undefined,
 });
+
+const isPending = ({ url, failure }: Entry) => !url && !failure;
+/** How much of a file is still to come, as far as that is known. */
+const bytesToCome = ({ bytes = 0, keptBytes }: Entry) => Math.max(0, bytes - keptBytes);
 
 const noRoom = () => new DownloadFailure({ reason: "space" });
 
@@ -253,15 +267,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     >();
   /** Done once what was saved for the first account is known, or that there is none. */
   const opened = yield* Deferred.make<void>();
-  let open:
-    | {
-        readonly owner: SourceDetails;
-        readonly downloads: ReadonlyMap<string, Download>;
-        readonly entries: Map<string, Entry>;
-        /** By the ID of the Show. Those that aren't in it are off. */
-        readonly automatic: ReadonlyMap<string, AutomaticShow>;
-      }
-    | undefined;
+  let open: Kept | undefined;
   const { room, cellular } = downloader;
   let movingKey: string | undefined;
   /** Ends the transfer under way, once its file turns out not to fit. */
@@ -285,9 +291,6 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const dismissed = new Set<string>();
 
   const waitsFor = () => (connection.getState().source ? stalledBy : "sign-in");
-  const isPending = ({ url, failure }: Entry) => !url && !failure;
-  /** How much of a file is still to come, as far as that is known. */
-  const bytesToCome = ({ bytes = 0, keptBytes }: Entry) => Math.max(0, bytes - keptBytes);
   /** What has to be freed before the rest of these fits. They need a byte, even if no size is known. */
   const missingFor = (...entries: ReadonlyArray<Entry>) =>
     room.missingFor(
@@ -973,7 +976,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
    */
   const change = (
     name: string,
-    work: (now: NonNullable<typeof open>) => Effect.Effect<void, StorageFailure>,
+    work: (now: Kept) => Effect.Effect<void, StorageFailure>,
     isAsked = true,
   ) =>
     logOperation(
@@ -1023,21 +1026,13 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       }),
     ).pipe(Effect.asVoid);
 
-  type Kept = NonNullable<typeof open>;
-  type AnEpisode = Pick<Episode, "id" | "showId" | "publishedAt">;
-
-  /** Whether it is to be Downloaded by itself. One without a date isn't known to be new. */
-  const isDue = (
-    { automatic, downloads }: Kept,
-    { id, showId, publishedAt }: AnEpisode,
-    now: number,
-  ) => {
+  /** Whether it is to be Downloaded by itself. */
+  const isDue = ({ automatic, downloads }: Kept, episode: AnEpisode, now: number) => {
+    const { id, showId } = episode;
     const show = automatic.get(showId);
     return (
       show !== undefined &&
-      publishedAt !== undefined &&
-      publishedAt > show.since &&
-      publishedAt < now + PUBLISHED_AHEAD &&
+      isPublishedSince(episode, show.since, now) &&
       !show.removed.includes(id) &&
       !downloads.has(nameOf({ kind: "episode", id }))
     );
@@ -1068,8 +1063,8 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   const add = (
     download: Download,
-    /** Only for what Soundfold adds by itself. */
-    isStillDue?: (now: Kept) => boolean,
+    /** Given for what Soundfold adds by itself. It looks once more, because this can have waited. */
+    onlyIf?: (now: Kept) => boolean,
   ) =>
     change(
       "add",
@@ -1079,7 +1074,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         const files = filesOf(download);
         const known = now.downloads.get(name);
         if ((known && !isAutomatic(known)) || files.length === 0) return;
-        if (isStillDue?.(now) === false) return;
+        if (onlyIf?.(now) === false) return;
         const downloads = new Map(now.downloads).set(name, download);
         yield* save(owner, downloads);
         yield* revive(
@@ -1091,15 +1086,15 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         isHereKnown = false;
         publish();
         yield* wakeUp;
-        if (!isStillDue) yield* Effect.forkIn(Effect.ignore(askOnce), scope);
+        if (!onlyIf) yield* Effect.forkIn(Effect.ignore(askOnce), scope);
       }),
-      !isStillDue,
+      !onlyIf,
     );
 
   const remove = (
     item: DownloadItem,
-    /** Only for what Soundfold removes by itself. */
-    isStillDue?: (download: Download) => boolean,
+    /** Given for what Soundfold removes by itself. */
+    onlyIf?: (download: Download) => boolean,
   ) =>
     Effect.suspend(() => {
       let leftOver: { readonly owner: SourceDetails; readonly keys: string[] } | undefined;
@@ -1109,7 +1104,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           const { owner, entries } = now;
           const downloads = new Map(now.downloads);
           const removed = downloads.get(nameOf(item));
-          if (!removed || isStillDue?.(removed) === false) return;
+          if (!removed || onlyIf?.(removed) === false) return;
           downloads.delete(nameOf(item));
           const automatic = new Map(now.automatic);
           const showId = removed.kind === "episode" ? removed.showId : undefined;
@@ -1138,7 +1133,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           // Otherwise the phone is kept running until the wait for these is over.
           if (pending().length === 0) yield* wakeUp;
         }),
-        !isStillDue,
+        !onlyIf,
       ).pipe(
         Effect.tap(() =>
           Effect.suspend(() => (leftOver ? clean(leftOver.owner, leftOver.keys) : Effect.void)),
