@@ -2,12 +2,14 @@ import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import type { StoreApi } from "zustand/vanilla";
 
+import { askSource } from "./ask-source.ts";
 import type { DownloaderService } from "./downloader.ts";
 import {
   type DownloadItem,
   type FileToKeep,
   isSpokenDownload,
   isSpokenFile,
+  keepingList,
   trackKey,
 } from "./download-files.ts";
 import { type AudioCapabilities, canPlay } from "./player.ts";
@@ -69,8 +71,10 @@ const shareDownloader = Effect.fnUntraced(function* (downloader: DownloaderServi
 /** Keeps Tracks, Books and Episodes on the device. docs/downloads.md */
 export const startDownloads = Effect.fnUntraced(function* (
   from: {
-    readonly music: DownloadsFrom<Pick<MusicSourceService, "resolveTrack">>;
-    readonly spoken: DownloadsFrom<Pick<BooksAndShowsSourceService, "resolveOriginals">>;
+    readonly music: DownloadsFrom<Pick<MusicSourceService, "resolveTrack" | "checkReachability">>;
+    readonly spoken: DownloadsFrom<
+      Pick<BooksAndShowsSourceService, "resolveOriginals" | "checkReachability">
+    >;
   },
   oneDownloader: DownloaderService,
   capabilities: AudioCapabilities,
@@ -92,6 +96,7 @@ export const startDownloads = Effect.fnUntraced(function* (
   const music = yield* startSourceDownloads(
     "music",
     resolveTrack,
+    askSource(from.music.source),
     downloader,
     from.music.connection,
     { ...device, storage: from.music.storage },
@@ -99,10 +104,13 @@ export const startDownloads = Effect.fnUntraced(function* (
   const spoken = yield* startSourceDownloads(
     "books-and-shows",
     resolveOriginal,
+    askSource(from.spoken.source),
     downloader,
     from.spoken.connection,
     { ...device, storage: from.spoken.storage },
   );
+  const keepList = keepingList();
+  const unfinished = () => keepList([...music.unfinished(), ...spoken.unfinished()]);
   const sourceOf = (item: DownloadItem) => (isSpokenDownload(item) ? spoken : music);
 
   return {
@@ -119,6 +127,19 @@ export const startDownloads = Effect.fnUntraced(function* (
     trackState: (trackId: string) => music.state.getState().files.get(trackKey(trackId)),
     /** How much of it is on the device, or nothing without a Download of its own. */
     progress: (item: DownloadItem) => sourceOf(item).progress(item),
+    /** What isn't all on the device, for the Downloads page. It is the same list until that changes. */
+    unfinished,
+    /** For a Download that has failed. */
+    tryAgain: (item: DownloadItem) => sourceOf(item).tryAgain(item),
+    /** How many Downloads there are, and how large their files are together, if the device can tell. */
+    summary: Effect.map(
+      Effect.orElseSucceed(oneDownloader.spaceUsedBytes, () => undefined),
+      (bytes) => ({
+        count: music.count() + spoken.count(),
+        unfinished: unfinished().length,
+        bytes,
+      }),
+    ),
     /** The files of a Track, a Book or an Episode in order, once all of them are on the device. */
     find: (item: SpokenItem | { readonly kind: "track"; readonly id: string }) =>
       item.kind === "track" ? music.find({ key: trackKey(item.id) }) : spoken.find(item),

@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
 import { Text } from "../components/text.tsx";
+import { DownloadsRow } from "../downloads/downloads-screen.tsx";
 import { SourceRow } from "../sources/source-row.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { defaultDeviceName } from "../start-up.ts";
@@ -42,6 +43,7 @@ export function SettingsScreen() {
           name={t`Device name`}
           value={deviceName}
         />
+        <DownloadsRow />
       </Group>
       {(hasMusic || hasSpoken) && (
         <Group name={t`Playback`}>

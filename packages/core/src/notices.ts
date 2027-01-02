@@ -53,6 +53,14 @@ export type Notice =
   | { readonly type: "gone-from-server"; readonly title: string }
   | ({ readonly type: "play-refused" | "play-unsaved" | "plays-damaged" } & Failure)
   | ({ readonly type: "track-skipped"; readonly title: string } & Failure)
+  /** The action tries again. The title is missing if the library has no such item any more. */
+  | ({
+      readonly type: "download-failed";
+      readonly title: string | undefined;
+      /** The server no longer has the file. */
+      readonly isGone: boolean;
+    } & Offer &
+      Failure)
   /** What a rejected sign-in stopped can go on, because the listener has signed in again. */
   | ({ readonly type: "resume-offered"; readonly medium: Medium; readonly title: string } & Offer &
       Failure)
@@ -66,10 +74,10 @@ export type Notice =
       Failure);
 
 /** What names a notice to take it away again. */
-export type NoticeCause = Notice["type"] | "playback" | `track:${string}`;
+export type NoticeCause = Notice["type"] | "playback" | `track:${string}` | `download:${string}`;
 
 /** Those with a title, so what they are about has to be logged by whoever shows them. */
-const withTitle = ["track-skipped", "playback-stopped"] as const;
+const withTitle = ["track-skipped", "playback-stopped", "download-failed"] as const;
 
 /** Those that only say what happened. */
 const news = ["queue-full", "gone-from-server"] as const;

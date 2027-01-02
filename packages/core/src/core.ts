@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import { askSource } from "./ask-source.ts";
 import { startBookmarks } from "./bookmarks.ts";
 import { kindOfMedium } from "./medium-of-kind.ts";
 import { currentItem, startListening } from "./listening.ts";
@@ -17,14 +18,12 @@ import {
   Player,
   PlayerFailure,
   type RemoteCommand,
-  silenceLimits,
 } from "./player.ts";
 import {
   BooksAndShowsSource,
   MusicSource,
   type BookBookmark,
   type QueueSharing,
-  type SourceEffect,
   SourceFailure,
   type SpokenItem,
   type SpokenMedia,
@@ -81,25 +80,15 @@ function mediaFailure(failure: SourceMissing | SourceFailure) {
   }
 }
 
-/**
- * What is wrong with a Source, if anything is. Only a check with the account can tell, because Navidrome
- * answers a request for audio in the same way when the file is gone and when the sign-in is rejected.
- */
-const askSource = (source: { readonly checkReachability?: SourceEffect<void> } | undefined) =>
-  (source?.checkReachability ?? Effect.void).pipe(
-    Effect.timeoutOrElse({
-      duration: silenceLimits.server,
-      orElse: () => Effect.fail(new SourceFailure({ reason: "unreachable" })),
-    }),
-    Effect.as(undefined),
-    // Whatever it answers instead, the file isn't to blame.
-    Effect.catch(({ reason }) =>
-      Effect.succeed(
-        new PlayerFailure({
-          reason: reason === "sign-in-required" ? "sign-in-required" : "connection",
-        }),
-      ),
-    ),
+/** Why what plays can't go on, if that is the Source's fault. */
+const sourceProblem = (source: Parameters<typeof askSource>[0]) =>
+  Effect.map(
+    askSource(source),
+    (failure) =>
+      failure &&
+      new PlayerFailure({
+        reason: failure.reason === "sign-in-required" ? "sign-in-required" : "connection",
+      }),
   );
 
 /** Nothing if the Source can't share it. */
@@ -220,7 +209,7 @@ export const startCore = Effect.gen(function* () {
         // The server has nothing to do with a file on this device.
         media
           ? Effect.undefined
-          : askSource(
+          : sourceProblem(
               item.medium === "music"
                 ? Option.getOrUndefined(music)
                 : Option.getOrUndefined(booksAndShows),

@@ -92,7 +92,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="index" />
           <Tabs.Screen name="(library)" />
           <Tabs.Screen name="(search)" />
-          <Tabs.Screen name="settings" />
+          <Tabs.Screen name="(settings)" />
           <Tabs.Screen name="notices" />
           <Tabs.Screen name="+not-found" />
         </Tabs>

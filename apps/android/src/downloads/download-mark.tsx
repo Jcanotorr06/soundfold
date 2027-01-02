@@ -6,9 +6,12 @@ import { View } from "react-native";
 import { Icon } from "../components/icon.tsx";
 import { useDownloadState } from "./use-downloads.ts";
 
-const icons = {
+/** Words always say the same beside them, or to a screen reader. */
+export const stateIcons = {
   waiting: "clock",
   "under-way": "arrowCircleDown",
+  retrying: "arrowsClockwise",
+  failed: "warningCircle",
   downloaded: "arrowCircleDownFill",
 } satisfies Record<DownloadState, IconName>;
 
@@ -18,7 +21,7 @@ export function DownloadMark({ trackId }: { readonly trackId: string }) {
   return (
     state && (
       <View className="self-center">
-        <Icon name={icons[state]} size={18} color="--muted-foreground" />
+        <Icon name={stateIcons[state]} size={18} color="--muted-foreground" />
       </View>
     )
   );

@@ -78,7 +78,7 @@ Below its buttons, a Book or an Episode can offer to [**Resume from this device*
 
 A Book's page names its authors, who reads it, its year and its length. A button for each series says which Book of it this is, and opens the series. Each Chapter shows how long it is. One without a name is called by its number.
 
-Download and automatic Downloads are on Android phone only. Once something has a Download, **Remove Download** takes its place, in the menu and on the page, also while it is still under way. Below the buttons, the page of an album or a playlist says how far it is, such as "Downloaded 3 of 12", and then "Downloaded". The page of a Book or an Episode gives the share, such as "Downloaded 40%", because its files are few and large, and "Waiting to Download" before anything arrives. One that [only streams](downloads.md) has no Download button, and says why there instead. Its menus leave Download out. A Track's row shows a clock while its Download waits, an arrow in a circle while it is under way, and the same filled in once it is Downloaded. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
+Download and automatic Downloads are on Android phone only. Once something has a Download, **Remove Download** takes its place, in the menu and on the page, also while it is still under way. One that has failed also has **Try again**, which menus call **Try Download again**. Below the buttons, the page of an album or a playlist says how far it is, such as "Downloaded 3 of 12", and then "Downloaded". The page of a Book or an Episode gives the share, such as "Downloaded 40%", because its files are few and large. Both say "Waiting to Download" before anything arrives, and [what it waits for, that it is retrying, or that it has failed](failures-and-diagnostics.md#a-download-stalls) when it stalls. One that [only streams](downloads.md) has no Download button, and says why there instead. Its menus leave Download out. A Track's row shows a clock while its Download waits, an arrow in a circle while it is under way, two turning arrows while it is retrying, an exclamation mark once it has failed, and a filled circle with an arrow once it is Downloaded. Admins get [more on a Show's page](subscribing-and-fetching.md#managing-a-show).
 
 ### Menus
 
@@ -202,7 +202,7 @@ Settings is one short list that says how each server is doing and what is set no
 | Group | Rows |
 | --- | --- |
 | Sources | Navidrome and Audiobookshelf, each with [its status](#the-page-of-a-server) |
-| This device | Appearance, with the theme and whether motion is reduced, and Device name |
+| This device | Appearance, with the theme and whether motion is reduced, and Device name. On Android phone also [Downloads](#the-downloads-page), with how many are unfinished |
 | Playback | Music, with ReplayGain. Books and Shows, each with its speed and skip lengths. A switch for going back a little when resuming |
 | Support | Diagnostics, and About with the version |
 
@@ -212,6 +212,10 @@ Settings is one short list that says how each server is doing and what is set no
 - **Appearance** shows System, Light and Dark as cards with a small picture of each theme, and [Reduce motion](accessibility-and-text.md#design-rules) as a list.
 
 [What each setting starts as](listening.md#settings) is listed with the playback rules. TV keeps its own layout, which is still to be designed.
+
+### The Downloads page
+
+On Android phone only. It lists every unfinished Download, those of music first and then the oldest first, with its cover, title, kind and [state](failures-and-diagnostics.md#a-download-stalls), in the same words as the item's own page. A tap opens that page, and for a Track its album. The back button returns to the list. Each has **Remove**, and one that has failed also has **Try again**. Something that has left the library is still listed, without its title, so that it can be removed.
 
 ### The page of a server
 

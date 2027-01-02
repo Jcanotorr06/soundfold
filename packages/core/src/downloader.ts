@@ -55,6 +55,7 @@ export interface DownloaderService {
    * Moves one file, once. It carries on from what an earlier attempt with this key left, as long as the
    * server still has the same file. What arrived also stays after a failure or an interruption. The caller
    * looks up the address just before, and decides whether to try again. It gives where the file now is.
+   * A minute without data counts as a lost connection.
    */
   readonly transfer: (
     key: string,

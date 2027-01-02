@@ -90,6 +90,7 @@ const openApp = Effect.gen(function* () {
         books: { sizes: () => ({ Books: 12 }) },
         shows: { sizes: () => ({ Shows: 3 }) },
       },
+      downloads: { summary: Effect.succeed({ count: 12, unfinished: 2, bytes: 1_234_567_890 }) },
     },
   };
   return {
@@ -148,6 +149,7 @@ it.effect("an export has what helps, and none of the private details planted in 
     expect(text).toContain("2 edits and 0 positions waiting");
     expect(text).toContain("Audiobookshelf server: HTTP, local address, sign-in-required");
     expect(text).toContain("50000 Tracks");
+    expect(text).toContain("Downloads: 12, 2 of them unfinished, 1234.6 MB");
     expect(text).toMatch(/Queue of 2 Tracks/u);
     expect(text).toMatch(/Current: Track \d, music, audio\/flac/u);
     expect(text).toContain("bookSpeed 1.4");

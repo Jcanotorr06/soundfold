@@ -422,6 +422,8 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Saved plays were damaged. Some unsent plays may have been lost.` };
     case "track-skipped":
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
+    case "download-failed":
+      return { message: failedDownload(notice.title, notice.isGone), action: t`Try again` };
     case "playback-stopped":
       return {
         message: stoppedMessage(notice),
@@ -435,6 +437,16 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       };
     }
   }
+}
+
+function failedDownload(title: string | undefined, isGone: boolean): string {
+  if (isGone)
+    return title === undefined
+      ? t`A Download failed: your server doesn't have the files.`
+      : t`The Download of “${title}” failed: your server doesn't have the files.`;
+  return title === undefined
+    ? t`A Download failed after several attempts.`
+    : t`The Download of “${title}” failed after several attempts.`;
 }
 
 function stoppedMessage({
@@ -768,6 +780,11 @@ export function problemText(entry: DiagnosticsEntry, title?: string): string | u
   if (operation === "reply.malformed")
     return t`Soundfold couldn't read part of what your server sent.`;
   if (operation.startsWith("notice.")) return noticeProblem(operation.slice("notice.".length));
+  if (operation === "download.failed") return failedDownload(title, reason === "missing");
+  // It is tried again by itself, and has another entry if that doesn't help.
+  if (operation === "download.retry") return undefined;
+  if (operation === "download.transfer" && reason === "space")
+    return t`This device had no room left for a Download.`;
   if (operation === "server.cover") return t`Some covers couldn't be loaded.`;
   switch (error) {
     case undefined:
