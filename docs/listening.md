@@ -175,6 +175,8 @@ The most recent listening wins here too. This section applies to any client that
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
 | [Hidden libraries](screens.md#hiding-a-servers-libraries) | The device | None | Any of a server's libraries but the last one of a Medium |
+| Downloads over cellular | The device, on Android phone | Off | On or off |
+| [Storage limit](downloads.md) for Downloads | The device, on Android phone | 10 GB | 1, 2, 5, 10, 20, 50, 100, 200 or 500 GB |
 | Device name | The device | The model of the phone, or the browser and its system, such as "Firefox (Windows)" | Up to 60 characters |
 | Volume | The player, in the browser and on Windows | 100% | 0% to 100% |
 

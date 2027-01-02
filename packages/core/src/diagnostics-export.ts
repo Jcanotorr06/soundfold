@@ -193,6 +193,8 @@ function describeSettings(settings: ExportFacts["settings"]) {
     "showBackSeconds",
     "showForwardSeconds",
     "goBackOnResume",
+    "downloadsOverCellular",
+    "downloadsLimitGigabytes",
     "saved",
   ] as const;
   const listed = names.map((name) => `${name} ${settings[name]}`);

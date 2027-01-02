@@ -20,6 +20,7 @@ import { makePretendDownloader } from "./pretend-downloader.ts";
 import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import { openRecoverableStorage } from "./recoverable-storage.ts";
+import { GIGABYTE } from "./settings.ts";
 import type { SourceStatus } from "./source-connection.ts";
 import {
   type Book,
@@ -98,6 +99,13 @@ interface Device {
     "resolveOriginals" | "resolveSpoken" | "checkReachability"
   >;
   readonly connection: StoreApi<SourceStatus>;
+  readonly settings: StoreApi<{ downloadsOverCellular: boolean; downloadsLimitGigabytes: number }>;
+  /** What the phone is connected to. */
+  network: "wifi" | "cellular" | undefined;
+  /** What the server says of the size of each file. */
+  bytes: number | undefined;
+  /** How much the phone takes before it is low on storage. */
+  leftBytes: number;
   /** The Book as the library has it. */
   book: Book;
   /** How often playback opened a session on the server. */
@@ -112,6 +120,10 @@ interface Device {
   readonly transfers: Array<string>;
   readonly keptRunning: Array<string>;
   permissionsAsked: number;
+  /** So much of a file is there now. */
+  readonly arrive: (key: string, receivedBytes: number, totalBytes?: number) => Effect.Effect<void>;
+  /** The system lets the app run again. */
+  readonly tellRunning: Effect.Effect<void>;
   /** Loses the connection halfway through the first Track. */
   readonly moveHalf: Transfer;
   /** The same for the first file of the Book. */
@@ -119,14 +131,18 @@ interface Device {
   readonly files: Effect.Effect<ReadonlyArray<string>>;
 }
 
-const makeDevice = Effect.gen(function* () {
+const makeDeviceWith = Effect.fnUntraced(function* (bytesEach: number) {
   const storage = yield* makePretendStorage;
-  const { downloader, fixture } = yield* makePretendDownloader(100, 1_000_000);
+  const { downloader, fixture, arrive, tellRunning } = yield* makePretendDownloader(
+    bytesEach,
+    Infinity,
+  );
   const answer = Effect.suspend(() =>
     device.sourceProblem
       ? Effect.fail(new SourceFailure({ reason: device.sourceProblem }))
       : Effect.void,
   );
+  let overCellular = false;
   const device: Device = {
     storage,
     downloader: {
@@ -134,8 +150,13 @@ const makeDevice = Effect.gen(function* () {
       keepRunning: (work) =>
         Effect.suspend(() => {
           device.keptRunning.push(work ? `${work.finished} of ${work.total}` : "off");
+          overCellular = work?.overCellular === true;
           return downloader.keepRunning(work);
         }),
+      hasAllowedNetwork: Effect.sync(
+        () => device.network === "wifi" || (device.network === "cellular" && overCellular),
+      ),
+      spaceLeftBytes: Effect.sync(() => device.leftBytes),
       transfer: (key, file) =>
         Effect.suspend(() => {
           device.transfers.push(key);
@@ -148,8 +169,10 @@ const makeDevice = Effect.gen(function* () {
         Effect.suspend(() => {
           device.asked += 1;
           const url = Redacted.make(`https://music.test/${id}`);
-          const { contentType } = device;
-          return Effect.as(answer, { files: [{ url, durationSeconds: 60, contentType }] } as const);
+          const { contentType, bytes } = device;
+          const size = bytes === undefined ? {} : { bytes };
+          const file = { url, durationSeconds: 60, contentType, ...size };
+          return Effect.as(answer, { files: [file] } as const);
         }),
       checkReachability: answer,
     },
@@ -160,6 +183,7 @@ const makeDevice = Effect.gen(function* () {
           const fileOf = (durationSeconds: number, index: number) => ({
             url: Redacted.make(`https://books.test/${id}/${index}`),
             durationSeconds,
+            ...(device.bytes !== undefined && { bytes: device.bytes }),
             ...device.book.formats?.[0],
           });
           const [first = 60, ...others] = kind === "book" ? (device.book.parts ?? []) : [];
@@ -177,6 +201,10 @@ const makeDevice = Effect.gen(function* () {
       checkReachability: answer,
     },
     connection: createStore<SourceStatus>(() => signedIn),
+    settings: createStore(() => ({ downloadsOverCellular: false, downloadsLimitGigabytes: 10 })),
+    network: "wifi",
+    bytes: undefined,
+    leftBytes: 1_000_000,
     book: tides,
     sessions: 0,
     sourceProblem: undefined,
@@ -186,6 +214,8 @@ const makeDevice = Effect.gen(function* () {
     transfers: [],
     keptRunning: [],
     permissionsAsked: 0,
+    arrive,
+    tellRunning,
     moveHalf: downloader.transfer("track-one", fixture.lostPartway),
     moveHalfOfBook: downloader.transfer("book-0-2-tides", fixture.lostPartway),
     files: Effect.map(Effect.orDie(downloader.files), (files) =>
@@ -194,6 +224,7 @@ const makeDevice = Effect.gen(function* () {
   };
   return device;
 });
+const makeDevice = makeDeviceWith(100);
 
 /** Starts the app, which ends as if it were killed. */
 const openApp = Effect.fnUntraced(function* (device: Device) {
@@ -202,11 +233,13 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
     const notices = yield* makeNotices;
     const downloads = yield* startDownloads(
       {
+        storage: device.storage,
         music: { source: device.source, connection: device.connection, storage: device.storage },
         spoken: { source: device.spoken, connection: device.connection, storage: device.storage },
       },
       device.downloader,
       [playable],
+      device.settings,
       {
         tell: notices.show,
         clearNotice: notices.clear,
@@ -393,6 +426,8 @@ it.effect("removes the file with the Download, also halfway", () =>
   }),
 );
 
+const one = { kind: "track", id: "one" } as const;
+const two = { kind: "track", id: "two" } as const;
 const album = { kind: "album", id: "album" } as const;
 const playlist = { kind: "playlist", id: "playlist" } as const;
 
@@ -472,20 +507,370 @@ it.effect("goes on with the rest of an album when one Track fails", () =>
   }),
 );
 
-it.effect("stops when the phone is full, until the app is opened again", () =>
+it.effect("waits while the phone has no room, and goes on by itself once it has", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
-    device.attempts.push(
-      (move) => move,
-      () => Effect.fail(new DownloadFailure({ reason: "space" })),
+    device.bytes = 100;
+    device.leftBytes = 150;
+    device.attempts.push((move) =>
+      Effect.tap(move, () => Effect.sync(() => (device.leftBytes = 50))),
     );
     yield* app.downloads.add(album, ["one", "two", "three", "four"]);
     yield* TestClock.adjust("1 hour");
-    expect(device.transfers).toEqual(["track-one", "track-two"]);
+    expect(device.transfers).toEqual(["track-one"]);
     expect(device.keptRunning.at(-1)).toBe("off");
+    expect(app.downloads.progress(album)).toMatchObject({
+      finished: 1,
+      state: "waiting",
+      waitsFor: "room",
+      missing: { of: "device", bytes: 50 },
+    });
+    // While the phone is low on storage, nothing starts, also if it is small.
+    device.leftBytes = -10;
+    yield* app.add("five");
+    yield* TestClock.adjust("2 minutes");
+    expect(device.transfers).toEqual(["track-one"]);
+    device.leftBytes = 1000;
+    yield* TestClock.adjust("1 minute");
+    expect(app.downloads.progress(album)).toMatchObject({ finished: 4, state: "downloaded" });
+  }),
+);
+
+it.effect("waits when the phone refuses a file before its size is known", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(fails("space"));
+    yield* app.add("one");
+    yield* TestClock.adjust("1 hour");
+    expect(device.transfers).toHaveLength(1);
+    expect(app.downloads.progress(one)).toMatchObject({
+      waitsFor: "room",
+      missing: { of: "device" },
+    });
+    device.leftBytes = 2_000_000;
     yield* app.downloads.setForeground(true);
     yield* settle;
-    expect(app.downloads.progress(album)).toMatchObject({ finished: 4, total: 4 });
+    expect(app.state("one")).toBe("downloaded");
+  }),
+);
+
+/** Opens the app on a phone whose files have so many gigabytes each, with this limit. */
+const openWithLimit = Effect.fnUntraced(function* (gigabytesEach: number, limit: number) {
+  const device = yield* makeDeviceWith(gigabytesEach * GIGABYTE);
+  device.bytes = gigabytesEach * GIGABYTE;
+  device.leftBytes = 1000 * GIGABYTE;
+  device.settings.setState({ downloadsLimitGigabytes: limit });
+  return { device, app: yield* openApp(device) };
+});
+const roomNotice = (app: Effect.Success<ReturnType<typeof openApp>>) =>
+  app.notices.state.getState().notice;
+
+it.effect("waits at the storage limit, and goes on once it is raised or space is freed", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 10);
+    yield* app.add("one");
+    yield* app.add("two");
+    yield* app.downloads.add(album, ["three", "four"]);
+    yield* settle;
+    expect(device.transfers).toEqual(["track-one", "track-two"]);
+    expect(app.downloads.progress(album)).toMatchObject({
+      state: "waiting",
+      waitsFor: "room",
+      missing: { of: "limit", bytes: 2 * GIGABYTE },
+    });
+    expect(roomNotice(app)).toMatchObject({
+      type: "download-waits",
+      of: "limit",
+    });
+    expect(app.downloads.room.getState()).toMatchObject({
+      usedBytes: 8 * GIGABYTE,
+      limitBytes: 10 * GIGABYTE,
+    });
+
+    yield* app.remove("one");
+    yield* settle;
+    expect(app.state("three")).toBe("downloaded");
+    expect(app.state("four")).toBe("waiting");
+    device.settings.setState({ downloadsLimitGigabytes: 20 });
+    yield* settle;
+    expect(app.downloads.progress(album)).toMatchObject({ state: "downloaded" });
+    expect(roomNotice(app)).toBeUndefined();
+
+    // Nothing goes when less is allowed than there is.
+    device.settings.setState({ downloadsLimitGigabytes: 1 });
+    yield* settle;
+    expect(yield* device.files).toEqual(["track-four", "track-three", "track-two"]);
+  }),
+);
+
+it.effect("goes on with what fits while something larger waits", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 10);
+    device.bytes = 11 * GIGABYTE;
+    yield* app.add("one");
+    yield* settle;
+    device.bytes = 4 * GIGABYTE;
+    yield* app.add("two");
+    yield* settle;
+    expect([app.state("one"), app.state("two")]).toEqual(["waiting", "downloaded"]);
+    expect(app.downloads.progress(one)).toMatchObject({ missing: { bytes: 5 * GIGABYTE } });
+  }),
+);
+
+it.effect("counts both Sources against one limit, and gives one notice for both", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    yield* app.add("one");
+    yield* settle;
+    yield* app.add("two");
+    yield* app.downloads.addSpoken(waves);
+    yield* settle;
+    expect(app.downloads.progress(episode)).toMatchObject({
+      waitsFor: "room",
+      missing: { of: "limit", bytes: 3 * GIGABYTE },
+    });
+    const notice = roomNotice(app);
+    expect(notice).toMatchObject({ type: "download-waits" });
+    yield* app.notices.dismiss(notice?.id ?? 0);
+    yield* settle;
+    expect(roomNotice(app)).toBeUndefined();
+    yield* app.kill;
+
+    // It was seen, and they still wait.
+    const later = yield* openApp(device);
+    yield* settle;
+    expect(roomNotice(later)).toBeUndefined();
+    device.settings.setState({ downloadsLimitGigabytes: 20 });
+    yield* settle;
+    expect(later.downloads.unfinished()).toEqual([]);
+    device.settings.setState({ downloadsLimitGigabytes: 1 });
+    yield* later.add("three");
+    yield* settle;
+    expect(roomNotice(later)).toMatchObject({ type: "download-waits" });
+  }),
+);
+
+it.effect("keeps within the limit when the server doesn't say how large a file is", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    device.bytes = undefined;
+    yield* app.add("one");
+    yield* settle;
+    expect(app.state("one")).toBe("downloaded");
+
+    // The next one is converted while it arrives, so nobody knows how long that goes on.
+    let parts = 0;
+    device.attempts.push(() =>
+      Effect.forever(
+        Effect.suspend(() =>
+          Effect.andThen(
+            device.arrive("track-two", (parts += 1) * 0.75 * GIGABYTE),
+            Effect.sleep("1 second"),
+          ),
+        ),
+      ),
+    );
+    yield* app.add("two");
+    yield* settle;
+    expect(app.state("two")).toBe("under-way");
+    yield* TestClock.adjust("1 hour");
+    expect(parts).toBe(2);
+    expect(app.downloads.progress(two)).toMatchObject({
+      waitsFor: "room",
+      // It takes at least what had arrived by then.
+      missing: { of: "limit", bytes: 0.5 * GIGABYTE },
+    });
+    expect(app.downloads.room.getState().usedBytes).toBe(4 * GIGABYTE);
+    expect(yield* device.files).toEqual(["track-one"]);
+    expect(device.transfers).toEqual(["track-one", "track-two"]);
+
+    device.settings.setState({ downloadsLimitGigabytes: 10 });
+    yield* settle;
+    expect(app.state("two")).toBe("downloaded");
+  }),
+);
+
+it.effect("keeps a dismissed notice away after a restart, and fetches nothing twice", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    yield* app.add("one");
+    yield* settle;
+    yield* app.add("two");
+    yield* settle;
+    yield* app.notices.dismiss(roomNotice(app)?.id ?? 0);
+    yield* app.kill;
+    device.transfers.length = 0;
+    device.asked = 0;
+    const later = yield* openApp(device);
+    yield* TestClock.adjust("1 hour");
+    expect(later.downloads.progress(two)).toMatchObject({
+      waitsFor: "room",
+      missing: { bytes: 3 * GIGABYTE },
+    });
+    // How large it is was saved, so the server isn't asked again either.
+    expect([device.transfers, device.asked]).toEqual([[], 0]);
+    expect(roomNotice(later)).toBeUndefined();
+    yield* later.kill;
+    yield* openApp(device);
+    expect(yield* device.storage.keys("settings")).toContain("downloads/room-dismissed");
+  }),
+);
+
+it.effect("removes a conversion that had arrived whole before it was found to be too large", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    yield* app.add("one");
+    yield* settle;
+    device.bytes = undefined;
+    yield* app.add("two");
+    yield* settle;
+    expect(app.downloads.progress(two)).toMatchObject({
+      waitsFor: "room",
+      missing: { bytes: 3 * GIGABYTE },
+    });
+    expect(yield* device.files).toEqual(["track-one"]);
+  }),
+);
+
+it.effect("keeps the phone running for a file while the rest of its Book doesn't fit", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 10);
+    yield* app.add("one");
+    yield* settle;
+    device.attempts.push(fails("connection"), () =>
+      Effect.andThen(device.arrive("track-two", 2 * GIGABYTE, 4 * GIGABYTE), Effect.never),
+    );
+    yield* app.downloads.add(album, ["three", "two"]);
+    yield* TestClock.adjust("2 seconds");
+    // The phone fills up from elsewhere, so that only what is under way still fits.
+    device.leftBytes = 2 * GIGABYTE;
+    yield* app.downloads.setForeground(true);
+    yield* settle;
+    expect(app.state("two")).toBe("under-way");
+    expect(device.keptRunning.at(-1)).not.toBe("off");
+  }),
+);
+
+it.effect("counts what is freed while a file arrives", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    yield* app.add("one");
+    yield* settle;
+    device.bytes = undefined;
+    const freed = yield* Deferred.make<void>();
+    device.attempts.push(() =>
+      device
+        .arrive("track-two", 0.5 * GIGABYTE)
+        .pipe(
+          Effect.andThen(Deferred.await(freed)),
+          Effect.andThen(device.arrive("track-two", 2 * GIGABYTE)),
+          Effect.andThen(Effect.never),
+        ),
+    );
+    yield* app.add("two");
+    yield* settle;
+    yield* app.remove("one");
+    yield* Deferred.succeed(freed, undefined);
+    yield* settle;
+    expect(app.state("two")).toBe("under-way");
+    expect(app.downloads.room.getState().usedBytes).toBe(2 * GIGABYTE);
+  }),
+);
+
+it.effect("takes the notice away as soon as nothing waits for room, also during a transfer", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 5);
+    device.bytes = 8 * GIGABYTE;
+    yield* app.add("one");
+    yield* settle;
+    expect(roomNotice(app)).toMatchObject({ type: "download-waits", of: "limit" });
+    device.bytes = 4 * GIGABYTE;
+    device.attempts.push(() =>
+      Effect.andThen(device.arrive("track-two", GIGABYTE, 4 * GIGABYTE), Effect.never),
+    );
+    yield* app.add("two");
+    yield* settle;
+    yield* app.remove("one");
+    yield* settle;
+    expect(app.state("two")).toBe("under-way");
+    expect(roomNotice(app)).toBeUndefined();
+  }),
+);
+
+it.effect("stops halfway when the limit is lowered, and keeps what arrived", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* openWithLimit(4, 10);
+    device.attempts.push(() =>
+      Effect.andThen(device.arrive("track-one", 3 * GIGABYTE, 4 * GIGABYTE), Effect.never),
+    );
+    yield* app.add("one");
+    yield* settle;
+    expect(app.state("one")).toBe("under-way");
+    device.settings.setState({ downloadsLimitGigabytes: 2 });
+    yield* settle;
+    expect(app.downloads.progress(one)).toMatchObject({
+      waitsFor: "room",
+      missing: { of: "limit", bytes: 2 * GIGABYTE },
+    });
+    expect(yield* device.files).toEqual(["track-one (part)"]);
+  }),
+);
+
+it.effect("uses cellular only while the listener allows it", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.network = "cellular";
+    yield* app.add("one");
+    yield* app.downloads.addSpoken(waves);
+    yield* TestClock.adjust("1 hour");
+    // Nor is the server asked for anything.
+    expect([device.transfers, device.asked]).toEqual([[], 0]);
+    const wifi = { state: "waiting", waitsFor: "wifi" };
+    expect(app.downloads.progress(one)).toMatchObject(wifi);
+    expect(app.downloads.progress(episode)).toMatchObject(wifi);
+
+    device.settings.setState({ downloadsOverCellular: true });
+    yield* settle;
+    expect([app.state("one"), app.downloads.progress(episode)?.state]).toEqual([
+      "downloaded",
+      "downloaded",
+    ]);
+
+    device.network = undefined;
+    yield* app.add("two");
+    yield* settle;
+    expect(app.downloads.progress(two)).toMatchObject({
+      waitsFor: "network",
+    });
+    device.settings.setState({ downloadsOverCellular: false });
+    yield* settle;
+    expect(app.downloads.progress(two)).toMatchObject(wifi);
+  }),
+);
+
+it.effect("pauses when Wi-Fi goes, and carries on when it is back", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const wifiGone = yield* Deferred.make<void>();
+    device.attempts.push(() =>
+      Effect.andThen(Effect.ignore(device.moveHalf), Deferred.await(wifiGone)).pipe(
+        Effect.andThen(noNetwork()),
+      ),
+    );
+    yield* app.add("one");
+    yield* settle;
+    expect(app.state("one")).toBe("under-way");
+    device.network = "cellular";
+    yield* Deferred.succeed(wifiGone, undefined);
+    yield* TestClock.adjust("10 minutes");
+    expect(app.downloads.progress(one)).toMatchObject({ state: "waiting", waitsFor: "wifi" });
+    expect(yield* device.files).toEqual(["track-one (part)"]);
+    device.network = "wifi";
+    // Android then lets the app run again.
+    yield* device.tellRunning;
+    yield* settle;
+    expect(app.state("one")).toBe("downloaded");
+    expect(app.notices.state.getState().notice).toBeUndefined();
   }),
 );
 
@@ -1013,8 +1398,6 @@ it.effect("streams a Book whose files on the server were replaced", () =>
     expect(app.played).toEqual(["https://books.test/session/tides"]);
   }),
 );
-
-const one = { kind: "track", id: "one" } as const;
 
 it.effect("says that a Download waits for its Source, also when that went away halfway", () =>
   Effect.gen(function* () {

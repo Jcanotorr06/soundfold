@@ -87,10 +87,20 @@ msgstr "{0, plural, one {# Track} other {# Tracks}}"
 msgid "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 msgstr "{0, plural, one {The Queue is full, so # Track wasn't added} other {The Queue is full, so # Tracks weren't added}}"
 
+#. placeholder {0}: i18n.number(gigabytes, { maximumFractionDigits: 1 })
+#: packages/text/src/index.ts
+msgid "{0} GB"
+msgstr "{0} GB"
+
 #. placeholder {0}: spokenClock(seconds)
 #: packages/text/src/index.ts
 msgid "{0} left"
 msgstr "{0} left"
+
+#. placeholder {0}: i18n.number(megabytes)
+#: packages/text/src/index.ts
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #. placeholder {0}: seconds / 60
 #: packages/text/src/index.ts
@@ -330,6 +340,14 @@ msgstr "{title} has ended"
 #: packages/text/src/index.ts
 msgid "{total} s"
 msgstr "{total} s"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "{used} used"
+msgstr "{used} used"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "{used} used · {unfinished}"
+msgstr "{used} used · {unfinished}"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -894,6 +912,22 @@ msgstr "Downloading {current} of {total}"
 msgid "Downloads"
 msgstr "Downloads"
 
+#: packages/text/src/index.ts
+msgid "Downloads are waiting, because they have reached their storage limit."
+msgstr "Downloads are waiting, because they have reached their storage limit."
+
+#: packages/text/src/index.ts
+msgid "Downloads are waiting, because this device is low on storage."
+msgstr "Downloads are waiting, because this device is low on storage."
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Downloads over cellular"
+msgstr "Downloads over cellular"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Downloads use {used} now."
+msgstr "Downloads use {used} now."
+
 #: apps/android/src/sources/source-screen.tsx
 #: apps/web/src/sources/source-page.tsx
 msgid "Edits waiting"
@@ -1335,10 +1369,6 @@ msgstr "None of your Books is in a series."
 msgid "None of your Books names its author."
 msgstr "None of your Books names its author."
 
-#: apps/android/src/downloads/downloads-screen.tsx
-msgid "None unfinished"
-msgstr "None unfinished"
-
 #: packages/text/src/index.ts
 msgid "Not connected"
 msgstr "Not connected"
@@ -1402,6 +1432,10 @@ msgstr "One place to listen to everything on your own servers."
 #: apps/web/src/shell/listening-lines.tsx
 msgid "Open the player"
 msgstr "Open the player"
+
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Otherwise Downloads wait for Wi-Fi."
+msgstr "Otherwise Downloads wait for Wi-Fi."
 
 #: apps/android/src/sources/connect-screen.tsx
 #: apps/web/src/sources/connect-page.tsx
@@ -2036,6 +2070,10 @@ msgstr "Speed"
 msgid "Speed, {now}"
 msgstr "Speed, {now}"
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Storage limit"
+msgstr "Storage limit"
+
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
 msgid "Support"
@@ -2429,6 +2467,10 @@ msgstr "Turn shuffle off"
 msgid "Undo"
 msgstr "Undo"
 
+#: apps/android/src/downloads/downloads-screen.tsx
+msgid "Unfinished"
+msgstr "Unfinished"
+
 #: apps/android/src/library/unfinished-books.tsx
 #: apps/web/src/library/unfinished-books.tsx
 msgid "Unfinished Books"
@@ -2497,12 +2539,28 @@ msgid "Volume"
 msgstr "Volume"
 
 #: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting for a connection"
+msgstr "Waiting for a connection"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting for Wi-Fi"
+msgstr "Waiting for Wi-Fi"
+
+#: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting to Download"
 msgstr "Waiting to Download"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting: can't reach {server}"
 msgstr "Waiting: can't reach {server}"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting: free at least {size} of Downloads, or raise the storage limit"
+msgstr "Waiting: free at least {size} of Downloads, or raise the storage limit"
+
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Waiting: free at least {size} on this phone"
+msgstr "Waiting: free at least {size} on this phone"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting: sign in to {server} again"

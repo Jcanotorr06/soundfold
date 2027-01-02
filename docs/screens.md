@@ -202,7 +202,7 @@ Settings is one short list that says how each server is doing and what is set no
 | Group | Rows |
 | --- | --- |
 | Sources | Navidrome and Audiobookshelf, each with [its status](#the-page-of-a-server) |
-| This device | Appearance, with the theme and whether motion is reduced, and Device name. On Android phone also [Downloads](#the-downloads-page), with how many are unfinished |
+| This device | Appearance, with the theme and whether motion is reduced, and Device name. On Android phone also [Downloads](#the-downloads-page), with the space they use and how many are unfinished |
 | Playback | Music, with ReplayGain. Books and Shows, each with its speed and skip lengths. A switch for going back a little when resuming |
 | Support | Diagnostics, and About with the version |
 
@@ -215,7 +215,7 @@ Settings is one short list that says how each server is doing and what is set no
 
 ### The Downloads page
 
-On Android phone only. It lists every unfinished Download, those of music first and then the oldest first, with its cover, title, kind and [state](failures-and-diagnostics.md#a-download-stalls), in the same words as the item's own page. A tap opens that page, and for a Track its album. The back button returns to the list. Each has **Remove**, and one that has failed also has **Try again**. Something that has left the library is still listed, without its title, so that it can be removed.
+On Android phone only. At the top are the [storage limit](downloads.md), with how much space Downloads use, and **Downloads over cellular**. Below, it lists every unfinished Download, those of music first and then the oldest first, with its cover, title, kind and [state](failures-and-diagnostics.md#a-download-stalls), in the same words as the item's own page. A tap opens that page, and for a Track its album. The back button returns to the list. Each has **Remove**, and one that has failed also has **Try again**. Something that has left the library is still listed, without its title, so that it can be removed.
 
 ### The page of a server
 

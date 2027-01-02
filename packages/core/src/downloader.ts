@@ -63,10 +63,16 @@ export interface DownloaderService {
   ) => Effect.Effect<Redacted.Redacted, DownloadFailure>;
   /** Every file that is there, also what an unfinished transfer left, and whatever an earlier run left. */
   readonly files: Effect.Effect<ReadonlyArray<DownloadedFile>, DownloadFailure>;
+  /** How much of a file is there, whole or not. */
+  readonly bytesOf: (key: string) => Effect.Effect<number, DownloadFailure>;
   /** Removes the file and what an unfinished transfer left. */
   readonly remove: (key: string) => Effect.Effect<void, DownloadFailure>;
   /** Counts unfinished files too. */
   readonly spaceUsedBytes: Effect.Effect<number, DownloadFailure>;
+  /** How much more fits before the system reports low storage. It is below 0 while it does. */
+  readonly spaceLeftBytes: Effect.Effect<number, DownloadFailure>;
+  /** Whether there is a network that the latest `keepRunning` allows. */
+  readonly hasAllowedNetwork: Effect.Effect<boolean>;
   readonly observe: Effect.Effect<Stream.Stream<DownloadEvent>, never, Scope.Scope>;
 }
 export const Downloader = Context.Service<DownloaderService>("@soundfold/core/Downloader");

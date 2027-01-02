@@ -27,6 +27,10 @@ export interface Settings {
   readonly showForwardSeconds: number;
   /** Whether resuming a Book or an Episode goes back a little. docs/listening.md#resuming */
   readonly goBackOnResume: boolean;
+  /** Without it, Downloads wait for a network that costs nothing extra. Only phones have Downloads. */
+  readonly downloadsOverCellular: boolean;
+  /** How much space Downloads may use, in billions of bytes, as Android counts them too. */
+  readonly downloadsLimitGigabytes: number;
   /**
    * What the listener calls this device, for their other devices. Empty while they haven't named it, and
    * then the app knows a name. docs/listening.md#the-shared-queue
@@ -55,6 +59,11 @@ export const speedChoices: ReadonlyArray<number> = Array.from(
 );
 /** The skip lengths to choose from, in seconds. */
 export const skipChoices: ReadonlyArray<number> = [5, 10, 15, 30, 45, 60];
+
+export const GIGABYTE = 1_000_000_000;
+/** The limits to choose from, in gigabytes. */
+export const downloadsLimitChoices: ReadonlyArray<number> = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+const USUAL_DOWNLOADS_LIMIT = 10;
 
 const themes: ReadonlyArray<Settings["theme"]> = ["device", "light", "dark"];
 const motions: ReadonlyArray<Settings["reduceMotion"]> = ["device", "always"];
@@ -87,6 +96,8 @@ export const makeSettings = Effect.gen(function* () {
       showBackSeconds: defaultSkips.backSeconds,
       showForwardSeconds: defaultSkips.forwardSeconds,
       goBackOnResume: true,
+      downloadsOverCellular: false,
+      downloadsLimitGigabytes: USUAL_DOWNLOADS_LIMIT,
       deviceName: "",
       hiddenLibraries: none,
       saved: true,
@@ -148,6 +159,12 @@ export const makeSettings = Effect.gen(function* () {
         forwardSeconds,
       );
       const goBack = yield* opened.read(record("goBackOnResume"));
+      const overCellular = yield* opened.read(record("downloadsOverCellular"));
+      const downloadsLimitGigabytes = yield* readChoice(
+        "downloadsLimitGigabytes",
+        downloadsLimitChoices,
+        USUAL_DOWNLOADS_LIMIT,
+      );
       const deviceName = yield* opened.read(record("deviceName"));
       const hidden = yield* opened.read(record("hiddenLibraries"));
       storage = opened;
@@ -164,6 +181,8 @@ export const makeSettings = Effect.gen(function* () {
         showBackSeconds,
         showForwardSeconds,
         goBackOnResume: goBack !== "false",
+        downloadsOverCellular: overCellular === "true",
+        downloadsLimitGigabytes,
         deviceName: deviceName ?? "",
         hiddenLibraries: Option.getOrElse(
           Schema.decodeUnknownOption(HiddenLibraries)(hidden),

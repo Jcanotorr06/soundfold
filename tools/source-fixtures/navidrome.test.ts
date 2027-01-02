@@ -219,7 +219,7 @@ fixture("asks for the original, and converts only what the device can't play", (
         );
         if (!track) return yield* Effect.die(`Missing first Track in fixture album ${album}`);
         const { files } = yield* source.resolveTrack(track.id, capabilities);
-        const [{ url, contentType, codec, durationSeconds }] = files;
+        const [{ url, contentType, codec, durationSeconds, bytes: said }] = files;
         expect(durationSeconds).toBeGreaterThan(4);
         const bytes = yield* Effect.promise(async () =>
           Buffer.from(await (await fetch(Redacted.value(url))).arrayBuffer()),
@@ -227,6 +227,8 @@ fixture("asks for the original, and converts only what the device can't play", (
         const format = new URL(Redacted.value(url)).searchParams.get("format");
         // What the first bytes of the file say it is.
         const start = /fLaC|ftyp/u.exec(bytes.toString("latin1", 0, 12))?.[0];
+        // The size of a conversion isn't known.
+        expect(said).toBe(format === "raw" ? bytes.length : undefined);
         return { contentType, codec, format, start };
       });
     const browser = [

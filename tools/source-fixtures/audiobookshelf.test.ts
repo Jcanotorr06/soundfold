@@ -661,7 +661,7 @@ fixture("asks Audiobookshelf to convert only what the device can't play", () =>
 );
 
 /** Asks as the Downloader does, for the rest of a file. */
-const askForRest = ({ url, headers }: PlaybackFile, from: number) =>
+const askForRest = ({ url, headers, bytes }: PlaybackFile, from: number) =>
   Effect.promise(async () => {
     const reply = await fetch(Redacted.value(url), {
       headers: { ...(headers && Redacted.value(headers)), Range: `bytes=${from}-` },
@@ -671,6 +671,7 @@ const askForRest = ({ url, headers }: PlaybackFile, from: number) =>
     return {
       status: reply.status,
       isWhole: byteLength === size - from,
+      isAsLargeAsSaid: size === bytes,
       hasVersion: reply.headers.has("last-modified"),
     };
   });
@@ -707,6 +708,7 @@ fixture("hands over the files of Books and Episodes without disturbing what play
       expect(yield* askForRest(file, 1000)).toEqual({
         status: 206,
         isWhole: true,
+        isAsLargeAsSaid: true,
         hasVersion: true,
       });
 

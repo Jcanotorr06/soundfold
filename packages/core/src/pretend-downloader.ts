@@ -22,7 +22,16 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
   const files = new Map<string, number>();
   const beginnings: number[] = [];
-  const spaceUsed = () => files.values().reduce((used, bytes) => used + bytes, 0);
+  let used = 0;
+  /** Counts along, because a test can have thousands of files. */
+  const setBytes = (key: string, bytes: number) => {
+    used += bytes - (files.get(key) ?? 0);
+    files.set(key, bytes);
+  };
+  const removeFile = (key: string) => {
+    used -= files.get(key) ?? 0;
+    files.delete(key);
+  };
   const lostPartway = fixtureFile("lost-partway");
   const missing = fixtureFile("missing");
   const errorDocument = fixtureFile("error-document");
@@ -43,13 +52,13 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
           return yield* new DownloadFailure({ reason: "unavailable" });
         const kept = files.get(key) ?? 0;
         if (kept === fileBytes) return addressOf(key);
-        if (spaceUsed() - kept + fileBytes > capacityBytes) {
+        if (used - kept + fileBytes > capacityBytes) {
           return yield* new DownloadFailure({ reason: "space" });
         }
         const isLost = file === lostPartway && beginnings.length === 0;
         if (file === lostPartway) beginnings.push(kept);
         const receivedBytes = isLost ? fileBytes / 2 : fileBytes;
-        files.set(key, receivedBytes);
+        setBytes(key, receivedBytes);
         yield* PubSub.publish(events, {
           type: "progress",
           key,
@@ -65,8 +74,11 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
         ...(bytes === fileBytes && { url: addressOf(key) }),
       })),
     ),
-    remove: (key) => Effect.sync(() => void files.delete(key)),
-    spaceUsedBytes: Effect.sync(spaceUsed),
+    bytesOf: (key) => Effect.sync(() => files.get(key) ?? 0),
+    remove: (key) => Effect.sync(() => removeFile(key)),
+    spaceUsedBytes: Effect.sync(() => used),
+    spaceLeftBytes: Effect.sync(() => capacityBytes - used),
+    hasAllowedNetwork: Effect.succeed(true),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
   };
   const fixture: DownloaderCheckFixture = {
@@ -78,5 +90,17 @@ export const makePretendDownloader = Effect.fnUntraced(function* (
     bytes: fileBytes,
     beginnings: Effect.succeed(beginnings),
   };
-  return { downloader, fixture };
+  return {
+    downloader,
+    fixture,
+    /** So much of a file is there now. */
+    arrive: (key: string, receivedBytes: number, totalBytes?: number) =>
+      Effect.suspend(() => {
+        setBytes(key, receivedBytes);
+        const total = totalBytes === undefined ? {} : { totalBytes };
+        return PubSub.publish(events, { type: "progress", key, receivedBytes, ...total });
+      }).pipe(Effect.asVoid),
+    /** As after the allowed network was gone. */
+    tellRunning: Effect.asVoid(PubSub.publish(events, { type: "running" })),
+  };
 });

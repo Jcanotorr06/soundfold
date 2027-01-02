@@ -34,6 +34,17 @@ export const completionAction = (finished: boolean) =>
 export const completionDone = (finished: boolean) =>
   finished ? t`Marked as finished` : t`Marked as unfinished`;
 
+const GIGABYTE = 1_000_000_000;
+const MEGABYTE = 1_000_000;
+
+/** A size on the device, counted as Android does. It is rounded up, so that freeing that much is enough. */
+export function sizeText(bytes: number): string {
+  const megabytes = Math.ceil(bytes / MEGABYTE);
+  if (megabytes < 1000) return t`${i18n.number(megabytes)} MB`;
+  const gigabytes = Math.ceil((bytes / GIGABYTE) * 10) / 10;
+  return t`${i18n.number(gigabytes, { maximumFractionDigits: 1 })} GB`;
+}
+
 /** Names a whole Medium, as in a heading. One item says what it is instead: "Book · Jane Austen". */
 export function mediumHeading(medium: Medium): string {
   switch (medium) {
@@ -424,6 +435,13 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
       return { message: t`Skipped “${notice.title}”: the file can't be played` };
     case "download-failed":
       return { message: failedDownload(notice.title, notice.isGone), action: t`Try again` };
+    case "download-waits":
+      return {
+        message:
+          notice.of === "limit"
+            ? t`Downloads are waiting, because they have reached their storage limit.`
+            : t`Downloads are waiting, because this device is low on storage.`,
+      };
     case "playback-stopped":
       return {
         message: stoppedMessage(notice),

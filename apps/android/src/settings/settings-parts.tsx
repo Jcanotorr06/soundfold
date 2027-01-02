@@ -136,6 +136,72 @@ export function LinkRow({
   );
 }
 
+/** A setting that is on or off. */
+export function SwitchRow({
+  icon,
+  name,
+  about,
+  hint = about,
+  checked,
+  onChange,
+}: {
+  readonly icon?: IconName;
+  readonly name: string;
+  readonly about: string;
+  /** What TalkBack says instead, where that has abbreviations. */
+  readonly hint?: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  const hasRoom = useHasRoomForIcons();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={name}
+      accessibilityHint={hint}
+      accessibilityState={{ checked }}
+      onPress={() => onChange(!checked)}
+      className="min-h-16 flex-row items-center gap-4 py-2.5 active:opacity-80"
+    >
+      {icon !== undefined && hasRoom && <Icon name={icon} color="--muted-foreground" />}
+      <View className="shrink grow">
+        <Text className="text-body text-foreground">{name}</Text>
+        <Text className="text-caption text-muted-foreground">{about}</Text>
+      </View>
+      <View
+        className={`h-8 w-13 shrink-0 justify-center rounded-full border-2 px-1 ${checked ? "items-end border-primary bg-primary" : "items-start border-input bg-background"}`}
+      >
+        <View
+          className={`size-4.5 rounded-full ${checked ? "bg-primary-foreground" : "bg-input"}`}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+/** A setting on one line. Its button says the name too, so TalkBack skips this one. */
+export function SettingRow({
+  name,
+  intro,
+  children,
+}: {
+  readonly name: string;
+  readonly intro?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
+      <View className="min-w-40 shrink grow basis-0">
+        <Text importantForAccessibility="no" className="text-body text-foreground">
+          {name}
+        </Text>
+        {intro !== undefined && <Text className="text-caption text-muted-foreground">{intro}</Text>}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 /** One setting, with every value it can have. */
 export function Choice<Value extends string>({
   name,

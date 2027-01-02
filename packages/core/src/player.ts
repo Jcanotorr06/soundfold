@@ -45,6 +45,8 @@ export type PlaybackFile = {
   readonly durationSeconds: number;
   readonly contentType?: string;
   readonly codec?: string;
+  /** How large it is, if the server says. It can't for a conversion. */
+  readonly bytes?: number;
 };
 
 export type PlaybackMedia = {

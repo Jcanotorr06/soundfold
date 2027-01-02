@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
-import { Directory, File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { AppRegistry, PermissionsAndroid, Platform } from "react-native";
 
 import { downloadsModule, type TransferResult } from "./downloads-module.ts";
@@ -60,6 +60,21 @@ function findFiles(android: ReturnType<typeof downloadsModule>): ReadonlyArray<D
   }
   return Array.from(found.values());
 }
+
+/** How much of a file is on the phone, whole or not. */
+function bytesOf(android: ReturnType<typeof downloadsModule>, key: string) {
+  const whole = android.address(key);
+  const found = [whole, whole.replace(/audio$/u, "part")]
+    .map((address) => new File(address))
+    .find((file) => file.exists);
+  return found?.size ?? 0;
+}
+
+/**
+ * When Android reports low storage: with less than 5% of it free, or 500 MiB where that is less.
+ * https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/os/storage/StorageManager.java
+ */
+const lowBytes = (total: number) => Math.min(total * 0.05, 500 * 1024 * 1024);
 
 /** The module's exceptions can hold an address, so they aren't passed on. */
 const unavailable = () => new DownloadFailure({ reason: "unavailable" });
@@ -140,8 +155,22 @@ export const makeAndroidDownloader = Effect.gen(function* () {
         });
       }),
     files: Effect.try({ try: () => findFiles(android), catch: unavailable }),
+    bytesOf: (key) => Effect.try({ try: () => bytesOf(android, key), catch: unavailable }),
     remove: (key) => Effect.tryPromise({ try: () => android.remove(key), catch: unavailable }),
     spaceUsedBytes: Effect.tryPromise({ try: () => android.spaceUsed(), catch: unavailable }),
+    spaceLeftBytes: Effect.try({
+      try: () => Paths.availableDiskSpace - lowBytes(Paths.totalDiskSpace),
+      catch: unavailable,
+    }),
+    // Our Kotlin looks at the network first, and then refuses an empty address. It asks nobody.
+    hasAllowedNetwork: Effect.tryPromise({
+      try: () => android.transfer((attempts += 1), "network", "", {}),
+      catch: unavailable,
+    }).pipe(
+      Effect.map(({ result }) => result !== "no-allowed-network"),
+      // The transfer itself then finds out.
+      Effect.orElseSucceed(() => true),
+    ),
     observe: Effect.map(PubSub.subscribe(events), Stream.fromSubscription),
   } satisfies DownloaderService;
 });

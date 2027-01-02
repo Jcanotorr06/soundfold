@@ -13,6 +13,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { type Ask, AudioFormat, decode, list, toFormat } from "./audiobookshelf-lists.ts";
+import { toBytes } from "./file-size.ts";
 
 const CONVERTED = 2;
 
@@ -20,6 +21,9 @@ const File = Schema.Struct({
   /** What the server finds the file by. */
   ino: Schema.NonEmptyString,
   duration: Schema.Finite,
+  metadata: Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ size: Schema.optionalKey(Schema.Unknown) })),
+  ),
   ...AudioFormat.fields,
 });
 const BookFiles = Schema.Struct({
@@ -127,11 +131,12 @@ export const resolveOriginals = (
     const reply = yield* ask("api.items.read", `${path}?expanded=1`);
     // This comes after the request, which renews a session that has ended.
     const { address, headers } = yield* device;
-    const toFile = ({ ino, duration, ...file }: typeof File.Type): PlaybackFile => ({
+    const toFile = ({ ino, duration, metadata, ...file }: typeof File.Type): PlaybackFile => ({
       url: Redacted.make(`${address}${path}/file/${encodeURIComponent(ino)}/download`),
       headers: Redacted.make(headers),
       durationSeconds: duration,
       ...toFormat(file),
+      ...toBytes(metadata?.size),
     });
     if (item.kind === "book") {
       const { media } = yield* decode(BookFiles)(reply);
