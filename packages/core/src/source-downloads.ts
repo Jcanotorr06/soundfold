@@ -1,4 +1,5 @@
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -22,6 +23,7 @@ import {
   type DownloadItem,
   type FileToKeep,
   filesOf,
+  isAutomatic,
   isOfSource,
   isSpokenDownload,
   isSpokenFile,
@@ -31,6 +33,7 @@ import {
 import type { Notice, NoticeCause } from "./notices.ts";
 import { logOperation, logProblem } from "./observability.ts";
 import type { PlaybackFile } from "./player.ts";
+import { isPublishedSince } from "./published-since.ts";
 import {
   accountChangesOf,
   accountOf,
@@ -38,13 +41,14 @@ import {
   type SourceDetails,
   type SourceStatus,
 } from "./source-connection.ts";
-import { SourceFailure } from "./sources.ts";
+import { type Episode, SourceFailure } from "./sources.ts";
 import {
   LOST_DOWNLOADS,
   noStorage,
   type SourceKind,
   Storage,
   StorageFailure,
+  type StorageChange,
   type StorageService,
 } from "./storage.ts";
 import { openStoredData } from "./stored-data.ts";
@@ -60,6 +64,16 @@ const SavedFormat = Schema.fromJsonString(
   }),
 );
 const Saved = Schema.fromJsonString(Schema.Struct({ downloads: Schema.Array(Download) }));
+
+/** A Show whose new Episodes are Downloaded by themselves. */
+const AutomaticShow = Schema.Struct({
+  /** When that was turned on. What was published before is left alone. */
+  since: Schema.Finite,
+  /** The IDs of its Episodes that were Downloaded and removed since, which don't come back by themselves. */
+  removed: Schema.Array(Schema.String),
+});
+type AutomaticShow = typeof AutomaticShow.Type;
+const SavedAutomaticShow = Schema.fromJsonString(AutomaticShow);
 
 /** A file that is on the device. */
 type FileHere = Pick<PlaybackFile, "url" | "contentType" | "codec"> & {
@@ -84,6 +98,17 @@ interface Entry {
   /** Why it isn't tried until the listener asks for it. This is also saved, and outlasts the app. */
   failure: typeof FailureReason.Type | undefined;
 }
+
+/** What is kept for one account. */
+interface Kept {
+  readonly owner: SourceDetails;
+  readonly downloads: ReadonlyMap<string, Download>;
+  readonly entries: Map<string, Entry>;
+  /** By the ID of the Show. Those that aren't in it are off. */
+  readonly automatic: ReadonlyMap<string, AutomaticShow>;
+}
+
+type AnEpisode = Pick<Episode, "id" | "showId" | "publishedAt">;
 
 /**
  * docs/failures-and-diagnostics.md#a-download-stalls
@@ -111,16 +136,21 @@ export interface DownloadProgress {
   readonly missing?: MissingRoom;
   /** It has failed because the server no longer has the files. */
   readonly isGone?: boolean;
+  /** Soundfold Downloaded it by itself. */
+  readonly isAutomatic?: true;
 }
 
 const ASKED = { area: "settings", key: "downloads/asked" } as const;
 /** How the keys of each Source's records begin. */
 const records = { music: "downloads", "books-and-shows": "spoken-downloads" } as const;
 
-/** The format of a file, why a file failed, or a Download whose notice the listener dismissed. */
-const Part = Schema.Literals(["file", "failed", "dismissed"]);
+/**
+ * The format of a file, why a file failed, a Download whose notice the listener dismissed, or a Show whose
+ * new Episodes are Downloaded by themselves.
+ */
+const Part = Schema.Literals(["file", "failed", "dismissed", "automatic"]);
 type Part = typeof Part.Type;
-/** Whose it is, then the part, then the file or the Download. */
+/** Whose it is, then the part, then the file, the Download or the Show. */
 const PartKey = Schema.fromJsonString(
   Schema.Tuple([Schema.String, Schema.String, Schema.String, Part, Schema.String]),
 );
@@ -141,6 +171,10 @@ const newEntry = (file: FileToKeep): Entry => ({
   keptBytes: 0,
   failure: undefined,
 });
+
+const isPending = ({ url, failure }: Entry) => !url && !failure;
+/** How much of a file is still to come, as far as that is known. */
+const bytesToCome = ({ bytes = 0, keptBytes }: Entry) => Math.max(0, bytes - keptBytes);
 
 const noRoom = () => new DownloadFailure({ reason: "space" });
 
@@ -233,13 +267,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     >();
   /** Done once what was saved for the first account is known, or that there is none. */
   const opened = yield* Deferred.make<void>();
-  let open:
-    | {
-        readonly owner: SourceDetails;
-        readonly downloads: ReadonlyMap<string, Download>;
-        readonly entries: Map<string, Entry>;
-      }
-    | undefined;
+  let open: Kept | undefined;
   const { room, cellular } = downloader;
   let movingKey: string | undefined;
   /** Ends the transfer under way, once its file turns out not to fit. */
@@ -263,9 +291,6 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const dismissed = new Set<string>();
 
   const waitsFor = () => (connection.getState().source ? stalledBy : "sign-in");
-  const isPending = ({ url, failure }: Entry) => !url && !failure;
-  /** How much of a file is still to come, as far as that is known. */
-  const bytesToCome = ({ bytes = 0, keptBytes }: Entry) => Math.max(0, bytes - keptBytes);
   /** What has to be freed before the rest of these fits. They need a byte, even if no size is known. */
   const missingFor = (...entries: ReadonlyArray<Entry>) =>
     room.missingFor(
@@ -358,7 +383,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   /**
    * Gives each Download that has failed its notice, and takes those away of which that is no longer so. Files
-   * that several of them need are one cause, which one notice is enough for.
+   * that several of them need are one cause, which one notice is enough for. An automatic one has none.
    */
   const updateNotices = Effect.suspend(() => {
     if (!open) return Effect.void;
@@ -367,6 +392,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     if (!isAnyFailed && noticed.size === 0 && dismissed.size === 0) return Effect.void;
     const failed = new Map(
       Array.from(downloads).flatMap(([name, download]) => {
+        if (isAutomatic(download)) return [];
         const own = entriesOf(download);
         const { state, isGone = false } = wholeState(own);
         if (state !== "failed") return [];
@@ -416,10 +442,15 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     );
   });
 
-  const save = (owner: SourceDetails, downloads: ReadonlyMap<string, Download>) =>
+  const save = (
+    owner: SourceDetails,
+    downloads: ReadonlyMap<string, Download>,
+    ...others: ReadonlyArray<StorageChange>
+  ) =>
     storage.write([
       { ...keyFor(owner), value: JSON.stringify({ downloads: Array.from(downloads.values()) }) },
       { ...LOST, value: undefined },
+      ...others,
     ]);
   const readFormat = (owner: SourceDetails, key: string) =>
     Effect.map(storage.read(partKeyFor(owner, "file", key)), (stored) =>
@@ -505,6 +536,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       const url = files.get(file.key);
       entries.set(file.key, { ...newEntry(file), ...(url && { url }) });
     }
+    const automatic = new Map<string, AutomaticShow>();
     for (const key of yield* storage.keys("downloads")) {
       const parsed = Option.getOrUndefined(Schema.decodeOption(PartKey)(key));
       if (!parsed) continue;
@@ -516,6 +548,16 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         if (!unfinished || unfinished.url) continue;
         setBytes(unfinished, (yield* readFormat(owner, name)).bytes);
         yield* measureKept(unfinished);
+        continue;
+      }
+      if (part === "automatic") {
+        const show = Schema.decodeUnknownOption(SavedAutomaticShow)(
+          yield* storage.read({ area: "downloads", key }),
+        );
+        // It is off then, and nothing that is there is lost.
+        if (Option.isNone(show))
+          yield* logProblem("downloads.read", { error: new StorageFailure({ reason: "damaged" }) });
+        else automatic.set(name, show.value);
         continue;
       }
       const entry = part === "failed" ? entries.get(name) : undefined;
@@ -530,7 +572,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       else yield* storage.write([{ area: "downloads", key, value: undefined }]);
     }
     const leftOver = Array.from(files.keys()).filter((key) => !entries.has(key));
-    return { now: { owner, downloads, entries }, leftOver };
+    return { now: { owner, downloads, entries, automatic }, leftOver };
   });
 
   /** Removes all files of this Source, unless one of its accounts still has Downloads. */
@@ -576,7 +618,9 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const tellRoom = Effect.suspend(() => {
     if (!isMeasured) return Effect.void;
     const downloads = hasRoomForAll() ? [] : Array.from(open?.downloads.values() ?? []);
-    const missing = downloads.values().map((one) => missingOf(entriesOf(one)));
+    const missing = downloads
+      .values()
+      .map((one) => (isAutomatic(one) ? undefined : missingOf(entriesOf(one))));
     return downloader.tellRoom(
       kind,
       missing.find((one) => one !== undefined),
@@ -926,10 +970,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     yield* device.askPermission ?? Effect.void;
   });
 
-  /** Runs a change to what is kept. If it can't be saved, a notice says so, and this gives false. */
+  /**
+   * Runs a change to what is kept. If it can't be saved, a notice says so, and this gives false. The
+   * notice is left out for what the listener didn't ask for.
+   */
   const change = (
     name: string,
-    work: (now: NonNullable<typeof open>) => Effect.Effect<void, StorageFailure>,
+    work: (now: Kept) => Effect.Effect<void, StorageFailure>,
+    isAsked = true,
   ) =>
     logOperation(
       `command.downloads.${name}`,
@@ -943,10 +991,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       ).pipe(
         Effect.tap(() => updateNotices),
         Effect.tap(() => Queue.offer(roomChanges, undefined)),
-        Effect.tap(() => device.clearNotice?.("download-unsaved") ?? Effect.void),
+        Effect.tap(() => (isAsked && device.clearNotice?.("download-unsaved")) || Effect.void),
         Effect.as(true),
         Effect.catch(() =>
-          Effect.as(device.tell?.({ type: "download-unsaved" }) ?? Effect.void, false),
+          Effect.as((isAsked && device.tell?.({ type: "download-unsaved" })) || Effect.void, false),
         ),
         Effect.uninterruptible,
       ),
@@ -978,6 +1026,123 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       }),
     ).pipe(Effect.asVoid);
 
+  /** Whether it is to be Downloaded by itself. */
+  const isDue = ({ automatic, downloads }: Kept, episode: AnEpisode, now: number) => {
+    const { id, showId } = episode;
+    const show = automatic.get(showId);
+    return (
+      show !== undefined &&
+      isPublishedSince(episode, show.since, now) &&
+      !show.removed.includes(id) &&
+      !downloads.has(nameOf({ kind: "episode", id }))
+    );
+  };
+
+  /** Turns it on from now on, or off. */
+  const setAutomatic = (showId: string, on: boolean) =>
+    change(
+      "set-automatic",
+      Effect.fnUntraced(function* (now) {
+        if (now.automatic.has(showId) === on) return;
+        const automatic = new Map(now.automatic);
+        if (on) automatic.set(showId, { since: yield* Clock.currentTimeMillis, removed: [] });
+        else automatic.delete(showId);
+        const show = automatic.get(showId);
+        yield* storage.write([
+          {
+            ...partKeyFor(now.owner, "automatic", showId),
+            value: show && JSON.stringify(show),
+          },
+        ]);
+        open = { ...now, automatic };
+        publish();
+        // Nothing may ask for it later, when an Episode arrives by itself.
+        if (on) yield* Effect.forkIn(Effect.ignore(askOnce), scope);
+      }),
+    );
+
+  const add = (
+    download: Download,
+    /** Given for what Soundfold adds by itself. It looks once more, because this can have waited. */
+    onlyIf?: (now: Kept) => boolean,
+  ) =>
+    change(
+      "add",
+      Effect.fnUntraced(function* (now) {
+        const { owner, entries } = now;
+        const name = nameOf(download);
+        const files = filesOf(download);
+        const known = now.downloads.get(name);
+        if ((known && !isAutomatic(known)) || files.length === 0) return;
+        if (onlyIf?.(now) === false) return;
+        const downloads = new Map(now.downloads).set(name, download);
+        yield* save(owner, downloads);
+        yield* revive(
+          owner,
+          files.flatMap(({ key }) => entries.get(key) ?? []),
+        );
+        for (const file of files) if (!entries.has(file.key)) entries.set(file.key, newEntry(file));
+        open = { ...now, downloads };
+        isHereKnown = false;
+        publish();
+        yield* wakeUp;
+        if (!onlyIf) yield* Effect.forkIn(Effect.ignore(askOnce), scope);
+      }),
+      !onlyIf,
+    );
+
+  const remove = (
+    item: DownloadItem,
+    /** Given for what Soundfold removes by itself. */
+    onlyIf?: (download: Download) => boolean,
+  ) =>
+    Effect.suspend(() => {
+      let leftOver: { readonly owner: SourceDetails; readonly keys: string[] } | undefined;
+      return change(
+        "remove",
+        Effect.fnUntraced(function* (now) {
+          const { owner, entries } = now;
+          const downloads = new Map(now.downloads);
+          const removed = downloads.get(nameOf(item));
+          if (!removed || onlyIf?.(removed) === false) return;
+          downloads.delete(nameOf(item));
+          const automatic = new Map(now.automatic);
+          const showId = removed.kind === "episode" ? removed.showId : undefined;
+          const show = showId === undefined ? undefined : automatic.get(showId);
+          if (showId === undefined || !show) yield* save(owner, downloads);
+          else {
+            // In the same write, so that it can't come back after the app was killed.
+            const next = { ...show, removed: [...show.removed, removed.id] };
+            automatic.set(showId, next);
+            yield* save(owner, downloads, {
+              ...partKeyFor(owner, "automatic", showId),
+              value: JSON.stringify(next),
+            });
+          }
+          const needed = new Set(
+            Array.from(downloads.values()).flatMap((other) => filesOf(other).map(({ key }) => key)),
+          );
+          const keys = Array.from(entries.keys()).filter((key) => !needed.has(key));
+          for (const key of keys) entries.delete(key);
+          open = { ...now, downloads, automatic };
+          isHereKnown = false;
+          publish();
+          leftOver = { owner, keys };
+          // It ends before its file goes, so that it can't leave another.
+          if (movingKey !== undefined && !needed.has(movingKey)) yield* FiberHandle.clear(moving);
+          // Otherwise the phone is kept running until the wait for these is over.
+          if (pending().length === 0) yield* wakeUp;
+        }),
+        !onlyIf,
+      ).pipe(
+        Effect.tap(() =>
+          Effect.suspend(() => (leftOver ? clean(leftOver.owner, leftOver.keys) : Effect.void)),
+        ),
+        Effect.uninterruptible,
+        Effect.annotateLogs({ source: kind }),
+      );
+    });
+
   const keepList = keepingList();
 
   const progressOf = (item: DownloadItem): DownloadProgress | undefined => {
@@ -993,6 +1158,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       finished: entries.filter(({ url }) => url).length,
       total,
       ...(isSpokenDownload(item) && { percent: Math.floor(hundredths / total) }),
+      ...(isAutomatic(download) && { isAutomatic: true as const }),
       ...wholeState(entries),
     };
     counted.set(name, progress);
@@ -1034,63 +1200,33 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       const [first, ...others] = files;
       return first && ([first, ...others] as const);
     }),
-    add: (download: Download) =>
-      change(
-        "add",
-        Effect.fnUntraced(function* (now) {
-          const { owner, entries } = now;
-          const name = nameOf(download);
-          const files = filesOf(download);
-          if (now.downloads.has(name) || files.length === 0) return;
-          const downloads = new Map(now.downloads).set(name, download);
-          yield* save(owner, downloads);
-          yield* revive(
-            owner,
-            files.flatMap(({ key }) => entries.get(key) ?? []),
-          );
-          for (const file of files)
-            if (!entries.has(file.key)) entries.set(file.key, newEntry(file));
-          open = { owner, downloads, entries };
-          isHereKnown = false;
-          publish();
-          yield* wakeUp;
-          yield* Effect.forkIn(Effect.ignore(askOnce), scope);
-        }),
-      ),
+    /** One that was there by itself is the listener's from now on. */
+    add: (download: Download) => add(download),
     /** A file that another Download needs stays. Gives whether the Download is gone. */
-    remove: (item: DownloadItem) =>
-      Effect.suspend(() => {
-        let leftOver: { readonly owner: SourceDetails; readonly keys: string[] } | undefined;
-        return change(
-          "remove",
-          Effect.fnUntraced(function* ({ owner, entries, ...now }) {
-            const downloads = new Map(now.downloads);
-            if (!downloads.delete(nameOf(item))) return;
-            yield* save(owner, downloads);
-            const needed = new Set(
-              Array.from(downloads.values()).flatMap((other) =>
-                filesOf(other).map(({ key }) => key),
-              ),
-            );
-            const keys = Array.from(entries.keys()).filter((key) => !needed.has(key));
-            for (const key of keys) entries.delete(key);
-            open = { owner, downloads, entries };
-            isHereKnown = false;
-            publish();
-            leftOver = { owner, keys };
-            // It ends before its file goes, so that it can't leave another.
-            if (movingKey !== undefined && !needed.has(movingKey)) yield* FiberHandle.clear(moving);
-            // Otherwise the phone is kept running until the wait for these is over.
-            if (pending().length === 0) yield* wakeUp;
-          }),
-        ).pipe(
-          Effect.tap(() =>
-            Effect.suspend(() => (leftOver ? clean(leftOver.owner, leftOver.keys) : Effect.void)),
-          ),
-          Effect.uninterruptible,
-          Effect.annotateLogs({ source: kind }),
+    remove: (item: DownloadItem) => remove(item),
+    /** The Episodes that are Downloaded by themselves, and the Shows that they are from. */
+    automatic: {
+      /** Whose they are. Missing until they were read. */
+      owner: () => open?.owner,
+      isOn: (showId: string) => open?.automatic.has(showId) === true,
+      set: setAutomatic,
+      showIds: () => Array.from(open?.automatic.keys() ?? []),
+      /** Also those of Shows where it was turned off since. */
+      episodeIds: () =>
+        Array.from(open?.downloads.values() ?? []).flatMap((download) =>
+          isAutomatic(download) ? [download.id] : [],
+        ),
+      isDue: (episode: AnEpisode, now: number) => open !== undefined && isDue(open, episode, now),
+      /** Leaves it if it is no longer due by now. Gives false only if it can't be saved. */
+      add: (episode: AnEpisode, now: number) => {
+        const { id, showId } = episode;
+        return add({ kind: "episode", id, showId, automatic: true }, (kept) =>
+          isDue(kept, episode, now),
         );
-      }),
+      },
+      /** Leaves it if the listener has asked for it meanwhile. */
+      removeFinished: (id: string) => remove({ kind: "episode", id }, isAutomatic),
+    },
     /** The system allows more while the app is open. */
     setForeground: (visible: boolean) =>
       visible

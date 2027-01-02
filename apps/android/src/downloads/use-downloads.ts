@@ -82,6 +82,17 @@ export function useDownloadProgress(item: DownloadItem) {
   );
 }
 
+/** Whether the new Episodes of a Show are Downloaded by themselves, and a way to change that. */
+export function useAutomaticDownloads(showId: string) {
+  const run = useCommand();
+  const downloads = useContext(DownloadsContext);
+  const isOn = useSyncExternalStore(
+    downloads?.subscribe ?? emptySubscribe,
+    () => downloads?.isAutomatic(showId) ?? false,
+  );
+  return downloads && { isOn, toggle: () => void run(downloads.setAutomatic(showId, !isOn)) };
+}
+
 /** What isn't all on the phone yet, and may never be. */
 export function useUnfinishedDownloads(): ReadonlyArray<DownloadItem> {
   const downloads = useContext(DownloadsContext);
@@ -132,7 +143,10 @@ export function useProgressWords(item: DownloadItem): string | undefined {
   return t`Downloaded ${some} of ${all}`;
 }
 
-/** What can be done with the Download of something. `add` is missing while it can't be Downloaded. */
+/**
+ * What can be done with the Download of something. `add` is missing while it can't be Downloaded. It also
+ * keeps one that Soundfold would remove by itself.
+ */
 export interface DownloadActions {
   readonly add?: () => void;
   /** For once it has failed. */
@@ -189,6 +203,9 @@ function useMenuItem() {
       return [
         ...(progress.state === "failed"
           ? [{ name: t`Try Download again`, onPress: actions.tryAgain }]
+          : []),
+        ...(progress.isAutomatic && actions.add
+          ? [{ name: t`Keep Download`, onPress: actions.add }]
           : []),
         { name: t`Remove Download`, onPress: actions.remove },
       ];

@@ -401,6 +401,8 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
           Effect.map(source.readEpisodeNotes(episode), (notes) => readNotes(notes ?? "")),
         ),
     },
+    /** Whether the Shows and the progress are this account's. */
+    isOpenFor: (owner: SourceDetails) => books.isOpenFor(owner) && showsLibrary.isOpenFor(owner),
     /** Reads progress again. */
     refresh,
     retryLibraries: Effect.andThen(books.retry, showsLibrary.retry),

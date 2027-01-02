@@ -32,6 +32,9 @@ function AddOrRemove({
         {progress.state === "failed" && (
           <QuietButton name={t`Try again`} icon="arrowsClockwise" onPress={actions.tryAgain} />
         )}
+        {progress.isAutomatic && actions.add && (
+          <QuietButton name={t`Keep Download`} icon="check" onPress={actions.add} />
+        )}
         <QuietButton
           name={t`Remove Download`}
           icon={isHere ? "arrowCircleDownFill" : "arrowCircleDown"}

@@ -1,0 +1,71 @@
+appId: io.github.jcanotorr06.soundfold
+name: Downloads an Episode that is published after the switch was turned on, and removes it once it is finished
+---
+- launchApp:
+    clearState: true
+    # Android would ask whether it may show the notification, over the screen.
+    permissions:
+      all: allow
+- runFlow: flows/start-with-audiobookshelf.yaml
+- tapOn: Library
+- tapOn: ^Shows$
+- extendedWaitUntil:
+    visible: Slack Water, Low Tide, 15 seconds left
+    timeout: 15000
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: Download new Episodes automatically
+    centerElement: true
+- tapOn: Download new Episodes automatically
+- assertVisible:
+    text: Download new Episodes automatically
+    checked: true
+
+# Only now, so that it is newer than the switch.
+- evalScript: '${output.headers = {"Content-Type": "application/json", Authorization: "Bearer " + json(http.post("http://localhost:14378/login", {headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: "fixture-admin", password: "soundfold-test"})}).body).user.accessToken}}'
+- evalScript: '${output.library = json(http.get("http://localhost:14378/api/libraries", {headers: output.headers}).body).libraries.find((one) => one.name === "Fixture Shows").id}'
+- evalScript: '${output.show = json(http.get("http://localhost:14378/api/libraries/" + output.library + "/items", {headers: output.headers}).body).results.find((one) => one.media.metadata.title === "The Signal 2").id}'
+- evalScript: '${output.episode = json(http.get("http://localhost:14378/api/items/" + output.show, {headers: output.headers}).body).media.episodes.find((one) => one.title === "Épisode 10").id}'
+# A new Episode changes its Show too, but another date for one doesn't. So the Show gets other notes.
+- evalScript: '${output.patch = (path, body) => http.request("http://localhost:14378/api/" + path, {method: "PATCH", headers: output.headers, body: JSON.stringify(body)})}'
+- evalScript: '${output.publish = (at, notes) => { output.patch("podcasts/" + output.show + "/episode/" + output.episode, {publishedAt: at}); output.patch("items/" + output.show + "/media", {metadata: {description: notes}}); }}'
+- evalScript: '${output.publish(Date.now(), "Changed by a journey")}'
+- scrollUntilVisible:
+    element: Épisode 10, .*
+    centerElement: true
+# The server says that something changed, and the app looks a little later.
+- extendedWaitUntil:
+    visible: Épisode 10, .*, Downloaded
+    timeout: 60000
+- assertNotVisible: Épisode 2, .*, (Waiting to Download|Downloading|Downloaded)
+- waitForAnimationToEnd
+- takeScreenshot: arrived
+- tapOn: Épisode 10, .*, Downloaded
+- scrollUntilVisible:
+    element: ^Keep Download$
+- scrollUntilVisible:
+    element: ^Remove Download$
+- waitForAnimationToEnd
+- takeScreenshot: automatic-episode
+
+# With large text, the collapsed player would cover it.
+- scrollUntilVisible:
+    element: More for Épisode 10
+    centerElement: true
+- tapOn: More for Épisode 10
+- scrollUntilVisible:
+    element: ^Keep Download$
+- scrollUntilVisible:
+    element: ^Mark as finished$
+- tapOn: ^Mark as finished$
+- extendedWaitUntil:
+    notVisible: ^(Keep|Remove) Download$
+    timeout: 15000
+- scrollUntilVisible:
+    element: ^Download$
+- waitForAnimationToEnd
+- takeScreenshot: removed
+- evalScript: '${output.publish(Date.now() - 24 * 60 * 60 * 1000, "")}'

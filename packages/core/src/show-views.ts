@@ -1,6 +1,7 @@
 import { episodeIdOf, type KeptProgress, progressId } from "./book-views.ts";
 import { makeMemo } from "./groups.ts";
 import type { makeKeptItems } from "./kept-items.ts";
+import { isPublishedSince } from "./published-since.ts";
 import {
   type EpisodeOrder,
   later,
@@ -136,17 +137,13 @@ export function makeShowViews(
       publishedAt === undefined
         ? undefined
         : episodesOf(showId, true).findLast((one) => (one.publishedAt ?? 0) > publishedAt),
-    /** Those published lately that weren't started. One without a date isn't known to be new. */
+    /** Those published lately that weren't started. */
     newEpisodes: (order: EpisodeOrder) =>
       fresh.get(order, () => {
-        const [since, soon] = [now() - NEW_FOR_MILLIS, now() + HOUR];
         const listed = Array.from(episodes().values()).filter(
           (one) =>
             !isHidden(one) &&
-            one.publishedAt !== undefined &&
-            one.publishedAt >= since &&
-            // A feed can have a date that is years away.
-            one.publishedAt < soon &&
+            isPublishedSince(one, now() - NEW_FOR_MILLIS, now()) &&
             heardOf(one) === undefined,
         );
         return withShows(sortEpisodes(sortByName(listed), order));

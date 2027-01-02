@@ -22,6 +22,7 @@ export {
 } from "./diagnostics.ts";
 export { type ExportFacts, reportAddress, writeExport } from "./diagnostics-export.ts";
 export * from "./recent-problems.ts";
+export { startAutomaticDownloads } from "./automatic-downloads.ts";
 export * from "./downloader.ts";
 export * from "./downloads.ts";
 export {

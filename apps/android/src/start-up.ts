@@ -24,6 +24,7 @@ import {
   Player,
   type RunningMusicLibrary,
   type SourceKind,
+  startAutomaticDownloads,
   startBooksAndShows,
   startCore,
   startDownloads,
@@ -221,6 +222,7 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
+    if (downloads) yield* startAutomaticDownloads(downloads, booksAndShows, core.state);
     yield* diagnostics.followPlaying(core.state);
     const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
     const sources = { music, "books-and-shows": spoken };

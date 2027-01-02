@@ -279,6 +279,7 @@ const useBoth = Effect.fnUntraced(function* (app: App) {
   if (!book || !episode) return yield* Effect.die("The pretend server has both.");
   yield* app.downloads.addSpoken(book);
   yield* app.downloads.addSpoken(episode);
+  yield* app.downloads.setAutomatic("show", true);
   for (const source of ["music", "books-and-shows"] as const)
     yield* app.note(
       Effect.annotateLogs(

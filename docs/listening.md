@@ -174,6 +174,7 @@ The most recent listening wins here too. This section applies to any client that
 | Skip lengths | One back and forward pair for Books and one for Shows | 15 seconds back, 30 forward | 5, 10, 15, 30, 45 or 60 seconds |
 | Going back when [resuming](#resuming) | Books and Episodes | On | On or off |
 | [Auto-play](#episodes-and-up-next) | Each Show | On | On or off |
+| [Automatic Downloads](downloads.md) | Each Show, on Android phone | Off | On or off |
 | Sleep timer | The player | Off | 15, 30, 45 or 60 minutes, a custom time, or the end of the chapter, Episode or Track |
 | ReplayGain | Music | Automatic | [Automatic](playback-engines.md#replaygain-on-every-client), always by album, always by Track, or off |
 | [Hidden libraries](screens.md#hiding-a-servers-libraries) | The device | None | Any of a server's libraries but the last one of a Medium |

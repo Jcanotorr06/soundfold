@@ -152,6 +152,8 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
       listed[0].size() > 0 &&
       !unreadable.has(undefined) &&
       !unreadable.has(id),
+    /** Whether all that is stored for this account was loaded. */
+    isOpenFor: (owner: SourceDetails) => openedFor !== undefined && isSameAccount(openedFor, owner),
     /** Says that something in it changed. Its lists can have been worked out again already. */
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */
