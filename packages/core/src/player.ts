@@ -76,6 +76,10 @@ export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
   readonly item?: PlaybackItem;
 }> {}
 
+/** Whether its Source couldn't be reached. */
+export const isOutOfReach = ({ reason }: PlayerFailure) =>
+  reason === "connection" || reason === "not-downloaded";
+
 export const playerFailure = (reason: PlayerFailure["reason"], detail?: string) =>
   new PlayerFailure({ reason, ...(detail && { detail: Redacted.make(detail) }) });
 

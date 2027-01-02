@@ -358,3 +358,20 @@ it.effect("a sleep timer that ends between two Episodes stops before the next on
     expect(shown(phone)).toBe("one ended @1800");
   }),
 );
+
+it.effect("what the player says last doesn't hide why it stopped", () =>
+  Effect.gen(function* () {
+    const phone = yield* openPhone("one", "three");
+    yield* phone.playEpisode("one");
+    yield* phone.seek(1795);
+    // The phone doesn't know yet that the Source is away.
+    phone.source.answers = false;
+    yield* pass(10, phone);
+    expect(shown(phone)).toBe("two failed @0");
+    expect(phone.notice()).toMatchObject({ reason: "not-downloaded" });
+    expect(phone.state().playbackFailure?.reason).toBe("not-downloaded");
+    yield* phone.press({ type: "play" });
+    yield* pass(1, phone);
+    expect(shown(phone)).toBe("three playing @1");
+  }),
+);

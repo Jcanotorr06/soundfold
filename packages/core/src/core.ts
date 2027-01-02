@@ -431,7 +431,7 @@ export const startCore = Effect.gen(function* () {
       case "remote":
         // Playing can wait for a connection, and the state must go on changing meanwhile.
         return remote(event.command).pipe(
-          Effect.catch((error) => Effect.sync(() => listening.fail(error))),
+          Effect.catch((error) => Effect.sync(() => listening.failCommand(error))),
           Effect.forkScoped({ startImmediately: true }),
         );
     }

@@ -17,17 +17,17 @@ Downloads are on Android phone only in v1.
 
 ## Playback reaches what isn't Downloaded
 
-When a Source can't be reached, playback stops at the first Track or Episode that isn't Downloaded. That goes for the Queue, Up Next and a Show's next Episode. The Queue and Up Next keep their order, and nothing is skipped or called broken.
+When a Source can't be reached, playback stops at the first Track, Book or Episode that isn't Downloaded. That goes for the Queue, Up Next and a Show's next Episode. The Queue and Up Next keep their order, and nothing is skipped or called broken.
 
 - **Whether it can be reached.** The Source itself is asked, whatever the phone says about its network, because a server at home can answer without the internet. If it answers, playback goes on as a stream.
-- **What the listener sees.** "Not Downloaded" stands in place of the artist or the Show, also on the lock screen and in the car. A notice says "'Title' isn't Downloaded, and Navidrome can't be reached."
-- **The offer.** The notice has **Play next Downloaded** if something that would have followed is Downloaded. It follows the Queue as it is, so also shuffled, and around to the start if the Queue repeats. For Episodes it looks through Up Next, then the Show's later Episodes if [auto-play](listening.md#episodes-and-up-next) is on. If nothing is found, the notice has **Try again**.
-- **Play in the app** tries the same Track or Episode again.
+- **What the listener sees.** "Not Downloaded" stands in place of the artist, the author or the Show, also on the lock screen and in the car. A notice says "'Title' isn't Downloaded, and Navidrome can't be reached."
+- **The offer.** The notice has **Play next Downloaded** if something that would have followed is Downloaded. It follows the Queue as it is, so also shuffled, and around to the start if the Queue repeats. For Episodes it looks through Up Next, then the Show's later Episodes if [auto-play](listening.md#episodes-and-up-next) is on. If nothing is found, as always after a Book, the notice has **Try again**.
+- **Play in the app** tries the same one again.
 - **Play on a headset, the lock screen or in the car** can't show an offer. It asks the Source for up to 3 seconds and goes on from where it stopped if that answers. Otherwise it plays the next Downloaded one, or does nothing if there is none.
 - **When the connection returns,** nothing starts by itself. Play goes on from where it stopped.
 - **A [sleep timer](listening.md#sleep-timer)** that ends meanwhile still counts, so nothing starts after it.
 
-If the connection went only just before, the phone may first try for as long as [for any lost connection](failures-and-diagnostics.md#the-connection-drops).
+If the connection went only just before, the phone may first try for as long as [for any lost connection](failures-and-diagnostics.md#the-connection-drops). The lock screen and the car then say "Try again", and everything else is the same.
 
 ## In the background
 

@@ -49,7 +49,7 @@ A browser hides the reason for a failed request. There, the server's page lists 
 1. Show "Reconnecting…" and carry on by itself if the connection returns in time. The limit is 12 seconds if the item never started, or 2 minutes of silence if it had been playing.
 2. After that, pause, keep the Place and offer **Try again**. Playback never starts by itself later, even if the server comes back.
 
-“Reconnecting…”, and after the limit “Try again”, stand in place of the artist, the author or the Show. That is so in the player, the bottom bar, the current item on Home, the lock screen, the browser's media controls and the car. A notice also says why it stopped and offers **Try again**, and the play button does the same. On the phone, a Track or an Episode that isn't Downloaded follows [its own rules](downloads.md#playback-reaches-what-isnt-downloaded) instead.
+“Reconnecting…”, and after the limit “Try again”, stand in place of the artist, the author or the Show. That is so in the player, the bottom bar, the current item on Home, the lock screen, the browser's media controls and the car. A notice also says why it stopped and offers **Try again**, and the play button does the same. On the phone, a Track, a Book or an Episode that isn't Downloaded follows [its own rules](downloads.md#playback-reaches-what-isnt-downloaded) instead.
 
 A Book or an Episode can take longer to start, because the player may first [read a long MP3 up to the Place](playback-engines.md#android-playback). While that arrives, the 12 seconds don't run.
 

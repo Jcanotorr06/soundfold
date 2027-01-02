@@ -11,6 +11,7 @@ import {
   type PlaybackStart,
   type PlayerEvent,
   PlayerFailure,
+  isOutOfReach,
   playerFailure,
   type PlayerSnapshot,
   type RemoteCommand,
@@ -100,7 +101,7 @@ const failure = playerFailure;
 /** Not when it is on this device. */
 const isOnServer = ({ url }: PlaybackFile) => Redacted.value(url).startsWith("http");
 /** Whether it was found to be neither on this device nor in reach. */
-const isRefused = (entry: Entry): entry is Entry & { found: PlayerFailure } =>
+const isNotHere = (entry: Entry): entry is Entry & { found: PlayerFailure } =>
   entry.found instanceof PlayerFailure && entry.found.reason === "not-downloaded";
 /** What the build brings can't be looked for this way, and doesn't go away. */
 const isStillHere = ({ url }: PlaybackFile) =>
@@ -238,7 +239,7 @@ export async function startAndroidEngine(
   /** Whether anything of the current item was heard. */
   let started = false;
   /** Whether it stopped and nothing was heard since. */
-  let isTriedAgain = false;
+  let isSilentSinceStop = false;
   let silentSince: number | undefined;
   /** When something last came from the server, as far as is known. */
   let servedAt = 0;
@@ -512,7 +513,7 @@ export async function startAndroidEngine(
     if (state === "error") void explain();
     if (state === "playing") {
       started = true;
-      isTriedAgain = false;
+      isSilentSinceStop = false;
       const entry = entries[index];
       if (entry) {
         entry.renewed = false;
@@ -526,10 +527,10 @@ export async function startAndroidEngine(
       const next = isAtJoin() && !sleepingEntry ? nextIndex() : undefined;
       const awaitedEntry = entries[next ?? index];
       // One that was playing gets its time to go on.
-      const isNew = next !== undefined || !started || isTriedAgain;
-      if (isNew && awaitedEntry && isRefused(awaitedEntry)) {
+      const isNew = next !== undefined || !started || isSilentSinceStop;
+      if (isNew && awaitedEntry && isNotHere(awaitedEntry)) {
         // What was found while it loaded ahead can be out of date, so it is looked up once more.
-        if (isFirst) renew(awaitedEntry);
+        if (isFirst) tryAnew(awaitedEntry);
         else return stopAt(next, awaitedEntry.found);
       }
       const { isConversion, item } = entries[index] ?? {};
@@ -551,7 +552,7 @@ export async function startAndroidEngine(
   function moveTo(now: number) {
     index = now;
     started = false;
-    isTriedAgain = false;
+    isSilentSinceStop = false;
     silentSince = undefined;
     const item = entries[index]?.item;
     configureFor(item);
@@ -572,9 +573,9 @@ export async function startAndroidEngine(
   }
 
   /** Puts an item in the queue as new, which looks it up now instead of when the next try is due. */
-  function renew(entry: Entry) {
+  function tryAnew(entry: Entry) {
     delete entry.found;
-    changeKind(entry);
+    replaceEntry(entry);
   }
 
   /** Keeps Next for a Book or an Episode that nothing follows. */
@@ -594,7 +595,7 @@ export async function startAndroidEngine(
 
   function fail(error: PlayerFailure) {
     stopped = error;
-    isTriedAgain = true;
+    isSilentSinceStop = true;
     pause();
     // The core has to know first that it stopped.
     publish();
@@ -706,8 +707,8 @@ export async function startAndroidEngine(
     return entry.media.files;
   }
 
-  /** Puts an item in the queue again, as the kind of file that it turned out to be. */
-  function changeKind(entry: Entry) {
+  /** Puts an item in the queue again, with what is known about it by now. */
+  function replaceEntry(entry: Entry) {
     const at = entries.indexOf(entry);
     if (at === -1) return;
     const { position } = getProgress();
@@ -734,7 +735,7 @@ export async function startAndroidEngine(
       if (!file) throw failure("media-missing");
       if (isConversion !== (entry.isConversion ?? false)) {
         entry.isConversion = isConversion;
-        changeKind(entry);
+        replaceEntry(entry);
         return { path: UNREACHABLE };
       }
       if (
@@ -757,8 +758,7 @@ export async function startAndroidEngine(
       entry.found =
         error instanceof PlayerFailure ? error : failure("unavailable", messageOf(error));
       // The library tries again, because the Source can be back before this is to be heard.
-      const canReturn = entry.found.reason === "connection" || isRefused(entry);
-      return { path: canReturn ? UNREACHABLE : MISSING };
+      return { path: isOutOfReach(entry.found) ? UNREACHABLE : MISSING };
     } finally {
       look();
     }
@@ -1008,7 +1008,9 @@ export async function startAndroidEngine(
         return;
       }
       const current = entries[index];
-      const wasAway = stopped?.reason === "connection" || stopped?.reason === "not-downloaded";
+      // While the phone says it is offline, the library would wait for that to change, but the
+      // Source can answer all the same.
+      const wasAway = stopped !== undefined && isOutOfReach(stopped);
       const at = stopped && isAtJoin() ? nextIndex() : undefined;
       const next = at === undefined ? undefined : entries[at];
       takeOver();
@@ -1016,7 +1018,7 @@ export async function startAndroidEngine(
         // As new, it is tried now, and not when the library's next try is due.
         add(toTrack(next), at);
         remove(at + 1);
-      } else if (current && (wasAway || isRefused(current))) renew(current);
+      } else if (current && (wasAway || isNotHere(current))) tryAnew(current);
       if (state === "ended") {
         positionRevision += 1;
         seeking = undefined;

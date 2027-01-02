@@ -36,6 +36,7 @@ import {
   type PlaybackStart,
   Player,
   PlayerFailure,
+  isOutOfReach,
   type PlayerSnapshot,
   type Repeat,
   type SleepTimer,
@@ -623,11 +624,24 @@ export const startListening = Effect.fnUntraced(function* (
 
   const fail = (error: PlayerFailure) => store.setState({ playbackFailure: error });
 
+  /**
+   * After a command that nobody waits for. The player also reports what made it stop, and by then it can
+   * be known that the item isn't Downloaded.
+   */
+  const failCommand = (error: PlayerFailure) => {
+    const { player: now, playbackFailure } = store.getState();
+    const isKnown =
+      now.status === "failed" &&
+      playbackFailure?.reason === "not-downloaded" &&
+      isOutOfReach(error);
+    if (!isKnown) fail(error);
+  };
+
   /** For what goes on by itself, so that no command fails. */
   const failLater = (error: PlayerFailure) =>
     Effect.andThen(
       logProblem("player.carry-on", { error }),
-      Effect.sync(() => fail(error)),
+      Effect.sync(() => failCommand(error)),
     );
   const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
   const cancelSleepEnd = Effect.suspend(() => {
@@ -2738,12 +2752,15 @@ export const startListening = Effect.fnUntraced(function* (
     return undefined;
   });
   /** Looks for it again, because the Queue or the Downloads can have changed since it was offered. */
-  const playNextOnDevice = Effect.gen(function* () {
+  const playNextOnDevice = Effect.fnUntraced(function* (
+    /** When the sleep timer fires. Nothing starts after that. */
+    deadline?: number,
+  ) {
     const { player: now, playbackFailure } = store.getState();
     const item = playbackFailure?.item ?? now.item;
     const next = item && (yield* findNextOnDevice(item));
     if (!next) return yield* play;
-    yield* "index" in next ? playAt(next.index) : switchToSpoken(next.episode);
+    yield* "index" in next ? playAt(next.index) : switchToSpoken(next.episode, deadline);
   });
 
   /**
@@ -2769,9 +2786,9 @@ export const startListening = Effect.fnUntraced(function* (
     const now = yield* Clock.currentTimeMillis;
     // A phone can sleep while it waits, and nothing may start much later.
     const isLate = now - askedAt > silenceLimits.neverStarted;
-    const isTimeToSleep = sleepTimer?.kind === "time" && sleepTimer.deadline <= now;
-    if (isLate || isTimeToSleep) return;
-    yield* isBack ? play : playNextOnDevice;
+    const deadline = sleepTimer?.kind === "time" ? sleepTimer.deadline : Infinity;
+    if (isLate || deadline <= now) return;
+    yield* isBack ? play : playNextOnDevice(deadline);
   });
 
   /** One notice for whatever stopped it. Playing again takes that away. */
@@ -2784,9 +2801,11 @@ export const startListening = Effect.fnUntraced(function* (
     if (!notices) return;
     // It has come back, however soon that is.
     yield* notices.clear(STOPPED);
-    const goOn = (next ? playNextOnDevice : play).pipe(
-      Effect.catch((error) => logProblem("player.try-again", { error })),
-    );
+    const goOn = next
+      ? playNextOnDevice().pipe(
+          Effect.catch((error) => logProblem("player.play-next-downloaded", { error })),
+        )
+      : play.pipe(Effect.catch((error) => logProblem("player.try-again", { error })));
     yield* notices.show({
       type: "playback-stopped",
       cause: STOPPED,
@@ -2891,7 +2910,7 @@ export const startListening = Effect.fnUntraced(function* (
     // One that only failed to load while paused is looked into when the listener plays it.
     if (!item || !items?.includes(item) || now.status !== "failed" || !wasCutOff)
       return yield* log(error);
-    const isAway = error.reason === "connection" || error.reason === "not-downloaded";
+    const isAway = isOutOfReach(error);
     if (isAway) yield* log(error);
     // The player must be heard meanwhile, so nobody waits for it.
     const work = isAway
@@ -3316,7 +3335,7 @@ export const startListening = Effect.fnUntraced(function* (
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     retryProgress: progressSync?.signal ?? Effect.void,
-    fail,
+    failCommand,
     playUnseen,
     followFailure,
     lookElsewhere,
