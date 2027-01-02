@@ -78,6 +78,25 @@ adb shell dumpsys deviceidle force-idle
 
 Turning Wi-Fi off and on with `adb shell svc wifi disable` and `enable` loses the connection. An emulator only finds its Wi-Fi again once the screen is on. `adb shell am crash` with the app's package kills the app, and `am force-stop` does what **Force stop** does. Afterwards, run `adb shell dumpsys battery reset` and `adb shell dumpsys deviceidle unforce`.
 
+### Checks for new Episodes
+
+To see how often Android really checks, leave the released build overnight on a phone where a Show has automatic Downloads on. In the morning, before opening Soundfold, read when its jobs ran:
+
+```sh
+adb shell dumpsys jobscheduler io.github.jcanotorr06.soundfold
+adb logcat -d -s BackgroundTaskWork BackgroundTaskScheduler
+```
+
+The first lists the next check, and the latest jobs with how long each took. The log can be too short to go back a whole night.
+
+To try a check without the wait, lower `MINUTES_BETWEEN` in `apps/android/src/downloads/episode-checks.ts` for one build. Once that time has passed, Android can still hold the check back to run it together with other work. This runs it at once, and does nothing before then:
+
+```sh
+adb shell cmd jobscheduler run -s -n androidx.work.systemjobscheduler io.github.jcanotorr06.soundfold 1
+```
+
+The number is in the list of jobs, after `androidx.work.systemjobscheduler:`, and can differ.
+
 ## Android library
 
 Start the [large library](testing.md#sources), and build with `EXPO_PUBLIC_LIBRARY_MEASUREMENTS=1`. Connect Navidrome, and wait for the progress line to go. Then open `soundfold://library-measurements` and select **measure**. To see how long a view waits when it first opens, do so right after starting the app. The results appear on the screen and in Android's log. To compare long lists, open it with `?list=flat-albums`, `legend-tracks` or `flat-tracks`, or open the library itself, and measure frames while scrolling.

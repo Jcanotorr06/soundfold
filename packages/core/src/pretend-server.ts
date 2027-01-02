@@ -338,16 +338,19 @@ export const makePretendServerWith = Effect.fnUntraced(function* (tracks: Readon
             })),
           ),
         ),
-      readShows: (known) =>
+      readShows: (known, among) =>
         Stream.fromEffect(
           request(
             "read-shows",
-            Effect.sync(() => ({
-              shows: shows.filter(({ id }) => !known(id)),
-              unchanged: shows.flatMap(({ id }) => (known(id) ? [id] : [])),
-              unreadable: [],
-              share: 1,
-            })),
+            Effect.sync(() => {
+              const read = shows.filter(({ id }) => among?.has(id) !== false && !known(id));
+              return {
+                shows: read,
+                unchanged: shows.flatMap((show) => (read.includes(show) ? [] : [show.id])),
+                unreadable: [],
+                share: 1,
+              };
+            }),
           ),
         ),
       readBooksForHome: Stream.fromEffect(

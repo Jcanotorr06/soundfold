@@ -137,6 +137,9 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     publish(gone, { status: "whole" });
   });
 
+  const isOpenFor = (owner: SourceDetails) =>
+    openedFor !== undefined && isSameAccount(openedFor, owner);
+
   const checks = yield* makeLibraryChecks;
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
@@ -146,8 +149,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
      * was read, nor of what couldn't be read, nor from an empty list.
      */
     isMissing: (id: string, owner: SourceDetails) =>
-      openedFor !== undefined &&
-      isSameAccount(openedFor, owner) &&
+      isOpenFor(owner) &&
       store.getState().status === "whole" &&
       emptied.size === 0 &&
       listed[0].size() > 0 &&
@@ -160,7 +162,19 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
     isGoneFrom: (owner: SourceDetails, hasEmptyLibrary: () => boolean) =>
       copy.isGoneFrom(owner, hasEmptyLibrary),
     /** Whether all that is stored for this account was loaded. */
-    isOpenFor: (owner: SourceDetails) => openedFor !== undefined && isSameAccount(openedFor, owner),
+    isOpenFor,
+    /** Takes in some of it, and saves that. Nothing leaves, because the rest wasn't looked at. */
+    readSome: Effect.fnUntraced(function* (
+      owner: SourceDetails,
+      parts: Stream.Stream<Arriving, SourceFailure>,
+    ) {
+      yield* Stream.runForEach(parts, (part) =>
+        Effect.sync(() => {
+          if (isOpenFor(owner) && keep(part)) publish(true);
+        }),
+      );
+      yield* Effect.ignore(copy.save);
+    }),
     /** Says that something in it changed. Its lists can have been worked out again already. */
     changed: (forgets = true) => publish(forgets),
     /** Loads what is stored for this account. */

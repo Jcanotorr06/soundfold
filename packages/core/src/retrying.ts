@@ -18,12 +18,14 @@ const CHECK_EVERY = "3 minutes";
 
 /**
  * Checks a library when its account opens, every few minutes while the app is open, and less and less
- * often while that fails.
+ * often while that fails. An app that was started without a screen, such as to look for new Episodes,
+ * waits until it is seen.
  */
 export const makeLibraryChecks = Effect.gen(function* () {
   const wake = yield* Queue.sliding<void>(1);
   const wakeUp = Effect.asVoid(Queue.offer(wake, undefined));
   let isForeground = true;
+  let wasSeen = false;
   let isRunning = false;
   /** Whether the next check has to look, whatever it knows already. It stays so until one succeeds. */
   let isAsked = false;
@@ -45,6 +47,11 @@ export const makeLibraryChecks = Effect.gen(function* () {
     if (isForeground) return false;
     yield* Queue.take(wake);
     return true;
+  });
+
+  const untilSeen: Effect.Effect<void> = Effect.suspend(() => {
+    wasSeen ||= isForeground;
+    return wasSeen || isAsked ? Effect.void : Effect.andThen(Queue.take(wake), untilSeen);
   });
 
   return {
@@ -72,6 +79,7 @@ export const makeLibraryChecks = Effect.gen(function* () {
       report: (error: E | undefined) => void,
     ) =>
       Effect.gen(function* () {
+        yield* untilSeen;
         let delay = 1000;
         while (true) {
           const [wasAsked, those] = [isAsked, waiting];

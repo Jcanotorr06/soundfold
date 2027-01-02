@@ -429,6 +429,18 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     isOpenFor: (owner: SourceDetails) => books.isOpenFor(owner) && showsLibrary.isOpenFor(owner),
     /** Reads progress again. */
     refresh,
+    /** Reads progress and only these Shows again, and waits for it, also while nobody sees the app. */
+    checkShows: (owner: SourceDetails, showIds: ReadonlyArray<string>) =>
+      Effect.annotateLogs(
+        logOperation(
+          "command.library.check-new-episodes",
+          Effect.andThen(
+            readProgress,
+            showsLibrary.readSome(owner, source.readShows(shows.get, new Set(showIds))),
+          ),
+        ),
+        { source: "books-and-shows" },
+      ),
     retryLibraries: Effect.andThen(books.retry, showsLibrary.retry),
     /** Reads everything again, and waits until that has succeeded or failed. */
     checkAll: Effect.all([refresh, books.checkAll, showsLibrary.checkAll], {

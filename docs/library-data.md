@@ -36,7 +36,7 @@ Cache covers by the server's cover ID or the item's last change, not by address.
 
 ## Keeping the copy up to date
 
-Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, [forces a full check](screens.md#refreshing), which asks for everything in the table without waiting for its time. Books and Shows are still compared first, and only those that changed are read in full. One that an older app stored, without the kinds of audio that its files are, counts as changed once. Background checks are limited to Shows with automatic Downloads turned on.
+Show stored data at once and update it in place, without a spinner. Check when the app is opened or returned to. Pulling down, or a refresh button, [forces a full check](screens.md#refreshing), which asks for everything in the table without waiting for its time. Books and Shows are still compared first, and only those that changed are read in full. One that an older app stored, without the kinds of audio that its files are, counts as changed once. An app that was started without a screen leaves the lists of music, Books and Shows until it is opened, and [checks for new Episodes](downloads.md#checks-while-the-app-is-closed) read only the Shows with automatic Downloads turned on.
 
 | Data | When it is read again |
 | --- | --- |

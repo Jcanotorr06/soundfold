@@ -18,7 +18,7 @@ Downloads are on Android phone only in v1.
 - **One after the other.** Files are moved one at a time, those of both Sources together. The notification counts them all.
 - **Files of an unknown size.** A server doesn't say how large a conversion gets. Its Download begins if there is any space left, and stops about a second after it goes over the limit. What arrived of it is then removed, and it waits until at least that much fits.
 - **Network.** Downloads [continue in the background](#in-the-background). Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.
-- **Automatic Downloads.** Downloads start in manual mode. The listener can opt in per Show, which belongs to the device and the account. Check opted-in Shows in the background when the network allows.
+- **Automatic Downloads.** Downloads start in manual mode. The listener can opt in per Show, which belongs to the device and the account. While the app is closed, [checks](#checks-while-the-app-is-closed) look for new Episodes of these Shows.
   - **What comes.** Download Episodes published after opt-in once the Source has Fetched them, by the date in their feed. Leave out one without a date, one dated more than an hour ahead, one that is finished already, and one that only streams. Older Episodes can be Downloaded on request.
   - **What goes.** Remove an automatic Download when the listener finishes the Episode, on any device, but not before it stops playing on this one, nor while its page offers to [**Resume from this device**](failures-and-diagnostics.md#progress-cant-be-verified). Keep unfinished Episodes and manual Downloads until the listener removes them, unless the Source confirms that the audio is gone.
   - **Keep Download** makes an automatic one the listener's own, so that it stays once it is finished. It is on the Episode's page and in its menu.
@@ -58,9 +58,21 @@ If the connection went only just before, the phone may first try for as long as 
 - **Only on an allowed network.** When Wi-Fi goes and cellular isn't allowed, the transfer stops at once, also when music keeps the app running. It then waits, and doesn't count attempts as failed until there is an allowed network again.
 - **Notification.** While Downloads that began in the open app are under way, one silent notification shows "Downloading 3 of 12" and a progress bar. It names no titles, because it can show on the lock screen. A tap opens Soundfold. Downloads that a check began have none, except on Android 10 and 11, where the service needs it.
 - **Permission.** From Android 13, showing it needs the listener's permission. Ask once, at the first Download or when automatic Downloads are turned on for a Show, and start that Download without waiting for the answer. One that comes by itself never asks. Without the permission everything works the same, and Android still lists Soundfold among its active apps.
-- **Checks while the app is closed** start the app without a screen, for a few minutes at most. Android decides when: never sooner than the interval that Soundfold asks for, later while the phone sleeps, and less often for apps that are rarely opened. A check can begin a Download. After a **Force stop**, none runs until the app is opened.
 
-Measured on January 1, 2027, on emulators with Android 10 and 17, with the screen locked, on battery and in deep sleep:
+### Checks while the app is closed
+
+- **How often.** Soundfold asks for a check 3 hours after the one before it ended. Android decides when it really runs: never sooner, often some minutes later, much later while the phone sleeps, and less often for an app that is rarely opened. If Soundfold is open just then, Android asks again within an hour.
+- **Only for automatic Downloads.** Android starts nothing while no Show has them on.
+- **What a check does.** It starts the app without a screen. Within 4 minutes, it asks Audiobookshelf what the listener has finished and which of these Shows have changed, and reads only those. The rest of the library waits until [the app is opened](library-data.md#keeping-the-copy-up-to-date). Then it removes what was finished and begins to Download what is new. It never touches the player.
+- **How long the app stays.** Once a check is done, the app stays while anything Downloads, and for as long as Android lets it after something was played, so that a headset can go on with it. Otherwise it ends. Android stops a check after 10 minutes and starts it again, which then ends at once.
+- **The app itself** starts as it always does. So it also checks the sign-in of both Sources, and sends Places and edits that were waiting.
+- **Network.** Android waits for any connection. Without one that the setting for Downloads allows, a check ends before it looks at any Show.
+- **When it fails,** nothing is shown, and the next check tries again. [Diagnostics](failures-and-diagnostics.md#the-diagnostics-record) has an entry. A rejected sign-in shows once the app is opened. A check waits until a renewed sign-in is saved before it ends.
+- **What stops them.** After a **Force stop**, none runs until the app is opened. Android's **Restricted** battery setting for the app can stop them too. Restarting the phone or swiping the app away doesn't.
+
+### Measured
+
+On January 1, 2027, on emulators with Android 10 and 17, with the screen locked, on battery and in deep sleep:
 
 | | Android 10 | Android 17 |
 | --- | --- | --- |
@@ -68,6 +80,8 @@ Measured on January 1, 2027, on emulators with Android 10 and 17, with the scree
 | App killed partway | Running again after 2 seconds, from the same byte | The same |
 | Wi-Fi gone for 45 seconds, cellular there | Nothing over cellular, then from the same byte | The same |
 | Check with the app closed, which began a transfer | Yes | Yes |
+
+Checks were tried on January 2, 2027, on an emulator with Android 17, with the app ended and a few minutes between checks. A transfer of 30 seconds finished before the app ended. Play on a headset went on after the check. A sign-in renewed by a check still worked in the app. A check stayed planned after a restart of the phone. Both switching it off and a Force stop removed it.
 
 Android 12 and 13 weren't tried. What the table says about them follows from Android's documentation.
 

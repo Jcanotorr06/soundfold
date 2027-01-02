@@ -118,15 +118,16 @@ const readDetails = (known: (showId: string) => Show | undefined) =>
     return { items: yield* Effect.forEach(items, toShow(known)), unreadable };
   });
 
-/** Reads every library of Shows that the server has as if they were one. */
+/** Reads every library of Shows that the server has as if they were one, or only some of the Shows. */
 export const readShows =
   (ask: Ask): BooksAndShowsSourceService["readShows"] =>
-  (known) => {
+  (known, among) => {
     return everyLibrary(ask, "podcast", (path) =>
       changedItems(ask, path, {
         readListed,
         // A scan can save a Show's date before its new Episodes, so they are counted too.
         isUnchanged: ({ id, updatedAt, media }) => {
+          if (among?.has(id) === false) return true;
           const show = known(id);
           // One from an older app lacks their formats. An Episode that can't be read keeps lacking them.
           const hasFormats =
