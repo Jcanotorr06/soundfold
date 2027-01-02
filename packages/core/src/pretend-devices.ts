@@ -50,18 +50,22 @@ const book = (id: string): Book => ({
   updatedAt: 1,
 });
 export const books = [book("tides"), book("light")];
-const pilot: EpisodeInShow = {
-  id: "pilot",
-  title: "Pilot",
-  showId: "signal",
+export const episodeOf = (id: string, showId = "signal"): EpisodeInShow => ({
+  id,
+  title: `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+  showId,
   durationSeconds: 1800,
-  show: { id: "signal", title: "Signal" },
-};
+  show: { id: showId, title: "Signal" },
+});
+const pilot = episodeOf("pilot");
 
 export const makeServer = makePretendServerWith([...album, ...otherAlbum]);
 export type Server = Effect.Success<typeof makeServer>;
 export const MINUTE = 60;
 
+export const media = {
+  files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }],
+} as const;
 const unreachable = Effect.fail(new SourceFailure({ reason: "unreachable" }));
 
 /** The requests of one device, which fail while its own connection is gone. */
@@ -109,6 +113,9 @@ export const openDevice = Effect.fnUntraced(function* (
     spoken: changeSpoken = (source) => source,
     shelf = createStore<ReadonlyArray<Book>>(() => books),
     failsOn = () => undefined,
+    episodes = [pilot],
+    downloaded,
+    streamSpoken = () => Effect.succeed(media),
   }: {
     /** That of an earlier run, to restart it. */
     readonly storage?: StorageService;
@@ -118,6 +125,12 @@ export const openDevice = Effect.fnUntraced(function* (
     readonly shelf?: Pick<ReturnType<typeof makeShelf>, "getState" | "subscribe">;
     /** Why the player can't play an item, if it can't. */
     readonly failsOn?: (item: PlaybackItem) => PlayerFailure["reason"] | undefined;
+    /** What the server gives for a Book or an Episode that isn't Downloaded. */
+    readonly streamSpoken?: BooksAndShowsSourceService["resolveSpoken"];
+    /** Every Episode, those of one Show in the order in which they were published. */
+    readonly episodes?: ReadonlyArray<EpisodeInShow>;
+    /** The IDs of what is Downloaded. Without it, this device can't Download, like a browser. */
+    readonly downloaded?: ReadonlySet<string>;
   } = {},
 ) {
   const [music, spoken] = [server.music(), server.booksAndShows()];
@@ -153,7 +166,14 @@ export const openDevice = Effect.fnUntraced(function* (
     showForwardSeconds: 30,
     goBackOnResume: true,
   }));
-  const media = { files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }] } as const;
+  const downloads = downloaded && {
+    downloads: {
+      find: ({ id }: { readonly id: string }) =>
+        Effect.succeed(
+          downloaded.has(id) ? ([{ url: Redacted.make(`device://${id}`) }] as const) : undefined,
+        ),
+    },
+  };
   const covers = { shown: () => undefined, load: () => Effect.succeed("device://cover") };
   const core = yield* startCore.pipe(
     Effect.provideService(Player, {
@@ -173,7 +193,7 @@ export const openDevice = Effect.fnUntraced(function* (
     Effect.provideService(MusicSource, musicSource),
     Effect.provideService(BooksAndShowsSource, {
       ...spokenSource,
-      resolveSpoken: () => Effect.succeed(media),
+      resolveSpoken: streamSpoken,
     }),
     Effect.provideService(MusicOnDevice, {
       connection,
@@ -183,6 +203,7 @@ export const openDevice = Effect.fnUntraced(function* (
       notices,
       plays,
       deviceName: () => name,
+      ...downloads,
     }),
     Effect.provideService(SpokenOnDevice, {
       connection,
@@ -196,8 +217,11 @@ export const openDevice = Effect.fnUntraced(function* (
         },
         shows: {
           state: shelf,
-          episode: (id) => (id === pilot.id ? pilot : undefined),
-          nextInShow: () => undefined,
+          episode: (id) => episodes.find((one) => one.id === id),
+          nextInShow: ({ id, showId }) =>
+            episodes
+              .slice(episodes.findIndex((one) => one.id === id) + 1)
+              .find((one) => one.showId === showId),
           progress: () => undefined,
           followPlaces: () => undefined,
           finished: Stream.empty,
@@ -206,6 +230,7 @@ export const openDevice = Effect.fnUntraced(function* (
       storage,
       settings,
       notices,
+      ...downloads,
     }),
     Scope.provide(scope),
   );
@@ -216,6 +241,13 @@ export const openDevice = Effect.fnUntraced(function* (
     ...device,
     ...player,
     storage,
+    editUpNext: core.commands.upNext,
+    upNext: () => core.upNext?.state.getState()?.map(({ id }) => id),
+    /** What the app last heard about the connection to both Sources, which can be out of date. */
+    setReachability: (failure: SourceFailure["reason"] | undefined) =>
+      connection.setState({
+        reachability: { failure, lastReached: 0, showInLibrary: false, checking: false },
+      }),
     state: core.state.getState,
     /** Its connection goes, and only its own. */
     cut: Effect.sync(() => {

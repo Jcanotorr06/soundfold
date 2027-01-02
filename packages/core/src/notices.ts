@@ -77,6 +77,8 @@ export type Notice =
       readonly reason: PlayerFailure["reason"] | "several-broken";
       readonly medium: Medium;
       readonly title: string;
+      /** The title of the next one that is Downloaded. The action plays that instead of trying again. */
+      readonly next?: string;
     } & Partial<Offer> &
       Failure);
 

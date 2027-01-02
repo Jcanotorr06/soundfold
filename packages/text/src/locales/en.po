@@ -32,6 +32,14 @@ msgstr "“{title}” couldn't be played."
 msgid "“{title}” couldn't go on, because the connection was lost."
 msgstr "“{title}” couldn't go on, because the connection was lost."
 
+#: packages/text/src/index.ts
+msgid "“{title}” isn't Downloaded, and {name} can't be reached."
+msgstr "“{title}” isn't Downloaded, and {name} can't be reached."
+
+#: packages/text/src/index.ts
+msgid "“{title}” isn't Downloaded, and the server couldn't be reached."
+msgstr "“{title}” isn't Downloaded, and the server couldn't be reached."
+
 #. placeholder {0}: albums.length
 #. placeholder {0}: result.item.albums.length
 #: apps/android/src/library/group-grid.tsx
@@ -1379,6 +1387,10 @@ msgid "Not connected"
 msgstr "Not connected"
 
 #: packages/text/src/index.ts
+msgid "Not Downloaded"
+msgstr "Not Downloaded"
+
+#: packages/text/src/index.ts
 msgid "Not yet"
 msgstr "Not yet"
 
@@ -1501,6 +1513,10 @@ msgstr "Play {title}"
 #: apps/web/src/player/queue-list.tsx
 msgid "Play next"
 msgstr "Play next"
+
+#: packages/text/src/index.ts
+msgid "Play next Downloaded"
+msgstr "Play next Downloaded"
 
 #: apps/android/src/settings/settings-screen.tsx
 #: apps/web/src/settings/settings-page.tsx
@@ -1971,6 +1987,10 @@ msgstr "Something couldn't go on, because the connection was lost."
 #: packages/text/src/index.ts
 msgid "Something from {name} couldn't be removed from this device."
 msgstr "Something from {name} couldn't be removed from this device."
+
+#: packages/text/src/index.ts
+msgid "Something that isn't Downloaded couldn't be played, because the server couldn't be reached."
+msgstr "Something that isn't Downloaded couldn't be played, because the server couldn't be reached."
 
 #: packages/text/src/index.ts
 msgid "Something that Soundfold had saved on this device was damaged."

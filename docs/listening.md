@@ -91,6 +91,8 @@ The next Book is the first unfinished one with a higher number than the one just
 
 A Book or Episode is finished when it reaches the end, when Audiobookshelf says so, or when the listener marks it. Playing it again starts from the beginning. Soundfold checks whether Audiobookshelf has finished the current Book or Episode while it is paused, so a short pause can still resume right away. The menu of a Book or an Episode can also mark it unfinished, leaving it at the beginning.
 
+What follows may not be Downloaded while its Source can't be reached. Then [playback stops there](downloads.md#playback-reaches-what-isnt-downloaded).
+
 How the offers look is in [Screens](screens.md#when-playback-ends).
 
 ### Sleep timer

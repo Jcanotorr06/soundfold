@@ -353,31 +353,33 @@ export function checkPlayer(player: PlayerService, fixture: PlayerCheckFixture) 
       );
       yield* check(Option.isSome(remote) && remote.value.command.type === "play", step);
 
-      step = "stop-after-failed-join";
-      yield* player.prepare({
-        items: [first, next],
-        start: { index: 0, positionSeconds: 0 },
-        resolve: (item) =>
-          item.id === first.id
-            ? Effect.succeed(fixture.media(item.id))
-            : Effect.fail(new PlayerFailure({ reason: "connection" })),
-      });
-      yield* player.play;
-      const errors = yield* player.observe;
-      yield* fixture.finishItem;
-      yield* check((yield* player.snapshot).status === "failed", step);
-      step = "report-stream-failure";
-      const told = yield* Stream.runCollect(
-        Stream.takeUntil(errors, (event) => event.type === "failure"),
-      );
-      const failure = told.at(-1);
-      yield* check(failure?.type === "failure" && failure.error.reason === "connection", step);
-      step = "report-that-it-stopped-before-why";
-      const stopped = told.findLast((event) => event.type === "state");
-      yield* check(stopped?.type === "state" && stopped.state.status === "failed", step);
-      step = "return-typed-player-failure";
-      const retry = yield* Effect.result(player.play);
-      yield* check(Result.isFailure(retry) && retry.failure.reason === "connection", step);
+      for (const reason of ["connection", "not-downloaded"] as const) {
+        step = "stop-after-failed-join";
+        yield* player.prepare({
+          items: [first, next],
+          start: { index: 0, positionSeconds: 0 },
+          resolve: (item) =>
+            item.id === first.id
+              ? Effect.succeed(fixture.media(item.id))
+              : Effect.fail(new PlayerFailure({ reason })),
+        });
+        yield* player.play;
+        const errors = yield* player.observe;
+        yield* fixture.finishItem;
+        yield* check((yield* player.snapshot).status === "failed", step);
+        step = "report-stream-failure";
+        const told = yield* Stream.runCollect(
+          Stream.takeUntil(errors, (event) => event.type === "failure"),
+        );
+        const failure = told.at(-1);
+        yield* check(failure?.type === "failure" && failure.error.reason === reason, step);
+        step = "report-that-it-stopped-before-why";
+        const stopped = told.findLast((event) => event.type === "state");
+        yield* check(stopped?.type === "state" && stopped.state.status === "failed", step);
+        step = "return-typed-player-failure";
+        const retry = yield* Effect.result(player.play);
+        yield* check(Result.isFailure(retry) && retry.failure.reason === reason, step);
+      }
       step = "events-continue-after-failure";
       yield* player.pause;
       const afterError = yield* player.observe;

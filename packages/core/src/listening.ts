@@ -36,6 +36,7 @@ import {
   type PlaybackStart,
   Player,
   PlayerFailure,
+  isOutOfReach,
   type PlayerSnapshot,
   type Repeat,
   type SleepTimer,
@@ -472,6 +473,8 @@ export const startListening = Effect.fnUntraced(function* (
   /** What is wrong with where an item comes from, if anything is. */
   askSource: (item: PlaybackItem) => Effect.Effect<PlayerFailure | undefined> = () =>
     Effect.undefined,
+  /** Whether an item plays from this device. Undefined where nothing can be Downloaded. */
+  isOnDevice: (item: PlaybackItem) => Effect.Effect<boolean | undefined> = () => Effect.undefined,
 ) {
   const scope = yield* Effect.scope;
   const player = yield* Player;
@@ -621,11 +624,24 @@ export const startListening = Effect.fnUntraced(function* (
 
   const fail = (error: PlayerFailure) => store.setState({ playbackFailure: error });
 
+  /**
+   * After a command that nobody waits for. The player also reports what made it stop, and by then it can
+   * be known that the item isn't Downloaded.
+   */
+  const failCommand = (error: PlayerFailure) => {
+    const { player: now, playbackFailure } = store.getState();
+    const isKnown =
+      now.status === "failed" &&
+      playbackFailure?.reason === "not-downloaded" &&
+      isOutOfReach(error);
+    if (!isKnown) fail(error);
+  };
+
   /** For what goes on by itself, so that no command fails. */
   const failLater = (error: PlayerFailure) =>
     Effect.andThen(
       logProblem("player.carry-on", { error }),
-      Effect.sync(() => fail(error)),
+      Effect.sync(() => failCommand(error)),
     );
   const invalidPosition = Effect.fail(new PlayerFailure({ reason: "invalid-position" }));
   const cancelSleepEnd = Effect.suspend(() => {
@@ -868,17 +884,32 @@ export const startListening = Effect.fnUntraced(function* (
       return Effect.asVoid(Effect.forkIn(leaving, scope, { startImmediately: true }));
     });
 
-  /** What follows an Episode by itself, if anything does. docs/listening.md#when-something-ends */
-  function episodeAfter(ended: EpisodeInShow): EpisodeInShow | undefined {
+  /** What follows an Episode by itself, one after the other. docs/listening.md#when-something-ends */
+  function* episodesAfter(ended: EpisodeInShow) {
     const shows = spokenDevice?.library.shows;
+    const passed = new Set([ended.id]);
     for (const { id } of upNext?.state.getState() ?? []) {
-      if (id === ended.id || stuckInUpNext.has(id)) continue;
+      if (passed.has(id) || stuckInUpNext.has(id)) continue;
       // The library may not have it yet, or not any more.
       const episode = shows?.episode(id);
-      if (episode) return episode;
+      if (!episode) continue;
+      passed.add(id);
+      ended = episode;
+      yield episode;
     }
-    if (store.getState().showsWithoutAutoPlay.has(ended.showId)) return undefined;
-    return shows?.nextInShow(shows.episode(ended.id) ?? ended);
+    while (!store.getState().showsWithoutAutoPlay.has(ended.showId)) {
+      const next = shows?.nextInShow(shows.episode(ended.id) ?? ended);
+      if (!next) return;
+      ended = next;
+      // It can have been lined up too.
+      if (passed.has(next.id)) continue;
+      passed.add(next.id);
+      yield next;
+    }
+  }
+  function episodeAfter(ended: EpisodeInShow): EpisodeInShow | undefined {
+    for (const next of episodesAfter(ended)) return next;
+    return undefined;
   }
 
   /** Saves the Places in Books and Episodes, without making anyone wait. */
@@ -2695,16 +2726,89 @@ export const startListening = Effect.fnUntraced(function* (
   /** Before any was heard, this can go on with another Medium. */
   const play = playCurrent(false);
 
+  type NextOnDevice = { readonly title: string } & (
+    | { readonly index: number }
+    | { readonly episode: EpisodeInShow }
+  );
+  /** The next one after an item that is Downloaded, in the order in which they would play. */
+  const findNextOnDevice = Effect.fnUntraced(function* (
+    item: PlaybackItem,
+  ): Effect.fn.Return<NextOnDevice | undefined> {
+    const { queue, repeat, episode, player: now } = store.getState();
+    if (queue) {
+      const list = items ?? [];
+      // It can be the one after the current one, and a Track can be in the Queue twice.
+      const isIt = ({ id }: PlaybackItem) => id === item.id;
+      const ahead = list.findIndex((one, at) => at >= now.index && isIt(one));
+      const from = ahead >= 0 ? ahead : list.findIndex(isIt);
+      const later = Array.from(list.entries()).slice(from + 1);
+      const earlier = repeat === "queue" ? Array.from(list.entries()).slice(0, from) : [];
+      for (const [index, one] of [...later, ...earlier])
+        if (yield* isOnDevice(one)) return { index, title: one.title };
+    } else if (episode) {
+      for (const one of episodesAfter(episode))
+        if (yield* isOnDevice(spokenItemOf(one, 1))) return { episode: one, title: one.title };
+    }
+    return undefined;
+  });
+  const playOnDevice = (
+    next: NextOnDevice,
+    /** When the sleep timer fires. Nothing starts after that. */
+    deadline?: number,
+  ) => ("index" in next ? playAt(next.index) : switchToSpoken(next.episode, deadline));
+  /** Looks for it again, because the Queue or the Downloads can have changed since it was offered. */
+  const playNextOnDevice = Effect.gen(function* () {
+    const { player: now, playbackFailure } = store.getState();
+    const item = playbackFailure?.item ?? now.item;
+    const next = item && (yield* findNextOnDevice(item));
+    yield* next ? playOnDevice(next) : play;
+  });
+
+  /**
+   * Play from a headset, the lock screen or a car, where no offer can be seen. So where a Source can't be
+   * reached, this goes on with the next that is Downloaded.
+   */
+  const playUnseen = Effect.gen(function* () {
+    const { player: stopped, playbackFailure, sleepTimer } = store.getState();
+    const item = playbackFailure?.item ?? stopped.item;
+    if (stopped.status !== "failed" || playbackFailure?.reason !== "not-downloaded" || !item)
+      return yield* play;
+    const askedAt = yield* Clock.currentTimeMillis;
+    let isBack: boolean | undefined;
+    const answering = Effect.timeoutOption(askSource(item), silenceLimits.noticeable);
+    yield* start(
+      Effect.map(checking(answering), (answer) => {
+        isBack = Option.isSome(answer) && answer.value?.reason !== "connection";
+      }),
+      true,
+    );
+    // A pause or something else took its place.
+    if (isBack === undefined || store.getState().playbackFailure !== playbackFailure) return;
+    const now = yield* Clock.currentTimeMillis;
+    // A phone can sleep while it waits, and nothing may start much later.
+    const isLate = now - askedAt > silenceLimits.neverStarted;
+    const deadline = sleepTimer?.kind === "time" ? sleepTimer.deadline : Infinity;
+    if (isLate || deadline <= now) return;
+    if (isBack) return yield* play;
+    const next = yield* findNextOnDevice(item);
+    if (next) yield* playOnDevice(next, deadline);
+  });
+
   /** One notice for whatever stopped it. Playing again takes that away. */
   const tellStopped = Effect.fnUntraced(function* (
     { medium, title }: PlaybackItem,
     reason: Extract<Notice, { type: "playback-stopped" }>["reason"],
+    next?: NextOnDevice,
   ) {
     countBrokenAnew();
     if (!notices) return;
     // It has come back, however soon that is.
     yield* notices.clear(STOPPED);
-    const tryAgain = play.pipe(Effect.catch((error) => logProblem("player.try-again", { error })));
+    const goOn = next
+      ? playNextOnDevice.pipe(
+          Effect.catch((error) => logProblem("player.play-next-downloaded", { error })),
+        )
+      : play.pipe(Effect.catch((error) => logProblem("player.try-again", { error })));
     yield* notices.show({
       type: "playback-stopped",
       cause: STOPPED,
@@ -2712,8 +2816,20 @@ export const startListening = Effect.fnUntraced(function* (
       medium,
       title,
       // Signing in comes first.
-      ...(reason === "sign-in-required" ? {} : { action: tryAgain }),
+      ...(reason === "sign-in-required" ? {} : { action: goOn }),
+      ...(next && { next: next.title }),
     });
+  });
+
+  /** Stops where a Source can't be reached. docs/downloads.md */
+  const stopAway = Effect.fnUntraced(function* (item: PlaybackItem, error: PlayerFailure) {
+    const isMissingHere = error.reason === "not-downloaded" || (yield* isOnDevice(item)) === false;
+    const reason = isMissingHere ? "not-downloaded" : error.reason;
+    const next = isMissingHere ? yield* findNextOnDevice(item) : undefined;
+    // Another item was chosen meanwhile, or this one was tried again.
+    if (store.getState().playbackFailure !== error) return;
+    fail(new PlayerFailure({ reason, item }));
+    yield* tellStopped(item, reason, next);
   });
 
   /** Goes on with the Track after a broken one, or ends the Queue. */
@@ -2783,7 +2899,7 @@ export const startListening = Effect.fnUntraced(function* (
       return yield* skipBroken(item, index, isTimeToSleep);
     }
     fail(cause);
-    yield* tellStopped(item, reason);
+    yield* reason === "connection" ? stopAway(item, cause) : tellStopped(item, reason);
   });
 
   /** Decides what comes of it when the player gave up. docs/failures-and-diagnostics.md#playback-stops */
@@ -2797,14 +2913,13 @@ export const startListening = Effect.fnUntraced(function* (
     // One that only failed to load while paused is looked into when the listener plays it.
     if (!item || !items?.includes(item) || now.status !== "failed" || !wasCutOff)
       return yield* log(error);
-    if (error.reason !== "connection") {
-      // The player must be heard meanwhile, so nobody waits for it.
-      const work = Effect.ignore(start(skipOrStop(error, item, log)), { log: false });
-      yield* Effect.forkIn(work, scope, { startImmediately: true });
-      return;
-    }
-    yield* log(error);
-    yield* tellStopped(item, error.reason);
+    const isAway = isOutOfReach(error);
+    if (isAway) yield* log(error);
+    // The player must be heard meanwhile, so nobody waits for it.
+    const work = isAway
+      ? stopAway(item, error)
+      : Effect.ignore(start(skipOrStop(error, item, log)), { log: false });
+    yield* Effect.forkIn(work, scope, { startImmediately: true });
   });
 
   /** Something is heard, so what was wrong with it is over. */
@@ -2897,12 +3012,17 @@ export const startListening = Effect.fnUntraced(function* (
   });
 
   /** Plays another Book or Episode than the current one. */
-  const switchToSpoken = (spoken: Spoken) =>
+  const switchToSpoken = (
+    spoken: Spoken,
+    /** When the sleep timer fires. Nothing starts after that. */
+    deadline = Infinity,
+  ) =>
     start(
       Effect.gen(function* () {
         // What is current plays on until the answer, so its Place is only known after it.
         const reading = readProgressOf(mediaOf(spoken));
         const read = yield* isPlaying(store.getState()) ? reading : checking(reading);
+        if ((yield* Clock.currentTimeMillis) >= deadline) return;
         yield* parkForSpoken;
         yield* startSpoken(spoken, read);
       }),
@@ -2947,13 +3067,38 @@ export const startListening = Effect.fnUntraced(function* (
     showOffers();
   });
   /** Goes on with the next Episode by itself. The player must be heard meanwhile, so nobody waits for it. */
-  const playFollowing = (episode: EpisodeInShow) =>
-    switchToSpoken(episode).pipe(
+  const playFollowing = Effect.fnUntraced(function* (episode: EpisodeInShow) {
+    const { sleepTimer } = store.getState();
+    yield* switchToSpoken(
+      episode,
+      sleepTimer?.kind === "time" ? sleepTimer.deadline : undefined,
+    ).pipe(
       Effect.catch(failLater),
       Effect.ensuring(stopCarryingOn),
       Effect.forkIn(scope, { startImmediately: true }),
-      Effect.asVoid,
     );
+  });
+
+  /** Plays the Track at a position in the Queue from its start. */
+  const playAt = Effect.fnUntraced(function* (index: number) {
+    const { queue } = store.getState();
+    if (!queue?.[index]) return yield* invalidPosition;
+    if (yield* isSecondTap("recent-queue")) return;
+    // The listener chose from this Queue, so it doesn't give way.
+    settleChange();
+    countBrokenAnew();
+    if (!isWaiting()) {
+      yield* FiberHandle.clear(starting);
+      return yield* together(player.skipTo(index), player.play);
+    }
+    if (index !== store.getState().player.index) {
+      pass = undefined;
+      yield* cancelSleepEnd;
+    }
+    showPlayer({ status: "playing", index, item: items?.[index], positionSeconds: 0 });
+    yield* keep();
+    yield* start(playQueue);
+  });
 
   const resumeParkedQueue = Effect.gen(function* () {
     yield* refreshPlace;
@@ -3193,7 +3338,8 @@ export const startListening = Effect.fnUntraced(function* (
   return {
     state: { getState: store.getState, subscribe: store.subscribe },
     retryProgress: progressSync?.signal ?? Effect.void,
-    fail,
+    failCommand,
+    playUnseen,
     followFailure,
     lookElsewhere,
     retryQueue: shared?.retry ?? Effect.void,
@@ -3435,26 +3581,7 @@ export const startListening = Effect.fnUntraced(function* (
         if (at === now.index && now.status !== "ended") yield* removeCurrent(now);
         else yield* change((before) => removeTrack(before, at));
       }),
-      /** Plays the Track at a position in the Queue from its start. */
-      playAt: Effect.fnUntraced(function* (index: number) {
-        const { queue } = store.getState();
-        if (!queue?.[index]) return yield* invalidPosition;
-        if (yield* isSecondTap("recent-queue")) return;
-        // The listener chose from this Queue, so it doesn't give way.
-        settleChange();
-        countBrokenAnew();
-        if (!isWaiting()) {
-          yield* FiberHandle.clear(starting);
-          return yield* together(player.skipTo(index), player.play);
-        }
-        if (index !== store.getState().player.index) {
-          pass = undefined;
-          yield* cancelSleepEnd;
-        }
-        showPlayer({ status: "playing", index, item: items?.[index], positionSeconds: 0 });
-        yield* keep();
-        yield* start(playQueue);
-      }),
+      playAt,
       /** Goes to the start of the first Track from there, and nowhere from the last, unless it repeats. */
       skip: Effect.fnUntraced(function* (step: -1 | 1) {
         const now = yield* here;

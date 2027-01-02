@@ -92,6 +92,7 @@ Reconnecting and broken files follow [Failures and diagnostics](failures-and-dia
 | --- | --- |
 | A Source can't be reached | Only Downloads in its lists, under "Can't reach Navidrome. Showing Downloads only." The other Source's lists don't change |
 | Voice finds something that can't play for that reason | "'Title' isn't Downloaded, and Navidrome can't be reached" |
+| Playback reaches what isn't Downloaded | "Not Downloaded" in place of the artist, the author or the Show. Play [goes on with the next that is](downloads.md#playback-reaches-what-isnt-downloaded) |
 | No Source connected | "Connect a server in Soundfold on your phone, once you're parked" |
 | Sign-in rejected | "Sign in again on your phone, once you're parked", above that Source's Downloads |
 | Library loading for the first time | "Still loading your library", with whatever has arrived |

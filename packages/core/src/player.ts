@@ -67,12 +67,18 @@ export class PlayerFailure extends Data.TaggedError("PlayerFailure")<{
     | "connection"
     | "media-missing"
     | "unsupported-media"
-    | "sign-in-required";
+    | "sign-in-required"
+    /** It isn't Downloaded, and its Source can't be reached. Only a client with Downloads has this. */
+    | "not-downloaded";
   /** What the browser or a library said about it, which can hold an address or a title. */
   readonly detail?: Redacted.Redacted;
   /** What it is about, if that isn't the current item but one that is loaded ahead. */
   readonly item?: PlaybackItem;
 }> {}
+
+/** Whether its Source couldn't be reached. */
+export const isOutOfReach = ({ reason }: PlayerFailure) =>
+  reason === "connection" || reason === "not-downloaded";
 
 export const playerFailure = (reason: PlayerFailure["reason"], detail?: string) =>
   new PlayerFailure({ reason, ...(detail && { detail: Redacted.make(detail) }) });

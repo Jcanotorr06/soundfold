@@ -11,6 +11,7 @@ import {
   type PlaybackStart,
   type PlayerEvent,
   PlayerFailure,
+  isOutOfReach,
   playerFailure,
   type PlayerSnapshot,
   type RemoteCommand,
@@ -99,6 +100,9 @@ const MISSING = "file:///soundfold/missing";
 const failure = playerFailure;
 /** Not when it is on this device. */
 const isOnServer = ({ url }: PlaybackFile) => Redacted.value(url).startsWith("http");
+/** Whether it was found to be neither on this device nor in reach. */
+const isNotHere = (entry: Entry): entry is Entry & { found: PlayerFailure } =>
+  entry.found instanceof PlayerFailure && entry.found.reason === "not-downloaded";
 /** What the build brings can't be looked for this way, and doesn't go away. */
 const isStillHere = ({ url }: PlaybackFile) =>
   !Redacted.value(url).startsWith("file:") || new File(Redacted.value(url)).exists;
@@ -234,6 +238,8 @@ export async function startAndroidEngine(
   let explaining: number | undefined;
   /** Whether anything of the current item was heard. */
   let started = false;
+  /** Whether it stopped and nothing was heard since. */
+  let isSilentSinceStop = false;
   let silentSince: number | undefined;
   /** When something last came from the server, as far as is known. */
   let servedAt = 0;
@@ -407,7 +413,7 @@ export async function startAndroidEngine(
     if (same) return;
     // The library drops the words when the Track changes.
     const shown = state.index === published.index ? words : undefined;
-    words = playbackStatusText(state.status);
+    words = playbackStatusText(state.status, stopped?.reason);
     if (words !== shown) updateNowPlaying(words === undefined ? null : { artist: words });
     published = state;
     emit({ type: "state", state });
@@ -485,7 +491,7 @@ export async function startAndroidEngine(
   }
 
   /** Follows what the player does. The caller says if it has just asked for another item itself. */
-  function look(isOurs = false) {
+  function look(isOurs = false): void {
     const now = list ? (getActiveTrackIndex() ?? -1) : -1;
     followSleep(now);
     // What Android kept from before it closed the app isn't ours to report.
@@ -500,18 +506,14 @@ export async function startAndroidEngine(
       awaited = undefined;
       // Something else was chosen from the car's own list.
       if (stopped) takeOver();
-      index = now;
-      started = false;
-      silentSince = undefined;
-      const item = entries[index]?.item;
-      configureFor(item);
-      setRate(item?.speed ?? 1);
+      moveTo(now);
     }
     keepNext();
     const { state, error } = getPlayback();
     if (state === "error") void explain();
     if (state === "playing") {
       started = true;
+      isSilentSinceStop = false;
       const entry = entries[index];
       if (entry) {
         entry.renewed = false;
@@ -520,19 +522,60 @@ export async function startAndroidEngine(
     }
     if (!stopped && getPlayWhenReady() && (state === "loading" || state === "buffering")) {
       const time = performance.now();
+      const isFirst = silentSince === undefined;
       silentSince ??= time;
+      const next = isAtJoin() && !sleepingEntry ? nextIndex() : undefined;
+      const awaitedEntry = entries[next ?? index];
+      // One that was playing gets its time to go on.
+      const isNew = next !== undefined || !started || isSilentSinceStop;
+      if (isNew && awaitedEntry && isNotHere(awaitedEntry)) {
+        // What was found while it loaded ahead can be out of date, so it is looked up once more.
+        if (isFirst) tryAnew(awaitedEntry);
+        else return stopAt(next, awaitedEntry.found);
+      }
       const { isConversion, item } = entries[index] ?? {};
       // For an exact place in a long MP3, Android first reads all that comes before. That can take
       // longer than the limit, which counts only from when nothing more comes.
       if (isSpoken(item) && !isConversion && !error?.retrying) servedAt = time - REPORTED_AFTER;
       const limit = started && !isAtJoin() ? silenceLimits.stopped : silenceLimits.neverStarted;
-      if (time - Math.max(silentSince, servedAt) > limit) fail(failure("connection"));
+      if (time - Math.max(silentSince, servedAt) > limit)
+        return stopAt(next, failure("connection"));
     } else {
       silentSince = undefined;
     }
     publish();
     for (const check of waiting) check();
     if (isPicked) press({ type: "play" });
+  }
+
+  /** Another item is the current one now. */
+  function moveTo(now: number) {
+    index = now;
+    started = false;
+    isSilentSinceStop = false;
+    silentSince = undefined;
+    const item = entries[index]?.item;
+    configureFor(item);
+    setRate(item?.speed ?? 1);
+  }
+
+  /** Stops at what is awaited. The next item becomes the current one first, so that it is what is shown. */
+  function stopAt(next: number | undefined, error: PlayerFailure) {
+    if (next !== undefined) {
+      // Before it opens anything, so that nothing is asked for it.
+      stopped = error;
+      pause();
+      skip(next, 0);
+      positionRevision += 1;
+      moveTo(next);
+    }
+    fail(error);
+  }
+
+  /** Puts an item in the queue as new, which looks it up now instead of when the next try is due. */
+  function tryAnew(entry: Entry) {
+    delete entry.found;
+    replaceEntry(entry);
   }
 
   /** Keeps Next for a Book or an Episode that nothing follows. */
@@ -552,6 +595,7 @@ export async function startAndroidEngine(
 
   function fail(error: PlayerFailure) {
     stopped = error;
+    isSilentSinceStop = true;
     pause();
     // The core has to know first that it stopped.
     publish();
@@ -663,8 +707,8 @@ export async function startAndroidEngine(
     return entry.media.files;
   }
 
-  /** Puts an item in the queue again, as the kind of file that it turned out to be. */
-  function changeKind(entry: Entry) {
+  /** Puts an item in the queue again, with what is known about it by now. */
+  function replaceEntry(entry: Entry) {
     const at = entries.indexOf(entry);
     if (at === -1) return;
     const { position } = getProgress();
@@ -691,7 +735,7 @@ export async function startAndroidEngine(
       if (!file) throw failure("media-missing");
       if (isConversion !== (entry.isConversion ?? false)) {
         entry.isConversion = isConversion;
-        changeKind(entry);
+        replaceEntry(entry);
         return { path: UNREACHABLE };
       }
       if (
@@ -713,7 +757,8 @@ export async function startAndroidEngine(
       if (signal.aborted) return { path: UNREACHABLE };
       entry.found =
         error instanceof PlayerFailure ? error : failure("unavailable", messageOf(error));
-      return { path: entry.found.reason === "connection" ? UNREACHABLE : MISSING };
+      // The library tries again, because the Source can be back before this is to be heard.
+      return { path: isOutOfReach(entry.found) ? UNREACHABLE : MISSING };
     } finally {
       look();
     }
@@ -962,6 +1007,10 @@ export async function startAndroidEngine(
         settle();
         return;
       }
+      const current = entries[index];
+      // While the phone says it is offline, the library would wait for that to change, but the
+      // Source can answer all the same.
+      const wasAway = stopped !== undefined && isOutOfReach(stopped);
       const at = stopped && isAtJoin() ? nextIndex() : undefined;
       const next = at === undefined ? undefined : entries[at];
       takeOver();
@@ -969,7 +1018,7 @@ export async function startAndroidEngine(
         // As new, it is tried now, and not when the library's next try is due.
         add(toTrack(next), at);
         remove(at + 1);
-      }
+      } else if (current && (wasAway || isNotHere(current))) tryAnew(current);
       if (state === "ended") {
         positionRevision += 1;
         seeking = undefined;
