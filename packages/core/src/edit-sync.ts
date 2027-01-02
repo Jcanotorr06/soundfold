@@ -10,7 +10,9 @@ import { type EditJournal, type JournalSnapshot, openEditJournal } from "./edit-
 import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import {
-  accountsOf,
+  accountChangesOf,
+  belongsTo,
+  isSameAccount,
   type ReportSourceWork,
   type SourceDetails,
   type SourceStatus,
@@ -24,8 +26,8 @@ export const isRefusal = ({ reason }: SourceFailure) =>
   reason === "refused" || reason === "missing";
 
 /**
- * Keeps what the listener can edit in step with the server, for the account that is signed in. It does so
- * when the app opens or is returned to, when something is edited, every few minutes while the app shows,
+ * Keeps what the listener can edit in step with the server, for the account that is signed in. While that has
+ * to sign in again, edits are still saved. It synchronises when the app opens or is returned to, when something is edited, every few minutes while the app shows,
  * and less and less often while it fails.
  */
 export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
@@ -82,7 +84,11 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     }
   }
 
-  const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
+  const open = Effect.fnUntraced(function* (owner: SourceDetails) {
+    // One journal at a time may write the record.
+    if (active && isSameAccount(active.owner, owner)) return active.journal;
+    active = undefined;
+    publish(undefined);
     const journal = yield* openEditJournal(
       storage,
       keyFor(owner),
@@ -94,12 +100,17 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
           : Effect.as(tellDamaged, empty);
       },
       (snapshot) => {
-        if (connection.getState().source !== owner) return;
+        if (!belongsTo(connection.getState(), owner)) return;
         publish(snapshot);
         reportPending?.(owner, name, snapshot.pending.length);
       },
     );
     active = { owner, journal };
+    return journal;
+  });
+
+  const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
+    const journal = yield* open(owner);
     const isCurrent = () => connection.getState().source === owner;
 
     let delay = 1000;
@@ -123,16 +134,17 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     }
   });
 
-  yield* accountsOf(connection).pipe(
-    Stream.switchMap((owner) =>
-      Stream.fromEffectDrain(
-        Effect.gen(function* () {
-          active = undefined;
-          publish(undefined);
-          if (owner) yield* keep(owner).pipe(Effect.retry(lessAndLessOften));
-        }),
-      ),
-    ),
+  const leave = Effect.sync(() => {
+    active = undefined;
+    publish(undefined);
+  });
+  yield* accountChangesOf(connection).pipe(
+    Stream.switchMap((change) => {
+      if (!change) return Stream.empty;
+      return Stream.fromEffectDrain(
+        change === "removed" ? leave : keep(change).pipe(Effect.retry(lessAndLessOften)),
+      );
+    }),
     Stream.runDrain,
     Effect.forkScoped,
   );
@@ -142,7 +154,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     enqueue: Effect.fnUntraced(function* (
       makeEdits: (before: JournalSnapshot<Confirmed, Edit>) => ReadonlyArray<Edit>,
     ) {
-      if (!active || active.owner !== connection.getState().source) return false;
+      if (!active || !belongsTo(connection.getState(), active.owner)) return false;
       const isChanged = yield* active.journal.enqueue(makeEdits);
       if (isChanged) yield* refresh;
       return isChanged;

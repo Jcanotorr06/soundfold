@@ -71,6 +71,12 @@ export type SourceStatus = {
 /** The account of a Source, also while it has to sign in again. */
 export const accountOf = (status: SourceStatus | undefined) => status?.source ?? status?.remembered;
 
+/** Whether it is this account's device, also while the account has to sign in again. */
+export const belongsTo = (status: SourceStatus, owner: SourceDetails) => {
+  const account = accountOf(status);
+  return account !== undefined && isSameAccount(account, owner);
+};
+
 export const sourceCanOpenApp = (status: SourceStatus | undefined) =>
   status?.source !== undefined || status?.reachability?.failure === "sign-in-required";
 

@@ -44,7 +44,12 @@ import {
   type SleepTimerEnd,
   silenceLimits,
 } from "./player.ts";
-import { accountChangesOf, isSameAccount, type SourceDetails } from "./source-connection.ts";
+import {
+  accountChangesOf,
+  accountOf,
+  isSameAccount,
+  type SourceDetails,
+} from "./source-connection.ts";
 import {
   type AddedWhere,
   addTracks,
@@ -617,6 +622,9 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** Whether an Episode has ended and the next one is about to play. */
   let isCarryingOn = false;
+
+  /** Whose music this is, also while that account has to sign in again. */
+  const musicAccount = () => device && accountOf(device.connection.getState());
 
   const isWaiting = () => items !== undefined && !isLoaded;
   const showPlayer = (change: Partial<PlayerSnapshot>) =>
@@ -1469,7 +1477,7 @@ export const startListening = Effect.fnUntraced(function* (
     // Nothing waits from here to the save, so that no other save comes in between.
     const replaced = yield* setAside;
     yield* leaveSpokenForMusic;
-    owner = device?.connection.getState().source;
+    owner = musicAccount();
     queueChange = undefined;
     choose(queue, status, { repeat: broughtBack?.repeat ?? "off", positionSeconds });
     pass = broughtBack?.listening;
@@ -1644,7 +1652,7 @@ export const startListening = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       yield* refreshPlace;
       yield* leaveSpokenForMusic;
-      owner = device?.connection.getState().source;
+      owner = musicAccount();
       pass = undefined;
       unheardHere = undefined;
       items = undefined;
@@ -2385,13 +2393,20 @@ export const startListening = Effect.fnUntraced(function* (
     yield* clearNotices(spokenNotices);
   });
 
+  /** What a server said before the listener signed in again doesn't count. */
+  const lookAgain = Effect.suspend(() => {
+    answeredAt = undefined;
+    return lookElsewhere;
+  });
+
   const followAccount = Effect.fnUntraced(function* (next: AccountChange) {
     if (!next) return;
     if (next === "removed") return yield* forgetMusic;
     // Signed in again, which can be after its Queue stopped here.
     if (account && isSameAccount(account, next)) {
       yield* offerResume(true);
-      return yield* shared?.retry ?? Effect.void;
+      yield* shared?.retry ?? Effect.void;
+      return yield* lookAgain;
     }
     if (account) yield* forget;
     account = next;
@@ -2405,7 +2420,10 @@ export const startListening = Effect.fnUntraced(function* (
   const followSpokenAccount = Effect.fnUntraced(function* (next: AccountChange) {
     if (!next) return;
     if (next === "removed") return yield* forgetSpoken;
-    if (spokenOwner && isSameAccount(spokenOwner, next)) return yield* offerResume(false);
+    if (spokenOwner && isSameAccount(spokenOwner, next)) {
+      yield* offerResume(false);
+      return yield* lookAgain;
+    }
     if (currentSpoken(store.getState())) {
       yield* refreshPlace;
       yield* leaveSpoken;
@@ -2573,15 +2591,15 @@ export const startListening = Effect.fnUntraced(function* (
 
   /** The Book or the Episode plays on. Without a Parked Queue, this makes one. */
   const addToParked = Effect.fnUntraced(function* (added: ReadonlyArray<Track>, where: AddedWhere) {
-    const signedIn = device?.connection.getState().source;
-    if (!signedIn) return;
+    const queueOwner = musicAccount();
+    if (!queueOwner) return;
     const before = parkedQueue();
     if (!before) yield* setAside;
     const {
       ended = false,
       tracks: old,
       ...queue
-    }: KeptQueue = before ?? { ...emptyQueue, owner: signedIn };
+    }: KeptQueue = before ?? { ...emptyQueue, owner: queueOwner };
     const index = ended ? old.length - 1 : queue.place.index;
     const order = addTracks({ tracks: old, index, unshuffled: queue.unshuffled }, added, where);
     heldBack = {
@@ -3199,7 +3217,7 @@ export const startListening = Effect.fnUntraced(function* (
     const before = previous;
     previous = now;
     const { item } = now;
-    const signedIn = device?.connection.getState().source;
+    const listener = musicAccount();
     // A Track that repeats goes back to its start by itself, without a seek. Its index can change
     // while it plays, because the Queue can.
     const isRepeated =
@@ -3209,9 +3227,9 @@ export const startListening = Effect.fnUntraced(function* (
     if (item !== before.item || isRepeated || before.status === "ended") pass = undefined;
     if (
       !device?.plays ||
-      !signedIn ||
+      !listener ||
       !owner ||
-      !isSameAccount(signedIn, owner) ||
+      !isSameAccount(listener, owner) ||
       item?.medium !== "music" ||
       !(item.durationSeconds > 0) ||
       pass?.playedAt !== undefined ||
@@ -3236,7 +3254,7 @@ export const startListening = Effect.fnUntraced(function* (
     // Give a resumed Queue the same play identity even if the app is killed just after enqueuing.
     const savePass = kept && saving ? Effect.ignore(kept.save(toSave(saving))) : Effect.void;
     yield* Effect.forkIn(
-      Effect.andThen(savePass, device.plays.record(signedIn, item, playedAt, id)),
+      Effect.andThen(savePass, device.plays.record(listener, item, playedAt, id)),
       scope,
       {
         startImmediately: true,
@@ -3545,7 +3563,7 @@ export const startListening = Effect.fnUntraced(function* (
           return fitting.length;
         }
         yield* setAside;
-        owner = device?.connection.getState().source;
+        owner = musicAccount();
         queueLeftAt = undefined;
         queueChange = yield* noteChange;
         choose({ tracks: fitting, index: 0, unshuffled: undefined }, "paused", { repeat: "off" });
