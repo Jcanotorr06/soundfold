@@ -1,21 +1,28 @@
 import { useLingui } from "@lingui/react/macro";
-import type { DownloadItem, Track } from "@soundfold/core";
+import type { Book, DownloadItem, EpisodeInShow, Track } from "@soundfold/core";
 
 import { Text } from "../components/text.tsx";
 import { QuietButton } from "../library/play-buttons.tsx";
-import { useDownloadActions, useDownloadProgress } from "./use-downloads.ts";
+import {
+  type DownloadActions,
+  itemOf,
+  type TracksItem,
+  useDownloadProgress,
+  useOnlyStreams,
+  useSpokenDownloads,
+  useTrackDownloads,
+} from "./use-downloads.ts";
 
-/** Downloads an album or a playlist from its page, or removes that Download, also halfway. */
-export function DownloadButton({
+/** Downloads something from its page, or removes that Download, also halfway. */
+function AddOrRemove({
   item,
-  tracks,
+  actions,
 }: {
   readonly item: DownloadItem;
-  readonly tracks: ReadonlyArray<Track>;
+  readonly actions: DownloadActions | undefined;
 }) {
   const { t } = useLingui();
   const progress = useDownloadProgress(item);
-  const actions = useDownloadActions()(item, () => tracks);
   if (!actions) return null;
   if (progress) {
     const isHere = progress.finished === progress.total;
@@ -27,21 +34,60 @@ export function DownloadButton({
       />
     );
   }
-  // An empty playlist has only an earlier Download to remove.
-  if (!actions.canAdd || tracks.length === 0) return null;
+  if (!actions.add) return null;
   return <QuietButton name={t`Download`} icon="arrowCircleDown" onPress={actions.add} />;
 }
 
-/** How far the Download of an album or a playlist is. Below the buttons, so that they stay where they are. */
+/** For an album or a playlist. */
+export function DownloadButton({
+  item,
+  tracks,
+}: {
+  readonly item: TracksItem;
+  readonly tracks: ReadonlyArray<Track>;
+}) {
+  const actions = useTrackDownloads()(item, () => tracks);
+  // An empty playlist has only an earlier Download to remove.
+  const shown = actions && tracks.length === 0 ? { remove: actions.remove } : actions;
+  return <AddOrRemove item={item} actions={shown} />;
+}
+
+/** For a Book or an Episode. */
+export function SpokenDownloadButton({ spoken }: { readonly spoken: Book | EpisodeInShow }) {
+  return <AddOrRemove item={itemOf(spoken)} actions={useSpokenDownloads()(spoken)} />;
+}
+
+/** How far a Download is. Below the buttons, so that they stay where they are. */
 export function DownloadProgress({ item }: { readonly item: DownloadItem }) {
   const { t, i18n } = useLingui();
   const progress = useDownloadProgress(item);
   if (!progress) return null;
-  const finished = i18n.number(progress.finished);
-  const total = i18n.number(progress.total);
+  const { finished, total, percent, isWaiting } = progress;
+  const words = () => {
+    if (finished === total) return t`Downloaded`;
+    if (isWaiting) return t`Waiting to Download`;
+    if (percent !== undefined) {
+      const share = i18n.number(percent / 100, { style: "percent" });
+      return t`Downloaded ${share}`;
+    }
+    const [some, all] = [i18n.number(finished), i18n.number(total)];
+    return t`Downloaded ${some} of ${all}`;
+  };
+  return <Text className="mt-4 text-body text-muted-foreground">{words()}</Text>;
+}
+
+/** How far the Download of a Book or an Episode is, or why it can't have one. */
+export function SpokenDownloadStatus({ spoken }: { readonly spoken: Book | EpisodeInShow }) {
+  const { t } = useLingui();
+  const onlyStreams = useOnlyStreams(spoken);
   return (
-    <Text className="mt-4 text-body text-muted-foreground">
-      {progress.finished === progress.total ? t`Downloaded` : t`Downloaded ${finished} of ${total}`}
-    </Text>
+    <>
+      <DownloadProgress item={itemOf(spoken)} />
+      {onlyStreams && (
+        <Text className="mt-4 text-body text-muted-foreground">
+          {t`This can only be streamed, because your phone can't play this type of audio by itself.`}
+        </Text>
+      )}
+    </>
   );
 }

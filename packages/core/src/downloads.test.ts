@@ -5,6 +5,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -19,7 +20,16 @@ import { makePretendPlayer } from "./pretend-player.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import { openRecoverableStorage } from "./recoverable-storage.ts";
 import type { SourceStatus } from "./source-connection.ts";
-import { MusicSource, type MusicSourceService, SourceFailure, type Track } from "./sources.ts";
+import {
+  type Book,
+  BooksAndShowsSource,
+  type BooksAndShowsSourceService,
+  MusicSource,
+  type MusicSourceService,
+  SourceFailure,
+  type Track,
+} from "./sources.ts";
+import { type EpisodeInShow, SpokenOnDevice } from "./spoken-places.ts";
 import { StorageFailure, type StorageService } from "./storage.ts";
 
 const track = (id: string): Track => ({
@@ -31,6 +41,32 @@ const track = (id: string): Track => ({
   durationSeconds: 60,
 });
 const tracks = [track("one"), track("two")];
+const playable = { contentType: "audio/mpeg", codec: "mp3" };
+const tides: Book = {
+  id: "tides",
+  title: "The Tides",
+  authors: ["Ana"],
+  narrators: [],
+  series: [],
+  durationSeconds: 200,
+  parts: [120, 80],
+  chapters: [
+    { title: "Low", startSeconds: 0 },
+    { title: "High", startSeconds: 150 },
+  ],
+  formats: [playable],
+  updatedAt: 1,
+};
+const waves: EpisodeInShow = {
+  id: "waves",
+  title: "Waves",
+  showId: "sea",
+  durationSeconds: 60,
+  formats: [playable],
+  show: { id: "sea", title: "The Sea" },
+};
+const book = { kind: "book", id: "tides" } as const;
+const episode = { kind: "episode", id: "waves" } as const;
 const owner = { address: "https://music.test", username: "ann" };
 const signedIn: SourceStatus = { source: owner, remembered: owner, storageUnavailable: false };
 const rejected: SourceStatus = {
@@ -56,7 +92,12 @@ interface Device {
     readonly resolveTrack: MusicSourceService["resolveTrack"];
     readonly checkReachability: MusicSourceService["checkReachability"];
   };
+  readonly spoken: Pick<BooksAndShowsSourceService, "resolveOriginals" | "resolveSpoken">;
   readonly connection: StoreApi<SourceStatus>;
+  /** The Book as the library has it. */
+  book: Book;
+  /** How often playback opened a session on the server. */
+  sessions: number;
   /** What the server says to everything. */
   sourceProblem: SourceFailure["reason"] | undefined;
   contentType: string;
@@ -69,6 +110,8 @@ interface Device {
   permissionsAsked: number;
   /** Loses the connection halfway through the first Track. */
   readonly moveHalf: Transfer;
+  /** The same for the first file of the Book. */
+  readonly moveHalfOfBook: Transfer;
   readonly files: Effect.Effect<ReadonlyArray<string>>;
 }
 
@@ -106,7 +149,31 @@ const makeDevice = Effect.gen(function* () {
         }),
       checkReachability: answer,
     },
+    spoken: {
+      resolveOriginals: ({ kind, id }) =>
+        Effect.suspend(() => {
+          device.asked += 1;
+          const fileOf = (durationSeconds: number, index: number) => ({
+            url: Redacted.make(`https://books.test/${id}/${index}`),
+            durationSeconds,
+            ...device.book.formats?.[0],
+          });
+          const [first = 60, ...others] = kind === "book" ? (device.book.parts ?? []) : [];
+          return Effect.as(answer, {
+            files: [fileOf(first, 0), ...others.map((length, index) => fileOf(length, index + 1))],
+          });
+        }),
+      resolveSpoken: ({ id }) =>
+        Effect.suspend(() => {
+          device.asked += 1;
+          device.sessions += 1;
+          const url = Redacted.make(`https://books.test/session/${id}`);
+          return Effect.as(answer, { files: [{ url, durationSeconds: 200 }] });
+        }),
+    },
     connection: createStore<SourceStatus>(() => signedIn),
+    book: tides,
+    sessions: 0,
     sourceProblem: undefined,
     contentType: "audio/flac",
     attempts: [],
@@ -115,6 +182,7 @@ const makeDevice = Effect.gen(function* () {
     keptRunning: [],
     permissionsAsked: 0,
     moveHalf: downloader.transfer("track-one", fixture.lostPartway),
+    moveHalfOfBook: downloader.transfer("book-0-2-tides", fixture.lostPartway),
     files: Effect.map(Effect.orDie(downloader.files), (files) =>
       files.map(({ key, url }) => `${key}${url ? "" : " (part)"}`).sort(),
     ),
@@ -128,12 +196,13 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
   const app = yield* Effect.gen(function* () {
     const notices = yield* makeNotices;
     const downloads = yield* startDownloads(
-      device.source,
-      device.downloader,
-      [],
-      device.connection,
       {
-        storage: device.storage,
+        music: { source: device.source, connection: device.connection, storage: device.storage },
+        spoken: { source: device.spoken, connection: device.connection, storage: device.storage },
+      },
+      device.downloader,
+      [playable],
+      {
         tell: notices.show,
         clearNotice: notices.clear,
         askPermission: Effect.sync(() => void (device.permissionsAsked += 1)),
@@ -141,6 +210,7 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
     );
     const pretend = yield* makePretendPlayer;
     const played: Array<string> = [];
+    const library = createStore(() => ({}));
     const core = yield* startCore.pipe(
       Effect.provideService(Player, {
         ...pretend.player,
@@ -148,8 +218,8 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
           pretend.player.prepare({
             ...plan,
             resolve: (item) =>
-              Effect.tap(plan.resolve(item), ({ files: [{ url }] }) =>
-                Effect.sync(() => played.push(Redacted.value(url))),
+              Effect.tap(plan.resolve(item), ({ files }) =>
+                Effect.sync(() => played.push(...files.map(({ url }) => Redacted.value(url)))),
               ),
           }),
       }),
@@ -163,17 +233,52 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
         deviceName: () => "Pixel 9",
         downloads,
       }),
+      Effect.provideService(BooksAndShowsSource, device.spoken),
+      Effect.provideService(SpokenOnDevice, {
+        connection: device.connection,
+        library: {
+          books: {
+            state: library,
+            covers: { shown: () => undefined, load: () => Effect.succeed("") },
+            book: (id) => (id === device.book.id ? device.book : undefined),
+            nextInSeries: () => undefined,
+            progress: () => undefined,
+          },
+          shows: {
+            state: library,
+            episode: (id) => (id === waves.id ? waves : undefined),
+            nextInShow: () => undefined,
+            progress: () => undefined,
+            followPlaces: () => {},
+            finished: Stream.never,
+          },
+        },
+        storage: device.storage,
+        settings: createStore(() => ({
+          bookSpeed: 1,
+          bookBackSeconds: 15,
+          bookForwardSeconds: 30,
+          showSpeed: 1,
+          showBackSeconds: 15,
+          showForwardSeconds: 30,
+          goBackOnResume: false,
+        })),
+        notices,
+        downloads,
+      }),
     );
     // Also waits until what was saved has been read.
-    yield* downloads.find("");
+    yield* downloads.find({ kind: "track", id: "" });
+    yield* downloads.find({ kind: "book", id: "" });
     yield* settle;
     return {
       downloads,
       core,
       played,
       fail: pretend.fail,
+      advance: pretend.advance,
       notices,
-      state: (id: string) => downloads.state.getState().tracks.get(id),
+      state: (id: string) => downloads.trackState(id),
       add: (id: string) => downloads.add({ kind: "track", id }, [id]),
       remove: (id: string) => downloads.remove({ kind: "track", id }),
     };
@@ -272,7 +377,7 @@ it.effect("removes the file with the Download, also halfway", () =>
     yield* app.remove("one");
     yield* settle;
     expect(yield* device.files).toEqual([]);
-    expect(app.downloads.state.getState().tracks.size).toBe(0);
+    expect([app.state("one"), app.state("two")]).toEqual([undefined, undefined]);
     expect(device.keptRunning.at(-1)).toBe("off");
 
     yield* app.core.commands.player.playTracks(tracks, 0);
@@ -452,7 +557,10 @@ it.effect("leaves no broken Download and no unknown file when it is killed after
           Effect.gen(function* () {
             yield* app.downloads.add(album, ["two", "three", "four"]);
             yield* app.downloads.add(playlist, ["four", "five"]);
+            yield* app.downloads.addSpoken(tides);
+            yield* app.downloads.addSpoken(waves);
             yield* settle;
+            yield* app.downloads.remove(book);
             yield* app.downloads.remove(album);
             yield* app.remove("one");
           }),
@@ -466,9 +574,14 @@ it.effect("leaves no broken Download and no unknown file when it is killed after
       Object.assign(device, { storage, downloader });
       const later = yield* openApp(device);
       yield* TestClock.adjust("1 second");
-      const states = later.downloads.state.getState().tracks;
-      expect(Array.from(states.values()).every((state) => state === "downloaded")).toBe(true);
-      expect(yield* device.files).toEqual(Array.from(states.keys(), (id) => `track-${id}`).sort());
+      const kept = ["one", "two", "three", "four", "five"].filter((id) => later.state(id));
+      expect(kept.every((id) => later.state(id) === "downloaded")).toBe(true);
+      const spoken = [
+        ...(later.downloads.progress(book) ? ["book-0-2-tides", "book-1-2-tides"] : []),
+        ...(later.downloads.progress(episode) ? ["episode-sea~waves"] : []),
+      ];
+      const files = [...spoken, ...kept.map((id) => `track-${id}`)];
+      expect(yield* device.files).toEqual(files.sort());
       yield* later.kill;
       if (!wasKilled) break;
       kills += 1;
@@ -504,7 +617,7 @@ it.effect("carries on with half a file after it was killed", () =>
     device.sourceProblem = "unreachable";
     const offline = yield* openApp(device);
     expect(offline.state("one")).toBe("waiting");
-    expect(yield* offline.downloads.find("one")).toBeUndefined();
+    expect(yield* offline.downloads.find({ kind: "track", id: "one" })).toBeUndefined();
     yield* offline.kill;
 
     device.sourceProblem = undefined;
@@ -536,7 +649,9 @@ it.effect("begins again when the server would now send another kind of file", ()
     const later = yield* openApp(device);
     yield* settle;
     expect(removed).toEqual(["track-one"]);
-    expect(yield* later.downloads.find("one")).toMatchObject({ contentType: "audio/mpeg" });
+    expect(yield* later.downloads.find({ kind: "track", id: "one" })).toMatchObject([
+      { contentType: "audio/mpeg" },
+    ]);
   }),
 );
 
@@ -606,6 +721,8 @@ it.effect("keeps what is there when the whole database was lost", () =>
   Effect.gen(function* () {
     const { device, app } = yield* open;
     yield* app.add("one");
+    yield* app.downloads.addSpoken(tides);
+    yield* app.downloads.addSpoken(waves);
     yield* settle;
     yield* app.kill;
     const empty = yield* makePretendStorage;
@@ -622,10 +739,12 @@ it.effect("keeps what is there when the whole database was lost", () =>
     );
     const later = yield* openApp(device);
     expect(later.state("one")).toBe("downloaded");
+    expect(later.downloads.progress(book)).toMatchObject({ finished: 2, total: 2 });
+    expect(later.downloads.progress(episode)).toMatchObject({ finished: 1, total: 1 });
     // After that it is an ordinary record again.
     yield* later.remove("one");
     yield* later.kill;
-    expect((yield* openApp(device)).downloads.state.getState().tracks.size).toBe(0);
+    expect((yield* openApp(device)).state("one")).toBeUndefined();
   }).pipe(Effect.scoped),
 );
 
@@ -723,5 +842,162 @@ it.effect("skips a Downloaded Track that the phone can't play, without asking th
     yield* settle;
     expect(app.notices.state.getState().notice).toMatchObject({ type: "track-skipped" });
     expect(app.core.state.getState().player).toMatchObject({ index: 1, status: "playing" });
+  }),
+);
+
+it.effect("plays a Downloaded Book of several files as one, without asking the server", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.downloads.addSpoken(tides);
+    yield* app.downloads.addSpoken(waves);
+    yield* settle;
+    // That would count as listening, and could end what this device streams.
+    expect(device.sessions).toBe(0);
+    yield* app.core.commands.player.playBook("tides");
+    yield* app.advance(50);
+    yield* app.core.commands.player.pause;
+    yield* settle;
+    yield* app.kill;
+
+    device.sourceProblem = "unreachable";
+    device.asked = 0;
+    const later = yield* openApp(device);
+    const { player } = later.core.commands;
+    const now = () => later.core.state.getState().player;
+    yield* player.playBook("tides");
+    expect(later.played).toEqual(["file://book-0-2-tides", "file://book-1-2-tides"]);
+    expect(now()).toMatchObject({ status: "playing", positionSeconds: 50 });
+    yield* player.next;
+    expect(now().positionSeconds).toBe(80);
+    yield* player.goToChapter(1);
+    expect(now().positionSeconds).toBe(150);
+    yield* player.previous;
+    expect(now().positionSeconds).toBe(135);
+    yield* player.setSpeed(1.5);
+    yield* settle;
+    expect(now()).toMatchObject({ status: "playing", speed: 1.5 });
+    yield* player.playEpisode("waves");
+    expect(later.played.at(-1)).toBe("file://episode-sea~waves");
+    expect(now().status).toBe("playing");
+
+    device.sourceProblem = "sign-in-required";
+    device.connection.setState(rejected, true);
+    yield* player.playBook("tides");
+    expect(now()).toMatchObject({ status: "playing", positionSeconds: 135 });
+    expect(device.asked).toBe(0);
+  }),
+);
+
+it.effect("says how far a Book is, and streams it until all its files are there", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(
+      () => Effect.andThen(Effect.ignore(device.moveHalfOfBook), Effect.never),
+      (move) => move,
+      noNetwork,
+      noNetwork,
+    );
+    expect(app.downloads.progress(book)).toBeUndefined();
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    expect(app.downloads.progress(book)).toMatchObject({
+      finished: 0,
+      percent: 25,
+      isWaiting: false,
+    });
+    yield* app.kill;
+
+    const later = yield* openApp(device);
+    expect(later.downloads.progress(book)).toMatchObject({
+      finished: 1,
+      percent: 50,
+      isWaiting: false,
+    });
+    yield* later.core.commands.player.playBook("tides");
+    expect(later.played).toEqual(["https://books.test/session/tides"]);
+  }),
+);
+
+it.effect("says that a Book waits only until something of it arrives", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(noNetwork, noNetwork);
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    expect(app.downloads.progress(book)).toMatchObject({ percent: 0, isWaiting: true });
+  }),
+);
+
+it.effect("goes on with the next file of a Book after it was killed between two", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    device.attempts.push(
+      (move) => move,
+      () => Effect.never,
+    );
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    yield* app.kill;
+    expect(yield* device.files).toEqual(["book-0-2-tides"]);
+    device.transfers.length = 0;
+    const later = yield* openApp(device);
+    yield* settle;
+    expect(device.transfers).toEqual(["book-1-2-tides"]);
+    expect(later.downloads.progress(book)).toMatchObject({ finished: 2, total: 2, percent: 100 });
+  }),
+);
+
+it.effect("moves one file at a time, and counts those of both Sources together", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    let atOnce = 0;
+    let most = 0;
+    const slowly = (move: Transfer): Transfer =>
+      Effect.sync(() => (most = Math.max(most, (atOnce += 1)))).pipe(
+        Effect.andThen(Effect.sleep("1 second")),
+        Effect.andThen(move),
+        Effect.ensuring(Effect.sync(() => (atOnce -= 1))),
+      );
+    device.attempts.push(...Array.from({ length: 5 }, () => slowly));
+    yield* app.downloads.add(album, ["one", "two"]);
+    yield* app.downloads.addSpoken(tides);
+    yield* app.downloads.addSpoken(waves);
+    yield* TestClock.adjust("10 seconds");
+    expect(most).toBe(1);
+    expect(device.transfers).toHaveLength(5);
+    expect(device.keptRunning.slice(-2)).toEqual(["4 of 5", "off"]);
+  }),
+);
+
+it.effect("only streams a Book that the phone can't play as it is", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const converted = {
+      ...tides,
+      formats: [playable, { contentType: "audio/mp4", codec: "alac" }],
+    };
+    expect(app.downloads.canKeep(tides)).toBe(true);
+    expect(app.downloads.canKeep(converted)).toBe(false);
+    const { formats: _, ...unknown } = tides;
+    expect(app.downloads.canKeep(unknown)).toBeUndefined();
+    // The server can leave out the type of a file.
+    expect(app.downloads.canKeep({ ...tides, formats: [playable, {}] })).toBeUndefined();
+
+    // The server got other files before the library heard of it.
+    device.book = { ...tides, formats: [{ contentType: "audio/mp4", codec: "alac" }] };
+    yield* app.downloads.addSpoken(tides);
+    yield* TestClock.adjust("1 hour");
+    expect(yield* device.files).toEqual([]);
+  }),
+);
+
+it.effect("streams a Book whose files on the server were replaced", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    device.book = { ...tides, parts: [100, 100] };
+    yield* app.core.commands.player.playBook("tides");
+    expect(app.played).toEqual(["https://books.test/session/tides"]);
   }),
 );

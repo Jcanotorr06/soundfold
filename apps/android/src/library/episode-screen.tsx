@@ -6,6 +6,8 @@ import { View } from "react-native";
 import { ButtonLink } from "../components/button-link.tsx";
 import { WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { SpokenDownloadButton, SpokenDownloadStatus } from "../downloads/download-button.tsx";
+import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { ResumeFromDevice } from "../playback/resume-from-device.tsx";
 import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -43,6 +45,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const core = useCore();
   const completion = useEpisodeCompletion();
   const add = useAddToUpNext();
+  const download = useSpokenDownloadMenu();
   const { id, title, show, heard } = episode;
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
   const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
@@ -77,12 +80,18 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                     look="secondary"
                   />
                   <AddToUpNextButton episode={episode} onPage />
+                  <SpokenDownloadButton spoken={episode} />
                   <WithMenu
                     name={title}
-                    items={() => [...add(episode), ...completion(id, episode.heard?.finished)]}
+                    items={() => [
+                      ...add(episode),
+                      ...completion(id, episode.heard?.finished),
+                      ...download(episode),
+                    ]}
                     className=""
                   />
                 </View>
+                <SpokenDownloadStatus spoken={episode} />
                 <ResumeFromDevice item={{ kind: "episode", id }} />
               </>
             }

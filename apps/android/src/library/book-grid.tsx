@@ -6,6 +6,7 @@ import { Pressable } from "react-native";
 
 import { WithMenu } from "../components/menu.tsx";
 import { Name } from "../components/text.tsx";
+import { useSpokenDownloadMenu } from "../downloads/use-downloads.ts";
 import { KindLine } from "../playback/medium-mark.tsx";
 import { CoverGrid } from "./cover-grid.tsx";
 import { LibraryCover } from "./library-cover.tsx";
@@ -32,7 +33,8 @@ export function useBookMenu(book: Book) {
   const goToBook = useGoToBook();
   const goToAuthor = useGoToAuthor();
   const completion = useBookCompletion(book);
-  return () => [...completion, goToBook(book.id), ...goToAuthor(book.authors)];
+  const download = useSpokenDownloadMenu();
+  return () => [...completion, goToBook(book.id), ...goToAuthor(book.authors), ...download(book)];
 }
 
 export function BookLink({

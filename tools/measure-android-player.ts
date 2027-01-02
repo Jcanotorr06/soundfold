@@ -242,7 +242,7 @@ switch (what) {
     await measureColdStart();
     break;
   case "seeking":
-    await measureSeeking();
+    await measureSeeking(seconds === "downloaded");
     break;
   case "speeds":
     await measureSpeeds(ALBUMS.FLAC);
@@ -256,7 +256,7 @@ switch (what) {
   case undefined:
   default:
     throw new Error(
-      "Pass joins, cut [seconds] [silent], cut-before-start [seconds] [silent], cold-start, seeking, " +
-        "speeds, skips or interruption.",
+      "Pass joins, cut [seconds] [silent], cut-before-start [seconds] [silent], cold-start, " +
+        "seeking [downloaded], speeds, skips or interruption.",
     );
 }

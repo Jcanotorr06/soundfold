@@ -6,6 +6,7 @@ import * as Semaphore from "effect/Semaphore";
 import type * as Stream from "effect/Stream";
 import type { StoreApi } from "zustand/vanilla";
 import type { makeCovers } from "./covers.ts";
+import type { RunningDownloads } from "./downloads.ts";
 import type { Notice, NoticeCause } from "./notices.ts";
 import { logProblem } from "./observability.ts";
 import { type Medium, mediums } from "./player.ts";
@@ -96,6 +97,8 @@ export interface SpokenOnDeviceService {
     };
   };
   readonly storage: StorageService;
+  /** What can be played from this device. */
+  readonly downloads?: Pick<RunningDownloads, "find">;
   readonly settings: Pick<StoreApi<SpokenSettings>, "getState" | "subscribe">;
   readonly refreshProgress?: Effect.Effect<void>;
   readonly reportPending?: ReportSourceWork;

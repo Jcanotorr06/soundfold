@@ -153,12 +153,17 @@ export const appOpened = Effect.runPromise(
       process.env.EXPO_PUBLIC_DOWNLOADS_DEVELOPMENT === "1"
         ? undefined
         : yield* startDownloads(
-            navidrome,
+            {
+              music: { source: navidrome, connection: music.state, storage: music.storage },
+              spoken: {
+                source: audiobookshelf,
+                connection: spoken.state,
+                storage: spoken.storage,
+              },
+            },
             yield* makeAndroidDownloader,
             player.capabilities,
-            music.state,
             {
-              storage: music.storage,
               tell: notices.show,
               clearNotice: notices.clear,
               askPermission: askToShowDownloads,
@@ -188,6 +193,7 @@ export const appOpened = Effect.runPromise(
         settings: settings.state,
         notices,
         bookmarkTitle,
+        ...(downloads && { downloads }),
       }),
     );
     // Starts with the app and not with a screen, so that a headset can wake it.

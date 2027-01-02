@@ -14,11 +14,13 @@ import * as Stream from "effect/Stream";
 
 import {
   type Ask,
+  AudioFormat,
   changedItems,
   chunksOf,
   coverIdOf,
   decode,
   everyLibrary,
+  formatsOf,
   itemsInFull,
   librariesOf,
   libraryPath,
@@ -61,7 +63,7 @@ const RawBook = Schema.Struct({
       series: Schema.Array(Schema.Struct({ name: Schema.NonEmptyString, sequence: text })),
     }),
     chapters: Schema.Array(Schema.Struct({ start: Schema.Finite, title: Schema.String })),
-    tracks: Schema.Array(Schema.Struct({ duration: Schema.Finite })),
+    tracks: Schema.Array(Schema.Struct({ duration: Schema.Finite, ...AudioFormat.fields })),
   }),
 });
 const RawAuthor = Schema.Struct({
@@ -112,6 +114,7 @@ const toBook = ({ id, libraryId, addedAt, updatedAt, media }: typeof RawBook.Typ
       startSeconds: chapter.start,
     })),
     ...(first === undefined || second === undefined ? {} : { parts: [first, second, ...others] }),
+    formats: formatsOf(media.tracks),
     updatedAt,
   };
 };
@@ -137,7 +140,8 @@ const toCollection = ({ id, name, books }: typeof RawCollection.Type): BookColle
  * count as a change of the Book, so their names are compared too.
  */
 function isUnchanged(book: Book | undefined, { updatedAt, media }: typeof ListedBook.Type) {
-  if (book?.updatedAt !== updatedAt) return false;
+  // One from an older app lacks its formats.
+  if (book?.updatedAt !== updatedAt || !book.formats) return false;
   const { authorName, narratorName, seriesName } = media.metadata;
   const series = book.series.map(({ title, sequence }) =>
     sequence === undefined ? title : `${title} #${sequence}`,

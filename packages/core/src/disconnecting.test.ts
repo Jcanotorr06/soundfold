@@ -180,9 +180,14 @@ const openApp = Effect.fnUntraced(function* (
   });
   const pretend = yield* makePretendPlayer;
   const { downloader } = yield* makePretendDownloader(100, 1000);
-  const downloads = yield* startDownloads(musicSource, downloader, [], music.state, {
-    storage: music.storage,
-  });
+  const downloads = yield* startDownloads(
+    {
+      music: { source: musicSource, connection: music.state, storage: music.storage },
+      spoken: { source: spokenSource, connection: spoken.state, storage: spoken.storage },
+    },
+    downloader,
+    [{ contentType: "audio/flac" }],
+  );
   const core = yield* startCore.pipe(
     Effect.provideService(Player, pretend.player),
     Effect.provideService(MusicSource, musicSource),
@@ -267,6 +272,11 @@ const useBoth = Effect.fnUntraced(function* (app: App) {
   });
   yield* app.musicLibrary.favourites?.set({ kind: "track", id: "song-1" }, true) ?? Effect.void;
   yield* app.downloads.add({ kind: "track", id: "song-1" }, ["song-1"]);
+  const book = app.booksAndShows.books.book("book");
+  const episode = app.booksAndShows.shows.episode("episode");
+  if (!book || !episode) return yield* Effect.die("The pretend server has both.");
+  yield* app.downloads.addSpoken(book);
+  yield* app.downloads.addSpoken(episode);
   for (const source of ["music", "books-and-shows"] as const)
     yield* app.note(
       Effect.annotateLogs(
@@ -293,7 +303,14 @@ for (const [kind, other] of [
     Effect.gen(function* () {
       const { app, storage, secure } = yield* open;
       yield* useBoth(app);
-      expect(yield* app.files).toEqual(["track-song-1"]);
+      const files = {
+        music: ["track-song-1"],
+        "books-and-shows": ["book-0-2-book", "book-1-2-book", "episode-show~episode"],
+      };
+      expect(Array.from(yield* app.files).sort()).toEqual([
+        ...files["books-and-shows"],
+        ...files.music,
+      ]);
       const before = yield* contents(storage);
       const mine = Array.from(before.keys()).filter((key) => isAbout[kind].test(key));
       expect(mine.length).toBeGreaterThan(5);
@@ -304,7 +321,10 @@ for (const [kind, other] of [
         "notice.download-unsaved",
       ])
         yield* app.note(
-          logOperation(operation, Effect.fail(new StorageFailure({ reason: "unavailable" }))),
+          Effect.annotateLogs(
+            logOperation(operation, Effect.fail(new StorageFailure({ reason: "unavailable" }))),
+            { source: "music" },
+          ),
         );
       yield* kind === "music" ? app.music.disconnect : app.spoken.disconnect;
       // Whatever was still going on ends, and time passes.
@@ -316,7 +336,7 @@ for (const [kind, other] of [
       }
       expect(yield* secure.read(kind)).toBeUndefined();
       expect(app.removedCovers).toEqual([kind]);
-      expect(yield* app.files).toEqual(kind === "music" ? [] : ["track-song-1"]);
+      expect(yield* app.files).toEqual(files[other]);
       expect(app.entries().some(({ source }) => source === kind)).toBe(false);
       expect(app.entries().filter(({ operation }) => /download/u.test(operation))).toHaveLength(
         kind === "music" ? 0 : 3,

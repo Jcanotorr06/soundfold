@@ -3,7 +3,9 @@ import {
   bookItem,
   defaultSkips,
   episodeItem,
+  type PlaybackFile,
   type PlaybackItem,
+  type PlaybackMedia,
   type PlaybackPlan,
   type RunningBooksLibrary,
   type RunningMusicLibrary,
@@ -12,6 +14,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+
+import { makeAndroidDownloader } from "../downloads/android-downloader.ts";
 
 // What tools/measure-android-player.ts needs, in builds made with EXPO_PUBLIC_PLAYER_DEVELOPMENT=1.
 
@@ -47,15 +51,32 @@ export type SpokenRequest = {
   /** Or the addresses of files, and their lengths, with "|" between them. Several are one Book. */
   readonly book?: string;
   readonly duration?: string;
+  /** Moves those files onto the phone first, and plays them from there. */
+  readonly downloaded?: string;
   readonly speed?: string;
   readonly back?: string;
   readonly forward?: string;
 };
 
+/** What a Download does, for files that no Source has. The app's own Downloads leave them alone. */
+const moveToPhone = Effect.fnUntraced(function* (files: PlaybackMedia["files"]) {
+  const downloader = yield* makeAndroidDownloader;
+  const move = Effect.fnUntraced(function* (file: PlaybackFile, index: number) {
+    const key = `measured-${index}`;
+    yield* downloader.remove(key);
+    return { ...file, url: yield* downloader.transfer(key, file) };
+  });
+  const [first, ...others] = files;
+  return [
+    yield* move(first, 0),
+    ...(yield* Effect.forEach(others, (file, index) => move(file, index + 1))),
+  ] as const;
+}, Effect.scoped);
+
 /** Finds something spoken, and its files when they aren't Audiobookshelf's. */
 export const loadSpoken = Effect.fnUntraced(function* (
   libraries: { readonly books: RunningBooksLibrary; readonly shows: RunningShowsLibrary },
-  { title, book, duration, speed, back, forward }: SpokenRequest,
+  { title, book, duration, downloaded, speed, back, forward }: SpokenRequest,
 ) {
   const settings = {
     speed: Number(speed ?? 1),
@@ -81,7 +102,9 @@ export const loadSpoken = Effect.fnUntraced(function* (
       durationSeconds: [one, two ?? 0, ...more].reduce((total, length) => total + length),
       gainDb: 0,
     };
-    const resolve: PlaybackPlan["resolve"] = () => Effect.succeed({ files: [first, ...others] });
+    const files = [first, ...others] as const;
+    const played = downloaded === undefined ? files : yield* moveToPhone(files);
+    const resolve: PlaybackPlan["resolve"] = () => Effect.succeed({ files: played });
     return { item, resolve };
   }
   const bookId = libraries.books.books("name").find((one) => one.title === title)?.id;

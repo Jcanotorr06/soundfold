@@ -151,6 +151,24 @@ export type AudioCapabilities = ReadonlyArray<{
   readonly codec?: string;
 }>;
 
+/** Whether a device plays a file as it is, going by what the server says that it is. */
+export const canPlay = (
+  capabilities: AudioCapabilities,
+  {
+    contentType,
+    codec,
+  }: {
+    readonly contentType?: string | null | undefined;
+    readonly codec?: string | null | undefined;
+  },
+) =>
+  capabilities.some(
+    (able) =>
+      able.contentType === contentType &&
+      // Audiobookshelf has many names for WAV's one codec, such as "pcm_s16le".
+      (!able.codec || !codec || codec === able.codec || codec.startsWith(`${able.codec}_`)),
+  );
+
 /**
  * Commands take effect in the order they are given, and never wait for an earlier one. Playing can take
  * minutes while the connection is down, and the listener must be able to pause or choose something else.

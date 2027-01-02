@@ -21,6 +21,7 @@ import {
 } from "@soundfold/core";
 import { playbackStatusText } from "@soundfold/text";
 import * as Redacted from "effect/Redacted";
+import { File } from "expo-file-system";
 import { AppState } from "react-native";
 import {
   add,
@@ -98,6 +99,9 @@ const MISSING = "file:///soundfold/missing";
 const failure = playerFailure;
 /** Not when it is on this device. */
 const isOnServer = ({ url }: PlaybackFile) => Redacted.value(url).startsWith("http");
+/** What the build brings can't be looked for this way, and doesn't go away. */
+const isStillHere = ({ url }: PlaybackFile) =>
+  !Redacted.value(url).startsWith("file:") || new File(Redacted.value(url)).exists;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : undefined);
 
 interface List {
@@ -633,13 +637,14 @@ export async function startAndroidEngine(
 
   /** The files of an item. Those of a Book are kept while the server still has them. */
   async function findFiles(entry: Entry, part: number, { resolve }: List, signal: AbortSignal) {
+    const file = entry.media?.files[part];
+    // A Download can be removed while it plays.
+    if (file && !isOnServer(file) && !isStillHere(file)) delete entry.media;
     if (entry.media && entry.given?.has(part)) {
-      const file = entry.media.files[part];
       const isThere =
         // A new session would start the conversion over.
         (entry.item.parts !== undefined || entry.isConversion === true) &&
         file !== undefined &&
-        // What the build brings can't be asked for this way, and doesn't go away.
         (!isOnServer(file) ||
           (await ask(file).then(
             () => true,

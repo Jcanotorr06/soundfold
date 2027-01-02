@@ -238,6 +238,19 @@ export interface MusicSourceService extends SourceConnection<SourceSignIn>, Musi
   // Lyrics, Instant mix and the rest of playlist editing are later releases.
 }
 
+/**
+ * What kinds of audio the files of a Book or an Episode are, each once. Missing in a copy from an older
+ * app until the server is asked again.
+ */
+const formats = Schema.optionalKey(
+  Schema.Array(
+    Schema.Struct({
+      contentType: Schema.optionalKey(Schema.String),
+      codec: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
+
 export const Book = Schema.Struct({
   ...libraryName,
   // By name, because a server that divides its Books gives the same author an ID in each part.
@@ -257,6 +270,7 @@ export const Book = Schema.Struct({
   parts: Schema.optionalKey(
     Schema.TupleWithRest(Schema.Tuple([Schema.Finite, Schema.Finite]), [Schema.Finite]),
   ),
+  formats,
   updatedAt: Schema.Finite,
 });
 export type Book = typeof Book.Type;
@@ -294,6 +308,7 @@ export const Episode = Schema.Struct({
   /** Missing when neither its feed nor its file says so. */
   publishedAt: Schema.optionalKey(Schema.Finite),
   durationSeconds: Schema.Finite,
+  formats,
 });
 export type Episode = typeof Episode.Type;
 
@@ -419,6 +434,11 @@ export interface BooksAndShowsSourceService extends SourceConnection<
     item: SpokenMedia,
     capabilities: AudioCapabilities,
   ) => SourceEffect<PlaybackMedia>;
+  /**
+   * The files as the server has them, for a Download. Asking for them neither counts as listening nor
+   * touches what this device plays.
+   */
+  readonly resolveOriginals: (item: SpokenMedia) => SourceEffect<PlaybackMedia>;
   // Subscribing and Fetching are later releases.
 }
 

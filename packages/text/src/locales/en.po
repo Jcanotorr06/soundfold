@@ -859,8 +859,12 @@ msgid "Downloaded"
 msgstr "Downloaded"
 
 #: apps/android/src/downloads/download-button.tsx
-msgid "Downloaded {finished} of {total}"
-msgstr "Downloaded {finished} of {total}"
+msgid "Downloaded {share}"
+msgstr "Downloaded {share}"
+
+#: apps/android/src/downloads/download-button.tsx
+msgid "Downloaded {some} of {all}"
+msgstr "Downloaded {some} of {all}"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloading"
@@ -2168,6 +2172,10 @@ msgstr "This Book isn't in your library."
 msgid "This browser couldn't remember the server address and account name."
 msgstr "This browser couldn't remember the server address and account name."
 
+#: apps/android/src/downloads/download-button.tsx
+msgid "This can only be streamed, because your phone can't play this type of audio by itself."
+msgstr "This can only be streamed, because your phone can't play this type of audio by itself."
+
 #: apps/android/src/library/book-group-screens.tsx
 #: apps/web/src/library/book-group-pages.tsx
 msgid "This collection isn't in your library."
@@ -2409,6 +2417,7 @@ msgstr "View source code"
 msgid "Volume"
 msgstr "Volume"
 
+#: apps/android/src/downloads/download-button.tsx
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Waiting to Download"
 msgstr "Waiting to Download"

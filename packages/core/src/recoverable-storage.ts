@@ -79,7 +79,8 @@ export const openRecoverableStorage = Effect.fnUntraced(function* (
     const { records, isLost, areDownloadsLost } = opened
       ? yield* salvage(opened.storage)
       : { records: [], isLost: true, areDownloadsLost: true };
-    if (areDownloadsLost) records.push({ ...LOST_DOWNLOADS, value: "true" });
+    if (areDownloadsLost)
+      for (const lost of Object.values(LOST_DOWNLOADS)) records.push({ ...lost, value: "true" });
     if (opened) yield* Scope.close(opened.scope, Exit.void);
     opened = undefined;
     const hadOnlyHere = records.some(({ area }) => isOnlyHere(area));
