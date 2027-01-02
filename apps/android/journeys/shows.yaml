@@ -1,8 +1,11 @@
 appId: io.github.jcanotorr06.soundfold
-name: Browses Shows and Episodes, reads an Episode's notes, and finds them there after a restart
+name: Browses Shows and Episodes, turns on automatic Downloads, and finds both there after a restart
 ---
 - launchApp:
     clearState: true
+    # Android would ask whether it may show the notification, over the screen.
+    permissions:
+      all: allow
 - runFlow: flows/start-with-audiobookshelf.yaml
 - tapOn: Library
 - tapOn: ^Shows$
@@ -20,6 +23,17 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
 - tapOn: The Signal 2, Ana Núñez
 - scrollUntilVisible:
     element: 2 Episodes
+- scrollUntilVisible:
+    element: Download new Episodes automatically
+    centerElement: true
+- assertVisible:
+    text: Download new Episodes automatically
+    checked: false
+- tapOn: Download new Episodes automatically
+- assertVisible:
+    text: Download new Episodes automatically
+    checked: true
+- waitForAnimationToEnd
 - takeScreenshot: show
 - scrollUntilVisible:
     element: Unfinished only
@@ -67,3 +81,18 @@ name: Browses Shows and Episodes, reads an Episode's notes, and finds them there
 - extendedWaitUntil:
     visible: Slack Water, Low Tide, 15 seconds left
     timeout: 5000
+- scrollUntilVisible:
+    element: The Signal 2, Ana Núñez
+    centerElement: true
+- tapOn: The Signal 2, Ana Núñez
+- scrollUntilVisible:
+    element: Download new Episodes automatically
+    centerElement: true
+- assertVisible:
+    text: Download new Episodes automatically
+    checked: true
+# Both Episodes are older than that.
+- scrollUntilVisible:
+    element: Épisode 2, .*2019, 20 seconds
+    centerElement: true
+- assertNotVisible: .*, (Waiting to Download|Downloading|Downloaded)

@@ -7,6 +7,7 @@ import { View } from "react-native";
 
 import { CheckBox } from "../components/check-box.tsx";
 import { Text } from "../components/text.tsx";
+import { useAutomaticDownloads } from "../downloads/use-downloads.ts";
 import { ShowSpeed } from "../playback/speed-select.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
@@ -46,6 +47,20 @@ function AutoPlay({ showId }: { readonly showId: string }) {
   );
 }
 
+/** Whether its new Episodes are Downloaded by themselves. */
+function AutomaticDownloads({ showId }: { readonly showId: string }) {
+  const { t } = useLingui();
+  const automatic = useAutomaticDownloads(showId);
+  if (!automatic) return null;
+  return (
+    <CheckBox
+      label={t`Download new Episodes automatically`}
+      checked={automatic.isOn}
+      onPress={automatic.toggle}
+    />
+  );
+}
+
 function ShownShow({ show: { id, title, author, coverId } }: { readonly show: Show }) {
   const { t } = useLingui();
   const [unfinishedOnly, setUnfinishedOnly] = useState(false);
@@ -71,6 +86,7 @@ function ShownShow({ show: { id, title, author, coverId } }: { readonly show: Sh
                 </Text>
                 <ShowSpeed showId={id} />
                 <AutoPlay showId={id} />
+                <AutomaticDownloads showId={id} />
                 <PageFilter />
               </>
             }

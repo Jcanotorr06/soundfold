@@ -253,6 +253,12 @@ export const startDownloads = Effect.fnUntraced(function* (
       item: { readonly kind: "track" | "album" | "playlist"; readonly id: string },
       trackIds: ReadonlyArray<string>,
     ) => music.add({ kind: item.kind, id: item.id, trackIds }),
+    /** Whether the new Episodes of a Show are Downloaded by themselves. */
+    isAutomatic: (showId: string) => spoken.automatic.isOn(showId),
+    /** Turned off, what is there by itself stays until it was heard. */
+    setAutomatic: (showId: string, on: boolean) => spoken.automatic.set(showId, on),
+    /** For `startAutomaticDownloads`. */
+    automatic: spoken.automatic,
     addSpoken: (item: Book | Episode) =>
       spoken.add(
         "showId" in item

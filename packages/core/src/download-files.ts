@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import type { SpokenItem, SpokenMedia } from "./sources.ts";
 import type { SourceKind } from "./storage.ts";
 
-/** One thing that the listener Downloaded, with what it takes to find its files again. */
+/** One thing that was Downloaded, with what it takes to find its files again. */
 export const Download = Schema.Union([
   Schema.Struct({
     kind: Schema.Literals(["track", "album", "playlist"]),
@@ -20,6 +20,8 @@ export const Download = Schema.Union([
     id: Schema.NonEmptyString,
     /** The server keeps an Episode with its Show. */
     showId: Schema.NonEmptyString,
+    /** Soundfold Downloaded it by itself, and removes it once it was heard. */
+    automatic: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 export type Download = typeof Download.Type;
@@ -39,6 +41,9 @@ export interface SpokenFile {
 export type FileToKeep =
   | { readonly key: string; readonly item: { readonly kind: "track"; readonly id: string } }
   | SpokenFile;
+
+export const isAutomatic = (download: Download) =>
+  download.kind === "episode" && download.automatic === true;
 
 export const nameOf = ({ kind, id }: DownloadItem) => `${kind}/${id}`;
 /** Gives the list from before for as long as it has the same items, so that a screen isn't drawn again. */

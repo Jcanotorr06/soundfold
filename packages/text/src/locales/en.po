@@ -895,6 +895,10 @@ msgstr "Download"
 msgid "Download failed"
 msgstr "Download failed"
 
+#: apps/android/src/library/show-screen.tsx
+msgid "Download new Episodes automatically"
+msgstr "Download new Episodes automatically"
+
 #: apps/android/src/downloads/use-downloads.ts
 #: apps/android/src/library/downloaded-filter.tsx
 msgid "Downloaded"
@@ -1133,6 +1137,11 @@ msgstr "Jumps are limited here, and may not land exactly."
 #: apps/web/src/shell/home-sections.tsx
 msgid "Just added"
 msgstr "Just added"
+
+#: apps/android/src/downloads/download-button.tsx
+#: apps/android/src/downloads/use-downloads.ts
+msgid "Keep Download"
+msgstr "Keep Download"
 
 #: apps/android/src/app/core-checks.tsx
 msgid "Last passed: {lastPassed}"
