@@ -15,7 +15,14 @@ import { startMusicPlays } from "./music-plays.ts";
 import { logOperation } from "./observability.ts";
 import { startPlaylists } from "./playlists.ts";
 import { makeLibraryChecks } from "./retrying.ts";
+import {
+  type DownloadedIds,
+  followDownloaded,
+  inWholeOrder,
+  onlyDownloadedMusic,
+} from "./only-downloaded.ts";
 import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
+import type { LibraryOrder } from "./sorting.ts";
 import {
   accountChangesOf,
   type ReportLibraryProblem,
@@ -129,15 +136,16 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
           device.clearNotice,
         )
       : undefined;
+  const onDevice = {
+    played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
+    favourites: () => favourites?.state.getState(),
+    playlists: () => playlists?.state.getState().all,
+  };
   const { forget, ...views } = makeLibraryViews(
     albums,
     tracks,
     artists,
-    {
-      played: () => plays?.times() ?? { albums: new Map(), tracks: new Map() },
-      favourites: () => favourites?.state.getState(),
-      playlists: () => playlists?.state.getState().all,
-    },
+    onDevice,
     serverLibraries.isHidden,
   );
   const everything = { libraries: true, albums: true, tracks: true, artists: true };
@@ -311,6 +319,33 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
         { discard: true },
       ),
     ...views,
+    /** The same views with only what is Downloaded, and with only what holds some of it. */
+    onlyDownloaded: Effect.fnUntraced(function* (downloads: DownloadedIds) {
+      const here = onlyDownloadedMusic({ albums, tracks, artists }, onDevice, () =>
+        downloads.downloadedIds("track"),
+      );
+      const { forget: forgetHere, ...only } = makeLibraryViews(
+        here.albums,
+        here.tracks,
+        here.artists,
+        here.onDevice,
+        serverLibraries.isHidden,
+      );
+      const state = yield* followDownloaded(store, downloads, "track", () => {
+        here.forget();
+        forgetHere.items(everything);
+      });
+      const inOrder = inWholeOrder(views.playlists, () => only.playlists("name"));
+      return {
+        ...only,
+        artists: inWholeOrder(views.artists, () => only.artists("name")),
+        genres: inWholeOrder(views.genres, () => only.genres("name")),
+        playlists: (order: LibraryOrder) =>
+          // Nothing until the server has said once which there are.
+          only.playlists("name") && inOrder(order),
+        state,
+      };
+    }),
     /** Whatever leaves the library because the server no longer has it. Only one can follow this. */
     removedTracks: Stream.fromQueue(removedTracks),
     /** How much of each kind the copy has. */

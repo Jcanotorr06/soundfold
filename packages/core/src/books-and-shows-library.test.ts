@@ -954,3 +954,123 @@ it.effect("one of the server's libraries that is suddenly empty keeps its Books"
     expect(library.isGone("2", account)).toBe(true);
   }),
 );
+
+/** What is on the device, which a test can change. */
+function makeDownloaded(...ids: ReadonlyArray<string>) {
+  const store = createStore(() => ({ ids: new Set(ids) }));
+  return {
+    downloadedIds: () => store.getState().ids,
+    subscribe: store.subscribe,
+    have: (...now: ReadonlyArray<string>) => store.setState({ ids: new Set(now) }),
+  };
+}
+
+const tides = (sequence: string) => [{ title: "Tides", sequence }];
+
+it.effect("with only what is Downloaded, every view of Books has those and what holds them", () =>
+  Effect.gen(function* () {
+    const { server, source } = makeServer();
+    server.parts = [
+      part({
+        books: [
+          book("1", { series: tides("3"), addedAt: 1 }),
+          book("2", { series: tides("1"), addedAt: 2 }),
+          book("3", { authors: ["Ben Ode"], series: tides("2"), addedAt: 3 }),
+        ],
+        collections: [
+          { id: "both", title: "Both", bookIds: ["3", "2"] },
+          { id: "away", title: "Away", bookIds: ["3"] },
+        ],
+      }),
+    ];
+    server.progress = [listenedTo("1"), listenedTo("3")];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* whole(library);
+    yield* until(() => library.unfinished().length === 2);
+    const downloaded = makeDownloaded("1", "2", "no longer there");
+    const only = yield* library.onlyDownloaded(downloaded);
+    expect(idsOf(only.books("name"))).toEqual(["1", "2"]);
+    expect(idsOf(only.books("recently-added"))).toEqual(["2", "1"]);
+    expect(titles(only.authors("name"))).toEqual(["Ana Núñez"]);
+    expect(idsOf(only.oneSeries("tides")?.books ?? [])).toEqual(["2", "1"]);
+    expect(titles(only.collections("name"))).toEqual(["Both"]);
+    expect(idsOf(only.collection("both")?.books ?? [])).toEqual(["2"]);
+    expect(only.unfinished().map((one) => one.book.id)).toEqual(["1"]);
+
+    downloaded.have("3");
+    expect(titles(only.authors("name"))).toEqual(["Ben Ode"]);
+    expect(only.unfinished().map((one) => one.book.id)).toEqual(["3"]);
+    downloaded.have();
+    expect(only.books("name")).toEqual([]);
+    expect(only.series("name")).toEqual([]);
+  }),
+);
+
+it.effect("with only what is Downloaded, a Show has those Episodes, and one without any goes", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(100 * DAY);
+    const { server, source } = makeServer();
+    server.shows = [
+      showsPart({
+        shows: [
+          show("a", [
+            episode("a1", { publishedAt: 97 * DAY }),
+            episode("a2", { publishedAt: 98 * DAY }),
+            episode("a3", { publishedAt: 99 * DAY }),
+          ]),
+          show("b", [episode("b1", { publishedAt: 96 * DAY })]),
+          show("c", [episode("c1", { publishedAt: 95 * DAY })]),
+        ],
+      }),
+    ];
+    server.progress = [
+      listenedTo("a1", { kind: "episode" }),
+      listenedTo("c1", { kind: "episode", finished: true }),
+    ];
+    const library = yield* start(source, yield* makePretendStorage);
+    yield* showsWhole(library);
+    yield* until(() => library.shows.unfinished().length > 0);
+    const downloaded = makeDownloaded("a1", "a2", "b1");
+    const only = yield* library.shows.onlyDownloaded(downloaded);
+    expect(titles(only.shows("name"))).toEqual(["Show a", "Show b"]);
+    expect(idsOf(only.episodesOf("a"))).toEqual(["a2", "a1"]);
+    expect(idsOf(only.othersThan({ id: "a2", showId: "a" }))).toEqual(["a1"]);
+    expect(idsOf(only.newEpisodes("published"))).toEqual(["a2", "b1"]);
+    expect(idsOf(only.unfinished())).toEqual(["a1"]);
+
+    // What plays changes every few seconds, and moves nothing of another Show.
+    const ofB = only.episodesOf("b");
+    const before = only.othersThan({ id: "a3", showId: "a" })[0]?.heard?.secondsLeft;
+    const shows = only.shows("name");
+    library.shows.followPlaces(
+      new Map([
+        [
+          "a2",
+          {
+            item: { kind: "episode", id: "a2", showId: "a" },
+            positionSeconds: 300,
+            finished: false,
+            leftAt: 100 * DAY,
+          },
+        ],
+      ]),
+    );
+    expect(only.episodesOf("b")).toBe(ofB);
+    // Also on the page of an Episode that isn't Downloaded.
+    expect(only.othersThan({ id: "a3", showId: "a" })[0]?.heard?.secondsLeft).not.toBe(before);
+    expect(only.shows("name")).toBe(shows);
+    expect(idsOf(only.newEpisodes("published"))).toEqual(["b1"]);
+
+    // The last one that was played isn't Downloaded.
+    downloaded.have("a3", "b1", "c1");
+    expect(titles(only.shows("recently-played"))).toEqual(
+      titles(library.shows.shows("recently-played")),
+    );
+
+    downloaded.have("a3");
+    expect(titles(only.shows("name"))).toEqual(["Show a"]);
+    expect(idsOf(only.episodesOf("a"))).toEqual(["a3"]);
+    expect(only.show("b")).toBeUndefined();
+    expect(library.shows.show("b")).toBeDefined();
+  }),
+);

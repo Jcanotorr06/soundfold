@@ -43,7 +43,7 @@ export interface FavouriteLists {
   readonly artists: ReadonlyArray<AlbumGroup>;
 }
 
-type Kept<Item extends { readonly id: string }> = Pick<
+export type Kept<Item extends { readonly id: string }> = Pick<
   ReturnType<typeof makeKeptItems<Item>>,
   "all" | "get"
 >;
@@ -54,7 +54,7 @@ interface Played {
 }
 
 /** What this device knows beyond its copy of the library. */
-interface OnDevice {
+export interface OnDevice {
   readonly played: () => Played;
   readonly favourites: () =>
     | Readonly<Record<`${Favourite["kind"]}Ids`, ReadonlySet<string>>>

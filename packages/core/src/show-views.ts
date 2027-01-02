@@ -129,7 +129,8 @@ export function makeShowViews(
     episode,
     /** The other Episodes of its Show, the newest first. */
     othersThan: ({ id, showId }: Pick<Episode, "id" | "showId">) =>
-      others.get(id, () => episodesOf(showId).filter((other) => other.id !== id)),
+      // Its Show is in the key, because the Episode itself can have left these views.
+      others.get(`${showId} ${id}`, () => episodesOf(showId).filter((other) => other.id !== id)),
     /** The next newer Episode of the same Show that isn't finished. One without a date isn't known to be newer. */
     nextInShow: ({ showId, publishedAt }: Pick<Episode, "showId" | "publishedAt">) =>
       publishedAt === undefined
@@ -189,7 +190,7 @@ export function makeShowViews(
       const changed = new Set(showIds.values());
       shown.forget((id) => showIds.has(id));
       ofShows.forget((key) => changed.has(key.slice(0, key.lastIndexOf(" "))));
-      others.forget((id) => changed.has(episodes().get(id)?.showId ?? ""));
+      others.forget((key) => changed.has(key.slice(0, key.indexOf(" "))));
       fresh.forget();
       unfinished.forget();
       return true;
