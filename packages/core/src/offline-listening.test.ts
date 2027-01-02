@@ -14,11 +14,18 @@ import {
   openMortal,
   otherAlbum,
   pass,
+  queueOn,
   type Server,
   settle,
   shown,
 } from "./pretend-devices.ts";
-import type { MusicSourceService, SpokenMedia, UpNextEpisode } from "./sources.ts";
+import {
+  type BooksAndShowsSourceService,
+  type MusicSourceService,
+  SourceFailure,
+  type SpokenMedia,
+  type UpNextEpisode,
+} from "./sources.ts";
 
 const tides = { kind: "book", id: "tides" } as const;
 const episodes = ["pilot", "one", "two", "three"].map((id) => episodeOf(id));
@@ -65,9 +72,7 @@ const watched = () => {
           return source.reportPlay(id, playedAt);
         }),
     }),
-    spoken: (
-      source: Parameters<NonNullable<NonNullable<Parameters<typeof openDevice>[2]>["spoken"]>>[0],
-    ) => ({
+    spoken: (source: BooksAndShowsSourceService): BooksAndShowsSourceService => ({
       ...source,
       saveProgress: (...[item, value]: Parameters<typeof source.saveProgress>) =>
         Effect.suspend(() => {
@@ -76,12 +81,6 @@ const watched = () => {
         }),
     }),
   };
-};
-
-/** What the server has of the Queue, in short. */
-const queueOn = (server: Server) => {
-  const last = server.queueSaves().at(-1);
-  return last && `${last.device}: ${last.tracks[last.index]?.id} @${last.positionSeconds}`;
 };
 
 /** A phone that left a Place in each Medium before it was killed. */
@@ -164,7 +163,7 @@ it.effect("days offline send one Place for each Book and Episode, and each play 
   }),
 );
 
-const offer = (device: Device) => {
+const recoverable = (device: Device) => {
   const found = placeToRecover(device.state(), tides);
   return found && `${found.device.positionSeconds} or ${found.server.positionSeconds}`;
 };
@@ -188,7 +187,91 @@ it.effect("a connection that returns just after Play doesn't overwrite another d
     expect(yield* place(tides)).toBe(1010);
     yield* phone.pause;
     yield* pass(1);
-    expect(offer(phone)).toMatch(/ or 1010$/u);
+    expect(recoverable(phone)).toMatch(/ or 1010$/u);
+  }),
+);
+
+it.effect("a device that stopped saving takes over once the listener uses it again", () =>
+  Effect.gen(function* () {
+    for (const isCut of [false, true]) {
+      const { server, place } = yield* openServer;
+      const phone = yield* openDevice(server, "Pixel 9", here);
+      yield* phone.playBook("tides");
+      yield* pass(20, phone);
+      const desk = yield* openDevice(server, "Desk");
+      yield* desk.playBook("tides");
+      yield* desk.seek(1000);
+      yield* pass(120, phone, desk);
+      expect(yield* place(tides)).toBeGreaterThan(1000);
+
+      if (isCut) yield* phone.cut;
+      yield* phone.seek(300);
+      yield* pass(5, phone, desk);
+      if (isCut) yield* phone.reconnect();
+      yield* pass(55, phone, desk);
+      const shared = yield* place(tides);
+      // Without a connection, it can't know what the other one played meanwhile.
+      if (isCut) expect(shared).toBeGreaterThan(1000);
+      else expect(shared).toBeLessThan(400);
+    }
+  }),
+);
+
+it.effect("opening the app asks for all progress no more than once for each Source", () =>
+  Effect.gen(function* () {
+    const { server } = yield* openServer;
+    const storage = yield* leavePlaces(server);
+    yield* TestClock.adjust("3 hours");
+    let reads = 0;
+    yield* openDevice(server, "Pixel 9", {
+      ...here,
+      storage,
+      spoken: (source) => ({
+        ...source,
+        readAllProgress: Effect.suspend(() => {
+          reads += 1;
+          return source.readAllProgress;
+        }),
+      }),
+    });
+    yield* pass(5);
+    expect(reads).toBeLessThanOrEqual(2);
+  }),
+);
+
+it.effect("what is played after opening with a rejected sign-in isn't lost", () =>
+  Effect.gen(function* () {
+    const { server, place, upNext } = yield* openServer;
+    const storage = yield* leavePlaces(server);
+    const { music, plays } = watched();
+    const first = yield* openDevice(server, "Pixel 9", {
+      ...here,
+      storage,
+      isSignInRejected: true,
+    });
+    expect(shown(first)).toBe("1 paused @20");
+    expect(yield* first.editUpNext(add("one"))).toBe(true);
+    yield* first.playAlbum(album, 0);
+    yield* pass(245, first);
+    yield* first.playBook("tides");
+    yield* first.seek(500);
+    yield* pass(40, first);
+    yield* first.pause;
+    yield* pass(1);
+
+    const phone = yield* openDevice(server, "Pixel 9", {
+      ...here,
+      storage,
+      music,
+      isSignInRejected: true,
+    });
+    expect(shown(phone)).toBe("tides paused @540");
+    expect(phone.upNext()).toEqual(["one"]);
+    yield* phone.signInAgain;
+    yield* pass(5);
+    expect(yield* place(tides)).toBe(540);
+    expect(yield* upNext).toEqual(["one"]);
+    expect(plays.map(([id]) => id)).toEqual(["1"]);
   }),
 );
 
@@ -385,5 +468,31 @@ it.effect("a play from offline counts once, wherever the sending stops", () =>
           `${how} after ${step}`,
         ).toEqual(["1"]);
       }
+  }),
+);
+
+it.effect("a play that the server saves after its reply was lost counts once", () =>
+  Effect.gen(function* () {
+    const { server } = yield* openServer;
+    const counted: Array<string> = [];
+    const phone = yield* openDevice(server, "Pixel 9", {
+      ...here,
+      music: (source) => ({
+        ...source,
+        reportPlay: (id, playedAt) =>
+          Effect.andThen(
+            Effect.forkDetach(
+              Effect.sleep("500 millis").pipe(
+                Effect.andThen(Effect.sync(() => counted.push(id))),
+                Effect.andThen(source.reportPlay(id, playedAt)),
+              ),
+            ),
+            Effect.fail(new SourceFailure({ reason: "unreachable" })),
+          ),
+      }),
+    });
+    yield* phone.playAlbum(album, 0);
+    yield* pass(260, phone);
+    expect(counted).toEqual(["1"]);
   }),
 );

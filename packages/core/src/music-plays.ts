@@ -15,13 +15,13 @@ import type { PlaybackItem } from "./player.ts";
 import {
   accountChangesOf,
   accountOf,
-  belongsTo,
+  isAccountOf,
   isSameAccount,
   type SourceDetails,
   type SourceStatus,
 } from "./source-connection.ts";
 import { noteTime } from "./sorting.ts";
-import { type MusicSourceService, SourceFailure } from "./sources.ts";
+import type { MusicSourceService } from "./sources.ts";
 import type { StorageService } from "./storage.ts";
 
 const AlbumPlay = Schema.Struct({ albumId: Schema.String, playedAt: Schema.Finite });
@@ -36,7 +36,7 @@ const Play = Schema.Struct({
   playedAt: Schema.Finite,
   passId: Schema.optionalKey(Schema.String),
   /** How many submissions got lost on their way. */
-  lost: Schema.optionalKey(Schema.Finite),
+  lostSubmissions: Schema.optionalKey(Schema.Finite),
   attempt: Schema.optional(
     Schema.Struct({
       previous: Schema.optionalKey(Schema.Finite),
@@ -87,7 +87,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
   const lock = yield* Semaphore.make(1);
   const current = (owner: SourceDetails) => connection.getState().source === owner;
   /** Also while the account has to sign in again, because what is Downloaded still plays. */
-  const isOurs = (owner: SourceDetails) => belongsTo(connection.getState(), owner);
+  const isOurs = (owner: SourceDetails) => isAccountOf(connection.getState(), owner);
   const open = (owner: SourceDetails) =>
     openEditJournal(
       storage,
@@ -137,10 +137,10 @@ export const startMusicPlays = Effect.fnUntraced(function* (
       );
   };
 
+  /** Says whether the play was lost on its way, and has to be sent again. */
   const send = Effect.fnUntraced(function* (owner: SourceDetails, journal: Journal, play: Play) {
     const { trackId, playedAt } = play;
     let attempt = play.attempt;
-    let lostBy = new SourceFailure({ reason: "unreachable" });
     if (!attempt) {
       // If already offline, leave this play unsent. A request may get through even if its reply
       // says the connection was lost, so save the attempt before making the request.
@@ -155,6 +155,8 @@ export const startMusicPlays = Effect.fnUntraced(function* (
         return yield* before.failure;
       }
       const previous = before.success;
+      // The submission that seemed lost arrived after all.
+      if (play.lostSubmissions && previous === playedAt) return yield* finish(journal, play, false);
       const sending = { acknowledged: false, ...(previous === undefined ? {} : { previous }) };
       attempt = sending;
       yield* journal.updateFirst((first) => ({
@@ -174,7 +176,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
         const acknowledged = { ...attempt, acknowledged: true };
         yield* journal.updateFirst((first) => ({ ...first, attempt: acknowledged }));
         attempt = acknowledged;
-      } else lostBy = reply.failure;
+      }
     }
 
     const after = yield* Effect.result(source.readLastPlayedAt(trackId));
@@ -192,10 +194,11 @@ export const startMusicPlays = Effect.fnUntraced(function* (
     const isUnsaved =
       after.success === attempt.previous &&
       (after.success === undefined || after.success < playedAt);
-    const lost = (play.lost ?? 0) + 1;
-    if (isUnsaved && !attempt.acknowledged && lost < MOST_SUBMISSIONS) {
-      yield* journal.updateFirst((first) => ({ ...first, attempt: undefined, lost }));
-      return yield* lostBy;
+    const lostSubmissions = (play.lostSubmissions ?? 0) + 1;
+    if (isUnsaved && !attempt.acknowledged && lostSubmissions < MOST_SUBMISSIONS) {
+      yield* journal.updateFirst((first) => ({ ...first, attempt: undefined, lostSubmissions }));
+      yield* logProblem("play.lost");
+      return true;
     }
     const rejected = isUnsaved && attempt.acknowledged;
     if (after.success !== playedAt && !rejected) yield* logProblem("play.unverified");
@@ -226,7 +229,7 @@ export const startMusicPlays = Effect.fnUntraced(function* (
             const sent = yield* Effect.result(
               logOperation("command.plays.send", send(owner, journal, next)),
             );
-            if (Result.isSuccess(sent)) {
+            if (Result.isSuccess(sent) && !sent.success) {
               delay = 1000;
               continue;
             }

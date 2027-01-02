@@ -43,6 +43,8 @@ interface Claim {
   hasReached?: true;
   /** Another device started later, so this one plays on without saving. */
   isSilent?: true;
+  /** It was silent until now, so it hasn't heard from the server for a while, even with a connection. */
+  isTakingOver?: boolean;
 }
 
 /** Whether the server still has what this device knew, or what it sent. Then the Place here is newer. */
@@ -283,9 +285,21 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     if (isUnsentDismissal(place)) yield* sendDismissal(owner, place, remote);
   });
 
+  /** Asks once, at the moment that the listener uses it again. Without an answer, the order is unclear. */
+  const checkContact = (owner: SourceDetails) =>
+    Effect.suspend(() => {
+      if (!claim?.isTakingOver) return Effect.void;
+      claim.isTakingOver = false;
+      const { item } = places.get(owner, claim.item) ?? {};
+      return item
+        ? Effect.ignore(Effect.andThen(readProgress(item), noteContact(item)))
+        : Effect.void;
+    });
+
   const work = Effect.fnUntraced(function* (owner: SourceDetails) {
     let delay = 1000;
     while (true) {
+      yield* checkContact(owner);
       let failed = false;
       for (const place of places.unsent(owner)) {
         const result = yield* Effect.result(
@@ -323,8 +337,10 @@ export const startSpokenProgress = Effect.fnUntraced(function* (
     clockAhead: source.clockAhead ?? Effect.undefined,
     /** The listener plays it here, or did something with it, so this device is the latest. */
     claim: (item: SpokenItem) =>
-      Effect.map(Clock.currentTimeMillis, (at) => {
-        claim = { item, at };
+      Effect.flatMap(Clock.currentTimeMillis, (at) => {
+        const isTakingOver = claimOf(item)?.isSilent === true;
+        claim = { item, at, isTakingOver };
+        return isTakingOver ? signal : Effect.void;
       }),
     /** Nothing that was played here counts any more, because the account was removed from this device. */
     forget: () => {

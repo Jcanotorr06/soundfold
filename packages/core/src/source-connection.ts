@@ -71,14 +71,18 @@ export type SourceStatus = {
 /** The account of a Source, also while it has to sign in again. */
 export const accountOf = (status: SourceStatus | undefined) => status?.source ?? status?.remembered;
 
-/** Whether it is this account's device, also while the account has to sign in again. */
-export const belongsTo = (status: SourceStatus, owner: SourceDetails) => {
+/** Whether this is the account of a Source, also while it has to sign in again. */
+export const isAccountOf = (status: SourceStatus, owner: SourceDetails) => {
   const account = accountOf(status);
   return account !== undefined && isSameAccount(account, owner);
 };
 
 export const sourceCanOpenApp = (status: SourceStatus | undefined) =>
   status?.source !== undefined || status?.reachability?.failure === "sign-in-required";
+
+/** The account that the app is open for, also when its sign-in was rejected before anything else started. */
+export const openAccountOf = (status: SourceStatus | undefined) =>
+  sourceCanOpenApp(status) ? accountOf(status) : undefined;
 
 export function libraryStatusReason(status: SourceStatus | undefined, onHome = false) {
   const reachability = status?.reachability;

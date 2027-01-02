@@ -11,8 +11,9 @@ import { logOperation } from "./observability.ts";
 import { lessAndLessOften } from "./retrying.ts";
 import {
   accountChangesOf,
-  belongsTo,
+  isAccountOf,
   isSameAccount,
+  openAccountOf,
   type ReportSourceWork,
   type SourceDetails,
   type SourceStatus,
@@ -26,9 +27,9 @@ export const isRefusal = ({ reason }: SourceFailure) =>
   reason === "refused" || reason === "missing";
 
 /**
- * Keeps what the listener can edit in step with the server, for the account that is signed in. While that has
- * to sign in again, edits are still saved. It synchronises when the app opens or is returned to, when something is edited, every few minutes while the app shows,
- * and less and less often while it fails.
+ * Keeps what the listener can edit in step with the server, for the account that is signed in. While that
+ * account has to sign in again, edits are still saved. It synchronises when the app opens or is returned to,
+ * when something is edited, every few minutes while the app shows, and less and less often while it fails.
  */
 export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
@@ -39,6 +40,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     empty,
     tellDamaged,
     publish,
+    signedIn,
     synchronise,
     reportPending,
   }: {
@@ -51,6 +53,8 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     readonly tellDamaged: Effect.Effect<void>;
     /** Gets nothing while no account is open. */
     readonly publish: (snapshot: JournalSnapshot<Confirmed, Edit> | undefined) => void;
+    /** Hears of each sign-in, also to the same account again. */
+    readonly signedIn?: () => void;
     readonly reportPending?: ReportSourceWork | undefined;
     /** Reads what the server has, then sends what is pending. It must stop once the account has changed. */
     readonly synchronise: (
@@ -100,7 +104,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
           : Effect.as(tellDamaged, empty);
       },
       (snapshot) => {
-        if (!belongsTo(connection.getState(), owner)) return;
+        if (!isAccountOf(connection.getState(), owner)) return;
         publish(snapshot);
         reportPending?.(owner, name, snapshot.pending.length);
       },
@@ -111,6 +115,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
 
   const keep = Effect.fnUntraced(function* (owner: SourceDetails) {
     const journal = yield* open(owner);
+    signedIn?.();
     const isCurrent = () => connection.getState().source === owner;
 
     let delay = 1000;
@@ -134,6 +139,9 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     }
   });
 
+  const openFor = openAccountOf(connection.getState());
+  if (!source && openFor) yield* Effect.ignore(open(openFor));
+
   const leave = Effect.sync(() => {
     active = undefined;
     publish(undefined);
@@ -154,7 +162,7 @@ export const startEditSync = Effect.fnUntraced(function* <Confirmed, Edit>(
     enqueue: Effect.fnUntraced(function* (
       makeEdits: (before: JournalSnapshot<Confirmed, Edit>) => ReadonlyArray<Edit>,
     ) {
-      if (!active || !belongsTo(connection.getState(), active.owner)) return false;
+      if (!active || !isAccountOf(connection.getState(), active.owner)) return false;
       const isChanged = yield* active.journal.enqueue(makeEdits);
       if (isChanged) yield* refresh;
       return isChanged;

@@ -10,16 +10,12 @@ import {
   openMortal,
   otherAlbum,
   pass,
+  queueOn,
   type Server,
   shown,
 } from "./pretend-devices.ts";
 import type { MusicSourceService } from "./sources.ts";
 
-/** What the server has, in short. */
-const saved = (server: Server) => {
-  const last = server.queueSaves().at(-1);
-  return last && `${last.device}: ${last.tracks[last.index]?.id} @${last.positionSeconds}`;
-};
 const recent = (device: Device) =>
   device.state().recentQueues.map(({ track, place }) => `${track.id} @${place.positionSeconds}`);
 
@@ -57,7 +53,7 @@ it.effect("a Queue that stopped without a connection is saved once it returns", 
     const server = yield* makeServer;
     const desk = yield* playApart(server);
     yield* desk.reconnect();
-    expect(saved(server)).toBe("Soundfold on Desk: 1 @300");
+    expect(queueOn(server)).toBe("Soundfold on Desk: 1 @300");
     expect(shown(desk)).toBe("1 paused @300");
     const count = server.queueSaves().length;
     yield* pass(600);
@@ -78,7 +74,7 @@ it.effect("a Queue that was played later elsewhere wins, and every play is still
     yield* playOnPhone(server);
     expect(yield* source.readLastPlayedAt("1")).toBeUndefined();
     yield* desk.reconnect();
-    expect(saved(server)).toBe("Soundfold on Pixel 9: 3 @20");
+    expect(queueOn(server)).toBe("Soundfold on Pixel 9: 3 @20");
     expect(shown(desk)).toBe("3 paused @20");
     expect(recent(desk)).toEqual(["1 @300"]);
     // When 4 minutes of it were heard, long before the connection returned.
@@ -101,7 +97,7 @@ it.effect("a Queue that was played earlier elsewhere gives way", () =>
     yield* desk.pause;
     yield* pass(60);
     yield* desk.reconnect();
-    expect(saved(server)).toMatch(/^Soundfold on Desk: 1 @23/u);
+    expect(queueOn(server)).toMatch(/^Soundfold on Desk: 1 @23/u);
     expect(recent(desk)).toEqual([]);
   }),
 );
@@ -121,7 +117,7 @@ it.effect("without the server's clock, a Queue from another device is never over
     yield* desk.pause;
     yield* pass(60);
     yield* desk.reconnect();
-    expect(saved(server)).toBe("Soundfold on Pixel 9: 3 @20");
+    expect(queueOn(server)).toBe("Soundfold on Pixel 9: 3 @20");
     expect(shown(desk)).toMatch(/^1 paused @23/u);
   }),
 );
@@ -138,14 +134,14 @@ it.effect("reconnecting leaves the music that plays alone, and shares it", () =>
     yield* desk.reconnect();
     yield* pass(10, desk);
     expect(shown(desk)).toBe("1 playing @120");
-    expect(saved(server)).toMatch(/^Soundfold on Desk: 1/u);
+    expect(queueOn(server)).toMatch(/^Soundfold on Desk: 1/u);
   }),
 );
 
 for (const isElsewhere of [false, true]) {
   const what = isElsewhere ? "after another device played" : "that nobody else has";
   const expectKept = (server: Server, desk: Device, when: string) => {
-    expect(saved(server), when).toBe(
+    expect(queueOn(server), when).toBe(
       isElsewhere ? "Soundfold on Pixel 9: 3 @20" : "Soundfold on Desk: 1 @300",
     );
     expect(shown(desk), when).toBe(isElsewhere ? "3 paused @20" : "1 paused @300");
@@ -197,7 +193,7 @@ it.effect("music that was killed while it played without a connection is still s
     yield* pass(100, desk);
     const after = yield* openDevice(server, "Desk", { storage: desk.storage });
     expect(shown(after)).toBe("1 paused @110");
-    expect(saved(server)).toBe("Soundfold on Desk: 1 @110");
+    expect(queueOn(server)).toBe("Soundfold on Desk: 1 @110");
   }),
 );
 
@@ -219,7 +215,7 @@ for (const isPaused of [false, true]) {
       if (isPaused) yield* desk.pause;
       yield* desk.reconnect();
       yield* pass(40, desk, phone);
-      expect(saved(server)).toMatch(/^Soundfold on Pixel 9: 3/u);
+      expect(queueOn(server)).toMatch(/^Soundfold on Pixel 9: 3/u);
       expect(shown(phone)).toMatch(/^3 playing/u);
       if (!isPaused) expect(shown(desk)).toMatch(/^1 playing/u);
     }),
@@ -242,7 +238,7 @@ it.effect("after a short time without a connection, the Queue that stopped last 
     yield* pass(1);
     yield* desk.reconnect();
     yield* pass(10);
-    expect(saved(server)).toMatch(/^Soundfold on Desk: 1/u);
+    expect(queueOn(server)).toMatch(/^Soundfold on Desk: 1/u);
     expect(shown(desk)).toMatch(/^1 paused/u);
   }),
 );

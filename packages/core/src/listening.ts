@@ -48,6 +48,7 @@ import {
   accountChangesOf,
   accountOf,
   isSameAccount,
+  openAccountOf,
   type SourceDetails,
 } from "./source-connection.ts";
 import {
@@ -2399,14 +2400,19 @@ export const startListening = Effect.fnUntraced(function* (
     return lookElsewhere;
   });
 
+  /** Whether the listener was signed out of the music, and of the Books and Shows, until now. */
+  const signedOut = { music: false, spoken: false };
+
   const followAccount = Effect.fnUntraced(function* (next: AccountChange) {
+    const isBack = signedOut.music;
+    signedOut.music = !next;
     if (!next) return;
     if (next === "removed") return yield* forgetMusic;
     // Signed in again, which can be after its Queue stopped here.
     if (account && isSameAccount(account, next)) {
       yield* offerResume(true);
       yield* shared?.retry ?? Effect.void;
-      return yield* lookAgain;
+      return yield* isBack ? lookAgain : Effect.void;
     }
     if (account) yield* forget;
     account = next;
@@ -2418,11 +2424,13 @@ export const startListening = Effect.fnUntraced(function* (
   });
 
   const followSpokenAccount = Effect.fnUntraced(function* (next: AccountChange) {
+    const isBack = signedOut.spoken;
+    signedOut.spoken = !next;
     if (!next) return;
     if (next === "removed") return yield* forgetSpoken;
     if (spokenOwner && isSameAccount(spokenOwner, next)) {
       yield* offerResume(false);
-      return yield* lookAgain;
+      return yield* isBack ? lookAgain : Effect.void;
     }
     if (currentSpoken(store.getState())) {
       yield* refreshPlace;
@@ -3217,7 +3225,7 @@ export const startListening = Effect.fnUntraced(function* (
     const before = previous;
     previous = now;
     const { item } = now;
-    const listener = musicAccount();
+    const playsFor = musicAccount();
     // A Track that repeats goes back to its start by itself, without a seek. Its index can change
     // while it plays, because the Queue can.
     const isRepeated =
@@ -3227,9 +3235,9 @@ export const startListening = Effect.fnUntraced(function* (
     if (item !== before.item || isRepeated || before.status === "ended") pass = undefined;
     if (
       !device?.plays ||
-      !listener ||
+      !playsFor ||
       !owner ||
-      !isSameAccount(listener, owner) ||
+      !isSameAccount(playsFor, owner) ||
       item?.medium !== "music" ||
       !(item.durationSeconds > 0) ||
       pass?.playedAt !== undefined ||
@@ -3254,7 +3262,7 @@ export const startListening = Effect.fnUntraced(function* (
     // Give a resumed Queue the same play identity even if the app is killed just after enqueuing.
     const savePass = kept && saving ? Effect.ignore(kept.save(toSave(saving))) : Effect.void;
     yield* Effect.forkIn(
-      Effect.andThen(savePass, device.plays.record(listener, item, playedAt, id)),
+      Effect.andThen(savePass, device.plays.record(playsFor, item, playedAt, id)),
       scope,
       {
         startImmediately: true,
@@ -3334,19 +3342,20 @@ export const startListening = Effect.fnUntraced(function* (
   // Last, because it uses all of the above. Before the Queue, because that can be Parked. At once, because a
   // headset may have started the app.
   if (spokenDevice) {
-    const { source, remembered } = spokenDevice.connection.getState();
+    const status = spokenDevice.connection.getState();
+    const { source, remembered } = status;
     if (!source && remembered && places && spokenDevice.reportPending) {
       yield* places.read;
       reportWaiting(remembered);
     }
-    yield* followSpokenAccount(source);
+    yield* followSpokenAccount(openAccountOf(status));
     yield* accountChangesOf(spokenDevice.connection).pipe(
       Stream.runForEach(followSpokenAccount),
       Effect.forkScoped,
     );
   }
   if (device) {
-    yield* followAccount(device.connection.getState().source);
+    yield* followAccount(openAccountOf(device.connection.getState()));
     yield* accountChangesOf(device.connection).pipe(
       Stream.runForEach(followAccount),
       Effect.forkScoped,

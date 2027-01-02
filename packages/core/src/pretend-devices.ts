@@ -124,6 +124,7 @@ export const openDevice = Effect.fnUntraced(function* (
     downloaded,
     streamSpoken = () => Effect.succeed(media),
     isOffline = false,
+    isSignInRejected = false,
     progress = () => undefined,
   }: {
     /** That of an earlier run, to restart it. */
@@ -142,6 +143,8 @@ export const openDevice = Effect.fnUntraced(function* (
     readonly downloaded?: ReadonlySet<string>;
     /** Whether the app opens without a connection. */
     readonly isOffline?: boolean;
+    /** Whether the servers had already rejected the sign-in when the player started. */
+    readonly isSignInRejected?: boolean;
     /** What the library's own copy says of the progress on the server. */
     readonly progress?: (item: SpokenItem) => Progress | undefined;
   } = {},
@@ -156,6 +159,7 @@ export const openDevice = Effect.fnUntraced(function* (
   const storage = kept ?? (yield* makePretendStorage);
   const line = makeLine();
   if (isOffline) line.left = 0;
+  line.isRejected = isSignInRejected;
   const [musicSource, spokenSource] = [
     line.music(changeMusic(music)),
     line.spoken(changeSpoken(spoken)),
@@ -163,10 +167,20 @@ export const openDevice = Effect.fnUntraced(function* (
   const device = yield* makePretendPlayer;
   const notices = yield* makeNotices;
   const account = { address: "fixture://home", username: "fixture" };
+  const rejection = {
+    source: undefined,
+    reachability: {
+      failure: "sign-in-required",
+      lastReached: 0,
+      showInLibrary: true,
+      checking: false,
+    },
+  } as const;
   const connection = createStore<SourceStatus>(() => ({
     source: account,
     remembered: account,
     storageUnavailable: false,
+    ...(isSignInRejected && rejection),
   }));
   const scope = Scope.makeUnsafe();
   const plays = yield* startMusicPlays(musicSource, connection, storage, () => undefined).pipe(
@@ -290,13 +304,14 @@ export const openDevice = Effect.fnUntraced(function* (
     /** Both servers reject the sign-in, such as when the app was away for too long. */
     rejectSignIn: Effect.suspend(() => {
       line.isRejected = true;
-      connection.setState({ source: undefined });
+      connection.setState(rejection);
       return settle;
     }),
     /** The listener signs in to the same account again. */
     signInAgain: Effect.suspend(() => {
       line.isRejected = false;
-      connection.setState({ source: { ...account } });
+      const { reachability: _, ...status } = connection.getState();
+      connection.setState({ ...status, source: { ...account } }, true);
       return TestClock.adjust("1 second");
     }),
     /** As when the app comes back after a while. */
@@ -361,4 +376,10 @@ export const shown = (device: Device) => {
   const state = device.state();
   const { status, positionSeconds } = state.player;
   return `${currentItem(state)?.id} ${status} @${positionSeconds}`;
+};
+
+/** What the server has of the Queue, in short. */
+export const queueOn = (server: Server) => {
+  const last = server.queueSaves().at(-1);
+  return last && `${last.device}: ${last.tracks[last.index]?.id} @${last.positionSeconds}`;
 };

@@ -124,6 +124,7 @@ const open = Effect.fnUntraced(function* (
   const trackIds = (id: string) => library.playlist(id)?.tracks.map((one) => one.id);
   return {
     ...library,
+    connection,
     addToPlaylist,
     trackIds,
     notice: () => notices.state.getState().notice?.type,
@@ -367,6 +368,22 @@ it.effect("returning to the app also reads what may have changed without a sign 
     const library = yield* open(source, yield* makePretendStorage);
     server.playlists.set("smart", { ...smart, trackIds: ["b"] });
     yield* library.refreshEdits;
+    yield* until(() => library.trackIds("smart")?.[0] === "b");
+  }),
+);
+
+it.effect("signing in again also reads what may have changed without a sign of it", () =>
+  Effect.gen(function* () {
+    const { revision: _, ...smart } = playlist("smart", ["a"], { editable: false });
+    const { server, source } = makeServer(smart);
+    const library = yield* open(source, yield* makePretendStorage);
+    const account = library.connection.getState().source;
+    if (!account) return yield* Effect.die("It is signed in");
+    library.connection.setState({ source: undefined, remembered: account });
+    yield* TestClock.adjust("1 second");
+    expect(library.trackIds("smart")).toEqual(["a"]);
+    server.playlists.set("smart", { ...smart, trackIds: ["b"] });
+    library.connection.setState({ source: { ...account } });
     yield* until(() => library.trackIds("smart")?.[0] === "b");
   }),
 );
