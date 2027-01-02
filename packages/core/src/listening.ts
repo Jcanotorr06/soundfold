@@ -2751,16 +2751,17 @@ export const startListening = Effect.fnUntraced(function* (
     }
     return undefined;
   });
-  /** Looks for it again, because the Queue or the Downloads can have changed since it was offered. */
-  const playNextOnDevice = Effect.fnUntraced(function* (
+  const playOnDevice = (
+    next: NextOnDevice,
     /** When the sleep timer fires. Nothing starts after that. */
     deadline?: number,
-  ) {
+  ) => ("index" in next ? playAt(next.index) : switchToSpoken(next.episode, deadline));
+  /** Looks for it again, because the Queue or the Downloads can have changed since it was offered. */
+  const playNextOnDevice = Effect.gen(function* () {
     const { player: now, playbackFailure } = store.getState();
     const item = playbackFailure?.item ?? now.item;
     const next = item && (yield* findNextOnDevice(item));
-    if (!next) return yield* play;
-    yield* "index" in next ? playAt(next.index) : switchToSpoken(next.episode, deadline);
+    yield* next ? playOnDevice(next) : play;
   });
 
   /**
@@ -2788,7 +2789,9 @@ export const startListening = Effect.fnUntraced(function* (
     const isLate = now - askedAt > silenceLimits.neverStarted;
     const deadline = sleepTimer?.kind === "time" ? sleepTimer.deadline : Infinity;
     if (isLate || deadline <= now) return;
-    yield* isBack ? play : playNextOnDevice(deadline);
+    if (isBack) return yield* play;
+    const next = yield* findNextOnDevice(item);
+    if (next) yield* playOnDevice(next, deadline);
   });
 
   /** One notice for whatever stopped it. Playing again takes that away. */
@@ -2802,7 +2805,7 @@ export const startListening = Effect.fnUntraced(function* (
     // It has come back, however soon that is.
     yield* notices.clear(STOPPED);
     const goOn = next
-      ? playNextOnDevice().pipe(
+      ? playNextOnDevice.pipe(
           Effect.catch((error) => logProblem("player.play-next-downloaded", { error })),
         )
       : play.pipe(Effect.catch((error) => logProblem("player.try-again", { error })));

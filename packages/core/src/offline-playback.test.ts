@@ -318,9 +318,13 @@ it.effect("Play on a headset does nothing when nothing else is Downloaded", () =
     yield* phone.goOffline;
     yield* phone.playTracks(listed, 0);
     yield* pass(61, phone);
+    // Longer than Play waits for an answer.
+    phone.source.delay = 5000;
     yield* phone.press({ type: "play" });
-    yield* pass(5, phone);
-    expect(shown(phone)).toBe("t1 failed @0");
+    for (let second = 0; second < 5; second += 1) {
+      yield* pass(1, phone);
+      expect(shown(phone)).toBe("t1 failed @0");
+    }
     expect(phone.notice()).toMatchObject({ reason: "not-downloaded" });
   }),
 );
