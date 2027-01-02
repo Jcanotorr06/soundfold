@@ -4,7 +4,7 @@ import type { IconName } from "@soundfold/design";
 import { View } from "react-native";
 
 import { Icon } from "../components/icon.tsx";
-import { useDownloadState } from "./use-downloads.ts";
+import { type HeardItem, useDownloadState } from "./use-downloads.ts";
 
 /** Words always say the same beside them, or to a screen reader. */
 export const stateIcons = {
@@ -15,13 +15,28 @@ export const stateIcons = {
   downloaded: "arrowCircleDownFill",
 } satisfies Record<DownloadState, IconName>;
 
-/** Shows how far the Download of a Track is. The row that it is in says so to a screen reader. */
-export function DownloadMark({ trackId }: { readonly trackId: string }) {
-  const state = useDownloadState(trackId);
+/** Shows how far a Download is. What it is in says so to a screen reader. */
+export function DownloadMark({ item }: { readonly item: HeardItem }) {
+  const state = useDownloadState(item);
   return (
     state && (
       <View className="self-center">
         <Icon name={stateIcons[state]} size={18} color="--muted-foreground" />
+      </View>
+    )
+  );
+}
+
+/**
+ * The same in the corner of a cover that no button uses, and that a narrow or a low cover has too. It needs a
+ * parent that is as large as the square of the cover.
+ */
+export function CoverDownloadMark({ item }: { readonly item: HeardItem }) {
+  const state = useDownloadState(item);
+  return (
+    state && (
+      <View className="absolute start-2 bottom-2 rounded-full bg-background p-1">
+        <Icon name={stateIcons[state]} size={18} />
       </View>
     )
   );

@@ -11,9 +11,11 @@ import { ShowSpeed } from "../playback/speed-select.tsx";
 import { useCore, useListening } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { EpisodeList } from "./episode-list.tsx";
+import { PageFilter, useNothingDownloaded } from "./downloaded-filter.tsx";
 import { ItemHeader } from "./item-header.tsx";
 import { LoadingLine } from "./loading-line.tsx";
 import { MissingScreen } from "./missing-screen.tsx";
+import { useShownLibrary } from "./use-library.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
 export function ShowScreen() {
@@ -44,10 +46,13 @@ function AutoPlay({ showId }: { readonly showId: string }) {
   );
 }
 
-function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonly show: Show }) {
+function ShownShow({ show: { id, title, author, coverId } }: { readonly show: Show }) {
   const { t } = useLingui();
   const [unfinishedOnly, setUnfinishedOnly] = useState(false);
-  const listed = useShowsLibrary((library) => library.episodesOf(id, unfinishedOnly)) ?? [];
+  const episodes = useShownLibrary("shows", (library) => library.show(id))?.episodes ?? [];
+  const listed =
+    useShownLibrary("shows", (library) => library.episodesOf(id, unfinishedOnly)) ?? [];
+  const nothingDownloaded = useNothingDownloaded();
   return (
     <EpisodeList
       episodes={listed}
@@ -66,6 +71,7 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
                 </Text>
                 <ShowSpeed showId={id} />
                 <AutoPlay showId={id} />
+                <PageFilter />
               </>
             }
           />
@@ -81,7 +87,7 @@ function ShownShow({ show: { id, title, author, coverId, episodes } }: { readonl
             {listed.length === 0 && (
               <Text className="mt-4 text-body text-muted-foreground">
                 {episodes.length === 0
-                  ? t`Your server has no Episodes of this Show yet.`
+                  ? (nothingDownloaded ?? t`Your server has no Episodes of this Show yet.`)
                   : t`You finished every Episode.`}
               </Text>
             )}

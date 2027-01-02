@@ -25,11 +25,11 @@ import { Books } from "./books.tsx";
 import { ChoiceRow, mediumOption } from "./choice-row.tsx";
 import { Favourites } from "./favourites.tsx";
 import { ArtistGrid, GenreGrid } from "./group-grid.tsx";
-import { LibraryTop, SortRow, SortSelect, ViewHeader, type ViewProps } from "./library-views.tsx";
+import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { PlaylistGrid } from "./playlist-grid.tsx";
 import { Shows } from "./shows.tsx";
 import { TrackList } from "./track-list.tsx";
-import { useMusicLibrary } from "./use-music-library.ts";
+import { useShownLibrary } from "./use-library.ts";
 
 export function LibraryScreen() {
   const { t } = useLingui();
@@ -120,10 +120,11 @@ function Music({ children }: { readonly children: ReactNode }) {
     order,
     onChange: setOrder,
   };
+  const sort = <SortRow {...sorting} />;
   const header = (
     <>
       {top}
-      <SortRow {...sorting} />
+      {sort}
     </>
   );
   // Another order starts at its top.
@@ -139,13 +140,13 @@ function Music({ children }: { readonly children: ReactNode }) {
     case "genres":
       return <Genres key={order} order={shared} header={header} />;
     case "favourites":
-      return <Favourites order={shared} top={top} sort={<SortSelect {...sorting} />} />;
+      return <Favourites order={shared} top={top} sort={sort} />;
   }
 }
 
 function Albums({ order, header }: ViewProps<AlbumOrder>) {
   const { t } = useLingui();
-  const albums = useMusicLibrary((library) => library.albums(order)) ?? [];
+  const albums = useShownLibrary("music", (library) => library.albums(order)) ?? [];
   return (
     <AlbumGrid
       albums={albums}
@@ -162,7 +163,7 @@ function Albums({ order, header }: ViewProps<AlbumOrder>) {
 
 function Artists({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const artists = useMusicLibrary((library) => library.artists(order)) ?? [];
+  const artists = useShownLibrary("music", (library) => library.artists(order)) ?? [];
   return (
     <ArtistGrid
       artists={artists}
@@ -179,7 +180,7 @@ function Artists({ order, header }: ViewProps) {
 
 function Genres({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const genres = useMusicLibrary((library) => library.genres(order)) ?? [];
+  const genres = useShownLibrary("music", (library) => library.genres(order)) ?? [];
   return (
     <GenreGrid
       genres={genres}
@@ -196,7 +197,7 @@ function Genres({ order, header }: ViewProps) {
 
 function Playlists({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const playlists = useMusicLibrary((library) => library.playlists(order));
+  const playlists = useShownLibrary("music", (library) => library.playlists(order));
   return (
     <PlaylistGrid
       playlists={playlists ?? []}
@@ -216,7 +217,7 @@ function Tracks({ order, header }: ViewProps) {
   const { t } = useLingui();
   const run = useCommand();
   const core = useCore();
-  const tracks = useMusicLibrary((library) => library.tracks(order)) ?? [];
+  const tracks = useShownLibrary("music", (library) => library.tracks(order)) ?? [];
   return (
     <TrackList
       tracks={tracks}

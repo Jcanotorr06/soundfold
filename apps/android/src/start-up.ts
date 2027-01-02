@@ -185,6 +185,11 @@ export const appOpened = Effect.runPromise(
               askPermission: askToShowDownloads,
             },
           );
+    const downloaded = downloads && {
+      music: yield* musicLibrary.onlyDownloaded(downloads),
+      books: yield* booksAndShows.books.onlyDownloaded(downloads),
+      shows: yield* booksAndShows.shows.onlyDownloaded(downloads),
+    };
     const listening = startCore.pipe(
       Effect.provideService(Player, player),
       Effect.provideService(MusicSource, navidrome),
@@ -263,6 +268,7 @@ export const appOpened = Effect.runPromise(
     return {
       core,
       downloads,
+      downloaded,
       libraries,
       refresh: makeRefresh(musicLibrary, booksAndShows, core),
       home: makeHome(libraries, core.state, connections),

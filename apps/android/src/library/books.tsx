@@ -6,7 +6,7 @@ import { BookGrid } from "./book-grid.tsx";
 import { AuthorGrid, CollectionGrid, SeriesGrid } from "./book-group-grid.tsx";
 import { LibraryTop, SortRow, ViewHeader, type ViewProps } from "./library-views.tsx";
 import { UnfinishedBooksRow } from "./unfinished-books.tsx";
-import { useBooksLibrary } from "./use-books-library.ts";
+import { useShownLibrary } from "./use-library.ts";
 
 type BookView = "all" | "authors" | "series" | "collections";
 
@@ -54,7 +54,7 @@ export function Books({ children }: { readonly children: ReactNode }) {
 
 function AllBooks({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const books = useBooksLibrary((library) => library.books(order)) ?? [];
+  const books = useShownLibrary("books", (library) => library.books(order)) ?? [];
   return (
     <BookGrid
       books={books}
@@ -72,8 +72,8 @@ function AllBooks({ order, header }: ViewProps) {
 
 function Authors({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const authors = useBooksLibrary((library) => library.authors(order)) ?? [];
-  const hasBooks = useBooksLibrary((library) => library.books("name").length > 0);
+  const authors = useShownLibrary("books", (library) => library.authors(order)) ?? [];
+  const hasBooks = useShownLibrary("books", (library) => library.books("name").length > 0);
   return (
     <AuthorGrid
       authors={authors}
@@ -95,7 +95,7 @@ function Authors({ order, header }: ViewProps) {
 
 function Series({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const series = useBooksLibrary((library) => library.series(order)) ?? [];
+  const series = useShownLibrary("books", (library) => library.series(order)) ?? [];
   return (
     <SeriesGrid
       series={series}
@@ -113,7 +113,7 @@ function Series({ order, header }: ViewProps) {
 
 function Collections({ order, header }: ViewProps) {
   const { t } = useLingui();
-  const collections = useBooksLibrary((library) => library.collections(order)) ?? [];
+  const collections = useShownLibrary("books", (library) => library.collections(order)) ?? [];
   return (
     <CollectionGrid
       collections={collections}

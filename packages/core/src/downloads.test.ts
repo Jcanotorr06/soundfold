@@ -1661,3 +1661,48 @@ it.effect("says how many Downloads there are and how large they are", () =>
     expect(yield* app.downloads.summary).toEqual({ count: 2, unfinished: 1, bytes: 150 });
   }),
 );
+
+it.effect("lists what is whole on the device, and the same list until that changes", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const ids = (kind: "track" | "book" | "episode") =>
+      Array.from(app.downloads.downloadedIds(kind));
+    const tracksBefore = app.downloads.downloadedIds("track");
+    expect(ids("track")).toEqual([]);
+    yield* app.downloads.add({ kind: "album", id: "album" }, ["one", "two"]);
+    yield* app.downloads.addSpoken(waves);
+    yield* settle;
+    expect(ids("track")).toEqual(["one", "two"]);
+    expect(ids("episode")).toEqual(["waves"]);
+    expect(app.downloads.downloadedIds("track")).not.toBe(tracksBefore);
+
+    // A Book doesn't count while one of its two files is missing.
+    const before = app.downloads.downloadedIds("track");
+    const rest = yield* Deferred.make<void>();
+    device.attempts.push(
+      (move) => move,
+      (move) => Effect.andThen(Deferred.await(rest), move),
+    );
+    yield* app.downloads.addSpoken(tides);
+    yield* settle;
+    expect(app.downloads.progress(book)?.finished).toBe(1);
+    expect(ids("book")).toEqual([]);
+    expect(app.downloads.downloadedIds("track")).toBe(before);
+    yield* Deferred.succeed(rest, undefined);
+    yield* settle;
+    expect(ids("book")).toEqual(["tides"]);
+
+    // The rest of the album stays Downloaded with a Download of its own.
+    yield* app.add("two");
+    yield* app.downloads.remove({ kind: "album", id: "album" });
+    expect(ids("track")).toEqual(["two"]);
+    yield* app.kill;
+
+    // Also when nothing can be reached, and nobody is signed in.
+    device.sourceProblem = "unreachable";
+    device.connection.setState(rejected, true);
+    const later = yield* openApp(device);
+    expect(Array.from(later.downloads.downloadedIds("track"))).toEqual(["two"]);
+    expect(Array.from(later.downloads.downloadedIds("book"))).toEqual(["tides"]);
+  }),
+);

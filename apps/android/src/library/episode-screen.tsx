@@ -13,6 +13,7 @@ import { useCore } from "../playback/use-player.ts";
 import { useCommand } from "../use-command.ts";
 import { useNow } from "../use-now.ts";
 import { AddToUpNextButton, useAddToUpNext } from "./add-to-up-next.tsx";
+import { PageFilter } from "./downloaded-filter.tsx";
 import { EpisodeList } from "./episode-list.tsx";
 import { EpisodeNotes } from "./episode-notes.tsx";
 import { HeardLine } from "./heard-line.tsx";
@@ -22,6 +23,7 @@ import { MissingScreen } from "./missing-screen.tsx";
 import { PlayButton } from "./play-buttons.tsx";
 import { useEpisodeCompletion } from "./use-completion.ts";
 import { useEpisodeDetails } from "./use-episode-length.ts";
+import { useFilterParam, useShownLibrary } from "./use-library.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
 export function EpisodeScreen() {
@@ -48,7 +50,8 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
   const download = useSpokenDownloadMenu();
   const { id, title, show, heard } = episode;
   const { shown, spoken } = useEpisodeDetails(useNow())(episode);
-  const others = useShowsLibrary((library) => library.othersThan(episode)) ?? [];
+  const filter = useFilterParam();
+  const others = useShownLibrary("shows", (library) => library.othersThan(episode)) ?? [];
   return (
     <EpisodeList
       episodes={others}
@@ -75,7 +78,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                     }}
                   />
                   <ButtonLink
-                    href={{ pathname: "/library/shows/[id]", params: { id: show.id } }}
+                    href={{ pathname: "/library/shows/[id]", params: { id: show.id, ...filter } }}
                     text={show.title}
                     look="secondary"
                   />
@@ -93,6 +96,7 @@ function ShownEpisode({ episode }: { readonly episode: EpisodeOfShow }) {
                 </View>
                 <SpokenDownloadStatus spoken={episode} />
                 <ResumeFromDevice item={{ kind: "episode", id }} />
+                <PageFilter />
               </>
             }
           />

@@ -6,14 +6,14 @@ import { CoverRow } from "./cover-row.tsx";
 import { EpisodeTile } from "./episode-tile.tsx";
 import { HeardLine } from "./heard-line.tsx";
 import { useEpisodeLength } from "./use-episode-length.ts";
-import { useShowsLibrary } from "./use-shows-library.ts";
+import { useShownLibrary } from "./use-library.ts";
 
 const nothing: ReadonlyArray<EpisodeOfShow> = [];
 
 export function UnfinishedEpisodesRow() {
   const { t } = useLingui();
   const lengthOf = useEpisodeLength();
-  const unfinished = useShowsLibrary((library) => library.unfinished()) ?? nothing;
+  const unfinished = useShownLibrary("shows", (library) => library.unfinished()) ?? nothing;
   return (
     <CoverRow name={t`Unfinished Episodes`} items={unfinished} idOf={({ id }) => id}>
       {(episode) => {

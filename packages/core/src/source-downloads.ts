@@ -125,6 +125,9 @@ const PartKey = Schema.fromJsonString(
   Schema.Tuple([Schema.String, Schema.String, Schema.String, Part, Schema.String]),
 );
 
+/** What is heard by itself, unlike an album or a playlist. */
+export type HeardKind = FileToKeep["item"]["kind"];
+
 const MOST_ATTEMPTS = 5;
 const LONGEST_WAIT = 300_000;
 /** How often to look whether the device has room again. Android tells only Kotlin. */
@@ -284,6 +287,29 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     if (failure) return "failed";
     return attempts > 0 && !waitsFor() && !missingFor(entry) ? "retrying" : "waiting";
   };
+  /** What is whole on the device. Each list is the same one until something joins or leaves it. */
+  const here: Record<HeardKind, ReadonlySet<string>> = {
+    track: new Set(),
+    book: new Set(),
+    episode: new Set(),
+  };
+  /** False once a file has arrived, or which files are needed has changed. */
+  let isHereKnown = true;
+  function findHere() {
+    if (isHereKnown) return here;
+    isHereKnown = true;
+    const now = { track: new Set<string>(), book: new Set<string>(), episode: new Set<string>() };
+    const entries = Array.from(open?.entries.values() ?? []);
+    for (const { url, file } of entries) if (url) now[file.item.kind].add(file.item.id);
+    // A Book of which one file is missing.
+    for (const { url, file } of entries) if (!url) now[file.item.kind].delete(file.item.id);
+    for (const one of ["track", "book", "episode"] as const) {
+      const [before, after] = [here[one], now[one]];
+      if (before.size !== after.size || after.values().some((id) => !before.has(id)))
+        here[one] = after;
+    }
+    return here;
+  }
   /** What `progress` counted since the last change. */
   const counted = new Map<string, DownloadProgress>();
   const publish = () => {
@@ -650,6 +676,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       ),
     );
     setBytes(entry, undefined);
+    isHereKnown = false;
     finished += 1;
   });
 
@@ -776,6 +803,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   const follow = Effect.fnUntraced(function* (owner: SourceDetails | undefined) {
     open = undefined;
+    isHereKnown = false;
     stalledBy = undefined;
     isMeasured = false;
     knownBytes = 0;
@@ -794,6 +822,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         ),
       );
     open = opening?.now;
+    isHereKnown = false;
     publish();
     yield* Deferred.succeed(opened, undefined);
     // Those that an earlier run of the app gave stay until they are dismissed.
@@ -983,6 +1012,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     /** How much of it is on the device. It is the same object until something changes. */
     progress: progressOf,
     unfinished,
+    downloadedIds: (wanted: HeardKind) => findHere()[wanted],
     count: () => open?.downloads.size ?? 0,
     tryAgain,
     /** The files that are asked for, or those of a Download, once all of them are on the device. */
@@ -1021,6 +1051,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           for (const file of files)
             if (!entries.has(file.key)) entries.set(file.key, newEntry(file));
           open = { owner, downloads, entries };
+          isHereKnown = false;
           publish();
           yield* wakeUp;
           yield* Effect.forkIn(Effect.ignore(askOnce), scope);
@@ -1044,6 +1075,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
             const keys = Array.from(entries.keys()).filter((key) => !needed.has(key));
             for (const key of keys) entries.delete(key);
             open = { owner, downloads, entries };
+            isHereKnown = false;
             publish();
             leftOver = { owner, keys };
             // It ends before its file goes, so that it can't leave another.

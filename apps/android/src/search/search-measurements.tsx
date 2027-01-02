@@ -111,7 +111,7 @@ function makeUpLibrary() {
 }
 
 /** The real libraries and the real search, over servers that answer at once. */
-const openMadeUp = Effect.gen(function* () {
+export const openMadeUp = Effect.gen(function* () {
   const { albums, tracks, artists, books, shows } = makeUpLibrary();
   const status: SourceStatus = {
     source: { address: "https://made-up.example", username: "made-up" },
@@ -166,6 +166,13 @@ const until = (
     check();
   });
 
+export const untilWhole = ({ music, books, shows }: MadeUp["libraries"]) =>
+  Promise.all(
+    [music, books, shows].map((library) =>
+      until(library, () => library.state.getState().status === "whole"),
+    ),
+  );
+
 /** Types a name letter by letter. Between two timers the app can draw and handle touches. */
 async function typeAndTime({ search, words }: MadeUp, find: (words: string) => Promise<unknown>) {
   let [last, longest] = [performance.now(), 0];
@@ -206,13 +213,8 @@ export function SearchMeasurementsScreen() {
   useEffect(() => {
     const measure = Effect.gen(function* () {
       const opened = yield* openMadeUp;
-      const { music, books, shows } = opened.libraries;
       const measured = yield* Effect.promise(async () => {
-        await Promise.all(
-          [music, books, shows].map((library) =>
-            until(library, () => library.state.getState().status === "whole"),
-          ),
-        );
+        await untilWhole(opened.libraries);
         return typeAndTime(opened, (words) => run(opened.search.find(words)));
       });
       yield* Effect.logInfo(`search-measurements ${JSON.stringify({ ...SIZES, ...measured })}`);

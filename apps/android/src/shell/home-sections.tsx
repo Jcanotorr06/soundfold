@@ -5,6 +5,8 @@ import { Pressable, View } from "react-native";
 
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Name, Text } from "../components/text.tsx";
+import { CoverDownloadMark } from "../downloads/download-mark.tsx";
+import { type HeardItem, useDownloadWords } from "../downloads/use-downloads.ts";
 import { AlbumTile } from "../library/album-grid.tsx";
 import { BookLink, useBookMenu } from "../library/book-grid.tsx";
 import { CoverCorner } from "../library/cover-grid.tsx";
@@ -98,6 +100,7 @@ function PickUpQueue(item: PickUp<"queue">) {
   return (
     <PickUpButton
       item={item}
+      heard={{ kind: "track", id: track.id }}
       title={track.title}
       coverId={track.coverId}
       by={track.artist}
@@ -114,6 +117,7 @@ function PickUpBook(item: PickUp<"book">) {
   return (
     <PickUpButton
       item={item}
+      heard={{ kind: "book", id: book.id }}
       title={book.title}
       coverId={book.coverId}
       library="books"
@@ -132,6 +136,7 @@ function PickUpEpisode(item: PickUp<"episode">) {
   return (
     <PickUpButton
       item={item}
+      heard={{ kind: "episode", id: episode.id }}
       title={title}
       coverId={show.coverId}
       library="shows"
@@ -146,6 +151,7 @@ function PickUpEpisode(item: PickUp<"episode">) {
 /** Tapping it resumes it, unlike in a library, where it opens its page. */
 function PickUpButton({
   item,
+  heard,
   title,
   coverId,
   library,
@@ -156,6 +162,8 @@ function PickUpButton({
   menu,
 }: {
   readonly item: PickUpItem;
+  /** What it goes on with. */
+  readonly heard: HeardItem;
   readonly title: string;
   readonly coverId: string | undefined;
   readonly library?: LibraryKind;
@@ -170,17 +178,23 @@ function PickUpButton({
 }) {
   const run = useCommand();
   const core = useCore();
+  const download = useDownloadWords(heard);
   const button = (openMenu?: () => void) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[resumeText(title), kindText(item.kind, by), spoken].join(", ")}
+      accessibilityLabel={[resumeText(title), kindText(item.kind, by), spoken, download]
+        .filter(Boolean)
+        .join(", ")}
       className="active:opacity-80"
       onPress={() => {
         if (core) void run(core.commands.player.pickUp(item));
       }}
       onLongPress={openMenu}
     >
-      <LibraryCover coverId={coverId} library={library} />
+      <View>
+        <LibraryCover coverId={coverId} library={library} />
+        <CoverDownloadMark item={heard} />
+      </View>
       <Name className={`mt-3 text-body text-foreground ${menu ? "pe-9" : ""}`}>{title}</Name>
       <KindLine kind={item.kind} more={by} share={share} belowCover />
       <Text className="text-caption text-muted-foreground">{shown}</Text>

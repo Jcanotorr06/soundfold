@@ -19,6 +19,7 @@ import { type AudioCapabilities, canPlay } from "./player.ts";
 import type { Settings } from "./settings.ts";
 import {
   type DownloadsDevice,
+  type HeardKind,
   startSourceDownloads,
   type WorkOfSource,
 } from "./source-downloads.ts";
@@ -222,6 +223,11 @@ export const startDownloads = Effect.fnUntraced(function* (
     },
     /** How far the file of a Track is, whichever Download it is there for. */
     trackState: (trackId: string) => music.state.getState().files.get(trackKey(trackId)),
+    /**
+     * All that is whole on the device, whichever Download it is there for. It is the same list until
+     * something joins or leaves it.
+     */
+    downloadedIds: (kind: HeardKind) => (kind === "track" ? music : spoken).downloadedIds(kind),
     /** How much of it is on the device, or nothing without a Download of its own. */
     progress: (item: DownloadItem) => sourceOf(item).progress(item),
     /** What isn't all on the device, for the Downloads page. It is the same list until that changes. */

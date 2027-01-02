@@ -69,7 +69,7 @@ msgstr "{0, plural, one {# Track selected} other {# Tracks selected}}"
 
 #. placeholder {0}: isMusicWhole ? tracks.length : trackCount
 #. placeholder {0}: isWhole ? tracks.length : trackCount
-#. placeholder {0}: tracks.length
+#. placeholder {0}: isWhole || downloadedOnly ? tracks.length : trackCount
 #: apps/android/src/library/album-screen.tsx
 #: apps/android/src/library/playlist-grid.tsx
 #: apps/android/src/library/playlist-screen.tsx
@@ -888,6 +888,7 @@ msgid "Download failed"
 msgstr "Download failed"
 
 #: apps/android/src/downloads/use-downloads.ts
+#: apps/android/src/library/downloaded-filter.tsx
 msgid "Downloaded"
 msgstr "Downloaded"
 
@@ -898,6 +899,10 @@ msgstr "Downloaded {share}"
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloaded {some} of {all}"
 msgstr "Downloaded {some} of {all}"
+
+#: apps/android/src/library/downloaded-filter.tsx
+msgid "Downloaded only"
+msgstr "Downloaded only"
 
 #: apps/android/src/downloads/use-downloads.ts
 msgid "Downloading"
@@ -1398,6 +1403,10 @@ msgstr "Nothing found yet"
 #: apps/web/src/player/player-page.tsx
 msgid "Nothing has been played yet."
 msgstr "Nothing has been played yet."
+
+#: apps/android/src/library/downloaded-filter.tsx
+msgid "Nothing here is Downloaded."
+msgstr "Nothing here is Downloaded."
 
 #: apps/web/src/player/queue-list.tsx
 msgid "Nothing is in the Queue."

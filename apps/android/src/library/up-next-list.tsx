@@ -8,12 +8,15 @@ import { AccessibilityInfo, type HostInstance, useWindowDimensions, View } from 
 import { Icon } from "../components/icon.tsx";
 import { type MenuItem, WithMenu } from "../components/menu.tsx";
 import { Text } from "../components/text.tsx";
+import { useDownloadedIds } from "../downloads/use-downloads.ts";
 import { useCore, useUpNext } from "../playback/use-player.ts";
 import { useRowDrag } from "../playback/use-row-drag.ts";
 import { useCoveredScroller } from "../shell/bar-heights.ts";
 import { usePullToRefresh } from "../sources/pull-to-refresh.tsx";
 import { useCommand } from "../use-command.ts";
+import { useNothingDownloaded } from "./downloaded-filter.tsx";
 import { EpisodeLink, PlayEpisode } from "./episode-list.tsx";
+import { useDownloadedOnly } from "./use-library.ts";
 import { useShowsLibrary } from "./use-shows-library.ts";
 
 const EMPTY: ReadonlyArray<UpNextEpisode> = [];
@@ -24,8 +27,13 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
   const core = useCore();
   const run = useCommand();
   const saved = useUpNext();
+  const downloaded = useDownloadedIds("episode");
+  const downloadedOnly = useDownloadedOnly();
+  const nothingDownloaded = useNothingDownloaded();
+  const shownOf = (all: ReadonlyArray<UpNextEpisode> | undefined) =>
+    downloadedOnly ? all?.filter(({ id }) => downloaded.has(id)) : all;
   const [started, setStarted] = useState<ReadonlyArray<UpNextEpisode>>();
-  const episodes = started ?? saved ?? EMPTY;
+  const episodes = started ?? shownOf(saved) ?? EMPTY;
   const box = useRef<HostInstance>(null);
   const headerHeight = useRef(0);
   const { fontScale } = useWindowDimensions();
@@ -36,7 +44,7 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
     const edit = moveUpNext(episodes, from, to);
     if (!core || !edit) return;
     const done = await run(core.commands.upNext(edit));
-    const order = core.upNext?.state.getState();
+    const order = shownOf(core.upNext?.state.getState());
     const index = order?.findIndex(({ id }) => id === edit.episodeId) ?? -1;
     if (Result.isSuccess(done) && done.success && order && index >= 0) {
       AccessibilityInfo.announceForAccessibility(t`Moved to ${index + 1} of ${order.length}`);
@@ -88,7 +96,7 @@ export function UpNextList({ header }: { readonly header?: ReactElement }) {
         ListEmptyComponent={
           saved ? (
             <Text className={`py-3 text-body text-muted-foreground ${header ? "px-gutter" : ""}`}>
-              {t`No Episodes in Up Next.`}
+              {(saved.length > 0 && nothingDownloaded) || t`No Episodes in Up Next.`}
             </Text>
           ) : null
         }

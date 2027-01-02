@@ -45,7 +45,7 @@ export function TrackRow({
   const { id, title, durationSeconds } = track;
   const trackNumber = showNumber ? track.trackNumber : undefined;
   const artist = track.artist === albumArtist ? "" : track.artist;
-  const download = useDownloadWords(id);
+  const download = useDownloadWords({ kind: "track", id });
   const spoken = [trackNumber, title, artist, spokenClock(durationSeconds), download].filter(
     Boolean,
   );
@@ -78,7 +78,7 @@ export function TrackRow({
                 <Name className="text-caption text-muted-foreground">{artist}</Name>
               )}
             </View>
-            <DownloadMark trackId={id} />
+            <DownloadMark item={{ kind: "track", id }} />
             <Text className="text-body text-muted-foreground tabular-nums">
               {clockText(durationSeconds)}
             </Text>

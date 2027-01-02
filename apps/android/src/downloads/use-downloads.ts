@@ -20,6 +20,7 @@ export const DownloadsContext = createContext<RunningDownloads | undefined>(unde
 
 const emptySubscribe = () => () => {};
 const noDownloads: ReadonlyArray<DownloadItem> = [];
+const noIds: ReadonlySet<string> = new Set();
 
 export const useDownloads = () => useContext(DownloadsContext);
 
@@ -29,18 +30,34 @@ type Spoken = Book | EpisodeInShow;
 export const itemOf = (spoken: Spoken) =>
   ({ kind: "showId" in spoken ? "episode" : "book", id: spoken.id }) as const;
 
-/** How far the Download of a Track is, or nothing without one. */
-export function useDownloadState(trackId: string): DownloadState | undefined {
+/** What is heard by itself, unlike an album or a playlist. */
+type HeardKind = Parameters<RunningDownloads["downloadedIds"]>[0];
+export interface HeardItem {
+  readonly kind: HeardKind;
+  readonly id: string;
+}
+
+/** All of a kind that is whole on the phone. It is the same list until something joins or leaves it. */
+export function useDownloadedIds(kind: HeardKind): ReadonlySet<string> {
   const downloads = useContext(DownloadsContext);
-  return useSyncExternalStore(downloads?.subscribe ?? emptySubscribe, () =>
-    downloads?.trackState(trackId),
+  return useSyncExternalStore(
+    downloads?.subscribe ?? emptySubscribe,
+    () => downloads?.downloadedIds(kind) ?? noIds,
   );
 }
 
-/** How a screen reader says it, at the end of what it says of a Track. */
-export function useDownloadWords(trackId: string) {
+/** How far its Download is, or nothing without one. A Track can also be there with an album or a playlist. */
+export function useDownloadState({ kind, id }: HeardItem): DownloadState | undefined {
+  const downloads = useContext(DownloadsContext);
+  return useSyncExternalStore(downloads?.subscribe ?? emptySubscribe, () =>
+    kind === "track" ? downloads?.trackState(id) : downloads?.progress({ kind, id })?.state,
+  );
+}
+
+/** How a screen reader says it, at the end of what it says of the item. */
+export function useDownloadWords(item: HeardItem) {
   const { t } = useLingui();
-  const state = useDownloadState(trackId);
+  const state = useDownloadState(item);
   switch (state) {
     case "waiting":
       return t`Waiting to Download`;

@@ -14,7 +14,7 @@ import { LibraryCover } from "./library-cover.tsx";
 import { useAddToPlaylist } from "./use-add-to-playlist.ts";
 import { useAddToQueue } from "./use-add-to-queue.ts";
 import { useGoToArtist } from "./use-go-to.ts";
-import { useMusicLibrary } from "./use-music-library.ts";
+import { useFilterParam, useRunningLibrary, useShownLibrary } from "./use-library.ts";
 
 /** Albums side by side, on a screen of their own or on that of an artist or a genre. */
 export function AlbumGrid({
@@ -43,18 +43,20 @@ export const AlbumTile = (props: ComponentProps<typeof AlbumLink>) => (
 
 /** What the menu of an album holds, once it opens. */
 export function useAlbumMenu() {
-  const library = useMusicLibrary((running) => running);
+  const library = useRunningLibrary("music");
+  const shown = useShownLibrary("music", (running) => running);
   const addToQueue = useAddToQueue();
   const addToPlaylist = useAddToPlaylist();
   const goToArtist = useGoToArtist();
   const download = useDownloadMenu();
   return ({ id, artistIds }: Album) => {
-    const tracks = () => library?.album(id)?.tracks ?? [];
+    const tracks = () => shown?.album(id)?.tracks ?? [];
     return [
       ...addToQueue(tracks),
       ...addToPlaylist(tracks),
       ...goToArtist(artistIds),
-      ...download({ kind: "album", id }, tracks),
+      // The whole album, also where only a part of it is shown.
+      ...download({ kind: "album", id }, () => library?.album(id)?.tracks ?? []),
     ];
   };
 }
@@ -69,6 +71,7 @@ export function AlbumLink({
 }) {
   const { id, title, artist, coverId } = album;
   const router = useRouter();
+  const filter = useFilterParam();
   const menu = useAlbumMenu();
   const by = isMixed ? kindText("album", artist) : artist;
   return (
@@ -78,7 +81,9 @@ export function AlbumLink({
           accessibilityRole="link"
           accessibilityLabel={by ? `${title}, ${by}` : title}
           className="active:opacity-80"
-          onPress={() => router.push({ pathname: "/library/albums/[id]", params: { id } })}
+          onPress={() =>
+            router.push({ pathname: "/library/albums/[id]", params: { id, ...filter } })
+          }
           onLongPress={openMenu}
         >
           <LibraryCover coverId={coverId} />

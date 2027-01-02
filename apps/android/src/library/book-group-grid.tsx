@@ -5,8 +5,9 @@ import type { ReactElement } from "react";
 
 import { CoverGrid } from "./cover-grid.tsx";
 import { GroupLink } from "./group-grid.tsx";
+import { type DownloadedParam, useFilterParam } from "./use-library.ts";
 
-export const bookCount = ({ books }: BookGroup) =>
+export const bookCount = ({ books }: Pick<BookGroup, "books">) =>
   plural(books.length, { one: "# Book", other: "# Books" });
 
 export const AuthorGrid = ({
@@ -19,7 +20,7 @@ export const AuthorGrid = ({
   <BookGroupGrid
     groups={authors}
     header={header}
-    pageOf={(id) => ({ pathname: "/library/authors/[id]", params: { id } })}
+    pageOf={(params) => ({ pathname: "/library/authors/[id]", params })}
   />
 );
 
@@ -33,7 +34,7 @@ export const SeriesGrid = ({
   <BookGroupGrid
     groups={series}
     header={header}
-    pageOf={(id) => ({ pathname: "/library/series/[id]", params: { id } })}
+    pageOf={(params) => ({ pathname: "/library/series/[id]", params })}
   />
 );
 
@@ -47,7 +48,7 @@ export const CollectionGrid = ({
   <BookGroupGrid
     groups={collections}
     header={header}
-    pageOf={(id) => ({ pathname: "/library/collections/[id]", params: { id } })}
+    pageOf={(params) => ({ pathname: "/library/collections/[id]", params })}
   />
 );
 
@@ -58,9 +59,10 @@ function BookGroupGrid({
 }: {
   readonly groups: ReadonlyArray<BookGroup>;
   readonly header: ReactElement;
-  readonly pageOf: (id: string) => Href;
+  readonly pageOf: (params: { readonly id: string } & DownloadedParam) => Href;
 }) {
   const router = useRouter();
+  const filter = useFilterParam();
   return (
     <CoverGrid items={groups} header={header}>
       {(group) => (
@@ -68,7 +70,7 @@ function BookGroupGrid({
           group={group}
           library="books"
           count={bookCount(group)}
-          onPress={() => router.push(pageOf(group.id))}
+          onPress={() => router.push(pageOf({ id: group.id, ...filter }))}
         />
       )}
     </CoverGrid>

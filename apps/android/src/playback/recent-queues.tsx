@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { Name, Text } from "../components/text.tsx";
+import { useDownloadedIds } from "../downloads/use-downloads.ts";
 import { LibraryCover } from "../library/library-cover.tsx";
+import { useDownloadedOnly } from "../library/use-library.ts";
 import { useCommand } from "../use-command.ts";
 import { useCore, useListening } from "./use-player.ts";
 
@@ -15,10 +17,15 @@ const nothing: ReadonlyArray<RecentQueue> = [];
 
 export const useRecentQueues = () => useListening((state) => state.recentQueues) ?? nothing;
 
-/** The Recent Queues side by side, at the top of the Music library. Without any, there is no row. */
+/**
+ * The Recent Queues side by side, at the top of the Music library. Without any, there is no row. With the
+ * **Downloaded** filter on, they are those that go on with a Downloaded Track.
+ */
 export function RecentQueuesRow() {
   const { t } = useLingui();
-  const queues = useRecentQueues();
+  const all = useRecentQueues();
+  const downloaded = useDownloadedIds("track");
+  const queues = useDownloadedOnly() ? all.filter(({ track }) => downloaded.has(track.id)) : all;
   const { fontScale, width } = useWindowDimensions();
   if (queues.length === 0) return null;
   return (

@@ -13,6 +13,13 @@ import { makeCovers, type OpenCovers } from "./covers.ts";
 import { makeKeptItems } from "./kept-items.ts";
 import { readNotes } from "./notes.ts";
 import { logOperation } from "./observability.ts";
+import {
+  type DownloadedIds,
+  followDownloaded,
+  inWholeOrder,
+  onlyDownloadedItems,
+  onlyDownloadedShows,
+} from "./only-downloaded.ts";
 import { makeShowViews, NEW_FOR_MILLIS } from "./show-views.ts";
 import { type FollowedSettings, makeServerLibraries } from "./server-libraries.ts";
 import {
@@ -139,6 +146,11 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     setPlaces,
     ...showViews
   } = makeShowViews({ shows, progress }, () => now, showLibraries.isHidden);
+  /** The views of only what is Downloaded, which change with the others. */
+  const downloadedShowViews = new Set<{
+    readonly forget: () => void;
+    readonly setPlaces: typeof setPlaces;
+  }>();
   const showsLibrary = yield* makeCheckedLibrary({
     name: "shows",
     storage,
@@ -153,6 +165,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     forget: () => {
       showLibraries.forget();
       forgetShows();
+      for (const here of downloadedShowViews) here.forget();
     },
     reportProblem: device.reportProblem,
   });
@@ -303,6 +316,23 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     books: {
       state: books.state,
       ...bookViews,
+      /** The same views with only what is Downloaded, and with only what holds some of it. */
+      onlyDownloaded: Effect.fnUntraced(function* (downloads: DownloadedIds) {
+        const { forget, ...only } = makeBookViews(
+          {
+            ...bookKinds,
+            books: onlyDownloadedItems(bookKinds.books, () => downloads.downloadedIds("book")),
+          },
+          bookLibraries.isHidden,
+        );
+        return {
+          ...only,
+          authors: inWholeOrder(bookViews.authors, () => only.authors("name")),
+          series: inWholeOrder(bookViews.series, () => only.series("name")),
+          collections: inWholeOrder(bookViews.collections, () => only.collections("name")),
+          state: yield* followDownloaded(books.state, downloads, "book", forget),
+        };
+      }),
       /** Whether this account's server no longer has it. */
       isGone: (id: string, owner: SourceDetails) =>
         bookViews.book(id) === undefined && books.isMissing(id, owner),
@@ -315,6 +345,38 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
     shows: {
       state: showsLibrary.state,
       ...showViews,
+      /** The same of Shows, each with only its Downloaded Episodes. */
+      onlyDownloaded: Effect.fnUntraced(function* (downloads: DownloadedIds) {
+        const here = onlyDownloadedShows(shows, () => downloads.downloadedIds("episode"));
+        const { forget: forgetViews, ...views } = makeShowViews(
+          { shows: here, progress },
+          () => now,
+          showLibraries.isHidden,
+        );
+        const { setPlaces: setPlacesHere, ...only } = views;
+        const forget = () => {
+          here.forget();
+          forgetViews();
+        };
+        const own = { forget, setPlaces: setPlacesHere };
+        yield* Effect.acquireRelease(
+          Effect.sync(() => downloadedShowViews.add(own)),
+          () => Effect.sync(() => downloadedShowViews.delete(own)),
+        );
+        // What plays changes the library every few seconds, and only the lists of its Show.
+        const state = yield* followDownloaded(
+          showsLibrary.state,
+          downloads,
+          "episode",
+          forget,
+          () => {},
+        );
+        return {
+          ...only,
+          shows: inWholeOrder(showViews.shows, () => only.shows("name")),
+          state,
+        };
+      }),
       /** Whether this account's server no longer has the Episode. */
       isGone: ({ id, showId }: Pick<Episode, "id" | "showId">, owner: SourceDetails) =>
         showViews.episode(id) === undefined && showsLibrary.isMissing(showId, owner),
@@ -327,6 +389,7 @@ export const startBooksAndShows = Effect.fnUntraced(function* (
       covers: ownCovers,
       /** Shows how far each Episode was heard on this device, before the server knows. */
       followPlaces: (places: Parameters<typeof setPlaces>[0]) => {
+        for (const here of downloadedShowViews) here.setPlaces(places);
         if (setPlaces(places)) showsLibrary.changed(false);
       },
       /** The ID of each Episode that turns out to be finished on the server. It was heard here or elsewhere. */

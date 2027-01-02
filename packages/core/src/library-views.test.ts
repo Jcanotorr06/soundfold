@@ -9,7 +9,15 @@ import { makePretendCovers } from "./covers.ts";
 import { startMusicLibrary } from "./music-library.ts";
 import { makePretendStorage } from "./pretend-storage.ts";
 import type { SourceStatus } from "./source-connection.ts";
-import type { Album, Favourite, LibraryName, MusicLibraryPart, Track } from "./sources.ts";
+import {
+  type Album,
+  type Favourite,
+  type LibraryName,
+  type MusicLibraryPart,
+  type Playlist,
+  SourceFailure,
+  type Track,
+} from "./sources.ts";
 
 const artists: ReadonlyArray<LibraryName> = [
   { id: "ann", title: "Ann", coverId: "ann-picture" },
@@ -61,23 +69,37 @@ const until = Effect.fnUntraced(function* (ready: () => boolean) {
 });
 
 /** The library as it is once everything has arrived. */
-const open = Effect.fnUntraced(function* (favourites: ReadonlyArray<Favourite> = []) {
+const open = Effect.fnUntraced(function* (
+  favourites: ReadonlyArray<Favourite> = [],
+  playlists: ReadonlyArray<Playlist> = [],
+) {
   const account = { address: "https://music.example", username: "fixture" };
   const lastPlayed = new Map<string, number>();
+  const server = { isAway: false, refused: 0 };
+  const answer = <A>(reply: A) =>
+    Effect.suspend(() => {
+      if (!server.isAway) return Effect.succeed(reply);
+      server.refused += 1;
+      return Effect.fail(new SourceFailure({ reason: "unreachable" }));
+    });
   const connection = createStore<SourceStatus>(() => ({
     source: account,
     storageUnavailable: false,
   }));
   const library = yield* startMusicLibrary(
     {
-      readScan: Effect.succeed({ finishedAt: 1, trackCount: tracks.length }),
-      readLibrary: Stream.succeed(part({ artists, albums, tracks })),
+      readScan: answer({ finishedAt: 1, trackCount: tracks.length }),
+      readLibrary: Stream.fromEffect(answer(part({ artists, albums, tracks }))),
       resolveCover: (id: string) => Effect.succeed(Redacted.make(`fixture://${id}`)),
       readFavourites: Effect.succeed({ items: favourites, unreadable: [] }),
       setFavourite: () => Effect.void,
       reportPlay: (id: string, playedAt: number) =>
         Effect.sync(() => void lastPlayed.set(id, playedAt)),
       readLastPlayedAt: (id: string) => Effect.sync(() => lastPlayed.get(id)),
+      readPlaylists: answer({ items: playlists, unreadable: [] }),
+      readPlaylist: (id: string) =>
+        Effect.fromNullishOr(playlists.find((one) => one.id === id)).pipe(Effect.orDie),
+      addPlaylistTracks: () => Effect.void,
     },
     connection,
     { storage: yield* makePretendStorage, openCovers: () => makePretendCovers },
@@ -85,7 +107,8 @@ const open = Effect.fnUntraced(function* (favourites: ReadonlyArray<Favourite> =
   yield* until(
     () =>
       library.state.getState().status === "whole" &&
-      library.favourites?.state.getState() !== undefined,
+      library.favourites?.state.getState() !== undefined &&
+      library.playlists("name") !== undefined,
   );
   const play = (id: string, playedAt: number) => {
     const played = tracks.find((one) => one.id === id);
@@ -93,8 +116,18 @@ const open = Effect.fnUntraced(function* (favourites: ReadonlyArray<Favourite> =
       ? library.plays.record(account, played, playedAt)
       : Effect.die("Nothing to play");
   };
-  return { ...library, play };
+  return { ...library, play, server };
 });
+
+/** What is on the device, which a test can change. */
+function makeDownloaded(...trackIds: ReadonlyArray<string>) {
+  const store = createStore(() => ({ trackIds: new Set(trackIds) }));
+  return {
+    downloadedIds: () => store.getState().trackIds,
+    subscribe: store.subscribe,
+    have: (...ids: ReadonlyArray<string>) => store.setState({ trackIds: new Set(ids) }),
+  };
+}
 
 const titles = (items: ReadonlyArray<LibraryName> | undefined) => items?.map(({ title }) => title);
 
@@ -233,4 +266,106 @@ it.effect(
       expect(library.artist("ann")).toBe(ann);
       expect(library.tracks("recently-played")).not.toBe(played);
     }),
+);
+
+const playlist = (id: string, trackIds: ReadonlyArray<string>): Playlist => ({
+  id,
+  title: id,
+  trackIds,
+  trackCount: trackIds.length,
+  editable: true,
+});
+
+it.effect("with only what is Downloaded, every view has what holds some of it, and only that", () =>
+  Effect.gen(function* () {
+    const library = yield* open(
+      [
+        { kind: "track", id: "Zoo" },
+        { kind: "track", id: "Elm" },
+        { kind: "album", id: "1" },
+        { kind: "album", id: "3" },
+        { kind: "artist", id: "ann" },
+        { kind: "artist", id: "guest" },
+      ],
+      [playlist("Mixed", ["Elm", "Zoo", "Moss 2", "Zoo"]), playlist("Away", ["Elm"])],
+    );
+    // An album with one of its two Tracks, and another whole one.
+    const only = yield* library.onlyDownloaded(makeDownloaded("Zoo", "Moss 2", "no longer there"));
+    expect(titles(only.albums("name"))).toEqual(["Album 1", "Album 2"]);
+    expect(titles(only.albums("year"))).toEqual(["Album 2", "Album 1"]);
+    expect(only.album("1")).toMatchObject({ tracks: [{ id: "Zoo" }], durationSeconds: 200 });
+    expect(only.album("3")).toBeUndefined();
+    expect(titles(only.tracks("name"))).toEqual(["Moss 2", "Zoo"]);
+    expect(titles(only.tracks("recently-added"))).toEqual(["Zoo", "Moss 2"]);
+    expect(titles(only.artists("name"))).toEqual(["Ann"]);
+    expect(titles(only.genres("name"))).toEqual(["Folk", "R&B / Soul"]);
+    expect(titles(only.genre("R&B / Soul")?.albums)).toEqual(["Album 2"]);
+    expect(titles(only.playlists("name"))).toEqual(["Mixed"]);
+    expect(titles(only.playlist("Mixed")?.tracks)).toEqual(["Zoo", "Moss 2", "Zoo"]);
+    const favourites = only.favouriteLists("name");
+    expect(titles(favourites.tracks)).toEqual(["Zoo"]);
+    expect(titles(favourites.albums)).toEqual(["Album 1"]);
+    expect(titles(favourites.artists)).toEqual(["Ann"]);
+    // The library itself still has everything.
+    expect(titles(library.album("1")?.tracks)).toEqual(["Zoo", "Moss 10"]);
+    expect(library.albums("name")).toHaveLength(3);
+  }),
+);
+
+it.effect("groups with something Downloaded keep the order of the whole library", () =>
+  Effect.gen(function* () {
+    const library = yield* open([], [playlist("A", ["Moss 2"]), playlist("B", ["Elm", "Zoo"])]);
+    yield* library.play("Moss 2", 60);
+    yield* library.play("Elm", 100);
+    const only = yield* library.onlyDownloaded(makeDownloaded("Moss 2", "Zoo"));
+    // What was played last of it isn't Downloaded.
+    expect(titles(only.playlists("recently-played"))).toEqual(["B", "A"]);
+    expect(only.playlists("recently-played")).toBe(only.playlists("recently-played"));
+    yield* library.play("Moss 2", 200);
+    expect(titles(only.playlists("recently-played"))).toEqual(["A", "B"]);
+  }),
+);
+
+it.effect("a refresh that fails keeps the library and what is Downloaded of it", () =>
+  Effect.gen(function* () {
+    const library = yield* open([], [playlist("Mixed", ["Elm", "Zoo"])]);
+    const only = yield* library.onlyDownloaded(makeDownloaded("Zoo"));
+    library.server.isAway = true;
+    yield* library.checkAll;
+    yield* library.refreshEdits;
+    yield* TestClock.adjust("1 millis");
+    // The library and the playlists.
+    expect(library.server.refused).toBe(2);
+    expect(library.albums("name")).toHaveLength(3);
+    expect(titles(only.albums("name"))).toEqual(["Album 1"]);
+    expect(titles(only.playlist("Mixed")?.tracks)).toEqual(["Zoo"]);
+  }),
+);
+
+it.effect("what is Downloaded or removed joins and leaves those views at once", () =>
+  Effect.gen(function* () {
+    const library = yield* open();
+    const downloaded = makeDownloaded("Zoo");
+    const only = yield* library.onlyDownloaded(downloaded);
+    let heard = 0;
+    only.state.subscribe(() => (heard += 1));
+    const before = only.albums("name");
+    expect(titles(before)).toEqual(["Album 1"]);
+
+    downloaded.have("Zoo", "Elm");
+    expect(heard).toBe(1);
+    expect(titles(only.albums("name"))).toEqual(["Album 1", "Album 3"]);
+    // The artist of one Track of somebody else's album.
+    expect(titles(only.artists("name"))).toEqual(["Ann", "The Band", "A Guest"]);
+    downloaded.have();
+    expect(only.albums("name")).toEqual([]);
+    expect(only.genres("name")).toEqual([]);
+
+    downloaded.have("Zoo", "Elm");
+    const played = only.tracks("recently-played");
+    expect(titles(played)).toEqual(["Zoo", "Elm"]);
+    expect(only.tracks("recently-played")).toBe(played);
+    yield* library.play("Elm", 100);
+    expect(titles(only.tracks("recently-played"))).toEqual(["Elm", "Zoo"]);
+  }),
 );
