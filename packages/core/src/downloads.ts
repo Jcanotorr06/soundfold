@@ -291,8 +291,17 @@ export const startDownloads = Effect.fnUntraced(function* (
     countOf: (kind: SourceKind) => kept[kind].all().length,
     /** For `followGoneDownloads` and `startAutomaticDownloads`. */
     kept,
+    /** Waits until it is known what is Downloaded from either Source, or that this can't be read. */
+    opened: Effect.andThen(music.opened, spoken.opened),
     /** For `startAutomaticDownloads`. */
     automatic: spoken.automatic,
+    /**
+     * Whether the listener's setting allows the network, also while nothing is moved. If it allows any,
+     * this is also true without one, and asking the server then tells.
+     */
+    hasAllowedNetwork: Effect.suspend(() =>
+      downloader.cellular.isAllowed() ? Effect.succeed(true) : oneDownloader.hasAllowedNetwork,
+    ),
     addSpoken: (item: Book | Episode) =>
       spoken.add(
         "showId" in item

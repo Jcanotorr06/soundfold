@@ -1280,12 +1280,19 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     add: (download: Download) => add(download),
     /** A file that another Download needs stays. Gives whether the Download is gone. */
     remove: (item: DownloadItem) => remove(item),
+    /** Waits until they were read, or couldn't be. */
+    opened: Deferred.await(opened),
     /** Whose they are. Missing until they were read. */
     owner: () => open?.owner,
     all: () => Array.from(open?.downloads.values() ?? []),
     keepOnly,
     /** The Episodes that are Downloaded by themselves, and the Shows that they are from. */
     automatic: {
+      /** Whether it is on for any Show. Missing until that is known. */
+      isAnyOn: () => {
+        if (open) return open.automatic.size > 0;
+        return accountOf(connection.getState()) ? undefined : false;
+      },
       isOn: (showId: string) => open?.automatic.has(showId) === true,
       set: setAutomatic,
       showIds: () => Array.from(open?.automatic.keys() ?? []),

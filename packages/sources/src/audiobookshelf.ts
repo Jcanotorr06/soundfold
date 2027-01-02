@@ -330,6 +330,7 @@ export const makeAudiobookshelf = Effect.fnUntraced(function* (serverNetwork: Ne
       return yield* watchLibraries(openSocket, current.address, token);
     }),
     maintainSession: refreshWhenDue,
+    sessionSaved: lock.withPermit(Effect.void),
     signIn: (address, credentials, save) =>
       lock.withPermit(
         Effect.gen(function* () {

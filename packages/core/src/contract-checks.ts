@@ -928,6 +928,14 @@ export const checkShowsLibrary = Effect.fnUntraced(function* (
       new Set(again.flatMap((part) => part.unchanged)).size === shows.size,
     "read-unchanged-shows-only-once",
   );
+  const few = new Set(all.slice(0, 1).map(({ id }) => id));
+  const some = yield* Stream.runCollect(source.readShows(() => undefined, few));
+  yield* check(
+    some.flatMap((part) => part.shows).every(({ id }) => few.has(id)) &&
+      some.some((part) => part.shows.length === 1) &&
+      new Set(some.flatMap((part) => part.unchanged)).size === shows.size - 1,
+    "read-only-some-shows",
+  );
   const { items: progress } = yield* source.readAllProgress;
   const finished = new Set(progress.flatMap((one) => (one.finished ? [one.id] : [])));
   const newest = all

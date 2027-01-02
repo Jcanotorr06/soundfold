@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
@@ -26,6 +28,7 @@ import {
   type BooksAndShowsSourceService,
   type Episode,
   type Show,
+  SourceFailure,
 } from "./sources.ts";
 import { SpokenOnDevice } from "./spoken-places.ts";
 import { StorageFailure, type StorageService } from "./storage.ts";
@@ -67,6 +70,15 @@ const makeDevice = Effect.gen(function* () {
     /** What the server holds of the Show. */
     episodes: [old] as ReadonlyArray<Episode>,
     network: true,
+    overCellular: false,
+    /** The Shows that were asked for while nobody saw the app, or "all" of them. */
+    asked: [] as Array<string>,
+    /** Keeps the server from answering what it is asked about its Shows. */
+    answer: Effect.void as Effect.Effect<void, SourceFailure>,
+    /** Whether the system is to start checks, each time that changed. */
+    planned: [] as Array<boolean>,
+    /** How often a check waited until a renewed session was saved. */
+    sessionsSaved: 0,
     limitBytes: Infinity,
     transferFails: undefined as DownloadFailure["reason"] | undefined,
     permissionsAsked: 0,
@@ -88,7 +100,7 @@ const makeDevice = Effect.gen(function* () {
 type Device = Effect.Success<typeof makeDevice>;
 
 /** Starts the app, which ends as if it were killed. */
-const openApp = Effect.fnUntraced(function* (device: Device) {
+const openApp = Effect.fnUntraced(function* (device: Device, isVisible: boolean = true) {
   const scope = yield* Scope.make();
   const app = yield* Effect.gen(function* () {
     const connection = createStore<SourceStatus>(() => ({
@@ -98,9 +110,10 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
     }));
     const source: BooksAndShowsSourceService = {
       ...(yield* device.connectionTo()),
-      readShows: () =>
+      readShows: (_known, among) =>
         Stream.fromEffect(
-          Effect.sync(() => {
+          Effect.map(device.answer, () => {
+            device.asked.push(among ? Array.from(among).join() : "all");
             const show: Show = {
               id: "sea",
               title: "The Sea",
@@ -143,6 +156,7 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       storage: device.storage,
       openCovers: () => makePretendCovers,
     });
+    yield* library.setForeground(isVisible);
     const downloads = yield* startDownloads(
       {
         storage: device.storage,
@@ -161,7 +175,10 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       },
       downloader,
       [playable],
-      createStore(() => ({ downloadsOverCellular: false, downloadsLimitGigabytes: 10 })),
+      createStore(() => ({
+        downloadsOverCellular: device.overCellular,
+        downloadsLimitGigabytes: 10,
+      })),
       {
         tell: notices.show,
         clearNotice: notices.clear,
@@ -198,7 +215,13 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
     core.state.subscribe((now) =>
       listening.setState({ ...now, recoverable: listening.getState().recoverable }),
     );
-    yield* startAutomaticDownloads(downloads, library, listening);
+    const { checkNewEpisodes, untilUnused } = yield* startAutomaticDownloads(
+      downloads,
+      library,
+      listening,
+      { state: connection, sessionSaved: Effect.sync(() => void (device.sessionsSaved += 1)) },
+      (isWanted) => Effect.sync(() => void device.planned.push(isWanted)),
+    );
     yield* settle;
     return {
       connection,
@@ -227,6 +250,14 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       add: (one: Episode) => Effect.andThen(downloads.addSpoken(one), settle),
       remove: (id: string) => Effect.andThen(downloads.remove({ kind: "episode", id }), settle),
       check: Effect.andThen(library.checkAll, settle),
+      untilUnused,
+      /** As the system starts it while the app is closed. Gives whether it is over within this time. */
+      checkWhileClosed: (time: Duration.Input = "1 second") =>
+        Effect.gen(function* () {
+          const fiber = yield* Effect.forkDetach(checkNewEpisodes);
+          yield* TestClock.adjust(time);
+          return fiber.pollUnsafe() !== undefined;
+        }),
     };
   }).pipe(Scope.provide(scope));
   return { ...app, kill: Scope.close(scope, Exit.void) };
@@ -608,5 +639,192 @@ it.effect("ends up right when the app is killed after any save", () =>
       kills += 1;
     }
     expect(kills).toBeGreaterThanOrEqual(5);
+  }),
+);
+
+/** The app in which the switch was turned on was closed, and the system starts it without a screen. */
+const openClosed = Effect.gen(function* () {
+  const { device, app } = yield* open;
+  yield* app.kill;
+  device.asked = [];
+  return { device, closed: yield* openApp(device, false) };
+});
+
+it.effect(
+  "a check while the app is closed Downloads what is new, and reads only the chosen Shows",
+  () =>
+    Effect.gen(function* () {
+      const { device, closed } = yield* openClosed;
+      device.episodes = [old, waves];
+      yield* TestClock.adjust("1 hour");
+      expect(device.asked).toEqual([]);
+      expect(yield* closed.checkWhileClosed()).toBe(true);
+      expect(device.asked).toEqual(["sea"]);
+      expect(closed.shown()).toEqual(["waves downloaded"]);
+      expect(closed.playing().status).toBe("idle");
+      expect(device.sessionsSaved).toBe(1);
+
+      // What it found is there when the app is opened, which then reads everything.
+      yield* closed.library.setForeground(true);
+      yield* settle;
+      expect(device.asked).toEqual(["sea", "all"]);
+      yield* closed.kill;
+      device.answer = Effect.never;
+      expect((yield* openApp(device)).library.shows.episode("waves")).toBeDefined();
+    }),
+);
+
+it.effect("a check removes what was finished elsewhere, and doesn't Download it", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    device.episodes = [old, waves];
+    yield* closed.checkWhileClosed();
+    yield* device.finishElsewhere("waves");
+    yield* device.finishElsewhere("tides");
+    device.episodes = [old, waves, tides];
+    yield* closed.checkWhileClosed();
+    expect(closed.shown()).toEqual([]);
+  }),
+);
+
+it.effect("a check waits for a network that the settings allow", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    device.episodes = [old, waves];
+    device.network = false;
+    expect(yield* closed.checkWhileClosed()).toBe(true);
+    expect(device.asked).toEqual([]);
+    yield* closed.kill;
+
+    // Nothing is under way yet that would tell the Downloader of the setting.
+    device.overCellular = true;
+    const allowed = yield* openApp(device, false);
+    yield* allowed.checkWhileClosed();
+    expect(device.asked).toEqual(["sea"]);
+  }),
+);
+
+it.effect("a check that fails gives no notice, and the next one finds what is new", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    device.episodes = [old, waves];
+    device.answer = Effect.fail(new SourceFailure({ reason: "unreachable" }));
+    expect(yield* closed.checkWhileClosed()).toBe(true);
+    expect(closed.notice()).toBeUndefined();
+    expect(closed.shown()).toEqual([]);
+
+    device.answer = Effect.never;
+    expect(yield* closed.checkWhileClosed("3 minutes")).toBe(false);
+    yield* TestClock.adjust("2 minutes");
+    expect(device.sessionsSaved).toBe(2);
+
+    device.answer = Effect.void;
+    yield* closed.checkWhileClosed();
+    expect(closed.shown()).toEqual(["waves downloaded"]);
+  }),
+);
+
+it.effect("a check ends when the sign-in is rejected or another account takes over", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    device.answer = Effect.never;
+    const fiber = yield* Effect.forkDetach(closed.checkWhileClosed("0 seconds"));
+    yield* settle;
+    closed.connection.setState({ source: undefined });
+    yield* settle;
+    expect(device.sessionsSaved).toBe(1);
+    expect(fiber.pollUnsafe()).toBeDefined();
+
+    device.answer = Effect.void;
+    device.asked = [];
+    expect(yield* closed.checkWhileClosed()).toBe(true);
+    expect(device.asked).toEqual([]);
+    expect(closed.notice()).toBeUndefined();
+    closed.connection.setState({ source: owner });
+    yield* settle;
+
+    device.answer = Effect.never;
+    const other = yield* Effect.forkDetach(closed.checkWhileClosed("0 seconds"));
+    yield* settle;
+    closed.connection.setState({ source: { ...owner, username: "ben" } });
+    yield* settle;
+    expect(other.pollUnsafe()).toBeDefined();
+    expect(device.sessionsSaved).toBe(3);
+  }),
+);
+
+it.effect("the app is needed for as long as something is Downloaded", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    const { downloader } = device;
+    yield* closed.kill;
+    const arrived = yield* Deferred.make<void>();
+    device.downloader = {
+      ...downloader,
+      transfer: (key, file) =>
+        Effect.andThen(Deferred.await(arrived), downloader.transfer(key, file)),
+    };
+    const app = yield* openApp(device, false);
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const before = yield* Effect.forkScoped(app.untilUnused);
+        yield* settle;
+        expect(before.pollUnsafe()).toBeDefined();
+
+        device.episodes = [old, waves];
+        expect(yield* app.checkWhileClosed()).toBe(true);
+        const during = yield* Effect.forkScoped(app.untilUnused);
+        yield* TestClock.adjust("20 minutes");
+        expect(during.pollUnsafe()).toBeUndefined();
+        yield* Deferred.succeed(arrived, undefined);
+        yield* settle;
+        expect(during.pollUnsafe()).toBeDefined();
+      }),
+    );
+  }),
+);
+
+it.effect("the app isn't needed for a Download that waits for the network", () =>
+  Effect.gen(function* () {
+    const { device, closed } = yield* openClosed;
+    device.network = false;
+    yield* closed.add(old);
+    expect(closed.shown()).toEqual(["old waiting"]);
+    const fiber = yield* Effect.forkDetach(closed.untilUnused);
+    yield* settle;
+    expect(fiber.pollUnsafe()).toBeDefined();
+  }),
+);
+
+it.effect("the app stays needed once something was played, also while that is paused", () =>
+  Effect.gen(function* () {
+    const { closed } = yield* openClosed;
+    yield* Effect.forkDetach(closed.player.playEpisode("old"));
+    yield* settle;
+    yield* closed.player.pause;
+    const fiber = yield* Effect.forkDetach(closed.untilUnused);
+    yield* TestClock.adjust("1 hour");
+    expect(fiber.pollUnsafe()).toBeUndefined();
+  }),
+);
+
+it.effect("checks are planned only while a Show has it on", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const app = yield* openApp(device);
+    expect(device.planned).toEqual([false]);
+    yield* app.switchTo(true);
+    expect(device.planned).toEqual([false, true]);
+    yield* app.kill;
+
+    // Never off in between, which would end the check that started the app.
+    device.planned = [];
+    const later = yield* openApp(device, false);
+    expect(device.planned).toEqual([true]);
+    yield* later.switchTo(false);
+    expect(device.planned).toEqual([true, false]);
+    device.asked = [];
+    expect(yield* later.checkWhileClosed()).toBe(true);
+    expect(device.asked).toEqual([]);
   }),
 );

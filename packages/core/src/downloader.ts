@@ -71,7 +71,7 @@ export interface DownloaderService {
   readonly spaceUsedBytes: Effect.Effect<number, DownloadFailure>;
   /** How much more fits before the system reports low storage. It is below 0 while it does. */
   readonly spaceLeftBytes: Effect.Effect<number, DownloadFailure>;
-  /** Whether there is a network that the latest `keepRunning` allows. */
+  /** Whether there is a network that the latest `keepRunning` allows. Without any, cellular isn't allowed. */
   readonly hasAllowedNetwork: Effect.Effect<boolean>;
   readonly observe: Effect.Effect<Stream.Stream<DownloadEvent>, never, Scope.Scope>;
 }

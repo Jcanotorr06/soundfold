@@ -44,6 +44,7 @@ import { AppState, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 
 import { askToShowDownloads, makeAndroidDownloader } from "./downloads/android-downloader.ts";
+import { defineEpisodeChecks, planEpisodeChecks } from "./downloads/episode-checks.ts";
 import { openDeviceCovers, removeDeviceCovers } from "./library/device-covers.ts";
 import {
   isDeviceOnline,
@@ -152,16 +153,18 @@ export const appOpened = Effect.runPromise(
       reportProblem: music.reportLibraryProblem,
       settings: settings.state,
     });
+    // Right away, because a library is read only once the app is seen.
+    const startedVisible = AppState.currentState === "active";
+    yield* musicLibrary.setForeground(startedVisible);
     const booksAndShows = yield* startBooksAndShows(audiobookshelf, spoken.state, {
       storage: spoken.storage,
       openCovers: openDeviceCovers("books-and-shows"),
       reportProblem: spoken.reportLibraryProblem,
       settings: settings.state,
     });
+    yield* booksAndShows.setForeground(startedVisible);
     const run = yield* FiberSet.makeRuntime();
     yield* diagnostics.setForeground(AppState.currentState === "active");
-    yield* musicLibrary.setForeground(AppState.currentState === "active");
-    yield* booksAndShows.setForeground(AppState.currentState === "active");
     const { player, lastListening } = yield* openPlayer(musicLibrary);
     const downloads = !downloader
       ? undefined
@@ -234,10 +237,17 @@ export const appOpened = Effect.runPromise(
     const core = yield* lastListening
       ? Effect.provideService(listening, LastListening, lastListening)
       : listening;
-    if (downloads) {
-      yield* startAutomaticDownloads(downloads, booksAndShows, core.state);
+    const automatic =
+      downloads &&
+      (yield* startAutomaticDownloads(
+        downloads,
+        booksAndShows,
+        core.state,
+        spoken,
+        planEpisodeChecks,
+      ));
+    if (downloads)
       yield* followGoneDownloads(downloads, { music: musicLibrary, ...booksAndShows }, core.state);
-    }
     yield* diagnostics.followPlaying(core.state);
     const spokenEdits = [core.bookmarks, core.upNext].filter((edits) => edits !== undefined);
     const sources = { music, "books-and-shows": spoken };
@@ -253,25 +263,26 @@ export const appOpened = Effect.runPromise(
       Effect.sync(() => observeDeviceNetwork(connectionChanged)),
       (stop) => Effect.sync(stop),
     );
+    const visibleChanged = (visible: boolean) => {
+      // Side by side, so that neither waits for the other.
+      void run(diagnostics.setForeground(visible));
+      void run(musicLibrary.setForeground(visible));
+      if (downloads) void run(downloads.setForeground(visible));
+      void run(booksAndShows.setForeground(visible));
+      for (const edits of spokenEdits) void run(edits.setForeground(visible));
+      if (!visible) return;
+      connectionChanged();
+      void run(core.lookElsewhere);
+    };
     yield* Effect.acquireRelease(
       Effect.sync(() =>
-        AppState.addEventListener("change", (state) => {
-          const visible = state === "active";
-          // Side by side, so that neither waits for the other.
-          void run(diagnostics.setForeground(visible));
-          void run(musicLibrary.setForeground(visible));
-          if (downloads) void run(downloads.setForeground(visible));
-          void run(booksAndShows.setForeground(visible));
-          for (const edits of spokenEdits) void run(edits.setForeground(visible));
-          if (!visible) return;
-          connectionChanged();
-          void run(core.lookElsewhere);
-        }),
+        AppState.addEventListener("change", (state) => visibleChanged(state === "active")),
       ),
       (listener) => Effect.sync(() => listener.remove()),
     );
-    // The app may have been left while it started, before anything listened for that.
+    // The app may have been opened or left while it started, before anything listened for that.
     yield* diagnostics.setForeground(AppState.currentState === "active");
+    if ((AppState.currentState === "active") !== startedVisible) visibleChanged(!startedVisible);
     yield* Effect.acquireRelease(
       Effect.sync(() => showExtraButtons(core.state)),
       (stop) => Effect.sync(stop),
@@ -284,6 +295,9 @@ export const appOpened = Effect.runPromise(
     const connections = { music: music.state, spoken: spoken.state };
     return {
       core,
+      checkNewEpisodes: automatic?.checkNewEpisodes ?? Effect.void,
+      // Expo ends only an app that it started itself, which is without a screen.
+      untilUnused: startedVisible || !automatic ? Effect.void : automatic.untilUnused,
       downloads,
       downloaded,
       libraries,
@@ -293,6 +307,18 @@ export const appOpened = Effect.runPromise(
       sources,
     };
   }).pipe(Scope.provide(app), diagnostics.record),
+);
+
+// Here, because Android can start the app for nothing but this.
+defineEpisodeChecks(
+  async () => {
+    const { checkNewEpisodes } = await appOpened;
+    await Effect.runPromise(diagnostics.record(checkNewEpisodes));
+  },
+  async () => {
+    const { untilUnused } = await appOpened;
+    await Effect.runPromise(untilUnused);
+  },
 );
 
 function startDevelopmentCore() {

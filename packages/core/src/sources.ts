@@ -180,6 +180,8 @@ export type NowPlaying = {
 export interface SourceAccountConnection extends SourceConnection<SourceSignIn> {
   /** Keep a rotating session ready while the client is running. */
   readonly maintainSession?: SourceEffect<never>;
+  /** Waits for the end of a renewal that is under way, by when the new session is saved. */
+  readonly sessionSaved?: Effect.Effect<void>;
   readonly accountName: (session: SourceSession) => string | undefined;
   /** As the server last said it. */
   readonly serverVersion?: () => string | undefined;
@@ -382,9 +384,13 @@ export interface BooksAndShowsSourceService extends SourceConnection<
   readonly readBooks: (
     known: (bookId: string) => Book | undefined,
   ) => Stream.Stream<BooksLibraryPart, SourceFailure>;
-  /** All the Shows with their Episodes, in the same way. An Episode's notes aren't part of it. */
+  /**
+   * All the Shows with their Episodes, in the same way. An Episode's notes aren't part of it. With `among`,
+   * it reads none but these, and takes the others for unchanged.
+   */
   readonly readShows: (
     known: (showId: string) => Show | undefined,
+    among?: ReadonlySet<string>,
   ) => Stream.Stream<ShowsLibraryPart, SourceFailure>;
   /**
    * What Home shows of the Books on a new device, from a few quick requests: those that were begun, and the

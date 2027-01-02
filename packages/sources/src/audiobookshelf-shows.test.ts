@@ -62,9 +62,9 @@ function makeServer(episodes: ReadonlyArray<unknown>) {
         }
       }
     });
-  const read = (known: ReadonlyArray<Show> = []) =>
+  const read = (known: ReadonlyArray<Show> = [], among?: ReadonlySet<string>) =>
     Effect.map(
-      Stream.runCollect(readShows(ask)((id) => known.find((show) => show.id === id))),
+      Stream.runCollect(readShows(ask)((id) => known.find((show) => show.id === id), among)),
       (parts) => ({
         shows: parts.flatMap((part) => part.shows),
         unchanged: parts.flatMap((part) => part.unchanged),
@@ -108,6 +108,20 @@ it.effect("Shows of several libraries arrive as one, and only one that changed i
     server.asked = [];
     server.updatedAt = 2;
     yield* read(shows);
+    expect(server.asked).toEqual(["changing"]);
+  }),
+);
+
+it.effect("of some Shows, only those that changed are read", () =>
+  Effect.gen(function* () {
+    const { server, read } = makeServer([episode("1")]);
+    expect((yield* read([], new Set(["still"]))).shows.map(({ id }) => id)).toEqual(["still"]);
+    expect(server.asked).toEqual(["still"]);
+
+    server.asked = [];
+    const { shows } = yield* read([], new Set(["changing"]));
+    expect(shows.map(({ id }) => id)).toEqual(["changing"]);
+    yield* read(shows, new Set(["changing"]));
     expect(server.asked).toEqual(["changing"]);
   }),
 );

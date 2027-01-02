@@ -586,6 +586,8 @@ export const startSourceConnection = Effect.fnUntraced(function* (
   return {
     state: { subscribe: store.subscribe, getState: store.getState },
     serverVersion: () => source.serverVersion?.(),
+    /** Before the system may stop the app, because a renewed session that isn't saved can be lost. */
+    sessionSaved: source.sessionSaved ?? Effect.void,
     /** Where whatever holds data of this Source keeps it, so that Disconnect can remove all of it. */
     storage: own.storage,
     signIn,
