@@ -1194,12 +1194,13 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
    */
   const keepOnly = (
     owner: SourceDetails,
-    staysOf: (download: Download) => ReadonlyArray<Download>,
+    /** Asked for again once it is its turn, because the library can have changed since. */
+    findStays: () => (download: Download) => ReadonlyArray<Download>,
   ) => {
     const restOf = ({ owner: whose, downloads: before }: Kept) => {
       if (!isSameAccount(whose, owner)) return undefined;
       const downloads = new Map<string, Download>();
-      for (const one of Array.from(before.values()).flatMap(staysOf))
+      for (const one of Array.from(before.values()).flatMap(findStays()))
         if (!downloads.has(nameOf(one))) downloads.set(nameOf(one), one);
       const isSame =
         downloads.size === before.size &&

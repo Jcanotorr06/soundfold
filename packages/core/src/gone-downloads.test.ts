@@ -100,6 +100,9 @@ const makeContents = () => ({
   failure: undefined as SourceFailure["reason"] | undefined,
   /** Instead of a playlist that it is asked for. */
   playlistFailure: undefined as SourceFailure["reason"] | undefined,
+  /** Playlists that it has but leaves out of the list. */
+  unlisted: [] as ReadonlyArray<string>,
+  playlistsAsked: [] as Array<string>,
 });
 
 /** A phone and its server, which outlast the app. */
@@ -158,16 +161,19 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       })),
       readMusicForHome: Stream.empty,
       readPlaylists: Effect.sync(() => ({
-        items: server.playlists.map(({ id, title, editable, trackCount }) => ({
-          id,
-          title,
-          editable,
-          trackCount,
-        })),
+        items: server.playlists
+          .filter(({ id }) => !server.unlisted.includes(id))
+          .map(({ id, title, editable, trackCount }) => ({
+            id,
+            title,
+            editable,
+            trackCount,
+          })),
         unreadable: [],
       })),
       readPlaylist: (id) =>
         Effect.suspend(() => {
+          server.playlistsAsked.push(id);
           const found = server.playlists.find((one) => one.id === id);
           const reason = server.playlistFailure ?? "missing";
           return found ? Effect.succeed(found) : Effect.fail(new SourceFailure({ reason }));
@@ -271,6 +277,14 @@ const openApp = Effect.fnUntraced(function* (device: Device) {
       listen: (seconds: number) => Effect.andThen(pretend.advance(seconds), settle),
       ask,
       check: Effect.andThen(ask, settle),
+      /** With the same account at both servers. */
+      signInAgain: Effect.sync(() => {
+        for (const connection of [musicConnection, spokenConnection]) {
+          const { source: account } = connection.getState();
+          connection.setState({ source: undefined });
+          connection.setState({ source: account && { ...account } });
+        }
+      }),
     };
   }).pipe(Scope.provide(scope));
   return { ...app, kill: Scope.close(scope, Exit.void) };
@@ -345,6 +359,7 @@ it.effect("removes the last playlist of all once the server says that it is gone
     yield* app.check;
     expect(yield* device.files).toEqual(all);
     device.server.playlistFailure = undefined;
+    yield* TestClock.adjust("10 minutes");
     yield* app.check;
     yield* app.downloads.add({ kind: "track", id: "one" }, ["one"]);
     yield* settle;
@@ -438,6 +453,119 @@ it.effect("keeps what a rebuilt library couldn't read, also after a restart", ()
     yield* rebuilt.kill;
     yield* openApp(device);
     expect(yield* device.files).toEqual(all);
+  }),
+);
+
+it.effect(
+  "keeps what a damaged part of the library held while the disk of its library is missing",
+  () =>
+    Effect.gen(function* () {
+      const device = yield* makeDevice;
+      const { server, storage } = device;
+      // Enough of them that they are stored in two parts.
+      const more = Array.from({ length: 600 }, (_, index) => `more-${index}`);
+      const contents = {
+        musicLibraries: [library("songs"), library("more")],
+        tracks: [...server.tracks, ...more.map((id) => track(id))],
+        bookLibraries: [library("novels"), library("more")],
+        books: [...server.books, ...more.map((id) => book(id))],
+      };
+      Object.assign(server, contents);
+      const app = yield* openApp(device);
+      yield* app.downloads.add({ kind: "album", id: "album" }, ["one", "two"]);
+      for (const one of server.books.slice(0, 2)) yield* app.downloads.addSpoken(one);
+      yield* settle;
+      const files = ["book-0-1-dunes", "book-0-1-tides", "track-one", "track-two"];
+      expect(yield* device.files).toEqual(files);
+      yield* app.kill;
+
+      for (const key of ["music/tracks/0", "books/books/0"]) {
+        expect(yield* storage.keys("library")).toContain(key);
+        yield* storage.write([{ area: "library", key, value: "{" }]);
+      }
+      server.tracks = [track("four", "more", "more")];
+      server.books = [book("four", "more")];
+      const rebuilt = yield* openApp(device);
+      yield* rebuilt.check;
+      expect(yield* device.files).toEqual(files);
+      yield* rebuilt.kill;
+      const later = yield* openApp(device);
+      expect(yield* device.files).toEqual(files);
+
+      Object.assign(server, {
+        tracks: [...contents.tracks.slice(1), ...server.tracks],
+        books: [...contents.books, ...server.books],
+      });
+      yield* later.check;
+      expect(yield* device.files).toEqual(files.filter((key) => key !== "track-one"));
+    }),
+);
+
+it.effect("keeps every Download when the library is opened again during a removal", () =>
+  Effect.gen(function* () {
+    const device = yield* makeDevice;
+    const { downloader, storage } = device;
+    let isSlow = false;
+    Object.assign(device, {
+      storage: {
+        ...storage,
+        read: (about) =>
+          Effect.suspend(() =>
+            isSlow && about.area === "library"
+              ? Effect.delay(storage.read(about), "1 minute")
+              : storage.read(about),
+          ),
+      },
+      downloader: {
+        ...downloader,
+        remove: (key) =>
+          Effect.suspend(() =>
+            isSlow ? Effect.delay(downloader.remove(key), "1 minute") : downloader.remove(key),
+          ),
+      },
+    } satisfies Partial<Device>);
+    const app = yield* openApp(device);
+    yield* addAll(app, device.server);
+    yield* app.downloads.add({ kind: "track", id: "three" }, ["three"]);
+    isSlow = true;
+    // The next removal waits for this one.
+    yield* Effect.forkDetach(app.downloads.remove({ kind: "book", id: "dunes" }));
+    yield* settle;
+    device.server.books = device.server.books.filter(({ id }) => id !== "tides");
+    yield* app.check;
+    yield* app.signInAgain;
+    yield* TestClock.adjust("10 minutes");
+    expect(yield* device.files).toEqual(all.filter((key) => !key.startsWith("book-")));
+  }),
+);
+
+it.effect("asks again about a playlist that the server still had", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const { server } = device;
+    server.unlisted = ["mix"];
+    yield* app.check;
+    expect(yield* device.files).toEqual(all);
+    server.playlists = server.playlists.filter(({ id }) => id !== "mix");
+    yield* TestClock.adjust("10 minutes");
+    yield* app.check;
+    expect(yield* device.files).not.toContain("track-three");
+  }),
+);
+
+it.effect("doesn't ask about a playlist at every change while the server fails", () =>
+  Effect.gen(function* () {
+    const { device, app } = yield* open;
+    const { server } = device;
+    server.playlists = server.playlists.filter(({ id }) => id !== "mix");
+    server.playlistFailure = "server-error";
+    yield* app.check;
+    server.playlistsAsked.length = 0;
+    for (let time = 0; time < 5; time += 1) yield* app.check;
+    expect(server.playlistsAsked).not.toContain("mix");
+    yield* TestClock.adjust("10 minutes");
+    yield* app.check;
+    expect(server.playlistsAsked.filter((id) => id === "mix")).toHaveLength(1);
   }),
 );
 

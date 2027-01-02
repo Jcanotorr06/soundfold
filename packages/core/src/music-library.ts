@@ -223,7 +223,9 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
     if (seen.tracks.size > 0 && !unreadable.has(undefined)) {
       const present = (ids: ReadonlySet<string>, id: string) => ids.has(id) || unreadable.has(id);
       gone.libraries = libraries.keepOnly((id) => seen.libraries.has(id)).length > 0;
-      const { stays } = findEmptied(tracks.all(), seen.libraries, (id) => present(seen.tracks, id));
+      const { emptied, stays } = findEmptied(tracks.all(), seen.libraries, (id) =>
+        present(seen.tracks, id),
+      );
       const keepOnly = <Item extends LibraryName>(
         kind: Pick<ReturnType<typeof makeKeptItems<Item>>, "keepOnly">,
         ids: ReadonlySet<string>,
@@ -236,7 +238,7 @@ export const startMusicLibrary = Effect.fnUntraced(function* (
       // Before the copy is saved, because another run wouldn't find them again.
       if (owner && gone.tracks)
         yield* Queue.offer(removedTracks, { owner, trackIds: new Set(trackIds) });
-      copy.compare(startedAt, unreadable);
+      copy.compare(startedAt, unreadable, emptied.size > 0);
     }
     copy.complete(before.finishedAt);
     yield* Effect.ignore(copy.save);

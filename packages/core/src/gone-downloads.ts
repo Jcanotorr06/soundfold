@@ -1,24 +1,17 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Queue from "effect/Queue";
 import type { StoreApi } from "zustand/vanilla";
 
 import type { startBooksAndShows } from "./books-and-shows-library.ts";
 import type { Download } from "./download-files.ts";
 import type { RunningDownloads } from "./downloads.ts";
-import { currentItem, type ListeningState } from "./listening.ts";
+import type { ListeningState } from "./listening.ts";
+import { itemInUse, lookAgain } from "./look-again.ts";
 import type { RunningMusicLibrary } from "./music-library.ts";
 import type { SourceDetails } from "./source-connection.ts";
 
-/** How long to leave it after a change couldn't be saved. */
-const UNSAVED_WAIT = "1 minute";
-
-/** What the player still needs the file of. */
-const itemInUse = (state: ListeningState) => {
-  const { status } = state.player;
-  return status === "idle" || status === "ended" || status === "failed"
-    ? undefined
-    : currentItem(state)?.id;
-};
+/** How long what the server said of a playlist is good for. */
+const ANSWER_MILLIS = 10 * 60_000;
 
 type Stays = (download: Download) => ReadonlyArray<Download>;
 
@@ -39,34 +32,25 @@ export const followGoneDownloads = Effect.fnUntraced(function* (
   } & Pick<Effect.Success<ReturnType<typeof startBooksAndShows>>, "books" | "shows">,
   listening: Pick<StoreApi<ListeningState>, "getState" | "subscribe">,
 ) {
-  const changes = yield* Queue.sliding<void>(1);
-  const changed = () => void Queue.offerUnsafe(changes, undefined);
-  yield* Effect.acquireRelease(
-    Effect.sync(() => [
-      music.state.subscribe(changed),
-      books.state.subscribe(changed),
-      shows.state.subscribe(changed),
-      subscribe(changed),
-      listening.subscribe((now, before) => {
-        const isSame = itemInUse(now) === itemInUse(before) && now.isLooking === before.isLooking;
-        if (!isSame) changed();
-      }),
-    ]),
-    (stops) => Effect.sync(() => stops.forEach((stop) => stop())),
-  );
   const isInUse = (id: string) => itemInUse(listening.getState()) === id;
 
-  /** What the server said of playlists that it doesn't list, so that it isn't asked again and again. */
-  let answers = new Map<string, boolean>();
+  /**
+   * Whether playlists that the server doesn't list are gone, and when it was asked. It can also have given
+   * no answer. It isn't asked again at every change.
+   */
+  let answers = new Map<string, { readonly isGone: boolean | undefined; readonly at: number }>();
   let answeredFor: SourceDetails | undefined;
 
   const findGonePlaylists = Effect.fnUntraced(function* (owner: SourceDetails) {
     if (answeredFor !== owner) answers = new Map();
     answeredFor = owner;
     for (const { kind, id } of kept.music.all()) {
-      if (kind !== "playlist" || music.playlist(id) || answers.has(id)) continue;
-      const answer = yield* music.isPlaylistGone?.(id) ?? Effect.undefined;
-      if (answer !== undefined) answers.set(id, answer);
+      if (kind !== "playlist" || music.playlist(id)) continue;
+      const at = yield* Clock.currentTimeMillis;
+      const last = answers.get(id);
+      // A clock that was turned back says nothing.
+      if (last && (last.isGone || (at >= last.at && at - last.at < ANSWER_MILLIS))) continue;
+      answers.set(id, { isGone: yield* music.isPlaylistGone?.(id) ?? Effect.undefined, at });
     }
   });
 
@@ -75,7 +59,7 @@ export const followGoneDownloads = Effect.fnUntraced(function* (
     return (download) => {
       if (!("trackIds" in download)) return [download];
       const { kind, id, trackIds, addedAt = 0 } = download;
-      if (kind === "playlist" && answers.get(id) === true && !music.playlist(id))
+      if (kind === "playlist" && answers.get(id)?.isGone && !music.playlist(id))
         return trackIds.some(isInUse) ? [download] : [];
       if (!gone) return [download];
       const rest = trackIds.filter((one) => isInUse(one) || !gone.track(one, addedAt));
@@ -107,22 +91,26 @@ export const followGoneDownloads = Effect.fnUntraced(function* (
     let isSaved = true;
     const spokenOwner = kept["books-and-shows"].owner();
     if (spokenOwner)
-      isSaved = yield* kept["books-and-shows"].keepOnly(spokenOwner, spokenStays(spokenOwner));
+      isSaved = yield* kept["books-and-shows"].keepOnly(spokenOwner, () =>
+        spokenStays(spokenOwner),
+      );
     const musicOwner = kept.music.owner();
     if (!musicOwner) return isSaved;
     yield* findGonePlaylists(musicOwner);
-    return (yield* kept.music.keepOnly(musicOwner, musicStays(musicOwner))) && isSaved;
+    return (yield* kept.music.keepOnly(musicOwner, () => musicStays(musicOwner))) && isSaved;
   });
 
-  changed();
-  yield* Effect.forkScoped(
-    Effect.forever(
-      Effect.gen(function* () {
-        yield* Queue.take(changes);
-        if (yield* look) return;
-        yield* Effect.sleep(UNSAVED_WAIT);
-        changed();
+  yield* lookAgain(
+    (changed) => [
+      music.state.subscribe(changed),
+      books.state.subscribe(changed),
+      shows.state.subscribe(changed),
+      subscribe(changed),
+      listening.subscribe((now, before) => {
+        const isSame = itemInUse(now) === itemInUse(before) && now.isLooking === before.isLooking;
+        if (!isSame) changed();
       }),
-    ),
+    ],
+    look,
   );
 });

@@ -186,6 +186,8 @@ export const removeDownloadedFiles = (
         { discard: true },
       ),
     ),
+    Effect.tapError((error) => logProblem("download.remove", { error })),
+    Effect.annotateLogs({ source: kind }),
     Effect.mapError(() => new StorageFailure({ reason: "unavailable" })),
   );
 

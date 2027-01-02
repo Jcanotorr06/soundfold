@@ -124,7 +124,7 @@ export const makeCheckedLibrary = Effect.fnUntraced(function* <Arriving extends 
         (id) => mainIds?.has(id) === true || unreadable.has(id),
       );
       emptied = found.emptied;
-      copy.compare(startedAt, unreadable);
+      copy.compare(startedAt, unreadable, emptied.size > 0);
       for (const [kind, ids] of seen) {
         const removed = kind.keepOnly(
           (id, item) => ids.has(id) || unreadable.has(id) || found.stays(item),

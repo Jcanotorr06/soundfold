@@ -665,49 +665,64 @@ it.effect("says when Downloads can't be removed, and removes them at the next tr
   }).pipe(Effect.scoped),
 );
 
-it.effect("leaves no file without its Download when it is killed at any step of Disconnect", () =>
-  Effect.gen(function* () {
-    let kills = 0;
-    for (let steps = 0; ; steps += 1) {
-      const server = yield* makePretendServerWith([...album, ...otherAlbum]);
-      const storage = yield* makePretendStorage;
-      const secure = yield* makePretendSecureStorage;
-      const { downloader } = yield* makePretendDownloader(100, 1000);
-      let left = Infinity;
-      /** Once the app is killed, nothing reaches the device. */
-      const step = <A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E> =>
-        Effect.suspend(() => {
-          if (left <= 0) return Effect.never;
-          left -= 1;
-          return work;
-        });
-      const scope = yield* Scope.make();
-      const app = yield* openApp(
-        server,
-        { ...storage, write: (changes) => step(storage.write(changes)) },
-        { ...secure, write: (kind, value) => step(secure.write(kind, value)) },
-        true,
-        { ...downloader, remove: (key) => step(downloader.remove(key)) },
-      ).pipe(Scope.provide(scope));
-      yield* app.downloads.add({ kind: "album", id: "album" }, ["song-1", "song-2"]);
-      yield* app.downloads.add({ kind: "track", id: "song-3" }, ["song-3"]);
-      yield* settle;
-      expect(yield* app.files).toHaveLength(3);
-      left = steps;
-      const disconnecting = yield* Effect.forkDetach(app.music.disconnect);
-      for (let turn = 0; turn < 5; turn += 1) yield* settle;
-      const isDone = disconnecting.pollUnsafe() !== undefined;
-      yield* Effect.forkDetach(Scope.close(scope, Exit.void));
+for (const [name, prepare, leave] of [
+  ["Disconnect", () => Effect.void, (app: App) => app.music.disconnect],
+  [
+    "replacing the account",
+    Effect.fnUntraced(function* (app: App) {
+      app.problems.set("music", "sign-in-required");
+      yield* TestClock.adjust("2 minutes");
+      app.problems.clear();
+      app.names.music = "cleo";
+    }),
+    (app: App) => app.signIn("music", accounts.music),
+  ],
+] as const) {
+  it.effect(`leaves no file without its Download when it is killed at any step of ${name}`, () =>
+    Effect.gen(function* () {
+      let kills = 0;
+      for (let steps = 0; ; steps += 1) {
+        const server = yield* makePretendServerWith([...album, ...otherAlbum]);
+        const storage = yield* makePretendStorage;
+        const secure = yield* makePretendSecureStorage;
+        const { downloader } = yield* makePretendDownloader(100, 1000);
+        let left = Infinity;
+        /** Once the app is killed, nothing reaches the device. */
+        const step = <A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+          Effect.suspend(() => {
+            if (left <= 0) return Effect.never;
+            left -= 1;
+            return work;
+          });
+        const scope = yield* Scope.make();
+        const app = yield* openApp(
+          server,
+          { ...storage, write: (changes) => step(storage.write(changes)) },
+          { ...secure, write: (kind, value) => step(secure.write(kind, value)) },
+          true,
+          { ...downloader, remove: (key) => step(downloader.remove(key)) },
+        ).pipe(Scope.provide(scope));
+        yield* app.downloads.add({ kind: "album", id: "album" }, ["song-1", "song-2"]);
+        yield* app.downloads.add({ kind: "track", id: "song-3" }, ["song-3"]);
+        yield* settle;
+        expect(yield* app.files).toHaveLength(3);
+        yield* prepare(app);
+        left = steps;
+        const disconnecting = yield* Effect.forkDetach(leave(app));
+        for (let turn = 0; turn < 5; turn += 1) yield* settle;
+        const isDone = disconnecting.pollUnsafe() !== undefined;
+        yield* Effect.forkDetach(Scope.close(scope, Exit.void));
 
-      const later = yield* openApp(server, storage, secure, false, downloader);
-      yield* settle;
-      // All of it is still there, or none of it.
-      const count = later.downloads.countOf("music");
-      expect([0, 2]).toContain(count);
-      expect(yield* later.files, `after ${steps} steps`).toHaveLength(count === 0 ? 0 : 3);
-      if (isDone) break;
-      kills += 1;
-    }
-    expect(kills).toBeGreaterThanOrEqual(5);
-  }).pipe(Effect.scoped),
-);
+        const later = yield* openApp(server, storage, secure, false, downloader);
+        yield* settle;
+        // All of it is still there, or none of it.
+        const count = later.downloads.countOf("music");
+        expect([0, 2]).toContain(count);
+        expect(yield* later.files, `after ${steps} steps`).toHaveLength(count === 0 ? 0 : 3);
+        if (isDone) break;
+        kills += 1;
+      }
+      expect(kills).toBeGreaterThanOrEqual(5);
+    }).pipe(Effect.scoped),
+  );
+}

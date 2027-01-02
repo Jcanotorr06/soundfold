@@ -29,6 +29,8 @@ const Compared = Schema.Struct({
   at: Schema.Finite,
   /** What the server listed but couldn't be read. */
   unreadable: Schema.Array(Schema.String),
+  /** Whether one of the server's libraries was suddenly empty, so that what this copy had of it stayed. */
+  hasEmptied: Schema.Boolean,
 });
 
 /** Whether the server has said that it no longer has something, which was put on the device then. */
@@ -97,8 +99,12 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
       scannedAt = at;
     },
     /** Call this once what the server no longer lists was taken out. */
-    compare(at: number, unreadable: Iterable<string | undefined>) {
-      compared = { at, unreadable: Array.from(unreadable).filter((id) => id !== undefined) };
+    compare(at: number, unreadable: Iterable<string | undefined>, hasEmptied: boolean) {
+      compared = {
+        at,
+        unreadable: Array.from(unreadable).filter((id) => id !== undefined),
+        hasEmptied,
+      };
     },
 
     /**
@@ -107,17 +113,19 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
      *
      * What was put on the device after the copy was begun was in it, or was looked for since. A copy that
      * was begun later, because the one before was damaged, may never have had it. Then it can also be in
-     * a library that was empty all along, whose disk may be missing.
+     * a library whose disk may be missing: one that is empty, or of which only a part was still here.
      */
     isGoneFrom(owner: SourceDetails, hasEmptyLibrary: () => boolean): IsGone | undefined {
       if (!account || !isSameAccount(account, owner) || scannedAt === undefined || !compared)
         return undefined;
-      const { at, unreadable } = compared;
+      const { at, unreadable, hasEmptied } = compared;
       const unread = new Set(unreadable);
       const began = beganAt ?? Number.POSITIVE_INFINITY;
       let isAnyEmpty: boolean | undefined;
       return (id, since) =>
-        since < at && !unread.has(id) && (since > began || !(isAnyEmpty ??= hasEmptyLibrary()));
+        since < at &&
+        !unread.has(id) &&
+        (since > began || !(isAnyEmpty ??= hasEmptied || hasEmptyLibrary()));
     },
 
     /** Without storage, the copy lasts until the app closes. */
@@ -191,7 +199,8 @@ export const makeLibraryCopy = Effect.fnUntraced(function* (
       // A damaged copy is read from the server again.
       if (!inOrder) return;
       scannedAt = head.scannedAt;
-      beganAt = head.beganAt ?? beganAt;
+      // One from before this was kept is older than every Download.
+      beganAt = head.beganAt ?? 0;
       compared = head.compared;
     }),
   };
