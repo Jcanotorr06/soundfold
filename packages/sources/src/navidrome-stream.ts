@@ -8,6 +8,8 @@ import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { toBytes } from "./file-size.ts";
+
 const AudioStream = Schema.Struct({ container: Schema.String, codec: Schema.String });
 
 /** The parts of a reply that say what a Track is and how it can be played. */
@@ -16,6 +18,8 @@ export const streamReply = {
     Schema.Struct({
       contentType: Schema.optional(Schema.String),
       duration: Schema.optional(Schema.Finite),
+      /** In bytes. */
+      size: Schema.optionalKey(Schema.Unknown),
       played: Schema.optionalKey(Schema.Unknown),
     }),
   ),
@@ -104,6 +108,8 @@ export const resolveTrack = (
           durationSeconds: song.duration ?? 0,
           codec: stream.codec,
           ...(contentType === undefined ? {} : { contentType }),
+          // That of a conversion isn't known.
+          ...(canDirectPlay && toBytes(song.size)),
         },
       ],
     };

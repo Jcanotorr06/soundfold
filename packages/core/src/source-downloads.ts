@@ -14,7 +14,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import type { DownloaderService, DownloadFailure, DownloadWork } from "./downloader.ts";
+import { type DownloaderService, DownloadFailure, type DownloadWork } from "./downloader.ts";
+import type { DownloadRoom, MissingRoom } from "./download-room.ts";
 import {
   Download,
   downloadFor,
@@ -52,6 +53,8 @@ const SavedFormat = Schema.fromJsonString(
   Schema.Struct({
     contentType: Schema.optionalKey(Schema.String),
     codec: Schema.optionalKey(Schema.String),
+    /** How large it is, at least. What waits for room then needn't be asked for again to know. */
+    bytes: Schema.optionalKey(Schema.Finite),
     /** Of a Book's file, because the library's Book can change afterwards. */
     durationSeconds: Schema.optionalKey(Schema.Finite),
   }),
@@ -74,8 +77,10 @@ interface Entry {
   percent: number;
   /** How often it failed while the server answered. */
   attempts: number;
-  /** It isn't tried until the app or the Source comes back. */
-  isSetAside: boolean;
+  /** How large it is. At least, if the server doesn't say. Missing until something is known. */
+  bytes: number | undefined;
+  /** How much of it is on the device, while it isn't whole. */
+  keptBytes: number;
   /** Why it isn't tried until the listener asks for it. This is also saved, and outlasts the app. */
   failure: typeof FailureReason.Type | undefined;
 }
@@ -100,8 +105,10 @@ export interface DownloadProgress {
   readonly percent?: number;
   /** The one of the whole Download. It has failed once nothing is left that could still arrive. */
   readonly state: DownloadState;
-  /** What it waits for, if that isn't only its turn. */
-  readonly waitsFor?: "source" | "sign-in";
+  /** What it waits for, if that isn't only its turn. "wifi" stands for any network that isn't metered. */
+  readonly waitsFor?: "source" | "sign-in" | "network" | "wifi" | "room";
+  /** With "room". */
+  readonly missing?: MissingRoom;
   /** It has failed because the server no longer has the files. */
   readonly isGone?: boolean;
 }
@@ -120,21 +127,29 @@ const PartKey = Schema.fromJsonString(
 
 const MOST_ATTEMPTS = 5;
 const LONGEST_WAIT = 300_000;
+/** How often to look whether the device has room again. Android tells only Kotlin. */
+const ROOM_WAIT = 60_000;
 
 const newEntry = (file: FileToKeep): Entry => ({
   file,
   percent: 0,
   attempts: 0,
-  isSetAside: false,
+  bytes: undefined,
+  keptBytes: 0,
   failure: undefined,
 });
 
+const noRoom = () => new DownloadFailure({ reason: "space" });
+
 /** The Source is the problem, and not a file. The diagnostics record has an entry for that already. */
 class SourceAway extends Data.TaggedError("SourceAway")<{
-  readonly waitsFor: "source" | "sign-in";
+  readonly waitsFor: "source" | "sign-in" | "network";
 }> {}
 const awayFor = ({ reason }: SourceFailure) =>
-  new SourceAway({ waitsFor: reason === "sign-in-required" ? "sign-in" : "source" });
+  new SourceAway({
+    waitsFor:
+      reason === "sign-in-required" ? "sign-in" : reason === "offline" ? "network" : "source",
+  });
 const isAboutFile = ({ reason }: SourceFailure) =>
   ["missing", "refused", "invalid-reply"].includes(reason);
 
@@ -172,6 +187,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     readonly keepRunning: (kind: SourceKind, work: WorkOfSource) => Effect.Effect<void>;
     /** Held while a file is moved, because the Sources move theirs one after the other. */
     readonly turn: Semaphore.Semaphore;
+    readonly room: DownloadRoom;
+    /** The listener's choice of network. */
+    readonly cellular: {
+      readonly isAllowed: () => boolean;
+      readonly subscribe: (changed: () => void) => () => void;
+    };
+    /** Hears what this Source waits for room for, if for anything, so that one notice can say so. */
+    readonly tellRoom: (kind: SourceKind, missing: MissingRoom | undefined) => Effect.Effect<void>;
   },
   connection: Pick<StoreApi<SourceStatus>, "getState" | "subscribe">,
   device: DownloadsDevice & { readonly storage: StorageService },
@@ -214,7 +237,16 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         readonly entries: Map<string, Entry>;
       }
     | undefined;
+  const { room, cellular } = downloader;
   let movingKey: string | undefined;
+  /** Ends the transfer under way, once its file turns out not to fit. */
+  let outOfRoom: Deferred.Deferred<never, DownloadFailure> | undefined;
+  /** How large the unfinished files are together, as far as that is known. */
+  let knownBytes = 0;
+  /** Until then, it isn't known what waits. */
+  let isMeasured = false;
+  /** How many files waited for room when that was last looked at. */
+  let withoutRoom = 0;
   let hasArrived = false;
   /** An earlier run of the app can have asked for it too. */
   let isKeptRunning = true;
@@ -222,17 +254,35 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   /** How long to leave a Source that is away. */
   let sourceWait = 1000;
   /** Why the last attempt said nothing about its file. */
-  let stalledBy: SourceAway["waitsFor"] | "network" | undefined;
+  let stalledBy: SourceAway["waitsFor"] | undefined;
   /** The Downloads whose failure has its notice now, and those whose notice was dismissed, by name. */
   const noticed = new Set<string>();
   const dismissed = new Set<string>();
 
   const waitsFor = () => (connection.getState().source ? stalledBy : "sign-in");
-  const stateOf = ({ url, file: { key }, failure, attempts, isSetAside }: Entry): DownloadState => {
+  const isPending = ({ url, failure }: Entry) => !url && !failure;
+  /** How much of a file is still to come, as far as that is known. */
+  const bytesToCome = ({ bytes = 0, keptBytes }: Entry) => Math.max(0, bytes - keptBytes);
+  /** What has to be freed before the rest of these fits. They need a byte, even if no size is known. */
+  const missingFor = (...entries: ReadonlyArray<Entry>) =>
+    room.missingFor(
+      Math.max(
+        1,
+        entries.reduce((sum, entry) => sum + bytesToCome(entry), 0),
+      ),
+    );
+  /** Mostly there is room for all, and then nothing has to look at each of them. */
+  const hasRoomForAll = () => room.missingFor(Math.max(1, knownBytes)) === undefined;
+  const setBytes = (entry: Entry, bytes: number | undefined) => {
+    knownBytes += (bytes ?? 0) - (entry.bytes ?? 0);
+    entry.bytes = bytes;
+  };
+  const stateOf = (entry: Entry): DownloadState => {
+    const { url, file, failure, attempts } = entry;
     if (url) return "downloaded";
-    if (key === movingKey && hasArrived) return "under-way";
+    if (file.key === movingKey && hasArrived) return "under-way";
     if (failure) return "failed";
-    return attempts > 0 && !isSetAside && !waitsFor() ? "retrying" : "waiting";
+    return attempts > 0 && !waitsFor() && !missingFor(entry) ? "retrying" : "waiting";
   };
   /** What `progress` counted since the last change. */
   const counted = new Map<string, DownloadProgress>();
@@ -245,23 +295,28 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   const entriesOf = (download: Download) =>
     filesOf(download).flatMap(({ key }) => open?.entries.get(key) ?? []);
+  /** What has to be freed for a whole Download. */
+  const missingOf = (entries: ReadonlyArray<Entry>) => {
+    const own = entries.filter(isPending);
+    return own.length > 0 ? missingFor(...own) : undefined;
+  };
   /** Where a Download stands as a whole. */
   const wholeState = (
     entries: ReadonlyArray<Entry>,
-  ): Pick<DownloadProgress, "state" | "waitsFor" | "isGone"> => {
+  ): Pick<DownloadProgress, "state" | "waitsFor" | "missing" | "isGone"> => {
     const unfinished = entries.filter(({ url }) => !url);
     const states = unfinished.map(stateOf);
     if (states.length === 0) return { state: "downloaded" };
     if (states.includes("under-way")) return { state: "under-way" };
     if (states.every((state) => state === "failed"))
       return { state: "failed", isGone: unfinished.every(({ failure }) => failure === "missing") };
-    if (states.includes("retrying")) return { state: "retrying" };
     const cause = waitsFor();
-    const isStalled = unfinished.some(({ failure, isSetAside }) => !failure && !isSetAside);
-    return {
-      state: "waiting",
-      ...(isStalled && cause !== undefined && cause !== "network" && { waitsFor: cause }),
-    };
+    const missing = cause === "sign-in" ? undefined : missingOf(entries);
+    if (missing) return { state: "waiting", waitsFor: "room", missing };
+    if (states.includes("retrying")) return { state: "retrying" };
+    if (cause === undefined) return { state: "waiting" };
+    const isForWifi = cause === "network" && !cellular.isAllowed();
+    return { state: "waiting", waitsFor: isForWifi ? "wifi" : cause };
   };
 
   const withoutNotice = (name: string) => device.clearNotice?.(`download:${name}`) ?? Effect.void;
@@ -348,6 +403,25 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       ),
     );
 
+  /** Learned from an attempt that ran out of room. */
+  const saveBytes = (owner: SourceDetails, { file: { key }, bytes }: Entry) =>
+    editing
+      .withPermit(
+        Effect.gen(function* () {
+          if (bytes === undefined || !open?.entries.has(key)) return;
+          const value = JSON.stringify({ ...(yield* readFormat(owner, key)), bytes });
+          yield* storage.write([{ ...partKeyFor(owner, "file", key), value }]);
+        }),
+      )
+      .pipe(Effect.catch((error) => logProblem("download.save-failure", { error })));
+  const measureKept = (entry: Entry) =>
+    Effect.map(
+      Effect.orElseSucceed(downloader.bytesOf(entry.file.key), () => entry.keptBytes),
+      (bytes) => {
+        entry.keptBytes = bytes;
+      },
+    );
+
   const removeFile = (key: string) =>
     downloader.remove(key).pipe(Effect.catch((error) => logProblem("download.remove", { error })));
 
@@ -383,7 +457,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           ),
         ),
       { discard: true },
-    );
+    ).pipe(Effect.andThen(keys.length > 0 ? room.measure : Effect.void));
 
   /** Reads what was saved, and finds the files that nothing there asks for. */
   const read = Effect.fnUntraced(function* (owner: SourceDetails) {
@@ -410,7 +484,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       if (!parsed) continue;
       const [record, address, username, part, name] = parsed;
       const isOwn = record === records[kind] && isSameAccount({ address, username }, owner);
-      if (!isOwn || part === "file") continue;
+      if (!isOwn) continue;
+      if (part === "file") {
+        const unfinished = entries.get(name);
+        if (!unfinished || unfinished.url) continue;
+        setBytes(unfinished, (yield* readFormat(owner, name)).bytes);
+        yield* measureKept(unfinished);
+        continue;
+      }
       const entry = part === "failed" ? entries.get(name) : undefined;
       if (part === "dismissed" && downloads.has(name)) dismissed.add(name);
       else if (entry && !entry.url)
@@ -431,6 +512,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     const begins = `["${records[kind]}",`;
     if ((yield* storage.keys("downloads")).some((key) => key.startsWith(begins))) return;
     for (const key of (yield* findFiles).keys()) yield* removeFile(key);
+    yield* room.measure;
   });
 
   const stopRunning = Effect.suspend(() => {
@@ -440,22 +522,98 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     isKeptRunning = false;
     return downloader.keepRunning(kind, done);
   });
-  const pending = () =>
-    Array.from(open?.entries.values() ?? []).filter(
-      ({ url, isSetAside, failure }) => !url && !isSetAside && !failure,
+  const pending = () => Array.from(open?.entries.values() ?? []).filter(isPending);
+  /** Without those of a Download that has to wait for room as a whole. */
+  const movable = () => {
+    const all = pending();
+    if (!open || hasRoomForAll()) return all;
+    const fitting = new Set(
+      Array.from(open.downloads.values()).flatMap((download) => {
+        const entries = entriesOf(download);
+        return missingOf(entries) ? [] : entries;
+      }),
     );
+    return all.filter((entry) => fitting.has(entry));
+  };
+  const countWithoutRoom = (fitting?: ReadonlyArray<Entry>) =>
+    hasRoomForAll() ? 0 : pending().length - (fitting ?? movable()).length;
   const keepRunning = Effect.suspend(() => {
     isKeptRunning = true;
-    return downloader.keepRunning(kind, { finished, total: finished + pending().length });
+    const left = movable();
+    // The rest of its Download can have run out of room since it began.
+    const isMovingToo = movingKey !== undefined && left.every(({ file }) => file.key !== movingKey);
+    const total = finished + left.length + (isMovingToo ? 1 : 0);
+    return downloader.keepRunning(kind, { finished, total });
   });
+  /** Says so also during a transfer, which can take hours. */
+  const roomChanges = yield* Queue.sliding<void>(1);
+  const tellRoom = Effect.suspend(() => {
+    if (!isMeasured) return Effect.void;
+    const downloads = hasRoomForAll() ? [] : Array.from(open?.downloads.values() ?? []);
+    const missing = downloads.values().map((one) => missingOf(entriesOf(one)));
+    return downloader.tellRoom(
+      kind,
+      missing.find((one) => one !== undefined),
+    );
+  });
+  yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(roomChanges), tellRoom)));
 
   /** One item can also fail while the Source answers, and mustn't hold up the others. */
   const blame = <Failure>(error: Failure) =>
     Effect.flatMap(findSourceProblem, (problem) => Effect.fail(problem ? awayFor(problem) : error));
 
+  /** Moves a file for as long as there is room for it. */
+  const transfer = Effect.fnUntraced(function* (
+    owner: SourceDetails,
+    entry: Entry,
+    found: PlaybackFile,
+  ) {
+    const { key } = entry.file;
+    yield* room.measure;
+    yield* measureKept(entry);
+    const before = room.state.getState();
+    setBytes(entry, found.bytes ?? entry.bytes);
+    if (missingFor(entry)) return yield* noRoom();
+    /** A file whose size the server didn't say can have gone over the limit. Gives whether it had. */
+    const removeIfOver = Effect.gen(function* () {
+      yield* room.measure;
+      yield* measureKept(entry);
+      const { usedBytes, limitBytes } = room.state.getState();
+      // Lowering the limit removes nothing.
+      if (usedBytes <= limitBytes || limitBytes < before.limitBytes) return false;
+      setBytes(entry, Math.max(entry.bytes ?? 0, entry.keptBytes));
+      yield* removeFile(key);
+      entry.keptBytes = 0;
+      yield* room.measure;
+      return true;
+    });
+    const full = yield* Deferred.make<never, DownloadFailure>();
+    outOfRoom = full;
+    return yield* Effect.raceFirst(downloader.transfer(key, found), Deferred.await(full)).pipe(
+      Effect.ensuring(Effect.sync(() => (outOfRoom = undefined))),
+      // It can arrive whole before anything says how much there is.
+      Effect.tap(() => Effect.flatMap(removeIfOver, (isOver) => (isOver ? noRoom() : Effect.void))),
+      Effect.tapError(({ reason }) =>
+        Effect.gen(function* () {
+          yield* removeIfOver;
+          if (reason !== "space") return;
+          const { leftBytes } = room.state.getState();
+          // The device refused it before its size was known.
+          const wasStopped = yield* Deferred.isDone(full);
+          if (!wasStopped && !missingFor(entry) && leftBytes < Infinity)
+            setBytes(entry, entry.keptBytes + leftBytes + 1);
+          yield* saveBytes(owner, entry);
+        }),
+      ),
+    );
+  });
+
   /** One attempt at one file. */
   const move = Effect.fnUntraced(function* (owner: SourceDetails, entry: Entry) {
     const { key } = entry.file;
+    // Also before asking the server, which may be out of reach from any other network.
+    if (!(yield* downloader.hasAllowedNetwork))
+      return yield* new DownloadFailure({ reason: "no-allowed-network" });
     const found = yield* resolve(entry.file).pipe(
       Effect.catchIf((error) => !isAboutFile(error), blame),
     );
@@ -467,12 +625,16 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         const before = yield* readFormat(owner, key);
         const isSame = before.contentType === contentType && before.codec === codec;
         const length = isSpokenFile(entry.file) ? { durationSeconds } : {};
-        if (isSame && before.durationSeconds === length.durationSeconds) return;
+        // What an earlier attempt found out, if the server doesn't say.
+        const bytes = found.bytes ?? (isSame ? before.bytes : undefined);
+        const isSameLength = before.durationSeconds === length.durationSeconds;
+        if (isSame && isSameLength && before.bytes === bytes) return;
         // What arrived of another kind of file can't be carried on.
         if (!isSame && before.contentType !== undefined) yield* removeFile(key);
         const format = {
           ...(contentType !== undefined && { contentType }),
           ...(codec !== undefined && { codec }),
+          ...(bytes !== undefined && { bytes }),
           ...length,
         };
         yield* storage.write([
@@ -480,13 +642,14 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         ]);
       }),
     );
-    entry.url = yield* downloader.transfer(key, found).pipe(
+    entry.url = yield* transfer(owner, entry, found).pipe(
       Effect.catchIf(
         // The Source has nothing to do with the others.
         ({ reason }) => reason !== "no-allowed-network" && reason !== "space",
         blame,
       ),
     );
+    setBytes(entry, undefined);
     finished += 1;
   });
 
@@ -563,10 +726,10 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     sourceWait = 1000;
     const { item } = entry.file;
     if (error.reason === "space") {
-      yield* logProblem("download.transfer", { error, item });
-      // The others don't fit either.
-      for (const other of pending()) other.isSetAside = true;
-      return 0;
+      const missing = missingFor(entry);
+      // Otherwise the notice is noted, or the listener's own limit is reached.
+      if (!missing) yield* logProblem("download.transfer", { error, item });
+      return missing ? 0 : ROOM_WAIT;
     }
     entry.attempts += 1;
     const isGone = error.reason === "missing";
@@ -581,14 +744,25 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
 
   /** Goes on for as long as the account is there. */
   const moveAll = Effect.fnUntraced(function* (owner: SourceDetails) {
+    yield* room.measure;
+    isMeasured = true;
     while (true) {
-      const waiting = connection.getState().source ? pending() : [];
+      const isSignedIn = connection.getState().source !== undefined;
+      const waiting = isSignedIn ? movable() : [];
+      withoutRoom = isSignedIn ? countWithoutRoom(waiting) : 0;
+      Queue.offerUnsafe(roomChanges, undefined);
       // One that failed lets the others go first.
       const fewest = waiting.reduce((least, { attempts }) => Math.min(least, attempts), Infinity);
       const next = waiting.find(({ attempts }) => attempts === fewest);
       if (!next) {
         yield* stopRunning;
-        yield* Queue.take(wake);
+        // Nothing says when something else makes room on the device.
+        if (withoutRoom > 0)
+          yield* Effect.timeoutOrElse(Queue.take(wake), {
+            duration: ROOM_WAIT,
+            orElse: () => room.measure,
+          });
+        else yield* Queue.take(wake);
         continue;
       }
       const wait = yield* moveNext(owner, next);
@@ -603,6 +777,8 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
   const follow = Effect.fnUntraced(function* (owner: SourceDetails | undefined) {
     open = undefined;
     stalledBy = undefined;
+    isMeasured = false;
+    knownBytes = 0;
     publish();
     yield* Effect.forEach([...noticed, ...dismissed], withoutNotice, { discard: true });
     noticed.clear();
@@ -622,7 +798,8 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     yield* Deferred.succeed(opened, undefined);
     // Those that an earlier run of the app gave stay until they are dismissed.
     yield* updateNotices;
-    if (!owner || !opening) return yield* stopRunning;
+    if (!owner || !opening)
+      return yield* Effect.andThen(downloader.tellRoom(kind, undefined), stopRunning);
     // Playback doesn't wait for this, because a long playlist can leave thousands of files.
     return yield* Effect.all([clean(owner, opening.leftOver), moveAll(owner)], {
       concurrency: "unbounded",
@@ -643,11 +820,35 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     Effect.forkScoped,
   );
 
-  /** Tries again what was only set aside. What has failed waits for the listener. */
-  function wakeAll() {
-    for (const entry of open?.entries.values() ?? []) entry.isSetAside = false;
-    Queue.offerUnsafe(wake, undefined);
-  }
+  yield* Effect.acquireRelease(
+    Effect.sync(() => {
+      const stopRoom = room.state.subscribe(() => {
+        const entry = movingKey === undefined ? undefined : open?.entries.get(movingKey);
+        if (entry && outOfRoom) {
+          // Once all of it has arrived, it needs nothing more.
+          if (room.missingFor(bytesToCome(entry)))
+            Deferred.doneUnsafe(outOfRoom, Exit.fail(noRoom()));
+        }
+        const before = withoutRoom;
+        withoutRoom = countWithoutRoom();
+        if (before === 0 && withoutRoom === 0) return;
+        Queue.offerUnsafe(roomChanges, undefined);
+        publish();
+        // Otherwise each part that arrives would end the wait before a retry.
+        if (withoutRoom !== before) Queue.offerUnsafe(wake, undefined);
+      });
+      const stopCellular = cellular.subscribe(() => {
+        if (stalledBy !== "network") return;
+        publish();
+        Queue.offerUnsafe(wake, undefined);
+      });
+      return () => {
+        stopRoom();
+        stopCellular();
+      };
+    }),
+    (stop) => Effect.sync(stop),
+  );
   yield* Effect.acquireRelease(
     Effect.sync(() =>
       connection.subscribe(({ source: now, reachability }, before) => {
@@ -657,7 +858,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
           stalledBy = undefined;
           sourceWait = 1000;
           for (const entry of open?.entries.values() ?? []) entry.attempts = 0;
-          wakeAll();
+          Queue.offerUnsafe(wake, undefined);
         }
         // Without an account, they wait for the sign-in.
         if (isBack || now !== before.source) publish();
@@ -672,16 +873,21 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
       const entry = movingKey === undefined ? undefined : open?.entries.get(movingKey);
       if (!entry || event.key !== movingKey) return Effect.void;
       const { receivedBytes, totalBytes } = event;
+      // Other files can have gone since it began.
+      const usedBytes = room.state.getState().usedBytes + receivedBytes - entry.keptBytes;
+      entry.keptBytes = receivedBytes;
+      setBytes(entry, totalBytes ?? Math.max(entry.bytes ?? 0, receivedBytes));
       const percent =
         totalBytes && isSpokenFile(entry.file)
           ? Math.floor((receivedBytes / totalBytes) * 100)
           : entry.percent;
-      if (hasArrived && percent === entry.percent) return Effect.void;
-      hasArrived = true;
-      stalledBy = undefined;
-      entry.percent = percent;
-      publish();
-      return Effect.void;
+      if (!hasArrived || percent !== entry.percent) {
+        hasArrived = true;
+        stalledBy = undefined;
+        entry.percent = percent;
+        publish();
+      }
+      return room.arrived(usedBytes);
     }),
   ).pipe(Effect.forkScoped);
 
@@ -707,6 +913,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
         ),
       ).pipe(
         Effect.tap(() => updateNotices),
+        Effect.tap(() => Queue.offer(roomChanges, undefined)),
         Effect.tap(() => device.clearNotice?.("download-unsaved") ?? Effect.void),
         Effect.as(true),
         Effect.catch(() =>
@@ -856,7 +1063,7 @@ export const startSourceDownloads = Effect.fnUntraced(function* (
     setForeground: (visible: boolean) =>
       visible
         ? Effect.andThen(
-            Effect.sync(wakeAll),
+            Effect.andThen(room.measure, wakeUp),
             Effect.suspend(() => (movingKey === undefined ? Effect.void : keepRunning)),
           )
         : Effect.void,

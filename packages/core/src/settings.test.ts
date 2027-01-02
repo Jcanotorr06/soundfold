@@ -30,6 +30,8 @@ it.effect("settings are as the listener left them after a restart", () =>
       showBackSeconds: 15,
       showForwardSeconds: 30,
       goBackOnResume: true,
+      downloadsOverCellular: false,
+      downloadsLimitGigabytes: 10,
       deviceName: "",
       hiddenLibraries: [],
       saved: true,
@@ -40,6 +42,7 @@ it.effect("settings are as the listener left them after a restart", () =>
     yield* first.change({ bookSpeed: 1.3, bookBackSeconds: 5, bookForwardSeconds: 60 });
     yield* first.change({ goBackOnResume: false, deviceName: "Küche" });
     yield* first.change({ hiddenLibraries: ["one", "two"] });
+    yield* first.change({ downloadsOverCellular: true, downloadsLimitGigabytes: 50 });
 
     const second = yield* start(storage);
     expect(second.state.getState()).toEqual({
@@ -55,6 +58,8 @@ it.effect("settings are as the listener left them after a restart", () =>
       showBackSeconds: 15,
       showForwardSeconds: 30,
       goBackOnResume: false,
+      downloadsOverCellular: true,
+      downloadsLimitGigabytes: 50,
       deviceName: "Küche",
       hiddenLibraries: ["one", "two"],
       saved: true,
@@ -125,6 +130,8 @@ it.effect("settings start on their defaults when storage is refused", () =>
       showBackSeconds: 15,
       showForwardSeconds: 30,
       goBackOnResume: true,
+      downloadsOverCellular: false,
+      downloadsLimitGigabytes: 10,
       deviceName: "",
       hiddenLibraries: [],
       saved: false,

@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { type DownloadItem, mediumOfKind } from "@soundfold/core";
-import { kindText, namesText } from "@soundfold/text";
+import { type DownloadItem, downloadsLimitChoices, GIGABYTE, mediumOfKind } from "@soundfold/core";
+import { kindText, namesText, sizeText } from "@soundfold/text";
 import * as Result from "effect/Result";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,63 +9,106 @@ import { AccessibilityInfo, Pressable, View } from "react-native";
 
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
+import { Select } from "../components/select.tsx";
 import { Name, Text } from "../components/text.tsx";
 import { LibraryCover } from "../library/library-cover.tsx";
 import { libraryOf, useLibrary } from "../library/use-library.ts";
 import { KindLine } from "../playback/medium-mark.tsx";
-import { LinkRow, Ruled, SettingsFrame } from "../settings/settings-parts.tsx";
+import {
+  Group,
+  LinkRow,
+  Ruled,
+  SettingRow,
+  SettingsFrame,
+  SwitchRow,
+} from "../settings/settings-parts.tsx";
+import { useChange } from "../settings/use-change.ts";
+import { useSetting } from "../settings/use-setting.ts";
 import { useCommand } from "../use-command.ts";
 import { stateIcons } from "./download-mark.tsx";
 import {
   useDownloadProgress,
   useDownloads,
   useProgressWords,
+  useSpaceUsed,
   useUnfinishedDownloads,
 } from "./use-downloads.ts";
 
 /** Each Track can be a Download of its own, so there can be many. */
 const AT_A_TIME = 50;
 
-/** Opens the page of unfinished Downloads from Settings, and says how many there are. */
+/** Opens the page of Downloads from Settings. Says how much space they take, and how many are unfinished. */
 export function DownloadsRow() {
   const { t } = useLingui();
   const downloads = useDownloads();
   const { length } = useUnfinishedDownloads();
+  const used = useSpaceUsed();
   if (!downloads) return null;
+  const unfinished = plural(length, { one: "# unfinished", other: "# unfinished" });
   return (
     <LinkRow
       to="/settings/downloads"
       start="arrowCircleDown"
       name={t`Downloads`}
-      value={
-        length === 0
-          ? t`None unfinished`
-          : plural(length, { one: "# unfinished", other: "# unfinished" })
-      }
+      value={length === 0 ? t`${used} used` : t`${used} used · ${unfinished}`}
     />
   );
 }
 
-/** Every unfinished Download with its state. docs/failures-and-diagnostics.md#a-download-stalls */
+/** How much space Downloads take and may take, and which network they use. */
+function DownloadSettings() {
+  const { t } = useLingui();
+  const change = useChange();
+  const used = useSpaceUsed();
+  const limit = useSetting((state) => state.downloadsLimitGigabytes);
+  const limits = downloadsLimitChoices.map((value) => ({
+    value,
+    label: sizeText(value * GIGABYTE),
+  }));
+  return (
+    <View className="mt-4">
+      <Ruled>
+        <SettingRow name={t`Storage limit`} intro={t`Downloads use ${used} now.`}>
+          <Select
+            name={t`Storage limit`}
+            value={limit}
+            options={limits}
+            onChange={(value) => change({ downloadsLimitGigabytes: value })}
+          />
+        </SettingRow>
+        <SwitchRow
+          name={t`Downloads over cellular`}
+          about={t`Otherwise Downloads wait for Wi-Fi.`}
+          checked={useSetting((state) => state.downloadsOverCellular)}
+          onChange={(downloadsOverCellular) => change({ downloadsOverCellular })}
+        />
+      </Ruled>
+    </View>
+  );
+}
+
+/**
+ * The settings of Downloads, then every unfinished one with its state.
+ * docs/failures-and-diagnostics.md#a-download-stalls
+ */
 export function DownloadsScreen() {
   const { t } = useLingui();
   const unfinished = useUnfinishedDownloads();
   const [shown, setShown] = useState(AT_A_TIME);
   return (
     <SettingsFrame name={t`Downloads`}>
-      {unfinished.length === 0 ? (
-        <Text className="mt-4 text-body text-muted-foreground">
-          {t`Nothing is unfinished. What you Downloaded is in your library.`}
-        </Text>
-      ) : (
-        <View className="mt-section">
-          <Ruled>
-            {unfinished.slice(0, shown).map((item) => (
-              <DownloadRow key={`${item.kind} ${item.id}`} item={item} />
-            ))}
-          </Ruled>
-        </View>
-      )}
+      <DownloadSettings />
+      <Group name={t`Unfinished`}>
+        {unfinished.length === 0 ? (
+          <Text className="text-body text-muted-foreground">
+            {t`Nothing is unfinished. What you Downloaded is in your library.`}
+          </Text>
+        ) : (
+          unfinished
+            .slice(0, shown)
+            .map((item) => <DownloadRow key={`${item.kind} ${item.id}`} item={item} />)
+        )}
+      </Group>
       {unfinished.length > shown && (
         <View className="mt-4">
           <Button

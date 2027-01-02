@@ -3,15 +3,12 @@ import { accountOf, deviceNameOf } from "@soundfold/core";
 import { mediumIcons } from "@soundfold/design";
 import { replayGainText, speechText, themeText } from "@soundfold/text";
 import Constants from "expo-constants";
-import { Pressable, View } from "react-native";
 
-import { Icon } from "../components/icon.tsx";
-import { Text } from "../components/text.tsx";
 import { DownloadsRow } from "../downloads/downloads-screen.tsx";
 import { SourceRow } from "../sources/source-row.tsx";
 import { useSource } from "../sources/use-source.ts";
 import { defaultDeviceName } from "../start-up.ts";
-import { Group, LinkRow, SettingsFrame, useHasRoomForIcons } from "./settings-parts.tsx";
+import { Group, LinkRow, SettingsFrame, SwitchRow } from "./settings-parts.tsx";
 import { useChange } from "./use-change.ts";
 import { useSetting } from "./use-setting.ts";
 
@@ -113,31 +110,14 @@ function ShowsRow() {
 function GoBackRow() {
   const { t } = useLingui();
   const change = useChange();
-  const hasRoom = useHasRoomForIcons();
-  const checked = useSetting((state) => state.goBackOnResume);
-  const name = t`Go back a little when resuming`;
-  const about = t`10 s after a minute away, 30 s after an hour`;
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={name}
-      accessibilityHint={t`10 seconds after a minute away, 30 seconds after an hour`}
-      accessibilityState={{ checked }}
-      onPress={() => change({ goBackOnResume: !checked })}
-      className="min-h-16 flex-row items-center gap-4 py-2.5 active:opacity-80"
-    >
-      {hasRoom && <Icon name="arrowUUpLeft" color="--muted-foreground" />}
-      <View className="shrink grow">
-        <Text className="text-body text-foreground">{name}</Text>
-        <Text className="text-caption text-muted-foreground">{about}</Text>
-      </View>
-      <View
-        className={`h-8 w-13 shrink-0 justify-center rounded-full border-2 px-1 ${checked ? "items-end border-primary bg-primary" : "items-start border-input bg-background"}`}
-      >
-        <View
-          className={`size-4.5 rounded-full ${checked ? "bg-primary-foreground" : "bg-input"}`}
-        />
-      </View>
-    </Pressable>
+    <SwitchRow
+      icon="arrowUUpLeft"
+      name={t`Go back a little when resuming`}
+      about={t`10 s after a minute away, 30 s after an hour`}
+      hint={t`10 seconds after a minute away, 30 seconds after an hour`}
+      checked={useSetting((state) => state.goBackOnResume)}
+      onChange={(goBackOnResume) => change({ goBackOnResume })}
+    />
   );
 }

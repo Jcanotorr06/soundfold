@@ -182,11 +182,13 @@ const openApp = Effect.fnUntraced(function* (
   const { downloader } = yield* makePretendDownloader(100, 1000);
   const downloads = yield* startDownloads(
     {
+      storage,
       music: { source: musicSource, connection: music.state, storage: music.storage },
       spoken: { source: spokenSource, connection: spoken.state, storage: spoken.storage },
     },
     downloader,
     [{ contentType: "audio/flac" }],
+    createStore(() => ({ downloadsOverCellular: false, downloadsLimitGigabytes: 10 })),
   );
   const core = yield* startCore.pipe(
     Effect.provideService(Player, pretend.player),

@@ -165,6 +165,9 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
       Stream.take(1),
       Stream.runDrain,
     );
+    yield* check(yield* downloader.hasAllowedNetwork, "say-that-a-network-is-allowed");
+    yield* check((yield* downloader.spaceLeftBytes) >= 2 * bytes, "say-how-much-fits");
+    yield* check((yield* downloader.bytesOf("fixture")) === 0, "measure-no-download");
     const transfer = downloader.transfer("fixture", fixture.file);
     // As when a stopped attempt hasn't quite ended before the next one begins.
     const [url] = yield* Effect.all([transfer, transfer], { concurrency: "unbounded" });
@@ -186,6 +189,8 @@ export function checkDownloader(downloader: DownloaderService, fixture: Download
     yield* check(lost === "connection", "report-lost-connection");
     const kept = (yield* spaceUsed) - bytes;
     yield* check(kept > 0 && kept < bytes, "keep-what-arrived");
+    yield* check((yield* downloader.bytesOf("lost")) === kept, "measure-half-a-file");
+    yield* check((yield* downloader.bytesOf("fixture")) === bytes, "measure-a-download");
     const files = new Map((yield* downloader.files).map((file) => [file.key, file.url]));
     yield* check(files.size === 2 && files.has("lost"), "list-every-download");
     yield* check(files.get("lost") === undefined, "give-no-address-of-half-a-file");

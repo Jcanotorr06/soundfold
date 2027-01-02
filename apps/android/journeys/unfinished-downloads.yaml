@@ -22,7 +22,7 @@ name: Finds unfinished Downloads in Settings, removes one, and lets the other fi
 - tapOn: ^Download$
 - tapOn: La Brújula 10, Les Étincelles
 - scrollUntilVisible:
-    element: ^Waiting to Download$
+    element: ^Waiting for Wi-Fi$
     centerElement: true
 - takeScreenshot: album-waiting
 - scrollUntilVisible:
@@ -34,34 +34,59 @@ name: Finds unfinished Downloads in Settings, removes one, and lets the other fi
 - tapOn: ^Download$
 - openLink: soundfold://settings
 - scrollUntilVisible:
-    element: Downloads, 2 unfinished
+    element: Downloads, .* used · 2 unfinished
     centerElement: true
 - takeScreenshot: settings-downloads
-- tapOn: Downloads, 2 unfinished
-- assertVisible: La Brújula 10, Album · Les Étincelles, Waiting to Download
+- tapOn: Downloads, .* used · 2 unfinished
 - waitForAnimationToEnd
 - takeScreenshot: downloads
+- tapOn: Storage limit, 10 GB
+- tapOn: ^20 GB$
+- assertVisible: Storage limit, 20 GB
+- tapOn: Downloads over cellular
+- assertVisible:
+    text: Downloads over cellular
+    checked: true
+- scrollUntilVisible:
+    element: La Brújula 10, Album · Les Étincelles, Waiting for a connection
+    centerElement: true
+- scrollUntilVisible:
+    element: Downloads over cellular
+    direction: UP
+    centerElement: true
+- tapOn: Downloads over cellular
+- assertVisible:
+    text: Downloads over cellular
+    checked: false
+- scrollUntilVisible:
+    element: La Brújula 10, Album · Les Étincelles, Waiting for Wi-Fi
+    centerElement: true
+- takeScreenshot: downloads-list
 - scrollUntilVisible:
     element: "Remove: The Départ 2"
-    centerElement: true
 - tapOn: "Remove: The Départ 2"
 - assertNotVisible: The Départ 2, Track · .*
 - scrollUntilVisible:
-    element: La Brújula 10, Album · Les Étincelles, Waiting to Download
+    element: La Brújula 10, Album · Les Étincelles, Waiting for Wi-Fi
     direction: UP
-    centerElement: true
-- tapOn: La Brújula 10, Album · Les Étincelles, Waiting to Download
+- tapOn: La Brújula 10, Album · Les Étincelles, Waiting for Wi-Fi
 - scrollUntilVisible:
     element: ^Remove Download$
     centerElement: true
 - back
-- assertVisible: La Brújula 10, Album · Les Étincelles, Waiting to Download
+- assertVisible: La Brújula 10, Album · Les Étincelles, Waiting for Wi-Fi
 - setAirplaneMode: disabled
 - extendedWaitUntil:
-    visible: Nothing is unfinished\. .*
+    notVisible: La Brújula 10, Album · .*
     timeout: 60000
+- scrollUntilVisible:
+    element: Nothing is unfinished\. .*
 - takeScreenshot: no-unfinished-downloads
+- scrollUntilVisible:
+    element: Back
+    direction: UP
+- assertVisible: Storage limit, 20 GB
 - tapOn: Back
 - scrollUntilVisible:
-    element: Downloads, None unfinished
+    element: Downloads, .* used
     centerElement: true

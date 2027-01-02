@@ -154,6 +154,7 @@ export const appOpened = Effect.runPromise(
         ? undefined
         : yield* startDownloads(
             {
+              storage,
               music: { source: navidrome, connection: music.state, storage: music.storage },
               spoken: {
                 source: audiobookshelf,
@@ -163,6 +164,7 @@ export const appOpened = Effect.runPromise(
             },
             yield* makeAndroidDownloader,
             player.capabilities,
+            settings.state,
             {
               tell: notices.show,
               clearNotice: notices.clear,

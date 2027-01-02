@@ -1,13 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { skipChoices } from "@soundfold/core";
 import { spokenClock } from "@soundfold/text";
-import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { Select } from "../components/select.tsx";
-import { Text } from "../components/text.tsx";
 import { SpeedSelect } from "../playback/speed-select.tsx";
-import { Choice, Ruled, SettingsFrame } from "./settings-parts.tsx";
+import { Choice, Ruled, SettingRow, SettingsFrame } from "./settings-parts.tsx";
 import { useChange } from "./use-change.ts";
 import { useSetting } from "./use-setting.ts";
 
@@ -93,45 +91,22 @@ function SpeechScreen({
     <SettingsFrame name={name}>
       <View className="mt-6">
         <Ruled>
-          <Row name={t`Speed`} intro={speedIntro}>
+          <SettingRow name={t`Speed`} intro={speedIntro}>
             <SpeedSelect value={speed} onChange={onSpeed} />
-          </Row>
-          <Row name={t`Skip back`}>
+          </SettingRow>
+          <SettingRow name={t`Skip back`}>
             <Select name={t`Skip back`} value={backSeconds} options={lengths} onChange={onBack} />
-          </Row>
-          <Row name={t`Skip forward`}>
+          </SettingRow>
+          <SettingRow name={t`Skip forward`}>
             <Select
               name={t`Skip forward`}
               value={forwardSeconds}
               options={lengths}
               onChange={onForward}
             />
-          </Row>
+          </SettingRow>
         </Ruled>
       </View>
     </SettingsFrame>
-  );
-}
-
-/** A setting on one line. Its button says the name too, so TalkBack skips this one. */
-function Row({
-  name,
-  intro,
-  children,
-}: {
-  readonly name: string;
-  readonly intro?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
-      <View className="min-w-40 shrink grow basis-0">
-        <Text importantForAccessibility="no" className="text-body text-foreground">
-          {name}
-        </Text>
-        {intro !== undefined && <Text className="text-caption text-muted-foreground">{intro}</Text>}
-      </View>
-      {children}
-    </View>
   );
 }

@@ -61,6 +61,13 @@ export type Notice =
       readonly isGone: boolean;
     } & Offer &
       Failure)
+  /** Downloads wait for room. */
+  | ({
+      readonly type: "download-waits";
+      /** The storage limit is reached, or the device is low on storage. */
+      readonly of: "limit" | "device";
+    } & Pick<Offer, "onDismiss"> &
+      Failure)
   /** What a rejected sign-in stopped can go on, because the listener has signed in again. */
   | ({ readonly type: "resume-offered"; readonly medium: Medium; readonly title: string } & Offer &
       Failure)
@@ -74,10 +81,20 @@ export type Notice =
       Failure);
 
 /** What names a notice to take it away again. */
-export type NoticeCause = Notice["type"] | "playback" | `track:${string}` | `download:${string}`;
+export type NoticeCause =
+  | Notice["type"]
+  | "playback"
+  | "download-room"
+  | `track:${string}`
+  | `download:${string}`;
 
-/** Those with a title, so what they are about has to be logged by whoever shows them. */
-const withTitle = ["track-skipped", "playback-stopped", "download-failed"] as const;
+/** Those that say more than their type, so whoever shows them logs what that is. */
+const withDetails = [
+  "track-skipped",
+  "playback-stopped",
+  "download-failed",
+  "download-waits",
+] as const;
 
 /** Those that only say what happened. */
 const news = ["queue-full", "gone-from-server"] as const;
@@ -85,13 +102,13 @@ const news = ["queue-full", "gone-from-server"] as const;
 /** Those that say that something went wrong, all with their type. */
 export type ProblemNotice = Exclude<
   Notice,
-  Offer | { readonly type: (typeof news)[number] | (typeof withTitle)[number] }
+  Offer | { readonly type: (typeof news)[number] | (typeof withDetails)[number] }
 >;
 
 const isProblem = (notice: Notice): notice is ProblemNotice =>
   !("action" in notice) &&
   !news.some((type) => type === notice.type) &&
-  !withTitle.some((type) => type === notice.type);
+  !withDetails.some((type) => type === notice.type);
 
 export type ShownNotice = Notice & { readonly id: number };
 
@@ -230,7 +247,7 @@ export const makeNotices = Effect.gen(function* () {
         "command.notices.dismiss",
         Effect.suspend(() => {
           const notice = entries.find((entry) => entry.notice.id === id)?.notice;
-          const onDismiss = notice && "action" in notice ? notice.onDismiss : undefined;
+          const onDismiss = notice && "onDismiss" in notice ? notice.onDismiss : undefined;
           return Effect.andThen(remove(id), onDismiss ?? Effect.void);
         }),
       ),

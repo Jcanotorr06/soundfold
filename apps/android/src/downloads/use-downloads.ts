@@ -9,7 +9,7 @@ import {
   sourceKindOf,
   type Track,
 } from "@soundfold/core";
-import { sourceName } from "@soundfold/text";
+import { sizeText, sourceName } from "@soundfold/text";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { MenuItem } from "../components/menu.tsx";
@@ -74,18 +74,35 @@ export function useUnfinishedDownloads(): ReadonlyArray<DownloadItem> {
   );
 }
 
+/** How much space Downloads take, rounded as it is shown, so that not each part that arrives counts. */
+export function useSpaceUsed(): string | undefined {
+  const downloads = useContext(DownloadsContext);
+  return useSyncExternalStore(
+    downloads?.room.subscribe ?? emptySubscribe,
+    () => downloads && sizeText(downloads.room.getState().usedBytes),
+  );
+}
+
 /** The state of something's Download in words, the same on its page and on the Downloads page. */
 export function useProgressWords(item: DownloadItem): string | undefined {
   const { t, i18n } = useLingui();
   const progress = useDownloadProgress(item);
   if (!progress) return undefined;
-  const { finished, total, percent, state, waitsFor, isGone } = progress;
+  const { finished, total, percent, state, waitsFor, missing, isGone } = progress;
   if (state === "downloaded") return t`Downloaded`;
   if (state === "retrying") return t`Retrying…`;
   if (state === "failed")
     return isGone
       ? t`Failed: your server doesn't have the files`
       : t`Failed after several attempts`;
+  if (missing) {
+    const size = sizeText(missing.bytes);
+    return missing.of === "limit"
+      ? t`Waiting: free at least ${size} of Downloads, or raise the storage limit`
+      : t`Waiting: free at least ${size} on this phone`;
+  }
+  if (waitsFor === "wifi") return t`Waiting for Wi-Fi`;
+  if (waitsFor === "network") return t`Waiting for a connection`;
   const server = sourceName(sourceKindOf(mediumOfKind[item.kind]));
   if (waitsFor === "sign-in") return t`Waiting: sign in to ${server} again`;
   if (waitsFor === "source") return t`Waiting: can't reach ${server}`;
