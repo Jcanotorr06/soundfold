@@ -11,6 +11,7 @@ import type {
   PlayerSnapshot,
   ProblemNotice,
   Offer,
+  PlayerFailure,
   SearchResult,
   SearchState,
   Settings,
@@ -445,7 +446,9 @@ export function noticeWords(notice: Notice): { message: string; action?: string 
     case "playback-stopped":
       return {
         message: stoppedMessage(notice),
-        ...(notice.action && { action: t`Try again` }),
+        ...(notice.action && {
+          action: notice.next === undefined ? t`Try again` : t`Play next Downloaded`,
+        }),
       };
     case "resume-offered": {
       const name = sourceNameOf(notice.medium);
@@ -474,9 +477,11 @@ function stoppedMessage({
 }: Extract<Notice, { type: "playback-stopped" }>): string {
   if (reason === "several-broken")
     return t`Playback stopped, because several Tracks in a row can't be played.`;
+  const name = sourceNameOf(medium);
+  if (reason === "not-downloaded")
+    return t`“${title}” isn't Downloaded, and ${name} can't be reached.`;
   if (reason !== "sign-in-required")
     return playbackProblem(reason, title) ?? t`“${title}” couldn't be played.`;
-  const name = sourceNameOf(medium);
   return t`${name} rejected the sign-in. Sign in again in Settings.`;
 }
 
@@ -486,9 +491,12 @@ function stoppedMessage({
  */
 export function playbackStatusText(
   status: PlayerSnapshot["status"] | undefined,
+  /** Why it failed, if it did. */
+  reason?: PlayerFailure["reason"],
 ): string | undefined {
   if (status === "reconnecting") return t`Reconnecting…`;
-  return status === "failed" ? t`Try again` : undefined;
+  if (status !== "failed") return undefined;
+  return reason === "not-downloaded" ? t`Not Downloaded` : t`Try again`;
 }
 
 /** Why an Episode's notes aren't there. */
@@ -869,6 +877,10 @@ function playbackProblem(reason: string | undefined, title: string | undefined) 
       return title === undefined
         ? t`Something couldn't go on, because the connection was lost.`
         : t`“${title}” couldn't go on, because the connection was lost.`;
+    case "not-downloaded":
+      return title === undefined
+        ? t`Something that isn't Downloaded couldn't be played, because the server couldn't be reached.`
+        : t`“${title}” isn't Downloaded, and the server couldn't be reached.`;
     case "media-missing":
       return title === undefined
         ? t`Something couldn't be played: the server doesn't have the file.`

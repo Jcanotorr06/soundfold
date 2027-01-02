@@ -91,6 +91,14 @@ const sourceProblem = (source: Parameters<typeof askSource>[0]) =>
       }),
   );
 
+/** What the last check of a Source can have found that also keeps its audio away. */
+const awayReasons = new Set<SourceFailure["reason"] | undefined>([
+  "offline",
+  "unreachable",
+  "untrusted-certificate",
+  "server-error",
+]);
+
 /** Nothing if the Source can't share it. */
 const queueSharingOf = (source: typeof MusicSource.Service): QueueSharing | undefined => {
   const { readQueue, saveQueue, readNowPlaying, reportNowPlaying, reportStopped } = source;
@@ -148,11 +156,13 @@ export const startCore = Effect.gen(function* () {
     withSource(booksAndShows, "books-and-shows", (source) =>
       source.resolveSpoken(media, capabilities),
     );
+  const onDeviceFor = ({ medium }: PlaybackItem) =>
+    medium === "music" ? musicOnDevice : spokenOnDevice;
   /** What was last found to play for each item that was loaded lately, as the type of its file. */
   const formats = new Map<string, string>();
   const findDownload = Effect.fnUntraced(function* (item: PlaybackItem) {
     const { id, medium, parts, durationSeconds } = item;
-    const downloads = medium === "music" ? musicOnDevice?.downloads : spokenOnDevice?.downloads;
+    const { downloads } = onDeviceFor(item) ?? {};
     const files = yield* downloads?.find({ kind: kindOfMedium[medium], id }) ?? Effect.undefined;
     if (!files) return undefined;
     const lengths = parts ?? [durationSeconds];
@@ -173,48 +183,58 @@ export const startCore = Effect.gen(function* () {
       files: [withLength(first, 0), ...others.map((file, index) => withLength(file, index + 1))],
     } satisfies PlaybackMedia;
   });
+  const findProblem = ({ medium }: PlaybackItem) =>
+    sourceProblem(
+      medium === "music" ? Option.getOrUndefined(music) : Option.getOrUndefined(booksAndShows),
+    );
+  /**
+   * Lets something that isn't Downloaded stop at once while its Source is away, instead of after a long
+   * silence. The last check can be out of date, and a phone can also be wrong about being offline. So the
+   * Source itself is asked.
+   */
+  const stopIfAway = Effect.fnUntraced(function* (item: PlaybackItem) {
+    const device = onDeviceFor(item);
+    if (!device?.downloads) return;
+    if (!awayReasons.has(device.connection.getState().reachability?.failure)) return;
+    const problem = yield* findProblem(item);
+    if (problem?.reason === "connection")
+      return yield* new PlayerFailure({ reason: "not-downloaded", item });
+  });
   const listening = yield* startListening(
     (item) => {
       const { id, medium, showId } = item;
-      return Effect.mapBoth(
-        // From this device if it is there, without asking the server anything.
-        Effect.flatMap(findDownload(item), (media) =>
-          media
-            ? Effect.succeed(media)
-            : medium === "music"
-              ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
-              : medium === "audiobook"
-                ? resolveSpoken({ kind: "book", id })
-                : showId === undefined
-                  ? Effect.die("An Episode came without its Show.")
-                  : resolveSpoken({ kind: "episode", id, showId }),
-        ),
-        {
-          onFailure: mediaFailure,
-          onSuccess: (media) => {
-            const [{ contentType = "unknown type", codec }] = media.files;
-            formats.delete(id);
-            formats.set(id, codec === undefined ? contentType : `${contentType} ${codec}`);
-            const [oldest] = formats.keys();
-            if (formats.size > MOST_FORMATS && oldest !== undefined) formats.delete(oldest);
-            return media;
-          },
-        },
-      );
+      const stream =
+        medium === "music"
+          ? withSource(music, "music", (source) => source.resolveTrack(id, capabilities))
+          : medium === "audiobook"
+            ? resolveSpoken({ kind: "book", id })
+            : showId === undefined
+              ? Effect.die("An Episode came without its Show.")
+              : resolveSpoken({ kind: "episode", id, showId });
+      return Effect.gen(function* () {
+        const media =
+          // From this device if it is there, without asking the server anything.
+          (yield* findDownload(item)) ??
+          (yield* Effect.andThen(stopIfAway(item), Effect.mapError(stream, mediaFailure)));
+        const [{ contentType = "unknown type", codec }] = media.files;
+        formats.delete(id);
+        formats.set(id, codec === undefined ? contentType : `${contentType} ${codec}`);
+        const [oldest] = formats.keys();
+        if (formats.size > MOST_FORMATS && oldest !== undefined) formats.delete(oldest);
+        return media;
+      });
     },
     upNext,
     Option.getOrUndefined(Option.map(music, queueSharingOf)),
     (item) =>
       Effect.flatMap(findDownload(item), (media) =>
         // The server has nothing to do with a file on this device.
-        media
-          ? Effect.undefined
-          : sourceProblem(
-              item.medium === "music"
-                ? Option.getOrUndefined(music)
-                : Option.getOrUndefined(booksAndShows),
-            ),
+        media ? Effect.undefined : findProblem(item),
       ),
+    (item) =>
+      onDeviceFor(item)?.downloads
+        ? Effect.map(findDownload(item), (media) => media !== undefined)
+        : Effect.undefined,
   );
   /** For what the listener does with something that goes on playing, other than changing the Queue. */
   const takingOver = <Value>(name: string, action: Effect.Effect<Value, PlayerFailure>) =>
@@ -350,7 +370,7 @@ export const startCore = Effect.gen(function* () {
     const { backSeconds, forwardSeconds } = item?.skips ?? defaultSkips;
     switch (command.type) {
       case "play":
-        return commands.player.play;
+        return playerAction("play", listening.playUnseen);
       case "pause":
         return commands.player.pause;
       case "next":

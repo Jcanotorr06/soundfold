@@ -13,7 +13,21 @@ Downloads are on Android phone only in v1.
 - **Network.** Downloads [continue in the background](#in-the-background). Use Wi-Fi by default. On cellular, start or resume transfers only when **Downloads over cellular** is enabled in Settings. Pause pending transfers when the network stops meeting that setting and resume when it meets it again.
 - **Automatic Downloads.** Downloads start in manual mode. The listener can opt in per Show. Check opted-in Shows in the background when the network allows, and Download Episodes published after opt-in once the Source has Fetched them. Older Episodes can be Downloaded on request. Remove an automatic Download when the listener finishes the Episode. Keep unfinished Episodes and manual Downloads until the listener removes them, unless the Source confirms that the audio is gone.
 - **Storage.** Use private app storage with a limit of 10 GB, which [Settings](screens.md#the-downloads-page) can change from 1 to 500 GB. Settings also shows how much space Downloads use, unfinished files included. If a Download would exceed the limit or Android reports low storage, it waits and shows how much has to be freed, at least. Other Downloads that fit go on. An album, a playlist or a Book begins with the files that fit, because the server says how large each is only when its turn comes, and waits as a whole once one doesn't. Freeing space or raising the limit lets it continue by itself. Lowering the limit removes nothing. When something other than Soundfold frees space on the phone, Soundfold notices within a minute while it runs, and otherwise once it is opened. [Stalled and failed Downloads](failures-and-diagnostics.md#a-download-stalls) each show a state.
-- **While a Source is unreachable.** Keep cached Library results visible, mark playable Downloads, and keep the [**Downloaded** filter](screens.md#only-what-is-downloaded) one tap away in each Library. A failed refresh keeps the Downloads. If playback reaches an unavailable Track or Episode in the Queue or Up Next, stop there, preserve the order, and offer to jump to the next Downloaded entry when there is one.
+- **While a Source is unreachable.** Keep cached Library results visible, mark playable Downloads, and keep the [**Downloaded** filter](screens.md#only-what-is-downloaded) one tap away in each Library. A failed refresh keeps the Downloads. Playback [stops at what isn't Downloaded](#playback-reaches-what-isnt-downloaded).
+
+## Playback reaches what isn't Downloaded
+
+When a Source can't be reached, playback stops at the first Track or Episode that isn't Downloaded. That goes for the Queue, Up Next and a Show's next Episode. The Queue and Up Next keep their order, and nothing is skipped or called broken.
+
+- **Whether it can be reached.** The Source itself is asked, whatever the phone says about its network, because a server at home can answer without the internet. If it answers, playback goes on as a stream.
+- **What the listener sees.** "Not Downloaded" stands in place of the artist or the Show, also on the lock screen and in the car. A notice says "'Title' isn't Downloaded, and Navidrome can't be reached."
+- **The offer.** The notice has **Play next Downloaded** if something that would have followed is Downloaded. It follows the Queue as it is, so also shuffled, and around to the start if the Queue repeats. For Episodes it looks through Up Next, then the Show's later Episodes if [auto-play](listening.md#episodes-and-up-next) is on. If nothing is found, the notice has **Try again**.
+- **Play in the app** tries the same Track or Episode again.
+- **Play on a headset, the lock screen or in the car** can't show an offer. It asks the Source for up to 3 seconds and goes on from where it stopped if that answers. Otherwise it plays the next Downloaded one, or does nothing if there is none.
+- **When the connection returns,** nothing starts by itself. Play goes on from where it stopped.
+- **A [sleep timer](listening.md#sleep-timer)** that ends meanwhile still counts, so nothing starts after it.
+
+If the connection went only just before, the phone may first try for as long as [for any lost connection](failures-and-diagnostics.md#the-connection-drops).
 
 ## In the background
 

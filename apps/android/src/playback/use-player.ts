@@ -52,4 +52,5 @@ export function useChapterName() {
 export const useCurrentTrack = () => useListening(currentTrack);
 
 /** What stands in place of the artist, the author or the Show while playback has a problem. */
-export const useStatusText = () => useListening((state) => playbackStatusText(shownStatus(state)));
+export const useStatusText = () =>
+  useListening((state) => playbackStatusText(shownStatus(state), state.playbackFailure?.reason));
