@@ -22,7 +22,9 @@ import {
   type BooksAndShowsSourceService,
   MusicSource,
   type MusicSourceService,
+  type Progress,
   SourceFailure,
+  type SpokenItem,
   type Track,
 } from "./sources.ts";
 import { type EpisodeInShow, SpokenOnDevice, type SpokenSettings } from "./spoken-places.ts";
@@ -67,12 +69,15 @@ export const media = {
   files: [{ url: Redacted.make("fixture://file"), durationSeconds: 60 }],
 } as const;
 const unreachable = Effect.fail(new SourceFailure({ reason: "unreachable" }));
+const rejected = Effect.fail(new SourceFailure({ reason: "sign-in-required" }));
 
-/** The requests of one device, which fail while its own connection is gone. */
+/** The requests of one device, which fail while its own connection is gone or its sign-in is rejected. */
 const makeLine = () => {
   /** How many more requests and replies get through. */
-  const line = { left: Infinity };
-  const step = Effect.suspend(() => (line.left-- > 0 ? Effect.void : unreachable));
+  const line = { left: Infinity, isRejected: false };
+  const step = Effect.suspend(() =>
+    line.left-- > 0 ? (line.isRejected ? rejected : Effect.void) : unreachable,
+  );
   const over = <A, R>(request: Effect.Effect<A, SourceFailure, R>) =>
     Effect.andThen(step, Effect.tap(request, step));
   return Object.assign(line, {
@@ -96,6 +101,8 @@ const makeLine = () => {
       readProgress: (item) => over(source.readProgress(item)),
       saveProgress: (...saved) => over(source.saveProgress(...saved)),
       dismiss: (item) => over(source.dismiss(item)),
+      readUpNext: over(source.readUpNext),
+      changeUpNext: (...edit) => over(source.changeUpNext(...edit)),
     }),
   });
 };
@@ -116,6 +123,8 @@ export const openDevice = Effect.fnUntraced(function* (
     episodes = [pilot],
     downloaded,
     streamSpoken = () => Effect.succeed(media),
+    isOffline = false,
+    progress = () => undefined,
   }: {
     /** That of an earlier run, to restart it. */
     readonly storage?: StorageService;
@@ -131,6 +140,10 @@ export const openDevice = Effect.fnUntraced(function* (
     readonly episodes?: ReadonlyArray<EpisodeInShow>;
     /** The IDs of what is Downloaded. Without it, this device can't Download, like a browser. */
     readonly downloaded?: ReadonlySet<string>;
+    /** Whether the app opens without a connection. */
+    readonly isOffline?: boolean;
+    /** What the library's own copy says of the progress on the server. */
+    readonly progress?: (item: SpokenItem) => Progress | undefined;
   } = {},
 ) {
   const [music, spoken] = [server.music(), server.booksAndShows()];
@@ -142,14 +155,17 @@ export const openDevice = Effect.fnUntraced(function* (
     );
   const storage = kept ?? (yield* makePretendStorage);
   const line = makeLine();
+  if (isOffline) line.left = 0;
   const [musicSource, spokenSource] = [
     line.music(changeMusic(music)),
     line.spoken(changeSpoken(spoken)),
   ];
   const device = yield* makePretendPlayer;
   const notices = yield* makeNotices;
+  const account = { address: "fixture://home", username: "fixture" };
   const connection = createStore<SourceStatus>(() => ({
-    source: { address: "fixture://home", username: "fixture" },
+    source: account,
+    remembered: account,
     storageUnavailable: false,
   }));
   const scope = Scope.makeUnsafe();
@@ -213,7 +229,7 @@ export const openDevice = Effect.fnUntraced(function* (
           covers,
           book: (id) => shelf.getState().find((one) => one.id === id),
           nextInSeries: () => undefined,
-          progress: () => undefined,
+          progress: (id) => progress({ kind: "book", id }),
         },
         shows: {
           state: shelf,
@@ -222,7 +238,7 @@ export const openDevice = Effect.fnUntraced(function* (
             episodes
               .slice(episodes.findIndex((one) => one.id === id) + 1)
               .find((one) => one.showId === showId),
-          progress: () => undefined,
+          progress: (id) => progress({ kind: "episode", id }),
           followPlaces: () => undefined,
           finished: Stream.empty,
         },
@@ -264,12 +280,25 @@ export const openDevice = Effect.fnUntraced(function* (
           [
             plays.refresh,
             core.retryQueue,
+            core.upNext?.refresh ?? Effect.void,
             core.commands.booksAndShows.retryProgress,
             core.lookElsewhere,
           ],
           { discard: true },
         );
       }).pipe(Effect.andThen(TestClock.adjust("1 second"))),
+    /** Both servers reject the sign-in, such as when the app was away for too long. */
+    rejectSignIn: Effect.suspend(() => {
+      line.isRejected = true;
+      connection.setState({ source: undefined });
+      return settle;
+    }),
+    /** The listener signs in to the same account again. */
+    signInAgain: Effect.suspend(() => {
+      line.isRejected = false;
+      connection.setState({ source: { ...account } });
+      return TestClock.adjust("1 second");
+    }),
     /** As when the app comes back after a while. */
     lookElsewhere: TestClock.adjust("30 seconds").pipe(
       Effect.andThen(core.lookElsewhere),

@@ -18,6 +18,7 @@ import {
   type PlaybackFile,
   Player,
   type SourceStatus,
+  type StorageService,
   SpokenOnDevice,
   startBooksAndShows,
   startCore,
@@ -863,14 +864,18 @@ const openOtherApp = Effect.gen(function* () {
 const still = <A>(value: A) => ({ getState: () => value, subscribe: () => () => undefined });
 
 /** Soundfold on a device whose connection can go, with a Book that nobody has begun. */
-const openDevice = Effect.gen(function* () {
-  yield* TestClock.setTime(Date.now());
-  let isCut = false;
+const openDevice = Effect.fnUntraced(function* (
+  /** That of an earlier run, which was killed. The app then opens without a connection. */
+  kept?: StorageService,
+) {
+  if (!kept) yield* TestClock.setTime(Date.now());
+  /** How many more requests get through. */
+  let left = Infinity;
   const written: Array<unknown> = [];
   const source = yield* makeAudiobookshelf({
     fetch: (request) =>
       Effect.suspend(() => {
-        if (isCut) return Effect.fail(new NetworkFailure({ reason: "unreachable" }));
+        if (left-- <= 0) return Effect.fail(new NetworkFailure({ reason: "unreachable" }));
         if (request.method === "PATCH") written.push(request.body);
         return network.fetch(request);
       }),
@@ -881,8 +886,12 @@ const openDevice = Effect.gen(function* () {
   if (!book) return yield* Effect.die(`The fixtures need ${notBegun}`);
 
   const other = yield* openOtherApp;
-  yield* Effect.promise(other.forgetAll);
-  yield* Effect.addFinalizer(() => Effect.promise(other.forgetAll));
+  if (kept) left = 0;
+  else {
+    yield* Effect.promise(other.forgetAll);
+    yield* Effect.addFinalizer(() => Effect.promise(other.forgetAll));
+  }
+  const storage = kept ?? (yield* makePretendStorage);
 
   const device = yield* makePretendPlayer;
   const status: SourceStatus = {
@@ -894,7 +903,18 @@ const openDevice = Effect.gen(function* () {
     Effect.provideService(BooksAndShowsSource, source),
     Effect.provideService(SpokenOnDevice, {
       connection: still(status),
-      storage: yield* makePretendStorage,
+      storage,
+      downloads: {
+        find: () =>
+          Effect.succeed(
+            kept && [
+              { url: Redacted.make("device://first") },
+              ...(book.parts ?? [0])
+                .slice(1)
+                .map((_, index) => ({ url: Redacted.make(`device://${index}`) })),
+            ],
+          ),
+      },
       settings: still({
         bookSpeed: 1,
         bookBackSeconds: 15,
@@ -929,7 +949,10 @@ const openDevice = Effect.gen(function* () {
     book,
     other,
     written,
+    storage,
     player,
+    editUpNext: core.commands.upNext,
+    upNext: () => core.upNext?.state.getState()?.map(({ id }) => id),
     position: () => core.state.getState().player.positionSeconds,
     offer: () => placeToRecover(core.state.getState(), { kind: "book", id: book.id }),
     hear: (seconds: number) =>
@@ -939,12 +962,18 @@ const openDevice = Effect.gen(function* () {
         { discard: true },
       ),
     cut: Effect.sync(() => {
-      isCut = true;
+      left = 0;
     }),
-    reconnect: Effect.suspend(() => {
-      isCut = false;
-      return Effect.andThen(booksAndShows.retryProgress, core.lookElsewhere);
-    }),
+    /** It can be lost again after some requests. */
+    reconnect: (requests = Infinity) =>
+      Effect.suspend(() => {
+        left = requests;
+        return Effect.all(
+          [core.upNext?.refresh ?? Effect.void, booksAndShows.retryProgress, core.lookElsewhere],
+          { discard: true },
+        );
+      }),
+    hasConnection: () => left > 0,
   };
 });
 
@@ -954,7 +983,7 @@ const eventually = (check: () => void | Promise<void>) =>
 
 fixture("the first listening without a connection reaches Audiobookshelf as one position", () =>
   Effect.gen(function* () {
-    const { book, other, written, player, hear, cut, reconnect, offer } = yield* openDevice;
+    const { book, other, written, player, hear, cut, reconnect, offer } = yield* openDevice();
     yield* player.playBook(book.id);
     yield* cut;
     yield* hear(100);
@@ -962,7 +991,7 @@ fixture("the first listening without a connection reaches Audiobookshelf as one 
     yield* TestClock.adjust("2 hours");
     expect(written).toEqual([]);
 
-    yield* reconnect;
+    yield* reconnect();
     yield* eventually(async () => expect((await other.read(book))?.currentTime).toBe(100));
     expect(written).toHaveLength(1);
     expect(offer()).toBeUndefined();
@@ -972,7 +1001,7 @@ fixture("the first listening without a connection reaches Audiobookshelf as one 
 fixture("a Place that Audiobookshelf dates hours too early is neither missed nor overwritten", () =>
   Effect.gen(function* () {
     const { book, other, written, player, position, hear, cut, reconnect, offer } =
-      yield* openDevice;
+      yield* openDevice();
     yield* player.playBook(book.id);
     yield* hear(40);
     yield* player.pause;
@@ -985,7 +1014,7 @@ fixture("a Place that Audiobookshelf dates hours too early is neither missed nor
     expect(handedIn?.currentTime).toBe(300);
     expect(handedIn?.lastUpdate).toBeLessThan(heardAt - HOUR);
     yield* TestClock.adjust("2 minutes");
-    yield* reconnect;
+    yield* reconnect();
     yield* eventually(() => expect(position()).toBe(300));
     expect(offer()).toBeUndefined();
 
@@ -998,7 +1027,7 @@ fixture("a Place that Audiobookshelf dates hours too early is neither missed nor
     yield* Effect.promise(() => other.handIn(book, 500, Date.now()));
     const before = written.length;
     yield* TestClock.adjust("2 minutes");
-    yield* reconnect;
+    yield* reconnect();
     yield* eventually(() =>
       expect(offer()).toMatchObject({
         device: { positionSeconds: here },
@@ -1016,3 +1045,83 @@ fixture("a Place that Audiobookshelf dates hours too early is neither missed nor
     expect(offer()).toBeUndefined();
   }),
 );
+
+fixture("an app that opened without a connection doesn't overwrite another app's Place", () =>
+  Effect.gen(function* () {
+    const first = yield* openDevice();
+    const { book, other } = first;
+    yield* first.player.playBook(book.id);
+    yield* first.hear(40);
+    yield* first.player.pause;
+    yield* eventually(async () => expect((await other.read(book))?.currentTime).toBe(40));
+    yield* first.cut;
+    yield* Effect.promise(() => other.handIn(book, 300, Date.now()));
+
+    yield* TestClock.adjust("2 hours");
+    const { player, position, hear, reconnect, offer, written } = yield* openDevice(first.storage);
+    yield* player.playBook(book.id);
+    yield* hear(6);
+    // Just after Play, which says nothing about what was heard elsewhere before.
+    yield* reconnect();
+    yield* hear(10);
+    yield* player.pause;
+    yield* eventually(() =>
+      expect(offer()).toMatchObject({
+        device: { positionSeconds: position() },
+        server: { positionSeconds: 300 },
+      }),
+    );
+    expect(written).toEqual([]);
+    expect((yield* Effect.promise(() => other.read(book)))?.currentTime).toBe(300);
+  }),
+);
+
+for (const requests of [0, 1, 2, 3, 4, 5])
+  fixture(
+    `Up Next changes from offline join another device's, with the connection lost again after ${requests} requests`,
+    () =>
+      Effect.gen(function* () {
+        const run = Effect.runPromiseWith(yield* Effect.context());
+        const elsewhere = yield* makeAudiobookshelf(network);
+        yield* elsewhere.signIn(address, admin, () => Effect.void);
+        const parts = yield* Stream.runCollect(elsewhere.readShows(() => undefined));
+        const episodes = parts
+          .flatMap(({ shows }) => shows.flatMap((show) => show.episodes))
+          .flatMap(({ id, showId, libraryId }) => (libraryId ? [{ id, showId, libraryId }] : []));
+        const a = episodes.find((one) =>
+          episodes.some((two) => two.id !== one.id && two.libraryId === one.libraryId),
+        );
+        const b = episodes.find(({ id, libraryId }) => id !== a?.id && libraryId === a?.libraryId);
+        const c = episodes.find(({ libraryId }) => libraryId !== a?.libraryId);
+        if (!a || !b || !c)
+          return yield* Effect.die("The fixtures need Episodes in two different libraries");
+        const clear = Effect.ignore(
+          Effect.forEach([a, b, c], ({ id }) =>
+            elsewhere.changeUpNext({ kind: "remove", episodeId: id }),
+          ),
+        );
+        yield* Effect.addFinalizer(() => clear);
+
+        yield* clear;
+        const first = yield* openDevice();
+        yield* eventually(() => expect(first.upNext()).toEqual([]));
+        yield* first.editUpNext({ kind: "add", episode: a, at: "last" });
+        yield* eventually(async () => expect(await run(elsewhere.readUpNext)).toEqual([a]));
+        yield* first.cut;
+        yield* first.editUpNext({ kind: "add", episode: b, at: "first" });
+        yield* first.editUpNext({ kind: "remove", episodeId: a.id });
+        expect(first.upNext()).toEqual([b.id]);
+        yield* elsewhere.changeUpNext({ kind: "add", episode: c, at: "last" });
+
+        const phone = yield* openDevice(first.storage);
+        yield* eventually(() => expect(phone.upNext()).toEqual([b.id]));
+        yield* phone.reconnect(requests);
+        yield* eventually(() => expect(phone.hasConnection()).toBe(false));
+        yield* phone.reconnect();
+        yield* eventually(async () => {
+          const saved = await run(elsewhere.readUpNext);
+          expect(new Set(saved)).toEqual(new Set([b, c]));
+          expect(new Set(phone.upNext())).toEqual(new Set([b.id, c.id]));
+        });
+      }),
+  );
