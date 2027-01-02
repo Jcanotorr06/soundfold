@@ -92,6 +92,13 @@ tags:
 - extendedWaitUntil:
     visible: ^Chapter 1$
     timeout: 15000
+# The Episode that was played last elsewhere is Parked. It would be offered once the Book is finished.
+- runFlow:
+    when:
+      visible: Dismiss .*
+    commands:
+      - tapOn: Dismiss .*
+      - assertNotVisible: Dismiss .*
 - tapOn: Open the player
 - assertVisible: Speed, 1.2×
 - tapOn:
